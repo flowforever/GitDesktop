@@ -76,6 +76,7 @@ export function configFor(version, pubkey, macOS) {
     app: { windows: upstream.app.windows.map((window) => ({ ...window, title: "GitDesktop Flowforever" })) },
     bundle: {
       createUpdaterArtifacts: !macOS,
+      resources: { "../LICENSE": "LICENSE", "../NOTICE": "NOTICE" },
       ...(macOS ? { macOS: { bundleVersion: version, signingIdentity: "-" } } : {}),
     },
     plugins: {

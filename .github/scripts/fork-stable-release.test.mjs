@@ -39,6 +39,17 @@ test("fork overlay never uses the upstream identity or signing key", () => {
   assert.throws(() => configFor("0.15.0", "not-a-key"));
 });
 
+test("stable installer config includes the repository license and notice on every platform", () => {
+  const expected = { "../LICENSE": "LICENSE", "../NOTICE": "NOTICE" };
+  for (const macOS of [true, false]) {
+    assert.deepEqual(configFor("0.15.0", pubkey, macOS).bundle.resources, expected);
+  }
+  for (const source of Object.keys(expected)) {
+    const file = new URL(source, new URL("../../src-tauri/", import.meta.url));
+    assert.ok(readFileSync(file).length > 0);
+  }
+});
+
 test("manifest binds every platform to an immutable fork-version tag", () => {
   const manifest = manifestFor("0.15.0", signatures, date);
   assert.equal(Object.keys(manifest.platforms).length, 8);
