@@ -41,7 +41,7 @@ jobs:
         include:
           - { os: ubuntu-24.04, slot: linux, bundle: appimage }
           - { os: windows-2025, slot: windows, bundle: nsis }
-          - os: macos-26
+          - os: macos-26-intel
             slot: macos
             bundle: dmg
             targets: aarch64-apple-darwin,x86_64-apple-darwin
