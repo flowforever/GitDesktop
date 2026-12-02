@@ -1,3 +1,4 @@
+import { appDisplayName } from "@/lib/app-display-name";
 import { useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -147,7 +148,7 @@ function App() {
           })
           .catch(toastError);
     };
-    toast("GitDesktop sends anonymous usage data", {
+    toast(`${appDisplayName} sends anonymous usage data`, {
       description:
         "No code, paths, or secrets — and no session recordings unless you opt in. Manage in Settings → General.",
       duration: 10000,

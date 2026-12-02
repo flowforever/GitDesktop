@@ -10,6 +10,11 @@ import { pathToFileURL } from "node:url";
 
 export const repository = "flowforever/GitDesktop";
 export const identifier = "io.github.flowforever.gitdesktop";
+export const productName = "GitEverything";
+
+// NSIS keys its installed-app lookup and uninstall registry by product name.
+// Keep the original Windows package name until an in-place migration is tested.
+const windowsInstallName = "GitDesktop Flowforever";
 export const manifestName = "fork-stable.json";
 const downloadRoot = `https://github.com/${repository}/releases/download`;
 export const endpoint = `https://github.com/${repository}/releases/latest/download/${manifestName}`;
@@ -65,15 +70,17 @@ function checkedPubkey(pubkey) {
   return pubkey;
 }
 
-export function configFor(version, pubkey, macOS) {
+export function configFor(version, pubkey, slotName) {
   nextRelease(version, []);
+  assert.ok(Object.hasOwn(slots, slotName), "Unknown stable release platform");
+  const macOS = slotName === "macos";
   const upstream = read(new URL("../../src-tauri/tauri.conf.json", import.meta.url));
   return {
-    productName: "GitDesktop Flowforever",
+    productName: slotName === "windows" ? windowsInstallName : productName,
     mainBinaryName: "gitdesktop-flowforever",
     identifier,
     version,
-    app: { windows: upstream.app.windows.map((window) => ({ ...window, title: "GitDesktop Flowforever" })) },
+    app: { windows: upstream.app.windows.map((window) => ({ ...window, title: productName })) },
     bundle: {
       createUpdaterArtifacts: !macOS,
       resources: { "../LICENSE": "LICENSE", "../NOTICE": "NOTICE" },
@@ -91,7 +98,7 @@ export function manifestFor(version, signatures, date) {
   assert.deepEqual(Object.keys(signatures).sort(), Object.keys(slots).sort());
   return {
     version, pub_date: date,
-    notes: "GitDesktop Flowforever stable update. macOS builds are not Apple-notarized.",
+    notes: `${productName} stable update. On macOS, install GitEverything.app and remove the old GitDesktop Flowforever.app after verifying the new app. macOS builds are not Apple-notarized.`,
     platforms: Object.fromEntries(Object.entries(slots).flatMap(([name, slot]) => {
       const signature = signatures[name];
       assert.ok(signature);
@@ -122,7 +129,7 @@ function configure(slotName) {
   assert.equal(slot.runner, process.env.RUNNER_OS);
   assert.ok(process.env.TAURI_SIGNING_PRIVATE_KEY?.trim(), "Missing protected fork stable signing key");
   const tmp = process.env.RUNNER_TEMP;
-  write(join(tmp, "fork-stable-config.json"), configFor(version, process.env.GITDESKTOP_FORK_STABLE_UPDATER_PUBKEY, slotName === "macos"));
+  write(join(tmp, "fork-stable-config.json"), configFor(version, process.env.GITDESKTOP_FORK_STABLE_UPDATER_PUBKEY, slotName));
   write(join(tmp, "fork-stable-build.json"), { commit, version, slot: slotName, attempt: Number(process.env.GITHUB_RUN_ATTEMPT) });
 }
 
@@ -221,8 +228,8 @@ function publish(out) {
   preflight();
   const tag = tagFor(version);
   gh("release", "create", tag, ...names.map((name) => join(out, name)), "--repo", repository,
-    "--target", commit, "--draft", "--latest=false", "--title", `GitDesktop Flowforever ${version}`,
-    "--notes", "Official release of the flowforever fork. Includes merge request tabs, code navigation, MR chat and signed updates. The macOS installer is ad hoc signed and not Apple-notarized; the Windows installer is not Authenticode-signed. Updater signatures are independent of OS signing.");
+    "--target", commit, "--draft", "--latest=false", "--title", `${productName} ${version}`,
+    "--notes", "Official release of the flowforever fork. Includes merge request tabs, code navigation, MR chat and signed updates. If upgrading on macOS, install GitEverything.app and remove GitDesktop Flowforever.app after verifying the new app. Windows retains the previous installer and Start menu name for update compatibility. The macOS installer is ad hoc signed and not Apple-notarized; the Windows installer is not Authenticode-signed. Updater signatures are independent of OS signing.");
   const draft = apiLines("releases?per_page=100", ".[] | @json")
     .map((line) => JSON.parse(line)).find((release) => release.tag_name === tag);
   assert.ok(draft, "The newly created draft could not be verified");

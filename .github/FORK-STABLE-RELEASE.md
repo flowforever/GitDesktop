@@ -1,8 +1,14 @@
 # Stable releases of the flowforever fork
 
-The fork's stable builds are named **GitDesktop Flowforever**, use application
+The fork's stable builds display **GitEverything** and use application
 ID `io.github.flowforever.gitdesktop`, and use their own stored data and
 credential namespace. They are installed separately from upstream and staging.
+
+On macOS, install `GitEverything.app` and remove the old `GitDesktop Flowforever.app`
+after verifying the new app. A renamed bundle does not overwrite the old path.
+The Windows installer and Start menu keep the legacy name so NSIS can find the
+existing installation. Keep the legacy release asset filenames: the 0.15.0 Mac
+updater checks the exact DMG filename before opening a version-bound signed update.
 Fork versions follow SemVer, beginning with `0.15.0`; public tags use
 `fork-v0.15.0`, so the inherited upstream `v*` tag workflow does not run.
 Only this workflow should make a fork release Latest. Its dedicated

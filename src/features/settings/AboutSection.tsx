@@ -1,3 +1,4 @@
+import { appDisplayName } from "@/lib/app-display-name";
 import {
   ArrowClockwiseIcon,
   ArrowSquareOutIcon,
@@ -269,7 +270,7 @@ export function AboutSection() {
       <div>
         <h2 className="text-sm font-semibold">About</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Your environment and the tools GitDesktop depends on. Several features
+          Your environment and the tools {appDisplayName} depends on. Several features
           quietly degrade when a CLI is missing, outdated, or signed out.
         </p>
       </div>

@@ -1,3 +1,4 @@
+import { appDisplayName } from "@/lib/app-display-name";
 import {
   BookOpenIcon,
   CompassIcon,
@@ -108,7 +109,7 @@ export function WelcomeScreen() {
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border bg-muted/40 px-3 py-2">
                     <span className="flex items-center gap-2 text-xs text-muted-foreground">
                       <BookOpenIcon className="size-4 shrink-0 text-foreground" />
-                      Get familiar with GitDesktop in the built-in guide.
+                      Get familiar with {appDisplayName} in the built-in guide.
                     </span>
                     <span className="flex shrink-0 items-center gap-1">
                       <Button size="xs" variant="ghost" onClick={dismissNudge}>

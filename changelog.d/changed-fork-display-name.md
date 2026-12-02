@@ -1,0 +1,1 @@
+- Renamed the stable fork to GitEverything without changing its app ID or signed update channel.
