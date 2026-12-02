@@ -1,4 +1,3 @@
-import { appDisplayName } from "@/lib/app-display-name";
 import {
   BookOpenIcon,
   CompassIcon,
@@ -11,6 +10,7 @@ import {
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { appDisplayName } from "@/lib/app-display-name";
 import { formatBinding } from "@/lib/hotkeys/binding";
 import { dispatchAction, useEffectiveBindings } from "@/lib/hotkeys/hotkeys";
 import type { ActionId } from "@/lib/hotkeys/registry";
