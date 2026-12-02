@@ -312,10 +312,12 @@ jobs:
           - platform: windows-2025
             shard: 2
             clippy: false
-          - platform: macos-26
+          # Use the macOS 15 arm64 image; both macOS 26 shards repeatedly
+          # canceled before getting a runner on the fork.
+          - platform: macos-15
             shard: 1
             clippy: true
-          - platform: macos-26
+          - platform: macos-15
             shard: 2
             clippy: false
           - platform: ubuntu-24.04
