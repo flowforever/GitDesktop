@@ -22,8 +22,12 @@ export const gitlabWorkItems = (
     status,
     watchedUrls,
   });
-export const gitlabWatchMergeRequest = (url: string) =>
+export const gitlabClipboardMergeRequestUrl = () =>
+  invoke<string | null>("gitlab_work_clipboard_url");
+// This command fetches an exact MR; Watch MR persists its result separately.
+export const gitlabResolveMergeRequest = (url: string) =>
   invoke<WatchedMergeRequest>("gitlab_work_watch_mr", { url });
+export const gitlabWatchMergeRequest = gitlabResolveMergeRequest;
 export const gitlabWorkTodos = () => invoke<WorkTodoPage>("gitlab_work_todos");
 export const gitlabWorkTodoDone = (host: string, id: string) =>
   invoke<void>("gitlab_work_todo_done", { host, id });

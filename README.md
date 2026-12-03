@@ -57,7 +57,8 @@ instead, see [Development](#development).
   and GitLab, or via [Jira](#jira-cloud-issues) on Bitbucket.
 - **[My works](#my-works), your GitLab start page**: personal, watched,
   team-labelled and mentioned merge requests, native Todos and issues across
-  your GitLab instances. Open complete MR details in separate app tabs.
+  your GitLab instances. Open complete MR details in separate app tabs. Copy a
+  GitLab MR link and switch to the app to open or reuse its review tab.
 - **A [GitHub Actions cockpit](#github-actions)**: runs you can filter by
   workflow, event, status, branch, or actor; their jobs and steps; re-run /
   cancel / dispatch (from the run or a right-click on its row); failed-step

@@ -165,6 +165,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     automationKinds: "all",
   },
   closeToTray: true,
+  openClipboardMergeRequests: true,
   agentIsolation: "worktree",
   agentImageNodeVersion: "24",
   agentImageProviders: ["claude", "codex"],
