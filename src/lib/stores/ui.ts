@@ -1000,6 +1000,7 @@ export const useUiStore = create<UiState>()((set, get) => {
       bumpEpochNow();
       const claimed = claimRepoOpen();
       try {
+        if (!doc.repoPath) throw new Error("MR checkout is not connected");
         await validateRepo(doc.repoPath);
         const origin = await repoOriginPath(doc.repoPath);
         if (!claimed()) return;

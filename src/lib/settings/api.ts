@@ -277,6 +277,8 @@ export interface AppSettings {
   /** Hide the app to the system tray on window close (so background work keeps
    *  running) instead of quitting. */
   closeToTray: boolean;
+  /** Check for an exact GitLab MR link on startup or window activation. */
+  openClipboardMergeRequests: boolean;
   /** Which agent CLI a new Session, Plan, Research run, or MR chat starts on. Not in
    *  DEFAULT_SETTINGS — its absence is the meaningful "Auto" state: follow the
    *  main AI provider when that's an agent CLI, else Claude. Keyed to the local

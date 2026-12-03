@@ -5,6 +5,7 @@ use std::future::Future;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use tauri_plugin_clipboard_manager::ClipboardExt;
 
 use super::my_work::{
     merge_legs, normalize_updated_at, MyWorkItem, MyWorkLeg, MyWorkPage, MY_WORK_LIMIT,
@@ -572,6 +573,60 @@ pub async fn gitlab_work_items(
     fold_results(results)
 }
 
+fn clipboard_mr_url(text: &str, hosts: &[String]) -> Option<String> {
+    if text.len() > 2048 {
+        return None;
+    }
+    let input = text.trim();
+    if input
+        .chars()
+        .any(|c| c.is_whitespace() || c.is_control())
+        || input.contains('\\')
+    {
+        return None;
+    }
+    let mut url = tauri::Url::parse(input).ok()?;
+    let path = url.path().trim_end_matches('/');
+    if let Some((parent, tab)) = path.rsplit_once('/') {
+        if matches!(tab, "diffs" | "commits" | "pipelines") {
+            let parent = parent.to_string();
+            url.set_path(&parent);
+        }
+    }
+    let target = watch_target(url.as_str(), hosts).ok()?;
+    // Transport just the canonical MR link. Copied query parameters and anchors
+    // may carry unrelated information and are never needed for this lookup.
+    url.set_path(&format!(
+        "/{}/-/merge_requests/{}",
+        target.project, target.iid
+    ));
+    url.set_query(None);
+    url.set_fragment(None);
+    Some(url.to_string())
+}
+
+#[tauri::command]
+pub async fn gitlab_work_clipboard_url(window: tauri::WebviewWindow) -> Option<String> {
+    if window.label() != "main" || !window.is_focused().unwrap_or(false) {
+        return None;
+    }
+    // arboard can wait on the webview's own selection owner on Linux. Keep the
+    // clipboard read off the UI thread and do not grant generic read IPC.
+    let clipboard_window = window.clone();
+    let text = tauri::async_runtime::spawn_blocking(move || {
+        clipboard_window.clipboard().read_text().ok()
+    })
+        .await
+        .ok()??;
+    if !window.is_focused().unwrap_or(false)
+        || text.len() > 2048
+        || !text.contains("/-/merge_requests/")
+    {
+        return None;
+    }
+    clipboard_mr_url(&text, &gitlab_work_hosts().await)
+}
+
 #[tauri::command]
 pub async fn gitlab_work_watch_mr(url: String) -> AppResult<WatchedMergeRequest> {
     let hosts = gitlab_work_hosts().await;
@@ -682,6 +737,30 @@ pub async fn gitlab_work_todo_done(host: String, id: String) -> AppResult<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn clipboard_only_exposes_a_bounded_configured_mr_link() {
+        let hosts = ["git.example.com".to_string()];
+        assert_eq!(
+            super::clipboard_mr_url(
+                " https://git.example.com/team/sub/repo/-/merge_requests/007/diffs?token=discard#diff ",
+                &hosts,
+            )
+            .as_deref(),
+            Some("https://git.example.com/team/sub/repo/-/merge_requests/7"),
+        );
+        for input in [
+            "https://unconfigured.test/team/repo/-/merge_requests/7",
+            "https://name:credential@git.example.com/team/repo/-/merge_requests/7",
+            "https://git.example.com/team/repo/-/issues/7",
+            "https://git.example.com/team/repo/-/merge_requests/7/unknown",
+            "See https://git.example.com/team/repo/-/merge_requests/7",
+            "https://git.example.com/team/repo/-/merge_requests/7\nother copied text",
+        ] {
+            assert!(super::clipboard_mr_url(input, &hosts).is_none());
+        }
+        assert!(super::clipboard_mr_url(&"a".repeat(2049), &hosts).is_none());
+    }
+
     use super::*;
     use serde_json::{json, Value};
 

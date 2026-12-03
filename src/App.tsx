@@ -13,6 +13,7 @@ import { AutomationResultDialog } from "@/features/automations/AutomationResultD
 import { ExploreScreen } from "@/features/explore/ExploreScreen";
 import { HelpScreen } from "@/features/help/HelpScreen";
 import { MyWorkScreen } from "@/features/mywork/MyWorkScreen";
+import { useClipboardMergeRequest } from "@/features/mywork/useClipboardMergeRequest";
 import {
   closeDocumentTab,
   useWorkTabNavigation,
@@ -101,6 +102,12 @@ function App() {
   // Screens with their own modals (e.g. Explore's clone dialog) register there.
   const screenModalOpen = useModalGateOpen();
   const dialogOpen = cloneOpen || createOpen || screenModalOpen;
+  useClipboardMergeRequest(
+    gitInstalled.isSuccess &&
+      settings.data?.openClipboardMergeRequests === true,
+    dialogOpen || shortcutsOpen || paletteOpen || documentConnection !== null,
+    settings.data?.recentRepos,
+  );
 
   // SettingsScreen publishes its notifications draft while it is up, and the
   // verdict is screen-scoped: App owns the screen's lifetime, so leaving
