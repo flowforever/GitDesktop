@@ -318,14 +318,26 @@ describe("RemotePrView header disclosure", () => {
       "Review",
     ]) {
       expect(navigation).toContainElement(button(name));
-      expect(button(name)).toHaveTextContent(/^$/);
+      expect(button(name)).toHaveTextContent(name.replace(/ \(0\)$/, ""));
       expect(header).not.toContainElement(button(name));
     }
     expect(navigation).toContainElement(button("MR Link"));
     expect(navigation).toHaveTextContent("@someone");
     expect(navigation).toHaveTextContent("feat");
     expect(navigation).toHaveTextContent("main");
-    expect(actions).toContainElement(button("Close"));
+    const scroller = header.closest('[data-slot="scroll-area-viewport"]');
+    expect(scroller).not.toBeNull();
+    expect(actions.closest('[data-slot="scroll-area-viewport"]')).toBe(
+      scroller,
+    );
+    expect(scroller).not.toContainElement(navigation);
+    expect(scroller).toContainElement(
+      screen.getByRole("button", { name: "Description actions" }),
+    );
+    expect(navigation).toContainElement(button("Expand MR chat"));
+    expect(screen.getByRole("group", { name: "MR chat pane" })).toHaveStyle({
+      width: "0px",
+    });
     expect(row).not.toContainElement(button("Close"));
     expect(row).toContainElement(button("GitLab"));
     expect(heading).toHaveTextContent(/^Merge request seven$/);
@@ -389,6 +401,7 @@ describe("RemotePrView header disclosure", () => {
       '[data-slot="scroll-area-viewport"]',
     );
     expect(viewport).not.toBeNull();
+    if (viewport) viewport.scrollTop = 120;
     fireEvent.click(button("Show merge request details"));
     expect(screen.getByRole("group", { name: "MR chat pane" })).toBe(chat);
     fireEvent.click(button("Files (0)"));
@@ -401,6 +414,7 @@ describe("RemotePrView header disclosure", () => {
         '[data-slot="scroll-area-viewport"]',
       ),
     ).toBe(viewport);
+    expect(viewport?.scrollTop).toBe(120);
     expect(button("Hide merge request details")).toHaveAttribute(
       "aria-expanded",
       "true",
@@ -420,6 +434,7 @@ describe("RemotePrView header disclosure", () => {
     expect(row).toContainElement(tab);
     expect(within(row).getAllByRole("button")).toHaveLength(4);
     expect(tab).toBeDisabled();
+    expect(tab).toHaveTextContent("Conversation");
     expect(row.querySelector('[data-slot="badge"]')).toBeNull();
     await waitFor(() =>
       expect(setWindowTitle).toHaveBeenCalledWith(
@@ -540,10 +555,15 @@ describe("RemotePrView header disclosure", () => {
       </QueryClientProvider>
     );
     const view = render(tree(7));
-    await screen.findByText("Merge request 7");
+    const title = await screen.findByText("Merge request 7");
+    const scroll = title.closest<HTMLElement>(
+      '[data-slot="scroll-area-viewport"]',
+    )!;
+    scroll.scrollTop = 120;
     fireEvent.click(button("Show stack members"));
     view.rerender(tree(8));
     await screen.findByText("Merge request 8");
+    expect(scroll.scrollTop).toBe(0);
     expect(button("Hide stack members")).toHaveAttribute(
       "aria-expanded",
       "true",

@@ -327,11 +327,13 @@ items missing. Existing rows remain available if a refresh fails.
 
 ## MR detail tabs
 
-The compact icon bar switches between **Conversation**, **Commits**, **Files**
-and **Review**. It also shows the author, branches and the link to the forge.
+The compact, labelled toolbar switches between **Conversation**, **Commits**,
+**Files** and **Review**. It also shows the author, branches and the link to the forge.
 **Files** keeps the code visible without the request header. Switch to
-**Conversation** for request details and actions. When open, the AI chat stays
-docked at the right as you switch sections or expand the details.
+**Conversation** for request details and actions. They scroll together with
+the discussion while the toolbar stays visible. When open, the AI chat stays
+docked at the right. Collapsing it frees the full width; use the chat icon at
+the right end of the toolbar to reopen it.
 
 Copy a direct GitLab MR link and launch or switch back to the app to open its
 review tab. The link must come from a connected GitLab host. If the checkout

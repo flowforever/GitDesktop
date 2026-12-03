@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
 } from "react";
+import { createPortal } from "react-dom";
 import { usePanelActive } from "@/components/panel-portal";
 import { ResizeSeparator } from "@/components/resize-separator";
 import { Button } from "@/components/ui/button";
@@ -18,8 +19,11 @@ import { cn } from "@/lib/utils";
 /** A docked chat keeps its content state while the Activity is folded away. */
 export function MrChatPane({
   children,
+  expandHost,
 }: {
   children: (controls: { onCollapse: () => void }) => ReactNode;
+  /** The review navigation owns this slot in a real review page. */
+  expandHost?: HTMLElement | null;
 }) {
   const preferredWidth = useDiffLayoutStore((s) => s.mrChatWidth);
   const collapsed = useDiffLayoutStore((s) => s.mrChatCollapsed);
@@ -74,6 +78,25 @@ export function MrChatPane({
     }
   }, [collapsed]);
 
+  const expandButton = collapsed && (
+    <Button
+      ref={expandRef}
+      type="button"
+      variant="ghost"
+      size="icon-xs"
+      aria-label="Expand MR chat"
+      aria-expanded={false}
+      aria-controls={bodyId}
+      title="Expand MR chat"
+      onClick={() => {
+        focusTarget.current = "chat";
+        setCollapsed(false);
+      }}
+    >
+      <ChatCircleIcon aria-hidden />
+    </Button>
+  );
+
   return (
     <div
       ref={attach}
@@ -82,30 +105,13 @@ export function MrChatPane({
       tabIndex={-1}
       className={cn(
         "relative flex h-full min-h-0 min-w-0 shrink-0 flex-col outline-none",
-        collapsed && "items-center border-l bg-background",
+        collapsed && expandHost !== undefined && "overflow-hidden",
       )}
-      style={{ width: collapsed ? 32 : width }}
+      style={{ width: collapsed ? 0 : width }}
     >
-      {collapsed && (
-        <div className="flex h-10 shrink-0 items-center justify-center">
-          <Button
-            ref={expandRef}
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label="Expand MR chat"
-            aria-expanded={false}
-            aria-controls={bodyId}
-            title="Expand MR chat"
-            onClick={() => {
-              focusTarget.current = "chat";
-              setCollapsed(false);
-            }}
-          >
-            <ChatCircleIcon aria-hidden />
-          </Button>
-        </div>
-      )}
+      {expandHost === undefined
+        ? expandButton
+        : expandHost && expandButton && createPortal(expandButton, expandHost)}
       <TabPanel active={panelActive && !collapsed}>
         <div
           id={bodyId}

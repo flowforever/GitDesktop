@@ -438,6 +438,13 @@ const TOTALS_FROM_FILES: Record<ForgeProvider, boolean> = {
 /** Tab labels for this view's sections, function-valued because three of the four
  *  carry a live count. An unread or possibly partial list has no count to show,
  *  not its length. */
+const REVIEW_SECTION_NAME: Record<PrSection, string> = {
+  conversation: "Conversation",
+  commits: "Commits",
+  files: "Files",
+  review: "Review",
+};
+
 const SECTION_LABEL: Record<PrSection, (pr: PrDetails) => string> = {
   conversation: (pr) =>
     pr.commentsUnknown
@@ -3360,6 +3367,9 @@ export function RemotePrView({
   // Every arm renders inside the same host and frame, so the frame's focus sink
   // survives an arm swap and the hold dims whichever arm the held PR showed.
   const chatCodeHostRef = useRef<HTMLDivElement>(null);
+  const [chatExpandHost, setChatExpandHost] = useState<HTMLDivElement | null>(
+    null,
+  );
   const framed = (
     content: ReactNode,
     sidebar?: ReactNode,
@@ -3554,19 +3564,20 @@ export function RemotePrView({
         }
         tabs={REVIEW_SECTIONS.map((s) => {
           const Icon = REVIEW_SECTION_ICON[s];
-          const label = s.charAt(0).toUpperCase() + s.slice(1);
+          const label = REVIEW_SECTION_NAME[s];
           return (
             <Button
               key={s}
               variant="ghost"
-              size="icon-xs"
+              size="xs"
               className="review-workbench-tab"
               aria-label={label}
               title={label}
               aria-pressed={section === s}
               disabled
             >
-              <Icon aria-hidden />
+              <Icon aria-hidden data-icon="inline-start" />
+              <span>{label}</span>
             </Button>
           );
         })}
@@ -4332,7 +4343,7 @@ export function RemotePrView({
       <Button
         key={s}
         variant="ghost"
-        size="icon-xs"
+        size="xs"
         className="review-workbench-tab"
         aria-label={label}
         title={label}
@@ -4340,7 +4351,8 @@ export function RemotePrView({
         disabled={!availableSections.includes(s)}
         onClick={() => pickSection(s)}
       >
-        <Icon aria-hidden />
+        <Icon aria-hidden data-icon="inline-start" />
+        <span>{REVIEW_SECTION_NAME[s]}</span>
       </Button>
     );
   });
@@ -4429,9 +4441,15 @@ export function RemotePrView({
           onClick={() => openUrl(pr.url)}
         >
           <ArrowSquareOutIcon data-icon="inline-start" />
-          {provider === "gitlab" ? "MR Link" : "PR Link"}
+          <span>{provider === "gitlab" ? "MR Link" : "PR Link"}</span>
         </Button>
+        <div ref={setChatExpandHost} className="review-workbench-chat-toggle" />
       </nav>
+    </>
+  );
+
+  const conversationChrome = (
+    <>
       {section === "conversation" && (
         <>
           <header className="review-workbench-header @container/pr-header shrink-0 px-4 pt-4 font-sans sm:px-6 sm:pt-5">
@@ -5231,14 +5249,15 @@ export function RemotePrView({
 
       {conversationVisited && (
         <TabPanel active={section === "conversation"}>
-          {/* Keyed on the PR on screen: a new one opens at the top, never at the
-              scroll offset the last one was read to. */}
+          {/* Reset the scroll and discussion when switching MRs. Keep the
+              request header mounted so a shared stack can retain its state. */}
           <ConversationScrollArea
-            key={hold.shownKey}
+            resetKey={hold.shownKey}
             ref={jumpRef}
             className="flex-1"
           >
-            <div className="space-y-4 p-4">
+            {conversationChrome}
+            <div key={hold.shownKey} className="space-y-4 p-4">
               <div className="group space-y-1 border-b pb-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
@@ -6031,7 +6050,7 @@ export function RemotePrView({
       />
     </>,
     aiEnabled && isSelectedPr && !detailsStale && chatIdentity ? (
-      <MrChatPane>
+      <MrChatPane expandHost={chatExpandHost}>
         {({ onCollapse }) => (
           <Suspense
             fallback={
