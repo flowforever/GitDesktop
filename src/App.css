@@ -187,6 +187,32 @@
   --destructive: oklch(0.7 0.155 22);
 }
 
+/* The stable fork uses its own accent across the Light, Dark and Slate
+   appearances. Status, destructive and diff colors keep their meaning. */
+:root[data-app-brand="giteverything"] {
+  --primary: #b2243a;
+  --primary-foreground: #fff;
+  --accent: #fbe4e8;
+  --ring: #bd3047;
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-ring: var(--ring);
+}
+
+:root.dark[data-app-brand="giteverything"] {
+  --primary: #ff7b8a;
+  --primary-foreground: #221017;
+  --accent: #492830;
+  --ring: #fa8491;
+}
+
+:root.dark.slate[data-app-brand="giteverything"] {
+  --primary: #ee818e;
+  --accent: #4c303a;
+  --ring: #ee8e99;
+}
+
 /* Shiki diff/JSON token colors. The Shiki theme (features/diff/shiki-theme.ts)
    emits these var() references as each token's inline `color:`, so a theme
    toggle re-colors already-tokenized spans by cascade — nothing re-tokenizes.

@@ -1,3 +1,4 @@
 - Grouped My Work merge requests by repository and moved categories into a sidebar, with clearer status and update times.
 - Review Detail reclaims diff space as you scroll and opens a reusable AI review chat with an editable prompt and a separate human-review action.
 - Moved the manual update check to Settings → About. Startup update checks are unchanged.
+- GitEverything uses a red accent; success indicators and diff colors are unchanged.

@@ -54,6 +54,11 @@ function apply(): void {
     (active === "system" && darkQuery.matches);
   const root = document.documentElement;
   root.classList.toggle("dark", dark);
+  if (import.meta.env.VITE_GITDESKTOP_FORK_STABLE === "1") {
+    root.dataset.appBrand = "giteverything";
+  } else {
+    delete root.dataset.appBrand;
+  }
   // `slate` only ever rides alongside `dark` (it forces dark above), so the
   // cool-ramp override in App.css (`.dark.slate`) always has its base surface.
   root.classList.toggle("slate", active === "slate");
