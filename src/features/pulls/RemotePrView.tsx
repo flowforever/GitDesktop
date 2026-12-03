@@ -4331,11 +4331,11 @@ export function RemotePrView({
       />
       <header
         hidden={headerHidden}
-        className="@container/pr-header shrink-0 space-y-2 border-b px-4 py-2.5"
+        className="@container/pr-header shrink-0 space-y-2 border-b px-4 py-3 font-sans sm:px-6 [&_[data-slot=button]]:rounded-sm"
       >
         <DetailTitleRow
           headingAs="h2"
-          headingClassName="min-w-0 text-base font-semibold"
+          headingClassName="min-w-0 text-xl font-semibold tracking-tight sm:text-2xl"
           heading={
             <>
               <Button

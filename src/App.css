@@ -362,3 +362,64 @@
 .diff-tailwindcss-wrapper .diff-widget-tooltip::after {
   display: none !important;
 }
+
+/* B1/A2/B2 workbench surfaces. Keep syntax and result colors separate from
+   the brand accent, and let the Light/Slate settings keep their own palette. */
+.work-document-strip {
+  background: var(--workbench-rail, var(--card));
+  font-family: var(--font-sans);
+}
+
+.work-document-pill.is-current {
+  border-color: color-mix(in oklch, var(--primary) 32%, var(--border));
+  background: var(--accent);
+  color: var(--primary);
+}
+
+.my-work-design {
+  background: var(--workbench-base, var(--background));
+}
+
+.my-work-queues {
+  background: var(--workbench-rail, var(--card));
+}
+
+.work-queue-button[data-active] {
+  background: var(--accent);
+  color: var(--primary);
+  font-weight: 700;
+  box-shadow: inset 2px 0 var(--primary);
+}
+
+.my-work-design .work-search,
+.work-status-switch {
+  background: var(--workbench-base, var(--background));
+}
+
+.work-status-switch [aria-pressed="true"] {
+  background: var(--workbench-raised, var(--muted));
+  color: var(--foreground);
+  font-weight: 700;
+}
+
+.work-list {
+  background: var(--workbench-rail, var(--card));
+}
+
+.work-repo-heading {
+  background: var(--workbench-raised, var(--muted));
+}
+
+.work-row-current {
+  background: color-mix(
+    in oklch,
+    var(--primary) 16%,
+    var(--workbench-rail, var(--card))
+  );
+}
+
+:root.dark:not(.slate)[data-app-brand="giteverything"] {
+  --workbench-base: #15181e;
+  --workbench-rail: #191d24;
+  --workbench-raised: #232b37;
+}

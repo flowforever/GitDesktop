@@ -10,6 +10,7 @@ import {
   FolderIcon,
   FolderPlusIcon,
   GitPullRequestIcon,
+  MagnifyingGlassIcon,
   TrayIcon,
   UsersThreeIcon,
 } from "@phosphor-icons/react";
@@ -991,12 +992,12 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1">
+    <div className="my-work-design flex min-h-0 flex-1 font-sans">
       <aside
         aria-label="Work queues"
-        className="w-36 shrink-0 overflow-y-auto border-r bg-muted/20 px-2 py-4 sm:w-52 sm:px-3"
+        className="my-work-queues w-32 shrink-0 overflow-y-auto border-r px-2 py-5 sm:w-[12rem] sm:px-3 lg:w-[15.625rem] lg:py-6"
       >
-        <p className="px-2.5 pb-3 text-[10px] font-semibold tracking-widest text-muted-foreground uppercase">
+        <p className="px-2.5 pb-3 font-mono text-[10px] font-semibold tracking-wide text-muted-foreground uppercase sm:pb-4">
           Work queues
         </p>
         <Tabs
@@ -1016,7 +1017,7 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
                 <TabsTrigger
                   key={value}
                   value={value}
-                  className="min-h-9 flex-none rounded-md border-0 px-2.5 text-left whitespace-normal data-active:bg-accent data-active:font-semibold data-active:text-accent-foreground dark:data-active:bg-accent dark:data-active:text-accent-foreground"
+                  className="work-queue-button min-h-9 flex-none rounded-sm border-0 px-2.5 text-left whitespace-normal lg:min-h-[38px] lg:text-[13px]"
                 >
                   <Icon className="size-3.5" aria-hidden />
                   <span className="flex-1">{label}</span>
@@ -1026,23 +1027,39 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
             })}
           </TabsList>
         </Tabs>
+        {gitlabOn && (
+          <div className="mx-2.5 mt-5 border-t pt-3 text-[11px] text-muted-foreground">
+            <p className="font-semibold text-success">
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-1.5 rounded-full bg-current align-middle"
+              />
+              GitLab connected
+            </p>
+            <p className="mt-1">
+              {hosts.data?.length ?? 0}{" "}
+              {hosts.data?.length === 1 ? "host" : "hosts"}
+            </p>
+          </div>
+        )}
       </aside>
       <section
-        className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-3 sm:p-5"
+        className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-3 sm:p-5 lg:px-6 lg:py-5"
         aria-label="My Work"
       >
         <header className="flex flex-wrap items-center gap-2">
           <div className="mr-auto">
-            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            <h1 className="text-xl font-bold tracking-tight sm:text-[30px]/9">
               My Work
             </h1>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-[13px] text-muted-foreground">
               Merge requests, mentions and to-dos from your GitLab workspace.
             </p>
           </div>
           <Button
             variant="outline"
             size="sm"
+            className="h-8 rounded-sm border-primary/25 bg-accent text-primary dark:border-primary/25 dark:bg-accent"
             onClick={() => setWatchOpen(true)}
           >
             <EyeIcon aria-hidden />
@@ -1055,8 +1072,9 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
             Settings
           </Button>
           <Button
-            variant="ghost"
+            variant="outline"
             size="icon-sm"
+            className="size-8 rounded-sm"
             aria-label="Refresh"
             title="Refresh"
             disabled={refreshing}
@@ -1066,7 +1084,7 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
           </Button>
         </header>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="mt-1 flex flex-wrap items-center gap-2.5">
           {category === "team" && (
             <Button
               size="sm"
@@ -1077,52 +1095,64 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
               {teamLabels.length > 0 ? ` (${teamLabels.length})` : ""}
             </Button>
           )}
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
             {category !== "todos" && category !== "issues" && (
               <ToggleGroup
                 aria-label="MR status"
-                variant="outline"
                 size="sm"
-                spacing={0}
+                spacing={1}
+                className="work-status-switch h-[34px] rounded-[6px] border p-0.5 data-[size=sm]:rounded-[6px]"
                 value={[mrStatus]}
                 onValueChange={(next) => {
                   if (next[0] === "open" || next[0] === "merged")
                     setMrStatus(next[0]);
                 }}
               >
-                <ToggleGroupItem value="open" className="h-8">
+                <ToggleGroupItem
+                  value="open"
+                  className="h-7 rounded-[5px] px-2.5"
+                >
                   Open
                 </ToggleGroupItem>
-                <ToggleGroupItem value="merged" className="h-8">
+                <ToggleGroupItem
+                  value="merged"
+                  className="h-7 rounded-[5px] px-2.5"
+                >
                   Merged
                 </ToggleGroupItem>
               </ToggleGroup>
             )}
-            <Input
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              onKeyDown={onInputKeyDown}
-              placeholder="Filter by title, repository, or number"
-              aria-label="Filter your work"
-              role={category === "todos" ? undefined : "combobox"}
-              aria-expanded={
-                category === "todos" ? undefined : interactive.length > 0
-              }
-              // Same predicate as aria-expanded, and the same set the list renders:
-              // the listbox only mounts in the list branch, so pointing at its id
-              // from any other state — including the grace window's skeletons —
-              // would reference a node that isn't there.
-              aria-controls={
-                category !== "todos" && interactive.length > 0
-                  ? MY_WORK_LISTBOX_ID
-                  : undefined
-              }
-              aria-autocomplete={category === "todos" ? undefined : "list"}
-              aria-activedescendant={
-                category === "todos" ? undefined : activeId
-              }
-              className="order-first h-8 min-w-36 flex-1"
-            />
+            <div className="relative order-first w-full max-w-[316px] sm:min-w-52 sm:flex-1">
+              <MagnifyingGlassIcon
+                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <Input
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                onKeyDown={onInputKeyDown}
+                placeholder="Filter by title, repository, or number"
+                aria-label="Filter your work"
+                role={category === "todos" ? undefined : "combobox"}
+                aria-expanded={
+                  category === "todos" ? undefined : interactive.length > 0
+                }
+                // Same predicate as aria-expanded, and the same set the list renders:
+                // the listbox only mounts in the list branch, so pointing at its id
+                // from any other state — including the grace window's skeletons —
+                // would reference a node that isn't there.
+                aria-controls={
+                  category !== "todos" && interactive.length > 0
+                    ? MY_WORK_LISTBOX_ID
+                    : undefined
+                }
+                aria-autocomplete={category === "todos" ? undefined : "list"}
+                aria-activedescendant={
+                  category === "todos" ? undefined : activeId
+                }
+                className="work-search h-[34px] rounded-[6px] pl-8"
+              />
+            </div>
           </div>
           {showCounts && (
             <span className="text-xs tabular-nums text-muted-foreground">
@@ -1444,15 +1474,17 @@ function MyWorkList({
   }
 
   return (
-    <div className="@container/work-list flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border">
+    <div className="work-list @container/work-list flex min-h-0 flex-1 flex-col overflow-hidden rounded-[8px] border">
       <div
         aria-hidden
         className={cn(
           WORK_ROW_COLUMNS,
-          "shrink-0 items-center gap-2 border-b bg-muted/50 px-3 py-2 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase",
+          "shrink-0 items-center gap-2 border-b bg-muted/50 px-3 py-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase",
         )}
       >
-        <span>Work item</span>
+        <span className="pl-6">
+          {items[0]?.isPullRequest ? "Merge request" : "Issue"}
+        </span>
         <span className="hidden @min-[40rem]/work-list:inline">Author</span>
         <span>Status</span>
         <span>Updated</span>
@@ -1621,7 +1653,7 @@ function MyWorkRepositoryHeader({
   onToggle: (key: string) => void;
 }) {
   const className =
-    "flex h-8 w-full items-center gap-2 border-b bg-muted/55 px-3 text-left text-xs font-medium";
+    "work-repo-heading flex h-8 w-full items-center gap-2 border-b px-3 text-left text-xs font-semibold";
   const content = (
     <>
       <CaretRightIcon
@@ -1710,7 +1742,7 @@ function MyWorkRow({
         WORK_ROW_COLUMNS,
         "min-h-[52px] w-full items-center gap-2 border-b px-3 py-1.5 text-left text-xs",
         active
-          ? "bg-accent text-accent-foreground shadow-[inset_2px_0_var(--color-ring)]"
+          ? "work-row-current bg-accent text-accent-foreground shadow-[inset_3px_0_var(--color-ring)]"
           : "hover:bg-muted/60",
       )}
     >
@@ -1725,7 +1757,7 @@ function MyWorkRow({
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span
-            className="truncate text-[13px] font-semibold"
+            className="truncate text-sm font-bold"
             onMouseEnter={clipTitleFromText}
           >
             {item.title}
@@ -1737,7 +1769,7 @@ function MyWorkRow({
             </span>
             <WorkItemLabels
               item={item}
-              className="flex-nowrap overflow-hidden"
+              className="flex-nowrap overflow-hidden [&_[data-slot=badge]]:rounded-[4px]"
             />
           </span>
           <span className="sr-only">
@@ -1751,8 +1783,14 @@ function MyWorkRow({
       <span>
         <Badge
           variant={item.isDraft ? "secondary" : "outline"}
-          className="h-5 max-w-full"
+          className={cn(
+            "h-5 max-w-full gap-1 rounded-[4px] border-0 font-semibold",
+            item.isDraft || mrStatus === "merged"
+              ? "bg-merged/15 text-merged"
+              : "bg-success/15 text-success",
+          )}
         >
+          <span aria-hidden className="size-1.5 rounded-full bg-current" />
           {item.isDraft
             ? "Draft"
             : item.isPullRequest && mrStatus === "merged"
@@ -1787,7 +1825,7 @@ function MyWorkRow({
 function Count({ n }: { n: number | null }) {
   if (n === null) return null;
   return (
-    <span className="ml-1 shrink-0 rounded bg-muted/75 px-1.5 text-[10px] leading-4 tabular-nums text-muted-foreground">
+    <span className="ml-1 shrink-0 rounded-[5px] bg-muted/75 px-1.5 font-mono text-[10px] leading-4 tabular-nums text-muted-foreground">
       {n}
     </span>
   );

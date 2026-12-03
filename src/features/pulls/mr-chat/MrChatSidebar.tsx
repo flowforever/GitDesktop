@@ -834,7 +834,7 @@ function ScopedMrChat({
             submit();
           }
         }}
-        className="max-h-40 min-h-20 w-full resize-y border border-input bg-transparent px-2 py-1.5 text-xs leading-relaxed outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50"
+        className="max-h-40 min-h-20 w-full resize-y rounded-[7px] border border-input bg-background px-2.5 py-2 text-xs leading-relaxed outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50"
       />
       <div className="flex min-w-0 items-center gap-1">
         <div className="min-w-0 flex-1">
