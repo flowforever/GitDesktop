@@ -5,6 +5,7 @@ import {
   type Ref,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -62,12 +63,15 @@ export function ConversationScrollArea({
   ref,
   className,
   children,
+  resetKey,
 }: {
   ref?: Ref<ConversationScrollHandle>;
   /** Layout classes for the outer wrapper (it supplies its own
    *  `relative min-h-0 overflow-hidden`). */
   className?: string;
   children: ReactNode;
+  /** Reset the viewport on identity change without remounting shared chrome. */
+  resetKey?: string;
 }) {
   const areaRef = useRef<HTMLDivElement>(null);
   // True while a smooth jump animates, so the intermediate positions don't
@@ -76,6 +80,19 @@ export function ConversationScrollArea({
   const cancelJump = useRef<(() => void) | null>(null);
   const [atTop, setAtTop] = useState(true);
   const [atBottom, setAtBottom] = useState(true);
+  const lastResetKey = useRef(resetKey);
+
+  useLayoutEffect(() => {
+    if (lastResetKey.current === resetKey) return;
+    const el = viewportOf(areaRef.current);
+    if (!el) return;
+    lastResetKey.current = resetKey;
+    cancelJump.current?.();
+    el.scrollTop = 0;
+    const edges = edgesOf(el);
+    setAtTop(edges.atTop);
+    setAtBottom(edges.atBottom);
+  }, [resetKey]);
 
   useEffect(() => {
     const el = viewportOf(areaRef.current);

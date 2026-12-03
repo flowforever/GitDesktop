@@ -84,6 +84,9 @@ function StatefulChat({ onCollapse }: { onCollapse: () => void }) {
 
 function mount() {
   let mr = "first";
+  const toolbar = document.createElement("nav");
+  toolbar.setAttribute("aria-label", "Review toolbar");
+  document.body.append(toolbar);
   const tree = () => (
     <div
       data-layout-width="1400"
@@ -91,7 +94,7 @@ function mount() {
       className="flex min-w-0"
     >
       <main className="min-w-0 flex-1">Code preview</main>
-      <MrChatPane key={mr}>
+      <MrChatPane key={mr} expandHost={toolbar}>
         {({ onCollapse }) => <StatefulChat onCollapse={onCollapse} />}
       </MrChatPane>
     </div>
@@ -99,6 +102,7 @@ function mount() {
   const view = render(tree());
   return {
     ...view,
+    toolbar,
     selectMr(next: string) {
       mr = next;
       view.rerender(tree());
@@ -141,15 +145,16 @@ function pointer(target: Element, type: string, clientX: number) {
 describe("docked MR chat pane", () => {
   it("reserves the full diff width on the default layout", () => {
     useDiffLayoutStore.setState(useDiffLayoutStore.getInitialState());
-    mount();
-    expect(
-      screen.getByRole("button", { name: "Expand MR chat" }),
-    ).toBeVisible();
+    const { toolbar } = mount();
+    const expand = screen.getByRole("button", { name: "Expand MR chat" });
+    expect(expand).toBeVisible();
+    expect(toolbar).toContainElement(expand);
+    expect(width()).toBe(0);
     expect(
       screen.queryByRole("textbox", { name: "Message" }),
     ).not.toBeInTheDocument();
   });
-  it("collapses to an expand strip without losing a draft, attachments, or ongoing chat", async () => {
+  it("collapses to the toolbar without losing a draft, attachments, or ongoing chat", async () => {
     mount();
     const draft = screen.getByRole("textbox", { name: "Message" });
     await userEvent.type(draft, "Explain this change");
@@ -162,7 +167,7 @@ describe("docked MR chat pane", () => {
     );
     const expand = screen.getByRole("button", { name: "Expand MR chat" });
     expect(expand).toHaveFocus();
-    expect(width()).toBeLessThanOrEqual(36);
+    expect(width()).toBe(0);
     expect(
       screen.queryByRole("textbox", { name: "Message" }),
     ).not.toBeInTheDocument();

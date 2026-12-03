@@ -1,0 +1,1 @@
+- Give merge request discussions more space: scroll request details with the discussion, show labels on review tabs, and remove the empty sidebar when chat is collapsed.
