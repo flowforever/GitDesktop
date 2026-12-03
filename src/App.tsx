@@ -33,6 +33,7 @@ import { GitMissingScreen } from "@/features/welcome/GitMissingScreen";
 import { useRepoDrop } from "@/features/welcome/useRepoDrop";
 import { WelcomeScreen } from "@/features/welcome/WelcomeScreen";
 import { syncAnalytics, track } from "@/lib/analytics";
+import { appDisplayName } from "@/lib/app-display-name";
 import { useBackgroundPrSync } from "@/lib/automations/useBackgroundPrSync";
 import { refreshRepoOnFocus, useGitInstalled } from "@/lib/git/queries";
 import { useGitLabWorkBackground } from "@/lib/git/queries/gitlab-work";
@@ -147,7 +148,7 @@ function App() {
           })
           .catch(toastError);
     };
-    toast("GitDesktop sends anonymous usage data", {
+    toast(`${appDisplayName} sends anonymous usage data`, {
       description:
         "No code, paths, or secrets — and no session recordings unless you opt in. Manage in Settings → General.",
       duration: 10000,

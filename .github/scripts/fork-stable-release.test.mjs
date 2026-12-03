@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  compareVersions, configFor, endpoint, identifier, manifestFor, nextRelease,
+  compareVersions, configFor, endpoint, identifier, manifestFor, nextRelease, productName,
 } from "./fork-stable-release.mjs";
 
 const upstream = JSON.parse(readFileSync(new URL("../../src-tauri/tauri.conf.json", import.meta.url)));
@@ -25,7 +25,7 @@ test("fork releases are strictly monotonic and ignore upstream and preview tags"
 });
 
 test("fork overlay never uses the upstream identity or signing key", () => {
-  const mac = configFor("0.15.0", pubkey, true);
+  const mac = configFor("0.15.0", pubkey, "macos");
   assert.equal(mac.identifier, identifier);
   assert.notEqual(identifier, upstream.identifier);
   assert.equal(mac.version, "0.15.0");
@@ -33,16 +33,29 @@ test("fork overlay never uses the upstream identity or signing key", () => {
   assert.equal(mac.bundle.createUpdaterArtifacts, false);
   assert.equal(mac.bundle.macOS.signingIdentity, "-");
   assert.deepEqual(mac.plugins.updater, { pubkey, endpoints: [endpoint], requireSignedVersion: true });
-  assert.equal(configFor("0.15.0", pubkey, false).bundle.createUpdaterArtifacts, true);
-  assert.throws(() => configFor("0.15.0", upstream.plugins.updater.pubkey), /upstream/);
-  assert.throws(() => configFor("0.15.0", ""));
-  assert.throws(() => configFor("0.15.0", "not-a-key"));
+  assert.equal(configFor("0.15.0", pubkey, "windows").bundle.createUpdaterArtifacts, true);
+  assert.throws(() => configFor("0.15.0", upstream.plugins.updater.pubkey, "macos"), /upstream/);
+  assert.throws(() => configFor("0.15.0", "", "macos"));
+  assert.throws(() => configFor("0.15.0", "not-a-key", "macos"));
+});
+
+test("stable rebrand preserves identities and the Windows NSIS install name", () => {
+  assert.equal(productName, "GitEverything");
+  for (const slot of ["macos", "linux", "windows"]) {
+    const config = configFor("0.15.1", pubkey, slot);
+    assert.equal(config.identifier, "io.github.flowforever.gitdesktop");
+    assert.equal(config.mainBinaryName, "gitdesktop-flowforever");
+    assert.equal(config.productName, slot === "windows" ? "GitDesktop Flowforever" : "GitEverything");
+    assert.ok(config.app.windows.every((window) => window.title === "GitEverything"));
+    assert.deepEqual(config.plugins.updater, { pubkey, endpoints: [endpoint], requireSignedVersion: true });
+  }
+  assert.throws(() => configFor("0.15.1", pubkey, "other"), /Unknown stable release platform/);
 });
 
 test("stable installer config includes the repository license and notice on every platform", () => {
   const expected = { "../LICENSE": "LICENSE", "../NOTICE": "NOTICE" };
-  for (const macOS of [true, false]) {
-    assert.deepEqual(configFor("0.15.0", pubkey, macOS).bundle.resources, expected);
+  for (const slot of ["macos", "linux", "windows"]) {
+    assert.deepEqual(configFor("0.15.0", pubkey, slot).bundle.resources, expected);
   }
   for (const source of Object.keys(expected)) {
     const file = new URL(source, new URL("../../src-tauri/", import.meta.url));
@@ -53,6 +66,7 @@ test("stable installer config includes the repository license and notice on ever
 test("manifest binds every platform to an immutable fork-version tag", () => {
   const manifest = manifestFor("0.15.0", signatures, date);
   assert.equal(Object.keys(manifest.platforms).length, 8);
+  assert.ok(manifest.platforms["darwin-aarch64"].url.endsWith("/GitDesktop-Flowforever-macos-universal.dmg"));
   assert.equal(manifest.platforms["darwin-aarch64"].url, manifest.platforms["darwin-x86_64-app"].url);
   for (const value of Object.values(manifest.platforms)) {
     assert.match(value.url, /^https:\/\/github\.com\/flowforever\/GitDesktop\/releases\/download\/fork-v0\.15\.0\//);

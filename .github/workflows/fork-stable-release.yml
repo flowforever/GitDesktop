@@ -102,6 +102,7 @@ jobs:
             hdiutil attach "${images[0]}" -readonly -nobrowse -mountpoint "$mountpoint"
             apps=("$mountpoint"/*.app)
             test "${#apps[@]}" -eq 1
+            test "$(basename "${apps[0]}")" = "GitEverything.app"
             plist="${apps[0]}/Contents/Info.plist"
             test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" = "$FORK_STABLE_VERSION"
             test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" = 'io.github.flowforever.gitdesktop'

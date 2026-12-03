@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import type { AuthStatus } from "@/lib/ai/agent";
+import { appDisplayName } from "@/lib/app-display-name";
 import {
   cliFloorWarning,
   type ToolStatus,
@@ -269,8 +270,9 @@ export function AboutSection() {
       <div>
         <h2 className="text-sm font-semibold">About</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Your environment and the tools GitDesktop depends on. Several features
-          quietly degrade when a CLI is missing, outdated, or signed out.
+          Your environment and the tools {appDisplayName} depends on. Several
+          features quietly degrade when a CLI is missing, outdated, or signed
+          out.
         </p>
       </div>
 

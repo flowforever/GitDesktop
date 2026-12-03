@@ -18,13 +18,14 @@ pub const WINDOW_STATE_FLAGS: StateFlags = StateFlags::SIZE
 
 /// The app's display name. In a `tauri dev` session it gets a "(Dev)" suffix so
 /// a running dev build is tellable apart from an installed release — both show a
-/// tray icon, and otherwise the tooltip/window title are identical. No-op (plain
-/// "GitDesktop") in a bundled release.
+/// tray icon, and otherwise the tooltip/window title are identical. The stable
+/// fork uses its display brand independently of the Windows installer name.
 pub fn app_display_name() -> &'static str {
-    if tauri::is_dev() {
-        "GitDesktop (Dev)"
-    } else {
-        "GitDesktop"
+    match (option_env!("GITDESKTOP_FORK_STABLE"), tauri::is_dev()) {
+        (Some("1"), true) => "GitEverything (Dev)",
+        (Some("1"), false) => "GitEverything",
+        (_, true) => "GitDesktop (Dev)",
+        (_, false) => "GitDesktop",
     }
 }
 

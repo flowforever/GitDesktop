@@ -168,7 +168,7 @@ mod macos {
         // reqwest does not set a browser's quarantine metadata. Preserve
         // normal Gatekeeper checks instead of silently bypassing them.
         let product = if config.identifier == FORK_STABLE_IDENTIFIER {
-            "GitDesktop Flowforever"
+            config.product_name.as_deref().unwrap_or("GitEverything")
         } else {
             "GitDesktop Preview"
         };
