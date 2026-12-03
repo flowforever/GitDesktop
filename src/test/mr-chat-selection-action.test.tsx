@@ -186,6 +186,7 @@ describe("Add selected MR code to chat", () => {
   it("preserves the browser selection and unsent draft while opening collapsed chat and queuing the selected code", async () => {
     const user = userEvent.setup();
     const view = mount();
+    await user.click(screen.getByRole("button", { name: "Expand MR chat" }));
     await user.type(
       screen.getByRole("textbox", { name: "Unsent MR question" }),
       "Keep this unsent question",
