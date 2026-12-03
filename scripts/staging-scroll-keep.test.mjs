@@ -523,7 +523,7 @@ export function scrollKeepViolations(raw, rowsRaw) {
     );
   }
   need(
-    /<div ref=\{scrollPaneRef\} className="[^"]*\boverflow-auto\b/.test(
+    /<div ref=\{scrollPaneRef\} data-mr-review-scroller className="[^"]*\boverflow-auto\b/.test(
       squash(raw),
     ),
     "scrollPaneRef is the scrolling pane",
