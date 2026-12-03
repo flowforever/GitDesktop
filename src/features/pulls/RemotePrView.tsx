@@ -285,6 +285,7 @@ import { useRepoLens } from "@/lib/repo-lens/queries";
 import { useAiEnabled, useSettings } from "@/lib/settings/queries";
 import { useConfirm } from "@/lib/stores/confirm";
 import { useConflictResolve } from "@/lib/stores/conflict-resolve";
+import { useDiffLayoutStore } from "@/lib/stores/diff-layout";
 import { refuseIfSwitched } from "@/lib/stores/notifications";
 import { queuedMergeKey, useUiStore } from "@/lib/stores/ui";
 import { documentId } from "@/lib/stores/work-documents";
@@ -339,6 +340,10 @@ import {
 import { ReviewComposer } from "./ReviewComposer";
 import { ReviewersPopover, userRefHint } from "./ReviewersPopover";
 import { ReviewThreadsBlock, type SuggestionApply } from "./ReviewThreads";
+import {
+  type ReviewHeaderMode,
+  reviewHeaderAfterScroll,
+} from "./review-header-focus";
 import {
   StackOffer,
   type StackOfferHandle,
@@ -827,6 +832,9 @@ export function RemotePrView({
     () => savedDocument()?.section ?? "conversation",
   );
   const [headerExpanded, setHeaderExpanded] = useState(false);
+  const [fileHeaderMode, setFileHeaderMode] =
+    useState<ReviewHeaderMode>("expanded");
+  const [reviewRequest, setReviewRequest] = useState<string>();
   const headerDetailsId = useId();
   // A section pick is a user action whose state lives here, so it claims the
   // epoch first and a pending continuation yields to it. The automatic
@@ -2990,6 +2998,8 @@ export function RemotePrView({
   if (hold.shownKey !== lastShown) {
     setLastShown(hold.shownKey);
     setHeaderExpanded(false);
+    setFileHeaderMode("expanded");
+    setReviewRequest(undefined);
     setSelectedPath(null);
     setSelectedCommitOid(null);
     closePerPrDialogs();
@@ -3011,6 +3021,11 @@ export function RemotePrView({
     !detailsStale &&
     hold.interactive &&
     !diffStale;
+  const openAiReview = () => {
+    if (!chatInteractive || !chatIdentity) return;
+    setReviewRequest(crypto.randomUUID());
+    useDiffLayoutStore.getState().setMrChatCollapsed(false);
+  };
   const chatScope = chatIdentity
     ? { mr: chatIdentity, repoPath, headSha: fileHeadSha }
     : null;
@@ -4103,6 +4118,8 @@ export function RemotePrView({
   });
   // A files read with nothing to draw: the Files tab shows its notice alone.
   const filesMissing = pr.filesUnknown && pr.files.length === 0;
+  const headerHidden =
+    section === "files" && fileHeaderMode === "collapsed" && !filesMissing;
   // Whether the header's +/- totals are unreadable: always with no rows to show, and
   // with a partial list wherever the provider sums its totals from those rows.
   const totalsUnknown =
@@ -4312,17 +4329,13 @@ export function RemotePrView({
         onRetry={detailFailed ? () => details.refetch() : undefined}
         className="shrink-0 border-b px-4 py-1.5"
       />
-      <header className="@container/pr-header space-y-2 border-b px-4 py-2">
-        {titleInWindow && (
-          <h2 className="sr-only">
-            {pr.state.toLowerCase()} · {pr.title} #{pr.number}
-          </h2>
-        )}
+      <header
+        hidden={headerHidden}
+        className="@container/pr-header shrink-0 space-y-2 border-b px-4 py-2.5"
+      >
         <DetailTitleRow
-          headingAs={titleInWindow ? "div" : "h2"}
-          headingClassName={
-            titleInWindow ? "flex flex-wrap items-center gap-1" : undefined
-          }
+          headingAs="h2"
+          headingClassName="min-w-0 text-base font-semibold"
           heading={
             <>
               <Button
@@ -4343,25 +4356,35 @@ export function RemotePrView({
                   )}
                 />
               </Button>
-              {titleInWindow ? (
-                sectionTabs
-              ) : (
-                <>
-                  <Badge
-                    variant={pr.state === "OPEN" ? "default" : "secondary"}
-                    className="mr-2 align-middle"
-                  >
-                    {pr.isDraft ? "Draft" : pr.state.toLowerCase()}
-                  </Badge>
-                  {pr.title}{" "}
-                  <span className="font-normal text-muted-foreground">
-                    #{pr.number}
-                  </span>
-                </>
-              )}
+              <Badge
+                variant={pr.state === "OPEN" ? "default" : "secondary"}
+                className="mr-2 align-middle"
+              >
+                {pr.isDraft ? "Draft" : pr.state.toLowerCase()}
+              </Badge>
+              {pr.title}{" "}
+              <span className="font-normal text-muted-foreground">
+                #{pr.number}
+              </span>
             </>
           }
         >
+          {aiEnabled && chatIdentity && (
+            <DisabledReasonButton
+              size="xs"
+              disabled={!chatInteractive}
+              reason={
+                chatInteractive
+                  ? undefined
+                  : "Wait for the current review to load."
+              }
+              onClick={openAiReview}
+              title="Open or resume the AI review chat for this merge request"
+            >
+              <SparkleIcon data-icon="inline-start" />
+              AI Review
+            </DisabledReasonButton>
+          )}
           {/* Request state actions stay in the title row, individually gated by
           provider support, permissions and pending writes. */}
           {openActionsShown && (
@@ -4859,67 +4882,69 @@ export function RemotePrView({
         {stackOfferNote ? (
           <p className="text-xs text-muted-foreground">{stackOfferNote}</p>
         ) : null}
-        {!titleInWindow && (
-          <div className="flex flex-wrap gap-1 pt-1">{sectionTabs}</div>
-        )}
+        <div className="flex flex-wrap gap-1 pt-1">{sectionTabs}</div>
       </header>
 
-      <PrMergeabilityBanner
-        arm={bannerArm}
-        base={pr.baseRefName}
-        head={pr.headRefName}
-        promotionKind={promotionKind}
-        provider={shown}
-        forkBlocked={!!pr.crossRepository}
-        hasResolveWorktree={resolveWorktree !== null}
-        busy={resolveMergePending || abortResolvePending || detailsPlaceholder}
-        // Ranked like `busy` above it, then offline; the running write outranks it.
-        resolveHeldReason={(() => {
-          switch (true) {
-            case detailsPlaceholder:
-              return staleReason;
-            case resolveMergePending:
-              return ACT_PENDING_REASON;
-            // A Discard holds Resolve too, but isn't Resolve's own write.
-            case abortResolvePending:
-              return "Discarding the resolution…";
-            default:
-              return offlineHold;
+      {!headerHidden && (
+        <PrMergeabilityBanner
+          arm={bannerArm}
+          base={pr.baseRefName}
+          head={pr.headRefName}
+          promotionKind={promotionKind}
+          provider={shown}
+          forkBlocked={!!pr.crossRepository}
+          hasResolveWorktree={resolveWorktree !== null}
+          busy={
+            resolveMergePending || abortResolvePending || detailsPlaceholder
           }
-        })()}
-        conflictFiles={predictedFiles}
-        predictedClean={predictedClean}
-        forgeUnreachable={forgeUnreachable}
-        behindBy={behindBy}
-        blockedRequirements={blockedRequirements}
-        blockedApprovals={blockedApprovals}
-        blockedReason={gitlabBlockedNote}
-        pendingOffline={pendingOffline}
-        updateBlockedReason={updateBlockedReason}
-        // A placeholder holds the update without its spinner, which only real
-        // waits draw; a hold leaves it as it was, the frame being inert.
-        updateHeldReason={staleReason ?? offlineHold}
-        // Busy-shaped, not a reason — the banner supplies its own words for the wait,
-        // which now spans GitHub's whole queued update rather than one CLI call.
-        updateBusy={
-          updateBranchPending ||
-          updatingBranch ||
-          defaultBranchSettling ||
-          rulesSettling
-        }
-        // The two waits the generic busy wording would misdescribe, so each gets its
-        // own arm rather than claiming the pull request is still loading.
-        updateAwaitingDefault={defaultBranchSettling}
-        updateAwaitingRules={rulesSettling}
-        updateSubmitting={updateBranchPending}
-        onResolve={() => void runResolve(false)}
-        onResolveWithAi={() => void runResolve(true)}
-        onDiscard={() => void discardResolve()}
-        onRetry={mergeability.retry}
-        onUpdateBranch={() => void runUpdateBranch(false)}
-        onUpdateWithRebase={() => void runUpdateBranch(true)}
-        retryBusy={mergeability.isFetching}
-      />
+          // Ranked like `busy` above it, then offline; the running write outranks it.
+          resolveHeldReason={(() => {
+            switch (true) {
+              case detailsPlaceholder:
+                return staleReason;
+              case resolveMergePending:
+                return ACT_PENDING_REASON;
+              // A Discard holds Resolve too, but isn't Resolve's own write.
+              case abortResolvePending:
+                return "Discarding the resolution…";
+              default:
+                return offlineHold;
+            }
+          })()}
+          conflictFiles={predictedFiles}
+          predictedClean={predictedClean}
+          forgeUnreachable={forgeUnreachable}
+          behindBy={behindBy}
+          blockedRequirements={blockedRequirements}
+          blockedApprovals={blockedApprovals}
+          blockedReason={gitlabBlockedNote}
+          pendingOffline={pendingOffline}
+          updateBlockedReason={updateBlockedReason}
+          // A placeholder holds the update without its spinner, which only real
+          // waits draw; a hold leaves it as it was, the frame being inert.
+          updateHeldReason={staleReason ?? offlineHold}
+          // Busy-shaped, not a reason — the banner supplies its own words for the wait,
+          // which now spans GitHub's whole queued update rather than one CLI call.
+          updateBusy={
+            updateBranchPending ||
+            updatingBranch ||
+            defaultBranchSettling ||
+            rulesSettling
+          }
+          // The two waits the generic busy wording would misdescribe, so each gets its
+          // own arm rather than claiming the pull request is still loading.
+          updateAwaitingDefault={defaultBranchSettling}
+          updateAwaitingRules={rulesSettling}
+          updateSubmitting={updateBranchPending}
+          onResolve={() => void runResolve(false)}
+          onResolveWithAi={() => void runResolve(true)}
+          onDiscard={() => void discardResolve()}
+          onRetry={mergeability.retry}
+          onUpdateBranch={() => void runUpdateBranch(false)}
+          onUpdateWithRebase={() => void runUpdateBranch(true)}
+          retryBusy={mergeability.isFetching}
+        />
+      )}
 
       {/* Same slot as the banner above, and shown whatever section is active: an
           unfinished review is PR state, and the feed no longer carries a row for it.
@@ -5341,7 +5366,7 @@ export function RemotePrView({
                       onClick={() => setSubmitOpen(true)}
                       title="Submit a review (verdict, summary, and any pending comments)"
                     >
-                      Review…
+                      Submit review…
                     </DisabledReasonButton>
                   )}
                   {isOpen && canApprove && (
@@ -5579,6 +5604,14 @@ export function RemotePrView({
               effectivePath={effectivePath}
               onSelectPath={pickPath}
               fileHistory={fileHistory}
+              onContentScroll={(scrollTop) =>
+                setFileHeaderMode((mode) =>
+                  reviewHeaderAfterScroll(mode, scrollTop),
+                )
+              }
+              onShowHeader={
+                headerHidden ? () => setFileHeaderMode("pinned") : undefined
+              }
               navigationRequest={chatFiles.request}
               onNavigationConsumed={chatFiles.consume}
               fileDiff={fileDiff}
@@ -5835,6 +5868,7 @@ export function RemotePrView({
               selectionRequest={chatSelection.request}
               onSelectionConsumed={chatSelection.consume}
               onOpenFile={chatFiles.onOpenFile}
+              reviewRequest={reviewRequest}
               enabled={chatInteractive}
             />
           </Suspense>

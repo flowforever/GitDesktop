@@ -19,6 +19,7 @@ import { PathText } from "@/components/path-text";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { CheckForUpdates } from "@/features/updates/PreviewUpdateNotice";
 import type { AuthStatus } from "@/lib/ai/agent";
 import { appDisplayName } from "@/lib/app-display-name";
 import {
@@ -274,6 +275,9 @@ export function AboutSection() {
           features quietly degrade when a CLI is missing, outdated, or signed
           out.
         </p>
+        <div className="mt-3 empty:hidden">
+          <CheckForUpdates />
+        </div>
       </div>
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">

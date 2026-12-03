@@ -46,6 +46,7 @@ export interface MrChatSession {
   readOnly: boolean;
   permissionMode?: AgentPermissionMode;
   nativeSessionId: string | null;
+  purpose?: "review";
   /** Separate from the visible chat id when a legacy Claude prompt is retired. */
   claudeSessionId?: string;
   claudeSessionReady?: boolean;
@@ -69,6 +70,12 @@ interface MrChatState {
     permissionMode?: AgentPermissionMode,
     file?: MrChatFileContext | null,
   ) => string | null;
+  openReview: (
+    context: MrChatContext,
+    agent: AgentKind,
+    model: string,
+    effort: string,
+  ) => { id: string; created: boolean } | null;
   send: (
     id: string | null,
     context: MrChatContext,
@@ -558,6 +565,37 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
       void turn(id, context, message, attachments, false, file);
       return id;
     },
+    openReview: (context, agent, model, effort) => {
+      if (!get().hydrated || !validContext(context)) return null;
+      const existing = get().sessions.findLast(
+        (session) =>
+          session.purpose === "review" && matchesMrChat(session, context),
+      );
+      if (existing) return { id: existing.id, created: false };
+
+      const id = crypto.randomUUID();
+      const permissionMode = defaultAgentPermission(agent, true);
+      const session: MrChatSession = {
+        id,
+        mr: context.mr,
+        repoPath: context.repoPath,
+        agent,
+        model,
+        effort,
+        purpose: "review",
+        readOnly: true,
+        permissionMode,
+        nativeSessionId: null,
+        ...(agent === "claude"
+          ? { claudeSessionId: id, claudeSessionReady: false }
+          : {}),
+        state: "active",
+        running: false,
+        turns: [],
+      };
+      set((state) => ({ sessions: [...state.sessions, session] }));
+      return { id, created: true };
+    },
     send: (id, context, prompt, attachments, file) => {
       const session = get().sessions.find((entry) => entry.id === id);
       const message = prompt.trim();
@@ -574,7 +612,14 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
         running: true,
         turns: [...entry.turns, newTurn(message)],
       }));
-      void turn(session.id, context, message, attachments, true, file);
+      void turn(
+        session.id,
+        context,
+        message,
+        attachments,
+        session.turns.length > 0,
+        file,
+      );
     },
     cancel: (id, context) => {
       const session = get().sessions.find((entry) => entry.id === id);

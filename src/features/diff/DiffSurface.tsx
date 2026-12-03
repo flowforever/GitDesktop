@@ -2716,6 +2716,7 @@ export function DiffContent({
         <div
           key="arm-typechange"
           ref={scrollerCaptureRef}
+          data-mr-review-scroller
           className="min-h-0 flex-1 overflow-auto"
         >
           {halves.binaryFirst ? [band, textHalf] : [textHalf, band]}
@@ -2819,7 +2820,11 @@ export function DiffContent({
           {UNDECODABLE_NOTE_COPY[stagingSide]}
         </InfoNote>
       )}
-      <div ref={scrollerCaptureRef} className="min-h-0 flex-1 overflow-auto">
+      <div
+        ref={scrollerCaptureRef}
+        data-mr-review-scroller
+        className="min-h-0 flex-1 overflow-auto"
+      >
         {previewOn && repoPath && previewRevs ? (
           // Passed the raw revs, not the truncation-stripped pair below:
           // preview reads the file, not the diff, so it works on exactly the

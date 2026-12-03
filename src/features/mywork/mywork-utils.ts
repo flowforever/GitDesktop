@@ -112,3 +112,23 @@ export function filterMyWork(
     );
   });
 }
+
+/** Keep provider and server identity in the grouping key even when display
+ *  paths are identical. Repos inherit their newest matched item's position. */
+export function groupMyWorkByRepository(items: readonly MyWorkItem[]) {
+  const groups = new Map<
+    string,
+    { key: string; repo: MyWorkItem; items: MyWorkItem[] }
+  >();
+  for (const item of items) {
+    const key = JSON.stringify([
+      item.provider,
+      item.host.toLowerCase(),
+      item.repoFullName,
+    ]);
+    const group = groups.get(key);
+    if (group) group.items.push(item);
+    else groups.set(key, { key, repo: item, items: [item] });
+  }
+  return [...groups.values()];
+}

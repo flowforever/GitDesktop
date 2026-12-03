@@ -124,6 +124,7 @@ function sessionOf(value: unknown, interrupted: boolean): MrChatSession | null {
     : defaultAgentPermission(value.agent, legacyReadOnly);
   return {
     id: value.id,
+    ...(value.purpose === "review" ? { purpose: "review" as const } : {}),
     repoPath: value.repoPath,
     mr: {
       host: mr.host.toLowerCase(),

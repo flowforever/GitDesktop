@@ -9,15 +9,20 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PreviewUpdateNotice } from "@/features/updates/PreviewUpdateNotice";
+import {
+  CheckForUpdates,
+  PreviewUpdateNotice,
+} from "@/features/updates/PreviewUpdateNotice";
 
-const { check, getIdentifier, invoke, isTauri, platform } = vi.hoisted(() => ({
-  check: vi.fn(),
-  getIdentifier: vi.fn(),
-  isTauri: vi.fn(),
-  invoke: vi.fn(),
-  platform: { isMac: false },
-}));
+const { check, getIdentifier, invoke, isTauri, platform, showInfo } =
+  vi.hoisted(() => ({
+    check: vi.fn(),
+    getIdentifier: vi.fn(),
+    isTauri: vi.fn(),
+    invoke: vi.fn(),
+    platform: { isMac: false },
+    showInfo: vi.fn(),
+  }));
 vi.mock("@tauri-apps/api/app", () => ({ getIdentifier }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke, isTauri }));
 vi.mock("@/lib/hotkeys/binding", () => ({
@@ -26,6 +31,21 @@ vi.mock("@/lib/hotkeys/binding", () => ({
   },
 }));
 vi.mock("@tauri-apps/plugin-updater", () => ({ check }));
+vi.mock("sonner", () => ({ toast: { info: showInfo } }));
+
+function AboutUpdateHarness({ about }: { about: boolean }) {
+  return (
+    <PreviewUpdateNotice>
+      {about ? (
+        <section aria-label="About">
+          <CheckForUpdates />
+        </section>
+      ) : (
+        <nav aria-label="Work tabs">My Work</nav>
+      )}
+    </PreviewUpdateNotice>
+  );
+}
 
 afterEach(() => {
   cleanup();
@@ -79,9 +99,9 @@ describe("signed preview updates", () => {
       expectedVersion: "1.0.5",
     });
     expect(downloadAndInstall).not.toHaveBeenCalled();
-    expect(
-      await screen.findByText(/Quitting GitDesktop Preview/),
-    ).toBeVisible();
+    expect(showInfo).toHaveBeenCalledWith(
+      "Disk image opened. Quitting GitDesktop Preview…",
+    );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.queryByText(/Update installed/)).toBeNull();
   });
@@ -119,13 +139,13 @@ describe("signed preview updates", () => {
     const user = userEvent.setup();
     const dialog = () =>
       screen.queryByRole("dialog", { name: "GitDesktop Preview update" });
-    const first = render(<PreviewUpdateNotice />);
+    const first = render(<AboutUpdateHarness about />);
     const later = await screen.findByRole("button", { name: "Later" });
     await waitFor(() => expect(later).toHaveFocus());
     await user.click(later);
     await waitFor(() => expect(dialog()).toBeNull());
     first.unmount();
-    render(<PreviewUpdateNotice />);
+    render(<AboutUpdateHarness about />);
     await waitFor(() => expect(check).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(close).toHaveBeenCalledTimes(2));
     expect(dialog()).toBeNull();
@@ -138,6 +158,11 @@ describe("signed preview updates", () => {
     ).toBeVisible();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(dialog()).toBeNull());
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Check for updates" }),
+      ).toHaveFocus(),
+    );
     expect(downloadAndInstall).not.toHaveBeenCalled();
     expect(close).toHaveBeenCalledTimes(3);
   });
@@ -153,7 +178,7 @@ describe("signed preview updates", () => {
         }),
     );
     const user = userEvent.setup();
-    render(<PreviewUpdateNotice />);
+    render(<AboutUpdateHarness about />);
     const manual = await screen.findByRole("button", {
       name: "Check for updates",
     });
@@ -181,7 +206,7 @@ describe("signed preview updates", () => {
       close: vi.fn().mockResolvedValue(undefined),
     });
     const user = userEvent.setup();
-    render(<PreviewUpdateNotice />);
+    render(<AboutUpdateHarness about />);
     await user.click(
       await screen.findByRole("button", { name: "Download update" }),
     );
@@ -222,6 +247,45 @@ describe("signed preview updates", () => {
     expect(check).toHaveBeenCalledOnce();
   });
 
+  it("renders no update row outside About and does not re-check on navigation", async () => {
+    isTauri.mockReturnValue(true);
+    check.mockResolvedValue(null);
+    const { rerender } = render(<AboutUpdateHarness about={false} />);
+    await waitFor(() => expect(check).toHaveBeenCalledOnce());
+    expect(
+      screen.queryByRole("button", { name: /Check.*for updates/ }),
+    ).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+    rerender(<AboutUpdateHarness about />);
+    expect(
+      within(screen.getByRole("region", { name: "About" })).getByRole(
+        "button",
+        {
+          name: "Check for updates",
+        },
+      ),
+    ).toBeVisible();
+    rerender(<AboutUpdateHarness about={false} />);
+    rerender(<AboutUpdateHarness about />);
+    expect(check).toHaveBeenCalledOnce();
+    expect(getIdentifier).toHaveBeenCalledOnce();
+  });
+
+  it("does not query or show a manual check when unsigned builds disable updates", () => {
+    isTauri.mockReturnValue(true);
+    render(
+      <PreviewUpdateNotice enabled={false}>
+        <CheckForUpdates />
+      </PreviewUpdateNotice>,
+    );
+    expect(isTauri).not.toHaveBeenCalled();
+    expect(getIdentifier).not.toHaveBeenCalled();
+    expect(check).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("button", { name: /Check.*for updates/ }),
+    ).toBeNull();
+  });
+
   it("never checks in a browser", () => {
     isTauri.mockReturnValue(false);
     render(<PreviewUpdateNotice />);
@@ -240,7 +304,7 @@ describe("signed preview updates", () => {
   it("never checks a stable app even when mounted", async () => {
     isTauri.mockReturnValue(true);
     getIdentifier.mockResolvedValue("com.thebguy.gitdesktop");
-    render(<PreviewUpdateNotice />);
+    render(<AboutUpdateHarness about />);
     await waitFor(() => expect(getIdentifier).toHaveBeenCalledOnce());
     expect(check).not.toHaveBeenCalled();
     expect(

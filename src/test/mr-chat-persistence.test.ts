@@ -54,6 +54,20 @@ beforeEach(() => {
 });
 
 describe("durable MR conversation scope", () => {
+  it("retains a review draft and its purpose when the app reloads", async () => {
+    disk.value = [
+      record("review", { purpose: "review", readOnly: true, turns: [] }),
+    ];
+    const sessions = await loadMrChats();
+    await saveMrChats(sessions);
+    expect((await loadMrChats())[0]).toMatchObject({
+      purpose: "review",
+      state: "active",
+      readOnly: true,
+      turns: [],
+    });
+  });
+
   it.each([
     ["codex", "auto"],
     ["claude", "bypassPermissions"],

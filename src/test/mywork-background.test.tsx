@@ -23,6 +23,7 @@ import { useUiStore } from "@/lib/stores/ui";
 import { getTransport, installTransport } from "@/lib/transport";
 
 let labels: string[];
+let overrideItems: MyWorkItem[] | null;
 let hosts: string[];
 let sections: string[];
 let requests: { section: string; status: string; watchedUrls: string[] }[];
@@ -66,6 +67,7 @@ const item = (section: string): MyWorkItem => ({
 
 beforeEach(() => {
   labels = [];
+  overrideItems = null;
   hosts = ["git.test"];
   sections = [];
   requests = [];
@@ -113,7 +115,7 @@ beforeEach(() => {
             release = resolve;
           });
         return {
-          items: [
+          items: overrideItems ?? [
             {
               ...item(section),
               title: `${status === "merged" ? "merged " : ""}${section} work item`,
@@ -384,6 +386,78 @@ describe("My works background lists", () => {
     );
     expect(sections).toEqual([]);
     expect(todoReads).toBe(0);
+  });
+  it("groups by repository and host while arrow keys follow the visible options", async () => {
+    const make = (
+      number: number,
+      host: string,
+      repoFullName: string,
+      updatedAt: string,
+    ): MyWorkItem => ({
+      ...item("mine"),
+      number,
+      host,
+      repoFullName,
+      title: `Item ${number}`,
+      updatedAt,
+      url: `https://${host}/${repoFullName}/-/merge_requests/${number}`,
+    });
+    overrideItems = [
+      make(1, "git.test", "team/repo", "2026-11-18T04:00:00Z"),
+      make(2, "git.test", "team/other", "2026-11-18T03:00:00Z"),
+      make(3, "git.test", "team/repo", "2026-11-18T02:00:00Z"),
+      make(4, "second.test", "team/repo", "2026-11-18T01:00:00Z"),
+    ];
+    show({ background: false });
+    const inbox = await screen.findByRole("listbox", { name: "Your work" });
+    const names = () =>
+      within(inbox)
+        .getAllByRole("option")
+        .map((option) => option.textContent);
+    expect(names()).toEqual([
+      expect.stringContaining("Item 1"),
+      expect.stringContaining("Item 3"),
+      expect.stringContaining("Item 2"),
+      expect.stringContaining("Item 4"),
+    ]);
+    expect(
+      screen.getByRole("tablist", { name: "Work queues" }),
+    ).toHaveAttribute("aria-orientation", "vertical");
+
+    const repo = screen.getByRole("button", {
+      name: "team/repo on git.test, 2 items",
+    });
+    expect(inbox).not.toContainElement(repo);
+    const input = screen.getByRole("combobox", { name: "Filter your work" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input).toHaveAttribute(
+      "aria-activedescendant",
+      within(inbox).getByRole("option", { name: /Item 1/ }).id,
+    );
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(
+      within(inbox).getByRole("option", { name: /Item 3/ }),
+    ).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.click(repo);
+    expect(repo).toHaveAttribute("aria-expanded", "false");
+    expect(input).not.toHaveAttribute("aria-activedescendant");
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(
+      within(inbox).getByRole("option", { name: /Item 2/ }),
+    ).toHaveAttribute("aria-selected", "true");
+    expect(within(inbox).getByRole("option", { name: /Item 4/ })).toBeVisible();
+
+    // Searching surfaces matches in a folded group without changing its saved state.
+    fireEvent.change(input, { target: { value: "Item 3" } });
+    expect(within(inbox).getByRole("option", { name: /Item 3/ })).toBeVisible();
+    fireEvent.change(input, { target: { value: "" } });
+    expect(
+      within(inbox).queryByRole("option", { name: /Item 3/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "team/repo on git.test, 2 items" }),
+    ).toHaveAttribute("aria-expanded", "false");
   });
   it("shows the author and labels on each loaded MR row", async () => {
     show({ background: false });

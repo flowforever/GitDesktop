@@ -720,6 +720,11 @@ review moves to **Previous reviews**, where any past review can still be
 running while you move between PRs, and finish in the tray even after you
 close the window.
 
+The **AI Review** button in the MR header opens the dedicated review chat for
+that MR. Edit the visible prompt before sending and save it as a default if you
+want to reuse it. Opening the chat does not run the model or post a review.
+Use **Submit review…** separately for human review submissions.
+
 - **Iterative**: re-runs remember the last round, fold in other reviewers'
   findings, and ground against the prior discussion, including the triage
   replies and decisions GitDesktop itself posted (past reviews and any
@@ -1079,10 +1084,9 @@ configured in `glab`. Five categories keep different kinds of work separate:
 
 The category lists preload in the background, including while you review an MR
 or use another screen. Switching categories uses the cached page while fresh
-data loads. Labels follow the MR title on the same line, using their GitLab
-background colors with readable text. The author appears below. Todo targets show
-metadata when available. The active page tab uses an accent highlight; category
-tabs use a subtle neutral selection.
+data loads. Categories sit in the left sidebar. GitLab requests are grouped by
+repository with the title, labels, author, status and update time kept distinct.
+Todo targets show metadata when available.
 
 MR rows open complete details in separate, closable application tabs. Opening
 an MR again selects its existing tab. GitDesktop uses a verified local checkout

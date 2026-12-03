@@ -73,6 +73,7 @@ import {
   type MrChatSelectionRequest,
   mrChatKey,
 } from "./context";
+import { readMrReviewPrompt, saveMrReviewPrompt } from "./review-prompt";
 import { matchesMrChat, useMrChatStore } from "./store";
 import {
   type PaintedMrFile,
@@ -88,6 +89,7 @@ interface MrChatSidebarProps {
   selectionRequest?: MrChatSelectionRequest | null;
   onSelectionConsumed?: (id: string) => void;
   onOpenFile?: (reference: string) => void;
+  reviewRequest?: string;
 }
 
 function comparisonFileContext(
@@ -136,6 +138,7 @@ function ScopedMrChat({
   selectionRequest,
   onSelectionConsumed,
   onOpenFile,
+  reviewRequest,
 }: MrChatSidebarProps) {
   const panelActive = usePanelActive();
   const enabled = interactive && panelActive;
@@ -187,7 +190,7 @@ function ScopedMrChat({
     ["new", "New chat"],
     ...sessions.map((entry): [string, string] => [
       entry.id,
-      `${AGENT_LABELS[entry.agent]} · ${entry.turns[0]?.prompt.split("\n")[0] ?? "Chat"}${entry.running ? " · Working…" : " · Awaiting input"}`,
+      `${AGENT_LABELS[entry.agent]} · ${entry.purpose === "review" ? "AI Review" : (entry.turns[0]?.prompt.split("\n")[0] ?? "Chat")}${entry.running ? " · Working…" : " · Awaiting input"}`,
     ]),
   ]);
   const permissionsLocked =
@@ -195,9 +198,11 @@ function ScopedMrChat({
     !hydrated ||
     preparingContext ||
     Boolean(session?.running || session?.cancelling);
-  const draft = useMrTextDraft(
-    `${mrChatKey(context.mr)}|chat|${context.repoPath}|${session?.id ?? "new"}`,
-  );
+  const draftKey = (id: string) =>
+    `${mrChatKey(context.mr)}|chat|${context.repoPath}|${id}`;
+  const draft = useMrTextDraft(draftKey(session?.id ?? "new"));
+  const handledReview = useRef<string | null>(null);
+  const [presetStatus, setPresetStatus] = useState("");
   const [attachments, setAttachments] = useState<MrChatAttachment[]>([]);
   const [loadingFile, setLoadingFile] = useState(false);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
@@ -276,6 +281,28 @@ function ScopedMrChat({
     setLoadingFile(false);
     setPreparingContext(false);
   };
+  const openReview = useEffectEvent((request: string) => {
+    if (handledReview.current === request) return;
+    const reviewAgent = defaultAgentKind(settings.data);
+    const reviewDefaults = agentDefaultsFor(settings.data, reviewAgent);
+    const review = useMrChatStore
+      .getState()
+      .openReview(
+        context,
+        reviewAgent,
+        reviewDefaults.model,
+        reviewDefaults.effort,
+      );
+    if (!review) return;
+    handledReview.current = request;
+    if (review.created) draft.setFor(draftKey(review.id), readMrReviewPrompt);
+    if (session?.id !== review.id) chooseConversation(review.id);
+    requestAnimationFrame(focusComposer);
+  });
+  useEffect(() => {
+    if (enabled && hydrated && reviewRequest) openReview(reviewRequest);
+  }, [enabled, hydrated, reviewRequest]);
+
   const newChat = () => {
     chooseConversation(null);
     requestAnimationFrame(focusComposer);
@@ -747,10 +774,52 @@ function ScopedMrChat({
           {attachmentError}
         </p>
       )}
+      {session?.purpose === "review" && !session.running && (
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="mr-auto text-xs font-medium">Review prompt</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            disabled={!enabled}
+            onClick={() => {
+              draft.set(readMrReviewPrompt());
+              setPresetStatus("");
+              focusComposer();
+            }}
+          >
+            Use default
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            disabled={!enabled || !draft.value.trim()}
+            onClick={() =>
+              setPresetStatus(
+                saveMrReviewPrompt(draft.value)
+                  ? "Default prompt saved."
+                  : "Could not save the default prompt.",
+              )
+            }
+          >
+            Save as default
+          </Button>
+        </div>
+      )}
+      {session?.purpose === "review" && presetStatus && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {presetStatus}
+        </p>
+      )}
       <textarea
         ref={composerRef}
         aria-label="Message about this MR"
-        placeholder="Ask about this MR…"
+        placeholder={
+          session?.purpose === "review"
+            ? "Edit your review prompt…"
+            : "Ask about this MR…"
+        }
         value={draft.value}
         readOnly={!enabled || !hydrated}
         onChange={(event) => draft.set(event.target.value)}

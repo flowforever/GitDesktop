@@ -1,7 +1,17 @@
 import { getIdentifier } from "@tauri-apps/api/app";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { check, type Update } from "@tauri-apps/plugin-updater";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,11 +33,44 @@ function closeUpdate(update: Update) {
   void update.close().catch(() => undefined);
 }
 
-// Mounted only by the signed preview build. The stable app and unsigned CI
-// artifacts keep the upstream behavior of making no startup update requests.
+const UpdateCheckContext = createContext<{
+  check: () => void;
+  checking: boolean;
+  message: string;
+  button: RefObject<HTMLButtonElement | null>;
+} | null>(null);
+
+/** The manual entry point borrows the single application-wide update check. */
+export function CheckForUpdates() {
+  const update = useContext(UpdateCheckContext);
+  if (!update) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        ref={update.button}
+        variant="outline"
+        size="sm"
+        disabled={update.checking}
+        onClick={update.check}
+      >
+        {update.checking ? "Checking for updates…" : "Check for updates"}
+      </Button>
+      <span role="status" className="text-xs text-muted-foreground">
+        {update.message}
+      </span>
+    </div>
+  );
+}
+
+// The signed preview and fork stable builds check on launch. Keep the check and
+// dialog in the application shell so navigating to About does not recheck.
 export function PreviewUpdateNotice({
+  children,
+  enabled = true,
   forkStable = false,
 }: {
+  children?: ReactNode;
+  enabled?: boolean;
   forkStable?: boolean;
 }) {
   const name = forkStable ? "GitDesktop Flowforever" : "GitDesktop Preview";
@@ -85,7 +128,7 @@ export function PreviewUpdateNotice({
   );
 
   useEffect(() => {
-    if (!isTauri()) return;
+    if (!enabled || !isTauri()) return;
     let active = true;
     mounted.current = true;
     void getIdentifier()
@@ -108,7 +151,7 @@ export function PreviewUpdateNotice({
       if (resource.current) closeUpdate(resource.current);
       resource.current = null;
     };
-  }, [checkForUpdate, forkStable]);
+  }, [checkForUpdate, enabled, forkStable]);
 
   const dismiss = () => {
     const candidate = resource.current;
@@ -135,11 +178,13 @@ export function PreviewUpdateNotice({
         // The macOS quit guard may open its own confirmation for parked writes.
         // Close this dialog so it doesn't compete with that confirmation.
         dismiss();
-        setMessage(
-          quitting
-            ? `Disk image opened. Quitting ${name}…`
-            : `Disk image opened. Quit ${name} before replacing it in Applications.`,
-        );
+        const handoffMessage = quitting
+          ? `Disk image opened. Quitting ${name}…`
+          : `Disk image opened. Quit ${name} before replacing it in Applications.`;
+        setMessage(handoffMessage);
+        // A startup prompt can be accepted from any screen, including one
+        // where the About status text is not mounted.
+        if (!checkButton.current) toast.info(handoffMessage);
       } else {
         await update.downloadAndInstall(undefined, {
           restartAfterInstall: false,
@@ -154,76 +199,77 @@ export function PreviewUpdateNotice({
     }
   };
 
-  if (!eligible) return null;
   return (
-    <>
-      <div className="flex shrink-0 items-center justify-end gap-2 border-b px-2 py-1">
-        <span role="status" className="text-xs text-muted-foreground">
-          {message}
-        </span>
-        <Button
-          ref={checkButton}
-          variant="ghost"
-          size="xs"
-          disabled={checking}
-          onClick={() => void checkForUpdate(true)}
+    <UpdateCheckContext.Provider
+      value={
+        enabled && eligible
+          ? {
+              check: () => void checkForUpdate(true),
+              checking,
+              message,
+              button: checkButton,
+            }
+          : null
+      }
+    >
+      {children}
+      {enabled && eligible && (
+        <Dialog
+          open={open}
+          onOpenChange={(open, details) => {
+            if (open) return;
+            if (installing.current) details.cancel();
+            else dismiss();
+          }}
         >
-          {checking ? "Checking for updates…" : "Check for updates"}
-        </Button>
-      </div>
-      <Dialog
-        open={open}
-        onOpenChange={(open, details) => {
-          if (open) return;
-          if (installing.current) details.cancel();
-          else dismiss();
-        }}
-      >
-        <DialogContent
-          aria-label={`${name} update`}
-          initialFocus={() => later.current}
-          finalFocus={() => checkButton.current}
-          showCloseButton={false}
-        >
-          <DialogHeader>
-            <DialogTitle>{name} update</DialogTitle>
-            <DialogDescription>
-              {name} {version} is available.
-              {isMac &&
-                ` The app will download and verify the disk image, open it, then quit so you can replace it in Applications. This ${forkStable ? "build" : "preview"} is not Apple-notarized.`}
-            </DialogDescription>
-          </DialogHeader>
-          {installState !== "available" && (
-            <p role="status">
-              {installState === "installing"
-                ? isMac
-                  ? "Downloading and verifying the disk image…"
-                  : "Downloading and installing the update…"
-                : installState === "installed"
-                  ? `Update installed. Restart ${name} to use it.`
-                  : isMac
-                    ? "The disk image could not be verified or opened. You can try again."
-                    : "The update could not be installed. You can try again."}
-            </p>
-          )}
-          <DialogFooter>
-            <Button
-              ref={later}
-              variant="outline"
-              size="sm"
-              disabled={installState === "installing"}
-              onClick={dismiss}
-            >
-              {installState === "installed" ? "Close" : "Later"}
-            </Button>
-            {(installState === "available" || installState === "failed") && (
-              <Button size="sm" onClick={() => void install()}>
-                {installState === "available" ? "Download update" : "Try again"}
-              </Button>
+          <DialogContent
+            aria-label={`${name} update`}
+            initialFocus={() => later.current}
+            finalFocus={() => checkButton.current}
+            showCloseButton={false}
+          >
+            <DialogHeader>
+              <DialogTitle>{name} update</DialogTitle>
+              <DialogDescription>
+                {name} {version} is available.
+                {isMac &&
+                  ` The app will download and verify the disk image, open it, then quit so you can replace it in Applications. This ${forkStable ? "build" : "preview"} is not Apple-notarized.`}
+              </DialogDescription>
+            </DialogHeader>
+            {installState !== "available" && (
+              <p role="status">
+                {installState === "installing"
+                  ? isMac
+                    ? "Downloading and verifying the disk image…"
+                    : "Downloading and installing the update…"
+                  : installState === "installed"
+                    ? `Update installed. Restart ${name} to use it.`
+                    : isMac
+                      ? "The disk image could not be verified or opened. You can try again."
+                      : "The update could not be installed. You can try again."}
+              </p>
             )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+            <DialogFooter>
+              <Button
+                ref={later}
+                variant="outline"
+                size="sm"
+                disabled={installState === "installing"}
+                onClick={dismiss}
+              >
+                {installState === "installed" ? "Close" : "Later"}
+              </Button>
+              {(installState === "available" || installState === "failed") && (
+                <Button size="sm" onClick={() => void install()}>
+                  {installState === "available"
+                    ? "Download update"
+                    : "Try again"}
+                </Button>
+              )}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+    </UpdateCheckContext.Provider>
   );
 }
