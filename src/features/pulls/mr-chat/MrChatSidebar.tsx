@@ -1,12 +1,14 @@
 import {
   CaretRightIcon,
   FilePlusIcon,
+  PaperclipIcon,
   SelectionIcon,
   StopIcon,
   XIcon,
 } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  type ClipboardEvent,
   type RefObject,
   useEffect,
   useEffectEvent,
@@ -75,6 +77,15 @@ import {
 } from "./context";
 import { readMrReviewPrompt, saveMrReviewPrompt } from "./review-prompt";
 import { matchesMrChat, useMrChatStore } from "./store";
+import {
+  getMrChatUploads,
+  MAX_MR_CHAT_UPLOADS,
+  MR_CHAT_UPLOAD_HELP,
+  mrChatClipboardFiles,
+  readMrChatUpload,
+  setMrChatUploads,
+  useMrChatUploads,
+} from "./uploads";
 import {
   type PaintedMrFile,
   useMrChatCodeContext,
@@ -156,6 +167,18 @@ function ScopedMrChat({
     selectedId === undefined
       ? sessions.at(-1)
       : sessions.find((entry) => entry.id === selectedId);
+  const sessionId = session?.id;
+  const queued = useMrChatStore((state) =>
+    sessionId ? state.queued[sessionId] : undefined,
+  );
+  const busy = Boolean(session?.running || session?.cancelling);
+  const runQueued = useEffectEvent(() => {
+    if (sessionId) useMrChatStore.getState().sendQueued(sessionId, context);
+  });
+  useEffect(() => {
+    if (enabled && queued && !busy && queued.headSha === context.headSha)
+      runQueued();
+  }, [enabled, queued, busy, context.headSha]);
   const [agentPick, setAgentPick] = useState<AgentKind | null>(null);
   const agent = session?.agent ?? agentPick ?? defaultAgentKind(settings.data);
   const defaults = agentDefaultsFor(settings.data, agent);
@@ -200,7 +223,15 @@ function ScopedMrChat({
     Boolean(session?.running || session?.cancelling);
   const draftKey = (id: string) =>
     `${mrChatKey(context.mr)}|chat|${context.repoPath}|${id}`;
-  const draft = useMrTextDraft(draftKey(session?.id ?? "new"));
+  const currentDraftKey = draftKey(session?.id ?? "new");
+  const draft = useMrTextDraft(currentDraftKey);
+  const uploads = useMrChatUploads(currentDraftKey);
+  const [readingUploads, setReadingUploads] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const uploadInput = useRef<HTMLInputElement>(null);
+  const uploadRead = useRef(0);
+  const uploadHelpId = useId();
+  const uploadScope = useLatestRef({ key: currentDraftKey, agent });
   const handledReview = useRef<string | null>(null);
   const [presetStatus, setPresetStatus] = useState("");
   const [attachments, setAttachments] = useState<MrChatAttachment[]>([]);
@@ -233,6 +264,7 @@ function ScopedMrChat({
     model,
     effort,
     permissionMode,
+    uploadIds: uploads.map((upload) => upload.id).join("|"),
     attachmentIds: activeAttachments
       .map((attachment) => attachment.id)
       .join("|"),
@@ -245,6 +277,7 @@ function ScopedMrChat({
     return () => {
       live.current = false;
       fileRead.current++;
+      uploadRead.current++;
     };
   }, []);
   useEffect(() => {
@@ -556,18 +589,72 @@ function ScopedMrChat({
     return metadata;
   };
 
+  const attachUploads = async (files: File[]) => {
+    if (!enabled || !hydrated || preparingContext || files.length === 0) return;
+    const key = currentDraftKey;
+    const token = ++uploadRead.current;
+    const stillCurrent = () =>
+      live.current &&
+      currentEnabled.current &&
+      uploadRead.current === token &&
+      uploadScope.current.key === key &&
+      uploadScope.current.agent === agent;
+    setReadingUploads(true);
+    setUploadError(null);
+    const errors: string[] = [];
+    try {
+      for (const file of files.slice(0, MAX_MR_CHAT_UPLOADS)) {
+        if (!stillCurrent()) return;
+        if (getMrChatUploads(key).length >= MAX_MR_CHAT_UPLOADS) {
+          errors.push("Only 3 attachments can be added to a message.");
+          break;
+        }
+        try {
+          const upload = await readMrChatUpload(file, agent);
+          if (!stillCurrent()) return;
+          if (!setMrChatUploads(key, [...getMrChatUploads(key), upload])) {
+            errors.push(
+              "Attachment limit reached. Remove an attachment before adding more.",
+            );
+            break;
+          }
+        } catch (error) {
+          errors.push(errorMessage(error));
+        }
+      }
+      if (files.length > MAX_MR_CHAT_UPLOADS && errors.length === 0)
+        errors.push("Only 3 attachments can be added to a message.");
+      if (stillCurrent() && errors.length) setUploadError(errors.join(" "));
+    } finally {
+      if (live.current && uploadRead.current === token)
+        setReadingUploads(false);
+    }
+  };
+  const pasteUploads = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    const files = mrChatClipboardFiles(event.clipboardData);
+    if (files.length === 0) return;
+    // Preserve a standard clipboard text representation when files are also offered.
+    if (!event.clipboardData.getData("text/plain")) event.preventDefault();
+    void attachUploads(files);
+  };
+  const unsupportedUploads =
+    agent !== "codex" && uploads.some((file) => file.kind === "image");
+
   const submit = async () => {
     const message = draft.value.trim();
     if (
       !enabled ||
       !hydrated ||
       !message ||
-      session?.running ||
+      queued ||
+      readingUploads ||
+      unsupportedUploads ||
       session?.cancelling ||
       loadingFile ||
       preparingContext
     )
       return;
+    const queueRequested = session?.running === true;
     const file = code.readFile();
     if (!file && code.hasPaintedFile()) {
       setAttachmentError(
@@ -615,11 +702,38 @@ function ScopedMrChat({
         const liveSession = store.sessions.find(
           (entry) => entry.id === session.id,
         );
-        if (!liveSession || liveSession.running || liveSession.cancelling)
-          throw new Error(
-            "Wait for the current chat response before sending again.",
+        if (queueRequested) {
+          if (
+            !store.queue(session.id, context, {
+              prompt: message,
+              headSha: context.headSha,
+              attachments: activeAttachments,
+              file: metadata,
+              uploads,
+            })
+          )
+            throw new Error(
+              "This message could not be queued. Your draft was kept.",
+            );
+        } else {
+          if (
+            !liveSession ||
+            liveSession.running ||
+            liveSession.cancelling ||
+            store.queued[session.id]
+          )
+            throw new Error(
+              "Wait for the current chat response before sending again.",
+            );
+          store.send(
+            session.id,
+            context,
+            message,
+            activeAttachments,
+            metadata,
+            uploads,
           );
-        store.send(session.id, context, message, activeAttachments, metadata);
+        }
       } else {
         const id = store.start(
           context,
@@ -630,12 +744,28 @@ function ScopedMrChat({
           activeAttachments,
           permissionMode,
           metadata,
+          uploads,
         );
         if (!id) return;
         setSelectedId(id);
       }
       draft.set("");
       setAttachments([]);
+      setMrChatUploads(currentDraftKey, []);
+      if (!session) {
+        // The first send remounts the conversation with its new session key.
+        // Restore typing focus to the new editor so the next draft can start.
+        requestAnimationFrame(() => {
+          if (
+            live.current &&
+            currentEnabled.current &&
+            document.activeElement === document.body
+          )
+            focusComposer();
+        });
+      } else {
+        focusComposer();
+      }
     } catch (error) {
       if (live.current && fileRead.current === token)
         setAttachmentError(errorMessage(error));
@@ -660,15 +790,56 @@ function ScopedMrChat({
     ? "Wait for the current MR to finish loading."
     : !hydrated
       ? "Wait for saved MR chats to load."
-      : preparingContext
-        ? "Preparing the current file's paths and revisions…"
-        : loadingFile
-          ? "Wait for the file attachment to load."
-          : !draft.value.trim()
-            ? "Type a message about this MR."
-            : session?.running
-              ? "Wait for the agent, or stop its current response."
-              : null;
+      : unsupportedUploads
+        ? "Image attachments require Codex. Switch back or remove the images."
+        : readingUploads
+          ? "Reading attachments…"
+          : preparingContext
+            ? "Preparing the current file's paths and revisions…"
+            : loadingFile
+              ? "Wait for the file attachment to load."
+              : queued
+                ? "One message is already queued."
+                : session?.cancelling
+                  ? "The agent is stopping. You can keep editing your draft."
+                  : !draft.value.trim()
+                    ? "Type a message about this MR."
+                    : null;
+  const busyHintId = useId();
+  const queuePaused =
+    queued &&
+    (queued.headSha !== context.headSha ||
+      (!busy && session?.turns.at(-1)?.status !== "done"));
+  const restoreQueued = () => {
+    if (!sessionId || preparingContext || loadingFile) return;
+    const mergedUploads = [...(queued?.uploads ?? []), ...uploads];
+    if (!setMrChatUploads(currentDraftKey, mergedUploads)) {
+      setUploadError(
+        "Remove draft attachments before restoring the queued message.",
+      );
+      return;
+    }
+    const message = useMrChatStore.getState().takeQueued(sessionId, context);
+    if (!message) return;
+    draft.set((text) =>
+      text ? `${message.prompt}\n\n${text}` : message.prompt,
+    );
+    if (message.headSha === context.headSha)
+      setAttachments((current) => [
+        ...message.attachments.filter(
+          (queuedAttachment) =>
+            !current.some(
+              (attachment) => attachment.id === queuedAttachment.id,
+            ),
+        ),
+        ...current,
+      ]);
+    else
+      setAttachmentError(
+        "The MR changed. Reattach code from the current revision before sending.",
+      );
+    focusComposer();
+  };
 
   const footer = (
     <div className="flex flex-col gap-2">
@@ -708,6 +879,31 @@ function ScopedMrChat({
         >
           <SelectionIcon />
         </DisabledReasonButton>
+        <input
+          ref={uploadInput}
+          type="file"
+          multiple
+          hidden
+          aria-label="Choose files for MR chat"
+          onChange={(event) => {
+            const files = Array.from(event.currentTarget.files ?? []);
+            event.currentTarget.value = "";
+            void attachUploads(files);
+          }}
+        />
+        <DisabledReasonButton
+          size="icon-xs"
+          variant="ghost"
+          aria-label="Attach local files"
+          aria-describedby={uploadHelpId}
+          title="Attach local files"
+          className="rounded-sm"
+          disabled={!enabled || !hydrated || preparingContext || readingUploads}
+          reason="Wait for the draft and attachments to finish loading."
+          onClick={() => uploadInput.current?.click()}
+        >
+          <PaperclipIcon aria-hidden />
+        </DisabledReasonButton>
       </div>
       {showContext && (
         <div className="max-h-40 overflow-auto border bg-muted/30 p-2 text-[11px] break-words whitespace-pre-wrap">
@@ -717,7 +913,68 @@ function ScopedMrChat({
             and before/after revisions accompany each message. Code is included
             only when attached; AI exclusions apply.
           </p>
+          <p className="mt-1 text-muted-foreground">{MR_CHAT_UPLOAD_HELP}</p>
         </div>
+      )}
+      <p id={uploadHelpId} className="sr-only">
+        {MR_CHAT_UPLOAD_HELP}
+      </p>
+      {uploads.map((file) => (
+        <div
+          key={file.id}
+          className="flex min-w-0 items-start gap-2 rounded-md border px-2 py-1 text-xs"
+        >
+          {file.kind === "image" && file.pngThumbnailSafe && (
+            <img
+              alt=""
+              className="size-9 shrink-0 rounded-sm object-contain"
+              src={`data:${file.mime};base64,${file.base64}`}
+            />
+          )}
+          <details className="min-w-0 flex-1">
+            <summary className="cursor-pointer truncate" title={file.name}>
+              {file.name}
+            </summary>
+            {file.kind === "text" ? (
+              <pre className="mt-1 max-h-28 overflow-auto whitespace-pre-wrap break-words">
+                {file.text.slice(0, 1000)}
+              </pre>
+            ) : (
+              <p className="mt-1 text-muted-foreground">
+                {file.mime} · Codex image input
+              </p>
+            )}
+          </details>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="rounded-sm"
+            aria-label={`Remove ${file.name}`}
+            onClick={() => {
+              setMrChatUploads(
+                currentDraftKey,
+                getMrChatUploads(currentDraftKey).filter(
+                  (upload) => upload.id !== file.id,
+                ),
+              );
+              setUploadError(null);
+              focusComposer();
+            }}
+          >
+            <XIcon aria-hidden />
+          </Button>
+        </div>
+      ))}
+      {readingUploads && (
+        <p role="status" className="text-xs text-muted-foreground">
+          Reading attachments…
+        </p>
+      )}
+      {(uploadError || unsupportedUploads) && (
+        <p role="alert" className="text-xs text-destructive">
+          {uploadError ??
+            "Image attachments require Codex. Switch back or remove the images."}
+        </p>
       )}
       {activeAttachments.map((attachment) => (
         <div
@@ -812,15 +1069,59 @@ function ScopedMrChat({
           {presetStatus}
         </p>
       )}
+      {queued && (
+        <div className="flex min-w-0 items-center gap-2 rounded-md border px-2 py-1.5 text-xs">
+          <div className="min-w-0 flex-1">
+            <p role="status" className="font-medium">
+              {queuePaused ? "Queued message paused" : "Queued next message"}
+            </p>
+            <p className="truncate text-muted-foreground" title={queued.prompt}>
+              {queued.prompt}
+            </p>
+            {!!queued.uploads?.length && (
+              <p className="truncate text-muted-foreground">
+                {queued.uploads.map((file) => file.name).join(", ")}
+              </p>
+            )}
+            {queuePaused && (
+              <p className="text-muted-foreground">
+                {queued.headSha !== context.headSha
+                  ? "The MR changed. Review your message before sending."
+                  : "The previous turn did not finish successfully."}
+              </p>
+            )}
+          </div>
+          <DisabledReasonButton
+            variant="ghost"
+            size="xs"
+            disabled={!enabled || preparingContext || loadingFile}
+            reason="Wait for the current MR or file context to finish loading."
+            onClick={restoreQueued}
+          >
+            {draft.value ? "Merge into draft" : "Edit queued"}
+          </DisabledReasonButton>
+        </div>
+      )}
+      {busy && (
+        <p id={busyHintId} className="text-xs text-muted-foreground">
+          {session?.cancelling
+            ? "Stopping… You can keep editing your next draft."
+            : "Generating a response. Keep typing or queue your next message."}
+        </p>
+      )}
       <textarea
         ref={composerRef}
         aria-label="Message about this MR"
+        aria-describedby={busy ? `${busyHintId} ${uploadHelpId}` : uploadHelpId}
         placeholder={
-          session?.purpose === "review"
-            ? "Edit your review prompt…"
-            : "Ask about this MR…"
+          busy
+            ? "Write your next message…"
+            : session?.purpose === "review" && !session.turns.length
+              ? "Edit your review prompt…"
+              : "Ask about this MR…"
         }
         value={draft.value}
+        onPaste={pasteUploads}
         readOnly={!enabled || !hydrated}
         onChange={(event) => draft.set(event.target.value)}
         rows={3}
@@ -831,7 +1132,7 @@ function ScopedMrChat({
             !event.nativeEvent.isComposing
           ) {
             event.preventDefault();
-            submit();
+            void submit();
           }
         }}
         className="max-h-40 min-h-20 w-full resize-y rounded-[7px] border border-input bg-background px-2.5 py-2 text-xs leading-relaxed outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50"
@@ -859,45 +1160,48 @@ function ScopedMrChat({
             else setStartEffort({ agent, value });
           }}
         />
-        {session?.running ? (
+        {session?.running && (
           <Button
-            size="sm"
+            size="icon-sm"
             variant="outline"
             aria-label="Stop response"
-            className="shrink-0"
+            title="Stop response"
+            className="shrink-0 rounded-sm"
             onClick={() =>
               useMrChatStore.getState().cancel(session.id, context)
             }
           >
-            <StopIcon data-icon="inline-start" /> Stop
+            <StopIcon aria-hidden />
           </Button>
-        ) : (
-          <DisabledReasonButton
-            size="sm"
-            aria-label="Send message"
-            disabled={pendingReason !== null}
-            reason={pendingReason}
-            wrapperClassName="shrink-0"
-            onClick={submit}
-          >
-            {preparingContext ? (
-              <>
-                <Spinner className="size-3" /> Preparing…
-              </>
-            ) : (
-              "Send"
-            )}
-          </DisabledReasonButton>
         )}
+        <DisabledReasonButton
+          size="sm"
+          aria-label={busy ? "Queue message" : "Send message"}
+          disabled={pendingReason !== null}
+          reason={pendingReason}
+          wrapperClassName="shrink-0"
+          className="rounded-sm"
+          onClick={submit}
+        >
+          {preparingContext ? (
+            <>
+              <Spinner className="size-3" /> Preparing…
+            </>
+          ) : busy ? (
+            "Queue"
+          ) : (
+            "Send"
+          )}
+        </DisabledReasonButton>
       </div>
     </div>
   );
   return (
     <aside
       aria-labelledby={headingId}
-      className="ph-no-capture flex h-full min-h-0 w-full min-w-0 flex-col border-l bg-background"
+      className="ph-no-capture flex h-full min-h-0 w-full min-w-0 flex-col border-l bg-[var(--workbench-rail,var(--card))] font-sans"
     >
-      <header className="shrink-0 border-b">
+      <header className="shrink-0 border-b [&_[data-slot=select-trigger]]:rounded-sm">
         <h2 id={headingId} className="sr-only">
           {AGENT_LABELS[agent]} chat
         </h2>

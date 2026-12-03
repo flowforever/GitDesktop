@@ -230,6 +230,7 @@ function DiffThreadAnchor({
  *  Review threads anchored to the selected file render under their exact line. */
 export function PrFilesPane({
   files,
+  fileRailWidth,
   binaryPaths,
   effectivePath,
   onSelectPath,
@@ -260,9 +261,8 @@ export function PrFilesPane({
   fileHistory,
   navigationRequest,
   onNavigationConsumed,
-  onContentScroll,
-  onShowHeader,
 }: {
+  fileRailWidth?: number;
   files: PrFile[];
   /** Rows to show as binary (`binaryRowPaths`: 0/0 forge counts over a marker
    *  section); absent/empty = no rows flagged. */
@@ -300,8 +300,6 @@ export function PrFilesPane({
   fileHistory?: PrFileHistory;
   navigationRequest?: MrChatFileNavigationRequest;
   onNavigationConsumed?: (id: string) => void;
-  onContentScroll?: (scrollTop: number) => void;
-  onShowHeader?: () => void;
 } & DiffThreadWiring) {
   const diffEntity = `${lens ?? ""}#${number ?? ""}`;
   const scopeKey = JSON.stringify([repoPath, diffEntity, blameRev ?? null]);
@@ -597,6 +595,7 @@ export function PrFilesPane({
       <PrFilesTree
         key={`${repoPath ?? ""}:${lens ?? ""}:${number ?? ""}`}
         files={treeFiles}
+        defaultWidth={fileRailWidth}
         binaryPaths={binaryPaths}
         effectivePath={shownPath}
         revealRequest={
@@ -616,10 +615,17 @@ export function PrFilesPane({
         allFiles={scope.allFiles}
         sourceLabel={sourceLabel}
         header={
-          <div className="flex min-w-0 flex-1 items-center gap-0.5">
+          <div className="review-workbench-files-toolbar flex min-w-0 flex-1 items-center gap-1">
+            <span
+              aria-hidden
+              className="review-workbench-files-label font-sans text-xs font-semibold"
+            >
+              Files
+            </span>
             <DisabledReasonButton
-              variant={scope.allFiles ? "secondary" : "ghost"}
+              variant={scope.allFiles ? "secondary" : "outline"}
               size="icon-xs"
+              className="review-workbench-scope shrink-0 rounded-sm"
               aria-label={`File scope: ${scope.allFiles ? "All files" : changesLabel}`}
               aria-pressed={scope.allFiles}
               title={`${scope.allFiles ? "All files" : changesLabel} · ${scope.allFiles ? `Show ${changesLabel}` : "Show all files"}`}
@@ -727,19 +733,12 @@ export function PrFilesPane({
           ) : undefined
         }
       />
-      <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {(showFileViewToggle || onShowHeader) && (
-          <div className="flex min-w-0 shrink-0 items-center gap-2 border-b px-3 py-0.5">
-            {onShowHeader && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                onClick={onShowHeader}
-              >
-                Show MR details
-              </Button>
-            )}
+      <main className="review-workbench-diff @container/review-diff relative flex min-h-0 min-w-0 flex-1 flex-col">
+        {showFileViewToggle && (
+          <div
+            className="review-workbench-file-controls flex min-w-0 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1"
+            data-review-combine-controls={!fullFile ? "" : undefined}
+          >
             {fullFile && (
               <span
                 title="Before: MR base · After: MR head"
@@ -759,7 +758,10 @@ export function PrFilesPane({
                   diffSlots.read.placeholder
                 }
               />
-              <ButtonGroup aria-label="File view">
+              <ButtonGroup
+                className="review-workbench-file-switch"
+                aria-label="File view"
+              >
                 <DisabledReasonButton
                   variant={fullFile ? "ghost" : "secondary"}
                   size="xs"
@@ -784,20 +786,7 @@ export function PrFilesPane({
             </div>
           </div>
         )}
-        <div
-          ref={contentRef}
-          className="min-h-0 flex-1"
-          onScrollCapture={(event) => {
-            const target = event.target;
-            // Ignore inline composers and file search. Only the main code
-            // pane can change the review chrome.
-            if (
-              target instanceof HTMLElement &&
-              target.hasAttribute("data-mr-review-scroller")
-            )
-              onContentScroll?.(target.scrollTop);
-          }}
-        >
+        <div ref={contentRef} className="review-workbench-code min-h-0 flex-1">
           <PrChatFileNavigation
             request={navigationRequest}
             scope={{
@@ -1328,8 +1317,22 @@ function PrFileDiffSlot({
     () => (data && diffContext ? { ...data, text: diffContext.patch } : data),
     [data, diffContext],
   );
+  // Keep the view switch mounted outside the keyed file slots so its focus
+  // survives a Diff/Full file swap. The settled text diff can visually share
+  // the path toolbar; warnings, waiting and held slots keep separate rows.
+  const compactFileHeader =
+    data !== undefined &&
+    !data.isBinary &&
+    !isPending &&
+    !isError &&
+    !isPaused &&
+    !dataIsPlaceholder &&
+    (nearbyCode.state === "ready" || nearbyCode.state === "idle");
   const codeContent = (
-    <div className="flex h-full min-h-0 flex-col">
+    <div
+      className="flex h-full min-h-0 flex-col"
+      data-review-compact-file-header={compactFileHeader ? "" : undefined}
+    >
       <NearbyCodeNotice resource={nearbyCode} />
       <div className="min-h-0 flex-1">
         <DiffContent

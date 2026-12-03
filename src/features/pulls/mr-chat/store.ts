@@ -36,6 +36,12 @@ import {
 } from "./context";
 import { loadMrChats, saveMrChats } from "./persistence";
 
+import {
+  MAX_PENDING_MR_CHAT_BYTES,
+  type MrChatUpload,
+  mrChatUploadBytes,
+} from "./uploads";
+
 export interface MrChatSession {
   id: string;
   mr: MrChatIdentity;
@@ -56,7 +62,26 @@ export interface MrChatSession {
   turns: SessionTurn[];
 }
 
+export interface QueuedMrMessage {
+  prompt: string;
+  headSha: MrChatContext["headSha"];
+  attachments: MrChatAttachment[];
+  file: MrChatFileContext | null;
+  uploads?: readonly MrChatUpload[];
+}
+
 interface MrChatState {
+  queued: Partial<Record<string, QueuedMrMessage>>;
+  queue: (
+    id: string,
+    context: MrChatContext,
+    message: QueuedMrMessage,
+  ) => boolean;
+  takeQueued: (
+    id: string,
+    context: MrChatContext,
+  ) => QueuedMrMessage | undefined;
+  sendQueued: (id: string, context: MrChatContext) => void;
   sessions: MrChatSession[];
   hydrated: boolean;
   hydrate: () => Promise<void>;
@@ -69,6 +94,7 @@ interface MrChatState {
     attachments: MrChatAttachment[],
     permissionMode?: AgentPermissionMode,
     file?: MrChatFileContext | null,
+    uploads?: readonly MrChatUpload[],
   ) => string | null;
   openReview: (
     context: MrChatContext,
@@ -82,6 +108,7 @@ interface MrChatState {
     prompt: string,
     attachments: MrChatAttachment[],
     file?: MrChatFileContext | null,
+    uploads?: readonly MrChatUpload[],
   ) => void;
   cancel: (id: string, context: MrChatContext) => void;
   complete: (id: string, context: MrChatContext) => void;
@@ -164,9 +191,13 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
     attachments: MrChatAttachment[],
     resume: boolean,
     file?: MrChatFileContext | null,
+    uploads: readonly MrChatUpload[] = [],
   ) => {
     const initial = get().sessions.find((session) => session.id === id);
     if (!initial || !matchesMrChat(initial, context)) return;
+    const inputImages = uploads
+      .filter((upload) => upload.kind === "image")
+      .map(({ mime, base64 }) => ({ mime, base64 }));
     const permissionMode =
       initial.permissionMode ??
       defaultAgentPermission(initial.agent, initial.readOnly);
@@ -335,7 +366,9 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
               permissionMode,
               includeMrLink: !resumeAttempt,
               file: prepared.file,
+              uploads,
             }),
+            ...(inputImages.length ? { inputImages } : {}),
             worktreePath: initial.repoPath,
             sessionId: flight.sessionId,
             resume: resumeAttempt,
@@ -503,6 +536,7 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
   });
   return {
     sessions: [],
+    queued: {},
     hydrated: false,
     hydrate: () => {
       if (get().hydrated) return Promise.resolve();
@@ -531,6 +565,7 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
       attachments,
       permissionMode = defaultAgentPermission(agent),
       file,
+      uploads = [],
     ) => {
       const message = prompt.trim();
       if (
@@ -562,7 +597,7 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
           },
         ],
       });
-      void turn(id, context, message, attachments, false, file);
+      void turn(id, context, message, attachments, false, file, uploads);
       return id;
     },
     openReview: (context, agent, model, effort) => {
@@ -596,7 +631,7 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
       set((state) => ({ sessions: [...state.sessions, session] }));
       return { id, created: true };
     },
-    send: (id, context, prompt, attachments, file) => {
+    send: (id, context, prompt, attachments, file, uploads = []) => {
       const session = get().sessions.find((entry) => entry.id === id);
       const message = prompt.trim();
       if (
@@ -619,7 +654,66 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
         attachments,
         session.turns.length > 0,
         file,
+        uploads,
       );
+    },
+    queue: (id, context, message) => {
+      const session = get().sessions.find((entry) => entry.id === id);
+      const afterTurn = session?.turns.at(-1);
+      if (
+        !session ||
+        !afterTurn ||
+        session.cancelling ||
+        (!session.running && afterTurn.status !== "done") ||
+        get().queued[id] ||
+        !message.prompt.trim() ||
+        !validContext(context) ||
+        !matchesMrChat(session, context)
+      )
+        return false;
+      const queuedBytes = Object.values(get().queued).reduce(
+        (size, entry) => size + mrChatUploadBytes(entry?.uploads),
+        0,
+      );
+      if (
+        queuedBytes + mrChatUploadBytes(message.uploads) >
+        MAX_PENDING_MR_CHAT_BYTES
+      )
+        return false;
+      set((state) => ({ queued: { ...state.queued, [id]: message } }));
+      return true;
+    },
+    takeQueued: (id, context) => {
+      const session = get().sessions.find((entry) => entry.id === id);
+      const message = get().queued[id];
+      if (!session || !message || !matchesMrChat(session, context)) return;
+      const queued = { ...get().queued };
+      delete queued[id];
+      set({ queued });
+      return message;
+    },
+    sendQueued: (id, context) => {
+      const session = get().sessions.find((entry) => entry.id === id);
+      const message = get().queued[id];
+      if (
+        !session ||
+        !message ||
+        session.running ||
+        session.cancelling ||
+        session.turns.at(-1)?.status !== "done" ||
+        message.headSha !== context.headSha ||
+        !validContext(context)
+      )
+        return;
+      if (get().takeQueued(id, context))
+        get().send(
+          id,
+          context,
+          message.prompt,
+          message.attachments,
+          message.file,
+          message.uploads,
+        );
     },
     cancel: (id, context) => {
       const session = get().sessions.find((entry) => entry.id === id);
@@ -679,6 +773,7 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
       const session = get().sessions.find((entry) => entry.id === id);
       if (!session || session.running || !matchesMrChat(session, context))
         return;
+      if (get().queued[id]) return;
       patch(id, (entry) => ({ ...entry, state: "completed" }));
     },
     setModel: (id, context, model) =>

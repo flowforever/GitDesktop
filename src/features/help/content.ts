@@ -327,9 +327,11 @@ items missing. Existing rows remain available if a refresh fails.
 
 ## MR detail tabs
 
-When you scroll down in the diff, the app hides the request header to leave
-more room for code. Scroll to the top or choose **Show MR details** to restore
-the header.
+The compact icon bar switches between **Conversation**, **Commits**, **Files**
+and **Review**. It also shows the author, branches and the link to the forge.
+**Files** keeps the code visible without the request header. Switch to
+**Conversation** for request details and actions. When open, the AI chat stays
+docked at the right as you switch sections or expand the details.
 
 MR rows open in separate application tabs above the category bar. Reopening the
 same MR selects its existing tab. Details use the same complete review, editing,
@@ -1608,11 +1610,12 @@ until it lifts, and most actions that need one say so. When a token is within a 
 expiring, a quiet **dismissible notice** at the top of this tab (and the Issues tab)
 reminds you to reconnect before it lapses.
 
-The detail header starts **collapsed**. In an MR tab, the title and state appear
-in the window title bar. Conversation, Commits, Files and Review share the top
-row with Draft, Close, Merge, Checkout, Edit and the forge link. Use the caret
-before the section tabs to show or hide metadata and checks. In a repository
-tab, the request's title and state stay in its detail header.
+The compact icon bar switches between **Conversation**, **Commits**, **Files**
+and **Review**. The detailed request header and action strip are in
+**Conversation**. Use the caret beside the branches there to show or hide
+metadata and checks. Draft, Close, Merge, Search changes, Checkout and Edit
+appear in the action strip when available. **AI Review** opens a chat session;
+**Review…** opens the form to submit a human review.
 In **Files**, changes are grouped into a **folder tree**. Expand or collapse folders,
 use the arrow keys to navigate, and scroll horizontally to read complete file names.
 The file-scope icon at the top of the tree switches between the request's changed

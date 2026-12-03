@@ -83,6 +83,7 @@ export function PrFilesTree({
   allFiles = false,
   sourceLabel = "Unchanged",
   revealRequest,
+  defaultWidth,
 }: {
   files: PrFile[];
   binaryPaths?: ReadonlySet<string>;
@@ -95,6 +96,7 @@ export function PrFilesTree({
   allFiles?: boolean;
   sourceLabel?: string;
   revealRequest?: { path: string; id: number };
+  defaultWidth?: number;
 }) {
   const [folders, setFolders] = useState<FolderState>(() => ({
     allFiles,
@@ -428,6 +430,7 @@ export function PrFilesTree({
       ariaLabel={allFiles ? "All files" : "Changed files"}
       role="tree"
       className="min-w-0"
+      defaultWidth={defaultWidth}
       header={header}
       headerClassName="flex-1"
     >

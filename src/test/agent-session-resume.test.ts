@@ -45,6 +45,19 @@ describe("Codex host resume identity", () => {
     );
   });
 
+  it("passes image bytes to the native session without adding them to the prompt", async () => {
+    const inputImages = [{ mime: "image/png", base64: "attachment-bytes" }];
+    await runAgentSession({
+      ...args(),
+      nativeSessionId: "native-thread",
+      inputImages,
+    });
+    expect(bridge).toHaveBeenCalledWith(
+      "agent_session",
+      expect.objectContaining({ userPrompt: "Continue", inputImages }),
+    );
+  });
+
   it("keeps first turns and isolated container resumes available without a native ID", async () => {
     await runAgentSession({ ...args(), resume: false });
     await runAgentSession({ ...args(), isolation: "container" });
