@@ -89,6 +89,21 @@ export const GeneralSection = withForm({
           </p>
         </div>
         <div className="space-y-1.5">
+          <form.AppField name="openClipboardMergeRequests">
+            {(field) => (
+              <field.CheckboxField
+                label="Open GitLab MR links from the clipboard"
+                className="flex cursor-pointer items-center gap-2 text-xs"
+              />
+            )}
+          </form.AppField>
+          <p className="text-xs text-muted-foreground">
+            Checks the clipboard on startup and when the window regains focus.
+            Only opens direct merge request links from your connected GitLab
+            hosts. Your OS may ask for clipboard access.
+          </p>
+        </div>
+        <div className="space-y-1.5">
           <form.AppField name="autoFetch">
             {(field) => (
               <field.CheckboxField

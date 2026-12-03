@@ -615,6 +615,11 @@ export const capabilities: Capability[] = [
   },
   {
     group: "Repository & workspace",
+    label: "Open copied GitLab MR links when the app starts or regains focus",
+    ai: false,
+  },
+  {
+    group: "Repository & workspace",
     label:
       "Repositories chooser with a full-height searchable list, per-repository worktree menus, the 20 most recently active worktrees, and separate checkout tabs",
     ai: false,

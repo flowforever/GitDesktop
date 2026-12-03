@@ -335,6 +335,13 @@ the discussion while the toolbar stays visible. When open, the AI chat stays
 docked at the right. Collapsing it frees the full width; use the chat icon at
 the right end of the toolbar to reopen it.
 
+Copy a direct GitLab MR link and launch or switch back to the app to open its
+review tab. The link must come from a connected GitLab host. If the checkout
+isn't connected, the app asks which checkout to use. This does not add the MR to
+your watch list. If your OS asks for clipboard access, allow it to use this
+feature. Turn it off under **Settings → General → Open GitLab MR links from the
+clipboard**.
+
 MR rows open in separate application tabs above the category bar. Reopening the
 same MR selects its existing tab. Details use the same complete review, editing,
 merge and local Git capabilities as the repository view, with the same permission

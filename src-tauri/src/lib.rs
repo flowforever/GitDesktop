@@ -77,10 +77,8 @@ pub fn run() {
         )),
         None => builder,
     };
-    // The frontend calls it on Windows only (src/lib/clipboard.ts).
-    #[cfg(windows)]
-    let builder = builder.plugin(tauri_plugin_clipboard_manager::init());
     builder
+        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(nav_guard::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_http::init())
@@ -419,6 +417,7 @@ pub fn run() {
             forge::gitlab_work::gitlab_work_accounts,
             forge::gitlab_work::gitlab_work_items,
             forge::gitlab_work::gitlab_work_watch_mr,
+            forge::gitlab_work::gitlab_work_clipboard_url,
             forge::gitlab_work::gitlab_work_todos,
             forge::gitlab_work::gitlab_work_todo_done,
             forge::forge_my_teams,
