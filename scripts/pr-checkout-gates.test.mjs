@@ -1,8 +1,8 @@
 // RemotePrView's three checkout gates (the palette action, the loading frame's
 // held split control, the loaded header's split control) render on every
 // provider, so each keys on `canCheckout`, never the GitHub-shaped `canWrite`.
-// No test renders RemotePrView, so this pin is the only thing that catches a
-// gate drifting. Each gate is found by its own anchor, must occur once, and its
+// The palette additionally requires Conversation, where the trigger now lives.
+// Each gate is found by its own anchor, must occur once, and its
 // whole condition must equal the expected one (whitespace-collapsed), so an
 // added or dropped conjunct fails. The production wiring rides the same rule:
 // the plain checkout's mutation variables and the routing props the loaded
@@ -26,7 +26,7 @@ const SOURCE = readFileSync(
 
 const EXPECTED = {
   palette:
-    'isSelectedPr && !detailsStale && loadedViewPainted && pr?.state === "OPEN" && canCheckout',
+    'isSelectedPr && !detailsStale && loadedViewPainted && section === "conversation" && pr?.state === "OPEN" && canCheckout',
   frame: "rowOpen && canCheckout",
   loaded: "isOpen && canCheckout",
   checkoutVars: "{ number, lens, provider }",
@@ -220,6 +220,11 @@ test("a gate with a dropped conjunct goes red", () => {
     "palette",
     /isSelectedPr &&\s*!detailsStale &&\s*loadedViewPainted/,
     () => "isSelectedPr && loadedViewPainted",
+  );
+  assertCaught(
+    "palette",
+    /loadedViewPainted &&\s*section === "conversation" &&/,
+    () => "loadedViewPainted &&",
   );
   assertCaught("frame", /rowOpen && canCheckout/, () => "canCheckout");
   assertCaught("loaded", /isOpen && canCheckout/, () => "canCheckout");

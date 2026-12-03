@@ -7,14 +7,18 @@ import {
   ChatCircleIcon,
   CheckCircleIcon,
   CheckIcon,
+  ChecksIcon,
   ClockCountdownIcon,
   DotsThreeIcon,
+  FilesIcon,
   FolderIcon,
   GitBranchIcon,
+  GitCommitIcon,
   GitMergeIcon,
   PencilSimpleIcon,
   RobotIcon,
   SparkleIcon,
+  UserIcon,
   WarningIcon,
   XCircleIcon,
   XIcon,
@@ -344,10 +348,6 @@ import {
 import { ReviewComposer } from "./ReviewComposer";
 import { ReviewersPopover, userRefHint } from "./ReviewersPopover";
 import { ReviewThreadsBlock, type SuggestionApply } from "./ReviewThreads";
-import {
-  type ReviewHeaderMode,
-  reviewHeaderAfterScroll,
-} from "./review-header-focus";
 import "./review-workbench.css";
 import {
   StackOffer,
@@ -496,6 +496,7 @@ function PrLoadingFrame({
   actions,
   state,
   tabs,
+  showOverview,
   strip,
   composer,
   titleInWindow = false,
@@ -506,6 +507,7 @@ function PrLoadingFrame({
   actions: ReactNode;
   state: ReactNode;
   tabs: ReactNode;
+  showOverview: boolean;
   strip: boolean;
   composer: ReactNode;
   titleInWindow?: boolean;
@@ -515,59 +517,51 @@ function PrLoadingFrame({
       <span role="status" className="sr-only">
         {PR_SWITCH_LOADING_REASON}
       </span>
-      <header className="@container/pr-header space-y-2 border-b px-4 py-2">
-        {titleInWindow && title !== undefined && (
-          <h2 className="sr-only">
-            {title} #{number}
-          </h2>
-        )}
-        {/* A heading holding only the hidden skeleton is announced empty. */}
-        <DetailTitleRow
-          headingAs={titleInWindow || title === undefined ? "div" : "h2"}
-          headingClassName={
-            titleInWindow ? "flex flex-wrap items-center gap-1" : undefined
-          }
-          heading={
-            <>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                className="mr-1 align-middle"
-                aria-expanded={false}
-                aria-label={`Show ${noun} details`}
-                disabled
-              >
-                <CaretRightIcon aria-hidden />
-              </Button>
-              {titleInWindow ? (
-                tabs
-              ) : (
-                <>
-                  {state}{" "}
-                  {title === undefined ? (
-                    <Skeleton
-                      aria-hidden
-                      className="inline-block h-4 w-80 max-w-full align-middle"
-                    />
-                  ) : (
-                    <>
-                      {title}{" "}
-                      <span className="font-normal text-muted-foreground">
-                        #{number}
-                      </span>
-                    </>
-                  )}
-                </>
-              )}
-            </>
-          }
-        >
-          {actions}
-        </DetailTitleRow>
-        {!titleInWindow && (
-          <div className="flex flex-wrap gap-1 pt-1">{tabs}</div>
-        )}
-      </header>
+      <nav aria-label="Review sections" className="review-workbench-nav">
+        <div className="review-workbench-nav-tabs">{tabs}</div>
+      </nav>
+      {showOverview && (
+        <header className="@container/pr-header space-y-2 border-b px-4 py-2">
+          {titleInWindow && title !== undefined && (
+            <h2 className="sr-only">
+              {title} #{number}
+            </h2>
+          )}
+          <DetailTitleRow
+            headingAs={titleInWindow || title === undefined ? "div" : "h2"}
+            heading={
+              <>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  className="mr-1 align-middle"
+                  aria-expanded={false}
+                  aria-label={`Show ${noun} details`}
+                  disabled
+                >
+                  <CaretRightIcon aria-hidden />
+                </Button>
+                {state}{" "}
+                {title === undefined ? (
+                  <Skeleton
+                    aria-hidden
+                    className="inline-block h-4 w-80 max-w-full align-middle"
+                  />
+                ) : !titleInWindow ? (
+                  <>
+                    {title}{" "}
+                    <span className="font-normal text-muted-foreground">
+                      #{number}
+                    </span>
+                  </>
+                ) : null}
+              </>
+            }
+          >
+            {actions}
+          </DetailTitleRow>
+        </header>
+      )}
       {strip && (
         <div aria-hidden className="flex border-b px-3 py-1.5">
           <div className="flex h-6 w-full items-center">
@@ -593,21 +587,19 @@ function PrLoadingFrame({
   );
 }
 
-/** The loaded tab labels' count suffix, reserved invisibly while the counts are
- *  unknown so the tab row wraps where the loaded one will; two digits is the
- *  common case. */
-const TAB_COUNT_SLOT: Record<PrSection, boolean> = {
-  conversation: true,
-  commits: true,
-  files: true,
-  review: false,
-};
-const TAB_NAME: Record<PrSection, string> = {
-  conversation: "Conversation",
-  commits: "Commits",
-  files: "Files",
-  review: "Review",
-};
+const REVIEW_SECTION_ICON = {
+  conversation: ChatCircleIcon,
+  commits: GitCommitIcon,
+  files: FilesIcon,
+  review: ChecksIcon,
+} satisfies Record<PrSection, typeof FilesIcon>;
+
+const REVIEW_SECTIONS: PrSection[] = [
+  "conversation",
+  "commits",
+  "files",
+  "review",
+];
 
 export type FooterFocusTarget = "close" | "reopen";
 
@@ -838,8 +830,11 @@ export function RemotePrView({
   );
   const chatCollapsed = useDiffLayoutStore((layout) => layout.mrChatCollapsed);
   const [headerExpanded, setHeaderExpanded] = useState(false);
-  const [fileHeaderMode, setFileHeaderMode] =
-    useState<ReviewHeaderMode>("expanded");
+  const [conversationVisited, setConversationVisited] = useState(
+    section === "conversation",
+  );
+  if (section === "conversation" && !conversationVisited)
+    setConversationVisited(true);
   const [reviewRequest, setReviewRequest] = useState<string>();
   const headerDetailsId = useId();
   // A section pick is a user action whose state lives here, so it claims the
@@ -3004,7 +2999,6 @@ export function RemotePrView({
   if (hold.shownKey !== lastShown) {
     setLastShown(hold.shownKey);
     setHeaderExpanded(false);
-    setFileHeaderMode("expanded");
     setReviewRequest(undefined);
     setSelectedPath(null);
     setSelectedCommitOid(null);
@@ -3381,12 +3375,12 @@ export function RemotePrView({
         holding={hold.holding}
         className="flex h-full min-h-0 flex-col"
       >
-        {chrome}
         <div className="review-workbench-panes flex min-h-0 flex-1">
           <div
             ref={chatCodeHostRef}
             className="relative flex min-h-0 min-w-0 flex-1 flex-col"
           >
+            {chrome}
             {content}
             <MrChatSelectionAction
               hostRef={chatCodeHostRef}
@@ -3403,9 +3397,14 @@ export function RemotePrView({
   // Action availability is shared by the title row and close/reopen focus handoff.
   // Only the loaded, visible view can accept the resulting focus claim.
   const openActionsShown =
-    pr?.state === "OPEN" && (canChangeState || canMerge || canWrite);
+    section === "conversation" &&
+    pr?.state === "OPEN" &&
+    (canChangeState || canMerge || canWrite);
   const reopenActionsShown =
-    pr?.state === "CLOSED" && canChangeState && provider !== "bitbucket";
+    section === "conversation" &&
+    pr?.state === "CLOSED" &&
+    canChangeState &&
+    provider !== "bitbucket";
   const loadedViewPainted =
     !showsLoadingFrame &&
     detailPane !== "offline" &&
@@ -3423,6 +3422,7 @@ export function RemotePrView({
     isSelectedPr &&
       !detailsStale &&
       loadedViewPainted &&
+      section === "conversation" &&
       pr?.state === "OPEN" &&
       canCheckout,
   );
@@ -3552,23 +3552,26 @@ export function RemotePrView({
             )}
           </Badge>
         }
-        tabs={availableSections.map((s) => (
-          <Button
-            key={s}
-            variant={section === s ? "secondary" : "ghost"}
-            size="xs"
-            aria-pressed={section === s}
-            disabled
-          >
-            {TAB_NAME[s]}
-            {TAB_COUNT_SLOT[s] && (
-              <span aria-hidden className="invisible">
-                (00)
-              </span>
-            )}
-          </Button>
-        ))}
-        strip={rowOpen}
+        tabs={REVIEW_SECTIONS.map((s) => {
+          const Icon = REVIEW_SECTION_ICON[s];
+          const label = s.charAt(0).toUpperCase() + s.slice(1);
+          return (
+            <Button
+              key={s}
+              variant="ghost"
+              size="icon-xs"
+              className="review-workbench-tab"
+              aria-label={label}
+              title={label}
+              aria-pressed={section === s}
+              disabled
+            >
+              <Icon aria-hidden />
+            </Button>
+          );
+        })}
+        showOverview={section === "conversation"}
+        strip={rowOpen && section === "conversation"}
         composer={
           section === "conversation" && canComment ? (
             <CommentComposer
@@ -4134,8 +4137,6 @@ export function RemotePrView({
   });
   // A files read with nothing to draw: the Files tab shows its notice alone.
   const filesMissing = pr.filesUnknown && pr.files.length === 0;
-  const headerHidden =
-    section === "files" && fileHeaderMode === "collapsed" && !filesMissing;
   // Whether the header's +/- totals are unreadable: always with no rows to show, and
   // with a partial list wherever the provider sums its totals from those rows.
   const totalsUnknown =
@@ -4324,18 +4325,25 @@ export function RemotePrView({
     );
   }
 
-  const sectionTabs = availableSections.map((s) => (
-    <Button
-      key={s}
-      variant="ghost"
-      size="sm"
-      className="review-workbench-tab"
-      aria-pressed={section === s}
-      onClick={() => pickSection(s)}
-    >
-      {SECTION_LABEL[s](pr)}
-    </Button>
-  ));
+  const sectionTabs = REVIEW_SECTIONS.map((s) => {
+    const Icon = REVIEW_SECTION_ICON[s];
+    const label = SECTION_LABEL[s](pr);
+    return (
+      <Button
+        key={s}
+        variant="ghost"
+        size="icon-xs"
+        className="review-workbench-tab"
+        aria-label={label}
+        title={label}
+        aria-pressed={section === s}
+        disabled={!availableSections.includes(s)}
+        onClick={() => pickSection(s)}
+      >
+        <Icon aria-hidden />
+      </Button>
+    );
+  });
 
   const repositoryLabel =
     chatIdentity?.repoFullName.replaceAll("/", " / ") ?? null;
@@ -4383,695 +4391,768 @@ export function RemotePrView({
         onRetry={detailFailed ? () => details.refetch() : undefined}
         className="shrink-0 border-b px-4 py-1.5"
       />
-      <header
-        hidden={headerHidden}
-        className="review-workbench-header @container/pr-header shrink-0 px-4 pt-4 font-sans sm:px-6 sm:pt-5"
-      >
-        <div className="review-workbench-crumb flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-          {repositoryLabel && (
-            <>
-              <FolderIcon aria-hidden className="size-3.5 shrink-0" />
-              <span className="truncate">{repositoryLabel}</span>
-              <CaretRightIcon aria-hidden className="size-3 shrink-0" />
-            </>
-          )}
-          <span className="shrink-0 font-mono">{requestMark}</span>
-        </div>
-        <DetailTitleRow
-          headingAs="h2"
-          headingClassName="review-workbench-title min-w-0 text-xl font-bold tracking-tight sm:text-[28px]/9"
-          heading={pr.title}
-        >
-          {/* Request state actions stay in the title row, individually gated by
-          provider support, permissions and pending writes. */}
-          {openActionsShown && (
-            <div
-              ref={openActionsRef}
-              className="flex flex-wrap items-center gap-2"
-            >
-              {/* One Ready / Convert-to-draft pair for all three providers: GitLab
-              (`glab mr update`) and Bitbucket (PUT `draft`) via `canToggleDraft`;
-              GitHub folds in via `canWrite` and routes the same `setDraft` mutation
-              through `gh pr ready [--undo]`. Draft → primary Ready (fires the
-              ready-review automation); open → a quieter Convert-to-draft. */}
-              {draftPairVisible && shownIsDraft === true && (
-                <DisabledReasonButton
-                  variant="outline"
-                  size="xs"
-                  disabled={busy || writeBlocked}
-                  reason={writeReason ?? composerReason}
-                  onClick={() => void markReadyForReview()}
-                >
-                  Ready for review
-                </DisabledReasonButton>
-              )}
-              {draftPairVisible && shownIsDraft === false && (
-                <DisabledReasonButton
-                  variant="ghost"
-                  size="xs"
-                  disabled={busy || writeBlocked}
-                  reason={writeReason ?? composerReason}
-                  title={`Turn this ${prNoun} back into a draft`}
-                  onClick={() => void convertToDraft()}
-                >
-                  Convert to draft
-                </DisabledReasonButton>
-              )}
-              {/* The merge is in the forge's queue, not landed. Same icon + words
-              shape as the auto-merge chip below (not color-alone), and it stands
-              until the pull request itself leaves OPEN — read behind the same
-              placeholder gate as the retraction, so a lagging `details` can't
-              blank the chip during a PR switch. */}
-              {mergeQueued && isOpenPr && queuedDetailsReady && (
-                <span
-                  className="flex items-center gap-1 text-xs text-info"
-                  title={
-                    queuedWarning?.key === queuedKey
-                      ? queuedWarning.text
-                      : "Merges when the queue reaches it"
-                  }
-                >
-                  <ClockCountdownIcon className="size-3.5 shrink-0" />
-                  Queued to merge
-                </span>
-              )}
-              {/* Auto-merge armed indicator + cancel (GitLab-only) — sits on the left,
-              opposite Close/Merge. Not color-alone: icon + words. */}
-              {canAutoMerge && autoMergeArmed && (
-                <div className="flex items-center gap-2">
-                  <span
-                    className="flex items-center gap-1 text-xs text-info"
-                    title={
-                      mergeState.data?.pipelineStatus
-                        ? `Merges when the pipeline passes — pipeline: ${mergeState.data.pipelineStatus}`
-                        : "Merges when the pipeline passes"
-                    }
-                  >
-                    <ClockCountdownIcon className="size-3.5 shrink-0" />
-                    Auto-merge enabled
-                  </span>
-                  <DisabledReasonButton
-                    variant="outline"
-                    size="xs"
-                    disabled={busy || writeBlocked}
-                    reason={writeReason ?? composerReason}
-                    onClick={() => void doCancelAutoMerge()}
-                  >
-                    Cancel auto-merge
-                  </DisabledReasonButton>
-                </div>
-              )}
-              {canChangeState && (
-                // The label swaps while a draft rides along: the action changed
-                // meaning, and only the label reaches a viewer before the click.
-                <DisabledReasonButton
-                  variant="outline"
-                  size="xs"
-                  ref={closeButtonRef}
-                  disabled={
-                    busy || triageBlocked || !!offlineHold || rideHold !== null
-                  }
-                  reason={
-                    triageReason ?? composerReason ?? offlineHold ?? rideHold
-                  }
-                  onClick={doClose}
-                  title={
-                    draftRidesStateChange
-                      ? "Closes and posts your draft as a comment"
-                      : undefined
-                  }
-                >
-                  {draftRidesStateChange ? "Close with comment" : "Close"}
-                </DisabledReasonButton>
-              )}
-              {canMerge && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <DisabledReasonButton
-                        size="xs"
-                        disabled={mergeBlocked}
-                        reason={mergeReason}
-                        title={mergeReason}
-                      />
-                    }
-                  >
-                    <GitMergeIcon data-icon="inline-start" />
-                    Merge
-                    <CaretDownIcon data-icon="inline-end" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-56">
-                    {/* Branch-rule gating is GitHub branch-protection data, so it
-                    never applies to GitLab/Bitbucket. */}
-                    {PROVIDER_MERGE_STRATEGIES[providerKey].map((s) => {
-                      const isGitHub =
-                        provider !== "gitlab" &&
-                        provider !== "bitbucket" &&
-                        // Bitbucket's "fast_forward" isn't a GitHub MergeMethod and
-                        // never reaches this arm (bitbucket is excluded above) — the
-                        // narrowing also keeps `s` a valid MergeMethod for the checks.
-                        s !== "fast_forward";
-                      // Repo-level server setting; only an explicit `false` disables
-                      // (unknown never gates).
-                      const serverDisabled =
-                        isGitHub && isServerMergeDisabled(pr, s);
-                      const locallyBlocked =
-                        isGitHub &&
-                        !isMergeMethodAllowed(rulesConfig, pr.baseRefName, s);
-                      const blocked = serverDisabled || locallyBlocked;
-                      return (
-                        <DropdownMenuItem
-                          key={s}
-                          disabled={blocked}
-                          onClick={() => openMergeDialog(s, false)}
-                        >
-                          {MERGE_LABEL[s]}
-                          {serverDisabled
-                            ? " — disabled in repository settings"
-                            : locallyBlocked && " — blocked by branch rule"}
-                        </DropdownMenuItem>
-                      );
-                    })}
-                    {/* GitLab auto-merge: while the head pipeline is in flight and not
-                    already armed, offer merge-when-pipeline-succeeds variants. */}
-                    {canAutoMerge && pipelineInFlight && !autoMergeArmed && (
-                      <>
-                        <DropdownMenuSeparator />
-                        {(["merge", "squash"] as const).map((s) => (
-                          <DropdownMenuItem
-                            key={`auto-${s}`}
-                            title="Merges when the running pipeline succeeds"
-                            onClick={() => openMergeDialog(s, true)}
-                          >
-                            Auto-merge: {MERGE_LABEL[s]}
-                          </DropdownMenuItem>
-                        ))}
-                      </>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </div>
-          )}
-
-          {/* Bitbucket declined PRs can't be reopened — no API or web affordance, so
-          hide it (unlike GitHub/GitLab). */}
-          {reopenActionsShown && (
-            <div ref={reopenActionsRef} className="flex items-center gap-2">
-              <DisabledReasonButton
-                variant="outline"
-                size="xs"
-                ref={reopenButtonRef}
-                disabled={busy || triageBlocked || rideHold !== null}
-                reason={triageReason ?? composerReason ?? rideHold}
-                onClick={doReopen}
-                title={
-                  draftRidesStateChange
-                    ? "Reopens and posts your draft as a comment"
-                    : undefined
-                }
-              >
-                <ArrowCounterClockwiseIcon data-icon="inline-start" />
-                {draftRidesStateChange ? "Reopen with comment" : "Reopen"}
-              </DisabledReasonButton>
-            </div>
-          )}
-
-          <PrDiffSearch
-            key={`${repoPath}:${lens}:${shownNumber}:${fileHeadSha ?? ""}`}
-            sections={fileSections}
-            enabled={
-              isSelectedPr && !detailsStale && hold.interactive && !diffStale
-            }
-            pending={prDiff.isPending || prDiff.isFetching}
-            failed={prDiff.isError}
-            paused={prDiff.isPaused}
-            incomplete={
-              pr.filesUnknown ||
-              pr.filesTruncated ||
-              pr.files.some((file) => !fileSections.has(file.path))
-            }
-            onRetry={() => {
-              void details.refetch();
-              void prDiff.refetch();
-            }}
-            onSelect={(match) => {
-              if (
-                !chatIdentity ||
-                !fileHeadSha ||
-                !FULL_OID_RE.test(fileHeadSha)
-              ) {
-                toast.info(
-                  "Reload this MR to open results at their exact revision.",
-                );
-                return false;
-              }
-              if (!pr.files.some((file) => file.path === match.path)) {
-                toast.info(
-                  "This file is missing from the loaded MR file list. Reload the MR before opening this search result.",
-                );
-                return false;
-              }
-              void chatFiles.onOpenFile(
-                `${encodeURIComponent(match.path)}:${match.line}:${match.column}`,
-                match.side,
-              );
-              return true;
-            }}
-          />
-          {isOpen && canCheckout && (
-            <PrWorktreeCheckout
-              ref={worktreeCheckout}
-              repoPath={repoPath}
-              number={number}
-              lens={lens}
-              prNumber={pr.number}
-              headRefName={pr.headRefName}
-              provider={provider}
-              crossRepository={pr.crossRepository}
-              headRepositoryOwner={pr.headRepositoryOwner}
-              prNoun={prNoun}
-              staleReason={staleReason}
-              runningReason={checkoutRunning}
-              pending={checkoutPending}
-              detailsStale={detailsStale}
-            >
-              {checkedOutNames(prFacts).has(
-                repoStatus.data?.branch?.name ?? "",
-              ) ? (
-                // A status, not an action — no button role and no tab stop.
-                // role="img" prunes the icon AND the wording, so the label
-                // states the whole thing on its own. The caret stays beside it.
-                <span
-                  role="img"
-                  aria-label={`Checked out — ${repoStatus.data?.branch?.name} is the current branch`}
-                  title={`${repoStatus.data?.branch?.name} is the current branch`}
-                  className="inline-flex h-6 shrink-0 items-center gap-1 border border-border bg-background pr-2 pl-1.5 text-xs font-medium whitespace-nowrap text-muted-foreground"
-                >
-                  <CheckCircleIcon className="size-3" aria-hidden />
-                  Checked out
-                </span>
-              ) : (
-                <DisabledReasonButton
-                  variant="outline"
-                  size="xs"
-                  disabled={
-                    runningCheckout !== undefined ||
-                    detailsPlaceholder ||
-                    !!offlineHold
-                  }
-                  reason={checkoutRunning ?? staleReason ?? offlineHold}
-                  onClick={() => void checkoutHead(checkoutTarget)}
-                  title={`Check out ${checkoutTarget} locally`}
-                >
-                  {checkoutPending ? (
-                    <Spinner data-icon="inline-start" />
-                  ) : (
-                    <GitBranchIcon data-icon="inline-start" />
-                  )}
-                  Checkout
-                </DisabledReasonButton>
-              )}
-            </PrWorktreeCheckout>
-          )}
-          {isOpen && canEdit && (
-            // A natively-disabled Button swallows its own `title`, so the wait
-            // needs the reason prop to reach the viewer at all.
-            <DisabledReasonButton
-              variant="outline"
-              size="xs"
-              disabled={detailsPlaceholder}
-              reason={staleReason}
-              onClick={openEditWithChips}
-              title="Edit the title and description"
-            >
-              <PencilSimpleIcon data-icon="inline-start" />
-              Edit
-            </DisabledReasonButton>
-          )}
-          <Button
-            variant="outline"
-            size="xs"
-            onClick={() => openUrl(pr.url)}
-            title={
-              hostName
-                ? `Open this ${prNoun} on ${hostName}`
-                : `Open this ${prNoun} in your browser`
-            }
-            className="cursor-pointer"
-          >
-            <ArrowSquareOutIcon data-icon="inline-start" />
-            {hostName ?? OPEN_IN_BROWSER}
-          </Button>
-          {aiEnabled && chatIdentity && (
-            <DisabledReasonButton
-              variant="outline"
-              className="review-workbench-ai-action"
-              data-chat-open={!chatCollapsed || undefined}
-              size="sm"
-              disabled={!chatInteractive}
-              reason={
-                chatInteractive
-                  ? undefined
-                  : "Wait for the current review to load."
-              }
-              onClick={openAiReview}
-              title="Open or resume the AI review chat for this merge request"
-            >
-              <SparkleIcon data-icon="inline-start" />
-              AI Review
-            </DisabledReasonButton>
-          )}
-          {isOpen && canSubmitReview && (
-            <DisabledReasonButton
-              size="sm"
-              disabled={busy}
-              reason={composerReason ?? BUSY_HOLD_FALLBACK_REASON}
-              onClick={() => setSubmitOpen(true)}
-              title="Submit a review (verdict, summary, and any pending comments)"
-            >
-              <CheckIcon data-icon="inline-start" />
-              Review…
-            </DisabledReasonButton>
-          )}
-        </DetailTitleRow>
-        <div className="review-workbench-meta flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
+      <nav aria-label="Review sections" className="review-workbench-nav">
+        <div className="review-workbench-nav-tabs">{sectionTabs}</div>
+        <span aria-hidden className="review-workbench-nav-divider" />
+        {pr.author && (
           <span
-            className={cn(
-              "review-workbench-badge",
-              pr.isDraft
-                ? "text-merged"
-                : pr.state === "OPEN"
-                  ? "text-success"
-                  : pr.state === "MERGED"
-                    ? "text-merged"
-                    : "text-muted-foreground",
-            )}
+            className="review-workbench-nav-author"
+            title={displayLogin(pr.author)}
           >
-            <span aria-hidden className="size-1.5 rounded-full bg-current" />
-            {stateLabel}
-          </span>
-          {pr.author && (
+            <UserIcon aria-hidden className="size-3.5 shrink-0" />
             <span className="truncate">
               {provider === "bitbucket" ? "" : "@"}
               {displayLogin(pr.author).replace(/^@/, "")}
             </span>
-          )}
-          {pr.locked === true && (
-            <Badge variant="secondary">
-              locked
-              {pr.activeLockReason
-                ? ` · ${pr.activeLockReason.replace(/_/g, "-")}`
-                : ""}
-            </Badge>
-          )}
-          <span className="flex min-w-0 items-center gap-2 font-mono">
-            <span
-              className="review-workbench-branch truncate"
-              title={pr.headRefName}
-            >
-              {pr.headRefName}
-            </span>
-            <ArrowRightIcon aria-label="into" className="size-3.5 shrink-0" />
-            <span
-              className="review-workbench-branch truncate"
-              title={pr.baseRefName}
-            >
-              {pr.baseRefName}
-            </span>
           </span>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            className="cursor-pointer"
-            aria-expanded={headerExpanded}
-            aria-controls={headerDetailsId}
-            aria-label={`${headerExpanded ? "Hide" : "Show"} ${prNoun} details`}
-            title={`${headerExpanded ? "Hide" : "Show"} ${prNoun} details`}
-            onClick={() => setHeaderExpanded((expanded) => !expanded)}
+        )}
+        <span className="review-workbench-nav-branches font-mono">
+          <span
+            className="review-workbench-branch truncate"
+            title={pr.headRefName}
           >
-            <CaretRightIcon
-              aria-hidden
-              className={cn(
-                "transition-transform duration-150 motion-reduce:transition-none",
-                headerExpanded && "rotate-90",
+            {pr.headRefName}
+          </span>
+          <ArrowRightIcon aria-label="into" className="size-3 shrink-0" />
+          <span
+            className="review-workbench-branch truncate"
+            title={pr.baseRefName}
+          >
+            {pr.baseRefName}
+          </span>
+        </span>
+        <Button
+          variant="ghost"
+          size="xs"
+          className="review-workbench-mr-link"
+          title={`Open this ${prNoun} in your browser`}
+          onClick={() => openUrl(pr.url)}
+        >
+          <ArrowSquareOutIcon data-icon="inline-start" />
+          {provider === "gitlab" ? "MR Link" : "PR Link"}
+        </Button>
+      </nav>
+      {section === "conversation" && (
+        <>
+          <header className="review-workbench-header @container/pr-header shrink-0 px-4 pt-4 font-sans sm:px-6 sm:pt-5">
+            <div className="review-workbench-crumb flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+              {repositoryLabel && (
+                <>
+                  <FolderIcon aria-hidden className="size-3.5 shrink-0" />
+                  <span className="truncate">{repositoryLabel}</span>
+                  <CaretRightIcon aria-hidden className="size-3 shrink-0" />
+                </>
               )}
-            />
-          </Button>
-        </div>
-        <div id={headerDetailsId} hidden={!headerExpanded}>
-          <TabPanel active={headerExpanded}>
-            <div className="space-y-2 py-3">
-              <JiraRefRow
-                repoPath={repoPath}
-                sources={[
-                  { label: "title", text: pr.title },
-                  { label: "description", text: pr.body },
-                  { label: "branch name", text: pr.headRefName },
-                ]}
-              />
-              {/* One label/value grid for every meta field, two pairs wide until the
+              <span className="shrink-0 font-mono">{requestMark}</span>
+            </div>
+            <DetailTitleRow
+              headingAs="h2"
+              headingClassName="review-workbench-title min-w-0 text-xl font-bold tracking-tight sm:text-[28px]/9"
+              heading={pr.title}
+            >
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={() => openUrl(pr.url)}
+                title={
+                  hostName
+                    ? `Open this ${prNoun} on ${hostName}`
+                    : `Open this ${prNoun} in your browser`
+                }
+                className="cursor-pointer"
+              >
+                <ArrowSquareOutIcon data-icon="inline-start" />
+                {hostName ?? OPEN_IN_BROWSER}
+              </Button>
+              {aiEnabled && chatIdentity && (
+                <DisabledReasonButton
+                  variant="outline"
+                  className="review-workbench-ai-action"
+                  data-chat-open={!chatCollapsed || undefined}
+                  size="sm"
+                  disabled={!chatInteractive}
+                  reason={
+                    chatInteractive
+                      ? undefined
+                      : "Wait for the current review to load."
+                  }
+                  onClick={openAiReview}
+                  title="Open or resume the AI review chat for this merge request"
+                >
+                  <SparkleIcon data-icon="inline-start" />
+                  AI Review
+                </DisabledReasonButton>
+              )}
+              {isOpen && canSubmitReview && (
+                <DisabledReasonButton
+                  size="sm"
+                  disabled={busy}
+                  reason={composerReason ?? BUSY_HOLD_FALLBACK_REASON}
+                  onClick={() => setSubmitOpen(true)}
+                  title="Submit a review (verdict, summary, and any pending comments)"
+                >
+                  <CheckIcon data-icon="inline-start" />
+                  Review…
+                </DisabledReasonButton>
+              )}
+            </DetailTitleRow>
+            <div className="review-workbench-meta flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
+              <span
+                className={cn(
+                  "review-workbench-badge",
+                  pr.isDraft
+                    ? "text-merged"
+                    : pr.state === "OPEN"
+                      ? "text-success"
+                      : pr.state === "MERGED"
+                        ? "text-merged"
+                        : "text-muted-foreground",
+                )}
+              >
+                <span
+                  aria-hidden
+                  className="size-1.5 rounded-full bg-current"
+                />
+                {stateLabel}
+              </span>
+              {pr.author && (
+                <span className="truncate">
+                  {provider === "bitbucket" ? "" : "@"}
+                  {displayLogin(pr.author).replace(/^@/, "")}
+                </span>
+              )}
+              {pr.locked === true && (
+                <Badge variant="secondary">
+                  locked
+                  {pr.activeLockReason
+                    ? ` · ${pr.activeLockReason.replace(/_/g, "-")}`
+                    : ""}
+                </Badge>
+              )}
+              <span className="flex min-w-0 items-center gap-2 font-mono">
+                <span
+                  className="review-workbench-branch truncate"
+                  title={pr.headRefName}
+                >
+                  {pr.headRefName}
+                </span>
+                <ArrowRightIcon
+                  aria-label="into"
+                  className="size-3.5 shrink-0"
+                />
+                <span
+                  className="review-workbench-branch truncate"
+                  title={pr.baseRefName}
+                >
+                  {pr.baseRefName}
+                </span>
+              </span>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                className="cursor-pointer"
+                aria-expanded={headerExpanded}
+                aria-controls={headerDetailsId}
+                aria-label={`${headerExpanded ? "Hide" : "Show"} ${prNoun} details`}
+                title={`${headerExpanded ? "Hide" : "Show"} ${prNoun} details`}
+                onClick={() => setHeaderExpanded((expanded) => !expanded)}
+              >
+                <CaretRightIcon
+                  aria-hidden
+                  className={cn(
+                    "transition-transform duration-150 motion-reduce:transition-none",
+                    headerExpanded && "rotate-90",
+                  )}
+                />
+              </Button>
+            </div>
+            <div id={headerDetailsId} hidden={!headerExpanded}>
+              <TabPanel active={headerExpanded}>
+                <div className="space-y-2 py-3">
+                  <JiraRefRow
+                    repoPath={repoPath}
+                    sources={[
+                      { label: "title", text: pr.title },
+                      { label: "description", text: pr.body },
+                      { label: "branch name", text: pr.headRefName },
+                    ]}
+                  />
+                  {/* One label/value grid for every meta field, two pairs wide until the
             PANEL (not the viewport) is too narrow for them — the PR view's width
             tracks its panel, so this is a container query. `minmax(0,…)` lets a
             dense chip cell shrink instead of overflowing the header. */}
-              {metaCells.length > 0 ? (
-                <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 text-xs @3xl/pr-header:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)]">
-                  {metaCells}
-                </div>
-              ) : null}
-              {/* Verdicts ride their own sub-read; without them an assigned reviewer's
+                  {metaCells.length > 0 ? (
+                    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 text-xs @3xl/pr-header:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)]">
+                      {metaCells}
+                    </div>
+                  ) : null}
+                  {/* Verdicts ride their own sub-read; without them an assigned reviewer's
             plain chip would read as still pending. Gated on the flag alone:
             GitLab skips the verdicts read when nobody is assigned (so it stays
             false), while on GitHub acted reviewers leave the assigned list, so
             an empty list with unknown verdicts still hides finished reviews. */}
-              <DegradedListNotice
-                noun="review status"
-                degraded={pr.reviewersUnknown}
-                message={
-                  details.isPaused
-                    ? offlinePendingMessage("review status")
-                    : "Couldn't fully load review status — reviewers may show without their latest verdicts."
-                }
-                onRetry={
-                  details.isPaused ? undefined : () => void details.refetch()
-                }
-                className="px-0 pb-0"
-              />
-              {/* GitLab-only time-tracking summary; a popover with estimate/add-spent
+                  <DegradedListNotice
+                    noun="review status"
+                    degraded={pr.reviewersUnknown}
+                    message={
+                      details.isPaused
+                        ? offlinePendingMessage("review status")
+                        : "Couldn't fully load review status — reviewers may show without their latest verdicts."
+                    }
+                    onRetry={
+                      details.isPaused
+                        ? undefined
+                        : () => void details.refetch()
+                    }
+                    className="px-0 pb-0"
+                  />
+                  {/* GitLab-only time-tracking summary; a popover with estimate/add-spent
             while the MR is open, static once closed. */}
-              {canTrackTime && (
-                <MrTimeTracking
-                  // Keyed on the MR on screen: its popover holds a typed duration, which
-                  // must never submit against the MR that replaces it.
-                  key={`time-${hold.shownKey}`}
-                  repoPath={repoPath}
-                  number={shownNumber}
-                  open={isOpen}
-                  // The stats carry no placeholder and the writes address the shown
-                  // number; a hold shuts the portaled popover (out of `inert`'s reach)
-                  // and refuses its writes, so a held MR is never written mid-switch.
-                  held={hold.holding}
-                  disabledReason={triageReason}
-                />
-              )}
-              {/* Bitbucket-only PR-tasks chip — quiet until there are unresolved tasks;
+                  {canTrackTime && (
+                    <MrTimeTracking
+                      // Keyed on the MR on screen: its popover holds a typed duration, which
+                      // must never submit against the MR that replaces it.
+                      key={`time-${hold.shownKey}`}
+                      repoPath={repoPath}
+                      number={shownNumber}
+                      open={isOpen}
+                      // The stats carry no placeholder and the writes address the shown
+                      // number; a hold shuts the portaled popover (out of `inert`'s reach)
+                      // and refuses its writes, so a held MR is never written mid-switch.
+                      held={hold.holding}
+                      disabledReason={triageReason}
+                    />
+                  )}
+                  {/* Bitbucket-only PR-tasks chip — quiet until there are unresolved tasks;
             jumps to the Tasks section. Same usePrTasks query as the section. */}
-              {canTasks && (
-                <PrTasksChip
-                  repoPath={repoPath}
-                  number={shownNumber}
-                  onView={() => {
-                    pickSection("conversation");
-                    setTasksScrollFor(hold.shownKey);
-                  }}
-                />
-              )}
-              {/* Keyed per PR: the rollup latches its auto-open and remembers the
+                  {canTasks && (
+                    <PrTasksChip
+                      repoPath={repoPath}
+                      number={shownNumber}
+                      onView={() => {
+                        pickSection("conversation");
+                        setTasksScrollFor(hold.shownKey);
+                      }}
+                    />
+                  )}
+                  {/* Keyed per PR: the rollup latches its auto-open and remembers the
             collapse you chose, and this view swaps PRs without remounting. The
             SETTLED identity, not the live one — `pr` is the previous PR's
             placeholder until fresh details land, and seeding off those would
             auto-expand the new PR from the old one's checks. Nothing settled yet
             gets a per-PR `pending-` key, so the settle still remounts and two
             placeholder PRs never share one. */}
-              <ChecksRollup
-                key={settledEntityKey ?? `pending-${entityKey}`}
-                checks={pr.checks}
-                checksUnknown={pr.checksUnknown}
-                checksTruncated={pr.checksTruncated}
-                detailsPaused={details.isPaused}
-                onRetryChecks={() => void details.refetch()}
-                repoPath={repoPath}
-                provider={providerKey}
-                headSha={prHeadSha(pr) ?? null}
-                crossRepository={!!pr.crossRepository}
-                unmetRequiredContexts={blockedRequirements}
-                // Split like the view's own controls: `stale` withdraws the offers, so
-                // only a placeholder may set it. A hold, and the one urgent render in
-                // which the deferred `number` lags the store's selection, keep them
-                // drawn and refuse through `held`; a render gate on that lag flickers.
-                stale={detailsPlaceholder}
-                held={hold.holding || !isSelectedPr}
-              />
+                  <ChecksRollup
+                    key={settledEntityKey ?? `pending-${entityKey}`}
+                    checks={pr.checks}
+                    checksUnknown={pr.checksUnknown}
+                    checksTruncated={pr.checksTruncated}
+                    detailsPaused={details.isPaused}
+                    onRetryChecks={() => void details.refetch()}
+                    repoPath={repoPath}
+                    provider={providerKey}
+                    headSha={prHeadSha(pr) ?? null}
+                    crossRepository={!!pr.crossRepository}
+                    unmetRequiredContexts={blockedRequirements}
+                    // Split like the view's own controls: `stale` withdraws the offers, so
+                    // only a placeholder may set it. A hold, and the one urgent render in
+                    // which the deferred `number` lags the store's selection, keep them
+                    // drawn and refuse through `held`; a render gate on that lag flickers.
+                    stale={detailsPlaceholder}
+                    held={hold.holding || !isSelectedPr}
+                  />
+                </div>
+              </TabPanel>
             </div>
-          </TabPanel>
-        </div>
-        {/* Stack members, bottom-first — self-hiding for an unstacked PR, so an
+            {/* Stack members, bottom-first — self-hiding for an unstacked PR, so an
             unstacked header is unchanged. Mutually exclusive with the offer
             below it: an offer only exists while this PR is unstacked. */}
-        <StackSection
-          key={JSON.stringify([
-            entityKeyScope(hold.shownKey),
-            pr.stack?.id ?? null,
-          ])}
-          stack={pr.stack}
-          members={pr.stackMembers}
-          membersUnknown={pr.membersUnknown}
-          detailsPaused={details.isPaused}
-          onRetryMembers={() => void details.refetch()}
-          currentNumber={shownNumber}
-          onSelect={hopToStackMember}
-          onDissolve={canDissolveStack ? dissolveStack : undefined}
-          dissolving={dissolvePending}
-          // `dissolveStack` refuses without push or while the rendered stack is
-          // the previous PR's, so hold its control — without the spinner a real
-          // write would show. Permission outranks the switch, as on Merge.
-          disabled={detailsPlaceholder || writeBlocked || !!offlineHold}
-          reason={writeReason ?? staleReason ?? offlineHold}
-        />
-        {stackOffer && (
-          <StackOffer
-            ref={offerRef}
-            offer={stackOffer}
-            rows={offerRows}
-            pending={stackWritePending}
-            // Read off the same cache entries as `pending`, so a write parked
-            // offline says it is waiting rather than running.
-            pendingReason={pendingWriteReason(
-              stackWritePaused,
-              ACT_PENDING_REASON,
-            )}
-            // The rendered twin of `confirmStackOffer`'s refusals. Permission only
-            // enables, so a viewer without push sees the offer held with its reason;
-            // the stale arm is unreachable today (no offer exists then).
-            disabled={detailsPlaceholder || writeBlocked || !!offlineHold}
-            reason={writeReason ?? staleReason ?? offlineHold}
-            error={
-              stackWriteError ? presentError(stackWriteError).summary : null
-            }
-            onConfirm={confirmStackOffer}
-            onCancel={cancelStackOffer}
-          />
-        )}
-        {/* Sits where the offer would, and only when there is none — plain text in
-            flow, so the absence explains itself instead of reading as a dead slot. */}
-        {stackOfferNote ? (
-          <p className="text-xs text-muted-foreground">{stackOfferNote}</p>
-        ) : null}
-        <div className="review-workbench-tabs flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0">
-          {sectionTabs}
-          {!totalsUnknown && (
-            <DiffStat
-              added={pr.additions}
-              deleted={pr.deletions}
-              className="ml-auto flex shrink-0 items-center gap-3 font-mono"
+            <StackSection
+              key={JSON.stringify([
+                entityKeyScope(hold.shownKey),
+                pr.stack?.id ?? null,
+              ])}
+              stack={pr.stack}
+              members={pr.stackMembers}
+              membersUnknown={pr.membersUnknown}
+              detailsPaused={details.isPaused}
+              onRetryMembers={() => void details.refetch()}
+              currentNumber={shownNumber}
+              onSelect={hopToStackMember}
+              onDissolve={canDissolveStack ? dissolveStack : undefined}
+              dissolving={dissolvePending}
+              // `dissolveStack` refuses without push or while the rendered stack is
+              // the previous PR's, so hold its control — without the spinner a real
+              // write would show. Permission outranks the switch, as on Merge.
+              disabled={detailsPlaceholder || writeBlocked || !!offlineHold}
+              reason={writeReason ?? staleReason ?? offlineHold}
             />
-          )}
-        </div>
-      </header>
-
-      {!headerHidden && (
-        <div className="review-workbench-status flex shrink-0 flex-wrap items-center border-b font-sans">
-          {checkSummary && (
-            <span className={cn("review-workbench-badge", checkSummary.tone)}>
-              <span aria-hidden className="size-1.5 rounded-full bg-current" />
-              {checkSummary.label}
-            </span>
-          )}
-          <div className="review-workbench-mergeability min-w-0 flex-1">
-            <PrMergeabilityBanner
-              arm={bannerArm}
-              base={pr.baseRefName}
-              head={pr.headRefName}
-              promotionKind={promotionKind}
-              provider={shown}
-              forkBlocked={!!pr.crossRepository}
-              hasResolveWorktree={resolveWorktree !== null}
-              busy={
-                resolveMergePending || abortResolvePending || detailsPlaceholder
-              }
-              // Ranked like `busy` above it, then offline; the running write outranks it.
-              resolveHeldReason={(() => {
-                switch (true) {
-                  case detailsPlaceholder:
-                    return staleReason;
-                  case resolveMergePending:
-                    return ACT_PENDING_REASON;
-                  // A Discard holds Resolve too, but isn't Resolve's own write.
-                  case abortResolvePending:
-                    return "Discarding the resolution…";
-                  default:
-                    return offlineHold;
+            {stackOffer && (
+              <StackOffer
+                ref={offerRef}
+                offer={stackOffer}
+                rows={offerRows}
+                pending={stackWritePending}
+                // Read off the same cache entries as `pending`, so a write parked
+                // offline says it is waiting rather than running.
+                pendingReason={pendingWriteReason(
+                  stackWritePaused,
+                  ACT_PENDING_REASON,
+                )}
+                // The rendered twin of `confirmStackOffer`'s refusals. Permission only
+                // enables, so a viewer without push sees the offer held with its reason;
+                // the stale arm is unreachable today (no offer exists then).
+                disabled={detailsPlaceholder || writeBlocked || !!offlineHold}
+                reason={writeReason ?? staleReason ?? offlineHold}
+                error={
+                  stackWriteError ? presentError(stackWriteError).summary : null
                 }
-              })()}
-              conflictFiles={predictedFiles}
-              predictedClean={predictedClean}
-              forgeUnreachable={forgeUnreachable}
-              behindBy={behindBy}
-              blockedRequirements={blockedRequirements}
-              blockedApprovals={blockedApprovals}
-              blockedReason={gitlabBlockedNote}
-              pendingOffline={pendingOffline}
-              updateBlockedReason={updateBlockedReason}
-              // A placeholder holds the update without its spinner, which only real
-              // waits draw; a hold leaves it as it was, the frame being inert.
-              updateHeldReason={staleReason ?? offlineHold}
-              // Busy-shaped, not a reason — the banner supplies its own words for the wait,
-              // which now spans GitHub's whole queued update rather than one CLI call.
-              updateBusy={
-                updateBranchPending ||
-                updatingBranch ||
-                defaultBranchSettling ||
-                rulesSettling
-              }
-              // The two waits the generic busy wording would misdescribe, so each gets its
-              // own arm rather than claiming the pull request is still loading.
-              updateAwaitingDefault={defaultBranchSettling}
-              updateAwaitingRules={rulesSettling}
-              updateSubmitting={updateBranchPending}
-              onResolve={() => void runResolve(false)}
-              onResolveWithAi={() => void runResolve(true)}
-              onDiscard={() => void discardResolve()}
-              onRetry={mergeability.retry}
-              onUpdateBranch={() => void runUpdateBranch(false)}
-              onUpdateWithRebase={() => void runUpdateBranch(true)}
-              retryBusy={mergeability.isFetching}
-            />
+                onConfirm={confirmStackOffer}
+                onCancel={cancelStackOffer}
+              />
+            )}
+            {/* Sits where the offer would, and only when there is none — plain text in
+            flow, so the absence explains itself instead of reading as a dead slot. */}
+            {stackOfferNote ? (
+              <p className="text-xs text-muted-foreground">{stackOfferNote}</p>
+            ) : null}
+          </header>
+
+          <div className="review-workbench-status flex shrink-0 flex-wrap items-center border-b font-sans">
+            {checkSummary && (
+              <span className={cn("review-workbench-badge", checkSummary.tone)}>
+                <span
+                  aria-hidden
+                  className="size-1.5 rounded-full bg-current"
+                />
+                {checkSummary.label}
+              </span>
+            )}
+            <div className="review-workbench-mergeability min-w-0 flex-1">
+              <PrMergeabilityBanner
+                arm={bannerArm}
+                base={pr.baseRefName}
+                head={pr.headRefName}
+                promotionKind={promotionKind}
+                provider={shown}
+                forkBlocked={!!pr.crossRepository}
+                hasResolveWorktree={resolveWorktree !== null}
+                busy={
+                  resolveMergePending ||
+                  abortResolvePending ||
+                  detailsPlaceholder
+                }
+                // Ranked like `busy` above it, then offline; the running write outranks it.
+                resolveHeldReason={(() => {
+                  switch (true) {
+                    case detailsPlaceholder:
+                      return staleReason;
+                    case resolveMergePending:
+                      return ACT_PENDING_REASON;
+                    // A Discard holds Resolve too, but isn't Resolve's own write.
+                    case abortResolvePending:
+                      return "Discarding the resolution…";
+                    default:
+                      return offlineHold;
+                  }
+                })()}
+                conflictFiles={predictedFiles}
+                predictedClean={predictedClean}
+                forgeUnreachable={forgeUnreachable}
+                behindBy={behindBy}
+                blockedRequirements={blockedRequirements}
+                blockedApprovals={blockedApprovals}
+                blockedReason={gitlabBlockedNote}
+                pendingOffline={pendingOffline}
+                updateBlockedReason={updateBlockedReason}
+                // A placeholder holds the update without its spinner, which only real
+                // waits draw; a hold leaves it as it was, the frame being inert.
+                updateHeldReason={staleReason ?? offlineHold}
+                // Busy-shaped, not a reason — the banner supplies its own words for the wait,
+                // which now spans GitHub's whole queued update rather than one CLI call.
+                updateBusy={
+                  updateBranchPending ||
+                  updatingBranch ||
+                  defaultBranchSettling ||
+                  rulesSettling
+                }
+                // The two waits the generic busy wording would misdescribe, so each gets its
+                // own arm rather than claiming the pull request is still loading.
+                updateAwaitingDefault={defaultBranchSettling}
+                updateAwaitingRules={rulesSettling}
+                updateSubmitting={updateBranchPending}
+                onResolve={() => void runResolve(false)}
+                onResolveWithAi={() => void runResolve(true)}
+                onDiscard={() => void discardResolve()}
+                onRetry={mergeability.retry}
+                onUpdateBranch={() => void runUpdateBranch(false)}
+                onUpdateWithRebase={() => void runUpdateBranch(true)}
+                retryBusy={mergeability.isFetching}
+              />
+            </div>
+            {discussionCount !== undefined && discussionCount > 0 && (
+              <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+                <ChatCircleIcon aria-hidden className="size-3.5" />
+                {discussionCount} discussion{" "}
+                {discussionCount === 1 ? "thread" : "threads"}
+              </span>
+            )}
+            {!totalsUnknown && (
+              <DiffStat
+                added={pr.additions}
+                deleted={pr.deletions}
+                className="ml-auto flex shrink-0 items-center gap-3 font-mono"
+              />
+            )}
           </div>
-          {discussionCount !== undefined && discussionCount > 0 && (
-            <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-              <ChatCircleIcon aria-hidden className="size-3.5" />
-              {discussionCount} discussion{" "}
-              {discussionCount === 1 ? "thread" : "threads"}
+          <div
+            aria-label={provider === "gitlab" ? "MR actions" : "PR actions"}
+            className="review-workbench-actions"
+            role="group"
+          >
+            <span className="review-workbench-actions-label">
+              {provider === "gitlab" ? "MR actions" : "PR actions"}
             </span>
-          )}
-        </div>
+            <div className="review-workbench-actions-controls">
+              {/* State changes, search, and checkout stay behind their original provider and write gates. */}
+              {openActionsShown && (
+                <div
+                  ref={openActionsRef}
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  {/* One Ready / Convert-to-draft pair for all three providers: GitLab
+              (`glab mr update`) and Bitbucket (PUT `draft`) via `canToggleDraft`;
+              GitHub folds in via `canWrite` and routes the same `setDraft` mutation
+              through `gh pr ready [--undo]`. Draft → primary Ready (fires the
+              ready-review automation); open → a quieter Convert-to-draft. */}
+                  {draftPairVisible && shownIsDraft === true && (
+                    <DisabledReasonButton
+                      variant="outline"
+                      size="xs"
+                      disabled={busy || writeBlocked}
+                      reason={writeReason ?? composerReason}
+                      onClick={() => void markReadyForReview()}
+                    >
+                      Ready for review
+                    </DisabledReasonButton>
+                  )}
+                  {draftPairVisible && shownIsDraft === false && (
+                    <DisabledReasonButton
+                      variant="ghost"
+                      size="xs"
+                      disabled={busy || writeBlocked}
+                      reason={writeReason ?? composerReason}
+                      title={`Turn this ${prNoun} back into a draft`}
+                      onClick={() => void convertToDraft()}
+                    >
+                      Convert to draft
+                    </DisabledReasonButton>
+                  )}
+                  {/* The merge is in the forge's queue, not landed. Same icon + words
+              shape as the auto-merge chip below (not color-alone), and it stands
+              until the pull request itself leaves OPEN — read behind the same
+              placeholder gate as the retraction, so a lagging `details` can't
+              blank the chip during a PR switch. */}
+                  {mergeQueued && isOpenPr && queuedDetailsReady && (
+                    <span
+                      className="flex items-center gap-1 text-xs text-info"
+                      title={
+                        queuedWarning?.key === queuedKey
+                          ? queuedWarning.text
+                          : "Merges when the queue reaches it"
+                      }
+                    >
+                      <ClockCountdownIcon className="size-3.5 shrink-0" />
+                      Queued to merge
+                    </span>
+                  )}
+                  {/* Auto-merge armed indicator + cancel (GitLab-only) — sits on the left,
+              opposite Close/Merge. Not color-alone: icon + words. */}
+                  {canAutoMerge && autoMergeArmed && (
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="flex items-center gap-1 text-xs text-info"
+                        title={
+                          mergeState.data?.pipelineStatus
+                            ? `Merges when the pipeline passes — pipeline: ${mergeState.data.pipelineStatus}`
+                            : "Merges when the pipeline passes"
+                        }
+                      >
+                        <ClockCountdownIcon className="size-3.5 shrink-0" />
+                        Auto-merge enabled
+                      </span>
+                      <DisabledReasonButton
+                        variant="outline"
+                        size="xs"
+                        disabled={busy || writeBlocked}
+                        reason={writeReason ?? composerReason}
+                        onClick={() => void doCancelAutoMerge()}
+                      >
+                        Cancel auto-merge
+                      </DisabledReasonButton>
+                    </div>
+                  )}
+                  {canChangeState && (
+                    // The label swaps while a draft rides along: the action changed
+                    // meaning, and only the label reaches a viewer before the click.
+                    <DisabledReasonButton
+                      variant="outline"
+                      size="xs"
+                      ref={closeButtonRef}
+                      disabled={
+                        busy ||
+                        triageBlocked ||
+                        !!offlineHold ||
+                        rideHold !== null
+                      }
+                      reason={
+                        triageReason ??
+                        composerReason ??
+                        offlineHold ??
+                        rideHold
+                      }
+                      onClick={doClose}
+                      title={
+                        draftRidesStateChange
+                          ? "Closes and posts your draft as a comment"
+                          : undefined
+                      }
+                    >
+                      {draftRidesStateChange ? "Close with comment" : "Close"}
+                    </DisabledReasonButton>
+                  )}
+                  {canMerge && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={
+                          <DisabledReasonButton
+                            size="xs"
+                            disabled={mergeBlocked}
+                            reason={mergeReason}
+                            title={mergeReason}
+                          />
+                        }
+                      >
+                        <GitMergeIcon data-icon="inline-start" />
+                        Merge
+                        <CaretDownIcon data-icon="inline-end" />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-56">
+                        {/* Branch-rule gating is GitHub branch-protection data, so it
+                    never applies to GitLab/Bitbucket. */}
+                        {PROVIDER_MERGE_STRATEGIES[providerKey].map((s) => {
+                          const isGitHub =
+                            provider !== "gitlab" &&
+                            provider !== "bitbucket" &&
+                            // Bitbucket's "fast_forward" isn't a GitHub MergeMethod and
+                            // never reaches this arm (bitbucket is excluded above) — the
+                            // narrowing also keeps `s` a valid MergeMethod for the checks.
+                            s !== "fast_forward";
+                          // Repo-level server setting; only an explicit `false` disables
+                          // (unknown never gates).
+                          const serverDisabled =
+                            isGitHub && isServerMergeDisabled(pr, s);
+                          const locallyBlocked =
+                            isGitHub &&
+                            !isMergeMethodAllowed(
+                              rulesConfig,
+                              pr.baseRefName,
+                              s,
+                            );
+                          const blocked = serverDisabled || locallyBlocked;
+                          return (
+                            <DropdownMenuItem
+                              key={s}
+                              disabled={blocked}
+                              onClick={() => openMergeDialog(s, false)}
+                            >
+                              {MERGE_LABEL[s]}
+                              {serverDisabled
+                                ? " — disabled in repository settings"
+                                : locallyBlocked && " — blocked by branch rule"}
+                            </DropdownMenuItem>
+                          );
+                        })}
+                        {/* GitLab auto-merge: while the head pipeline is in flight and not
+                    already armed, offer merge-when-pipeline-succeeds variants. */}
+                        {canAutoMerge &&
+                          pipelineInFlight &&
+                          !autoMergeArmed && (
+                            <>
+                              <DropdownMenuSeparator />
+                              {(["merge", "squash"] as const).map((s) => (
+                                <DropdownMenuItem
+                                  key={`auto-${s}`}
+                                  title="Merges when the running pipeline succeeds"
+                                  onClick={() => openMergeDialog(s, true)}
+                                >
+                                  Auto-merge: {MERGE_LABEL[s]}
+                                </DropdownMenuItem>
+                              ))}
+                            </>
+                          )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                </div>
+              )}
+
+              {/* Bitbucket declined PRs can't be reopened — no API or web affordance, so
+          hide it (unlike GitHub/GitLab). */}
+              {reopenActionsShown && (
+                <div ref={reopenActionsRef} className="flex items-center gap-2">
+                  <DisabledReasonButton
+                    variant="outline"
+                    size="xs"
+                    ref={reopenButtonRef}
+                    disabled={busy || triageBlocked || rideHold !== null}
+                    reason={triageReason ?? composerReason ?? rideHold}
+                    onClick={doReopen}
+                    title={
+                      draftRidesStateChange
+                        ? "Reopens and posts your draft as a comment"
+                        : undefined
+                    }
+                  >
+                    <ArrowCounterClockwiseIcon data-icon="inline-start" />
+                    {draftRidesStateChange ? "Reopen with comment" : "Reopen"}
+                  </DisabledReasonButton>
+                </div>
+              )}
+
+              <PrDiffSearch
+                key={`${repoPath}:${lens}:${shownNumber}:${fileHeadSha ?? ""}`}
+                sections={fileSections}
+                enabled={
+                  isSelectedPr &&
+                  !detailsStale &&
+                  hold.interactive &&
+                  !diffStale
+                }
+                pending={prDiff.isPending || prDiff.isFetching}
+                failed={prDiff.isError}
+                paused={prDiff.isPaused}
+                incomplete={
+                  pr.filesUnknown ||
+                  pr.filesTruncated ||
+                  pr.files.some((file) => !fileSections.has(file.path))
+                }
+                onRetry={() => {
+                  void details.refetch();
+                  void prDiff.refetch();
+                }}
+                onSelect={(match) => {
+                  if (
+                    !chatIdentity ||
+                    !fileHeadSha ||
+                    !FULL_OID_RE.test(fileHeadSha)
+                  ) {
+                    toast.info(
+                      "Reload this MR to open results at their exact revision.",
+                    );
+                    return false;
+                  }
+                  if (!pr.files.some((file) => file.path === match.path)) {
+                    toast.info(
+                      "This file is missing from the loaded MR file list. Reload the MR before opening this search result.",
+                    );
+                    return false;
+                  }
+                  void chatFiles.onOpenFile(
+                    `${encodeURIComponent(match.path)}:${match.line}:${match.column}`,
+                    match.side,
+                  );
+                  return true;
+                }}
+              />
+              {isOpen && canCheckout && (
+                <PrWorktreeCheckout
+                  ref={worktreeCheckout}
+                  repoPath={repoPath}
+                  number={number}
+                  lens={lens}
+                  prNumber={pr.number}
+                  headRefName={pr.headRefName}
+                  provider={provider}
+                  crossRepository={pr.crossRepository}
+                  headRepositoryOwner={pr.headRepositoryOwner}
+                  prNoun={prNoun}
+                  staleReason={staleReason}
+                  runningReason={checkoutRunning}
+                  pending={checkoutPending}
+                  detailsStale={detailsStale}
+                >
+                  {checkedOutNames(prFacts).has(
+                    repoStatus.data?.branch?.name ?? "",
+                  ) ? (
+                    // A status, not an action — no button role and no tab stop.
+                    // role="img" prunes the icon AND the wording, so the label
+                    // states the whole thing on its own. The caret stays beside it.
+                    <span
+                      role="img"
+                      aria-label={`Checked out — ${repoStatus.data?.branch?.name} is the current branch`}
+                      title={`${repoStatus.data?.branch?.name} is the current branch`}
+                      className="inline-flex h-6 shrink-0 items-center gap-1 border border-border bg-background pr-2 pl-1.5 text-xs font-medium whitespace-nowrap text-muted-foreground"
+                    >
+                      <CheckCircleIcon className="size-3" aria-hidden />
+                      Checked out
+                    </span>
+                  ) : (
+                    <DisabledReasonButton
+                      variant="outline"
+                      size="xs"
+                      disabled={
+                        runningCheckout !== undefined ||
+                        detailsPlaceholder ||
+                        !!offlineHold
+                      }
+                      reason={checkoutRunning ?? staleReason ?? offlineHold}
+                      onClick={() => void checkoutHead(checkoutTarget)}
+                      title={`Check out ${checkoutTarget} locally`}
+                    >
+                      {checkoutPending ? (
+                        <Spinner data-icon="inline-start" />
+                      ) : (
+                        <GitBranchIcon data-icon="inline-start" />
+                      )}
+                      Checkout
+                    </DisabledReasonButton>
+                  )}
+                </PrWorktreeCheckout>
+              )}
+              {isOpen && canEdit && (
+                // A natively-disabled Button swallows its own `title`, so the wait
+                // needs the reason prop to reach the viewer at all.
+                <DisabledReasonButton
+                  variant="outline"
+                  size="xs"
+                  disabled={detailsPlaceholder}
+                  reason={staleReason}
+                  onClick={openEditWithChips}
+                  title="Edit the title and description"
+                >
+                  <PencilSimpleIcon data-icon="inline-start" />
+                  Edit
+                </DisabledReasonButton>
+              )}
+            </div>
+          </div>
+        </>
       )}
 
-      {/* Same slot as the banner above, and shown whatever section is active: an
-          unfinished review is PR state, and the feed no longer carries a row for it.
-          GitHub allows one per viewer — the first is the only one. Its number and
-          review are both the shown PR's, so a hold keeps it painted; `selected`
-          withdraws its palette actions there, since inert can't reach them. */}
-      <PendingReviewStrip
-        repoPath={repoPath}
-        lens={lens}
-        number={shownNumber}
-        review={threadClaims.pendingReviews[0]}
-        prUrl={pr.url}
-        remoteLabel={remoteLabel}
-        stale={detailsPlaceholder}
-        selected={isSelectedPr && hold.interactive}
-      />
+      {/* The Files section retains its own PendingReviewBar. */}
+      {section === "conversation" && (
+        <PendingReviewStrip
+          repoPath={repoPath}
+          lens={lens}
+          number={shownNumber}
+          review={threadClaims.pendingReviews[0]}
+          prUrl={pr.url}
+          remoteLabel={remoteLabel}
+          stale={detailsPlaceholder}
+          selected={isSelectedPr && hold.interactive}
+        />
+      )}
     </>
   );
 
@@ -5148,8 +5229,8 @@ export function RemotePrView({
         />
       )}
 
-      {section === "conversation" && (
-        <>
+      {conversationVisited && (
+        <TabPanel active={section === "conversation"}>
           {/* Keyed on the PR on screen: a new one opens at the top, never at the
               scroll offset the last one was read to. */}
           <ConversationScrollArea
@@ -5624,7 +5705,7 @@ export function RemotePrView({
               }
             />
           )}
-        </>
+        </TabPanel>
       )}
 
       {section === "commits" &&
@@ -5722,14 +5803,6 @@ export function RemotePrView({
               effectivePath={effectivePath}
               onSelectPath={pickPath}
               fileHistory={fileHistory}
-              onContentScroll={(scrollTop) =>
-                setFileHeaderMode((mode) =>
-                  reviewHeaderAfterScroll(mode, scrollTop),
-                )
-              }
-              onShowHeader={
-                headerHidden ? () => setFileHeaderMode("pinned") : undefined
-              }
               navigationRequest={chatFiles.request}
               onNavigationConsumed={chatFiles.consume}
               fileDiff={fileDiff}

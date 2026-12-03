@@ -4620,6 +4620,99 @@ pub async fn agent_review_cancel(
     Ok(())
 }
 
+const MAX_HOST_CODEX_IMAGES: usize = 3;
+const MAX_HOST_CODEX_IMAGE_BYTES: usize = 4 * 1024 * 1024;
+
+#[derive(Deserialize)]
+pub struct AgentSessionImage {
+    mime: String,
+    base64: String,
+}
+
+/// Only app-decoded bytes become temporary files; no renderer-supplied path
+/// or filename ever reaches the CLI. The directory lives until the stream
+/// and subprocess settle, then drops on success, failure, or cancellation.
+fn stage_host_codex_images(
+    kind: AgentKind,
+    container: bool,
+    images: Vec<AgentSessionImage>,
+    args: &mut Vec<String>,
+) -> AppResult<Option<tempfile::TempDir>> {
+    use base64::Engine;
+    if images.is_empty() {
+        return Ok(None);
+    }
+    if kind != AgentKind::Codex || container {
+        return Err(AppError::InvalidArgument(
+            "Image attachments require a host Codex session.".into(),
+        ));
+    }
+    if images.len() > MAX_HOST_CODEX_IMAGES {
+        return Err(AppError::InvalidArgument(
+            "At most 3 images can be attached.".into(),
+        ));
+    }
+    let dir = tempfile::Builder::new()
+        .prefix("gitdesktop-chat-")
+        .tempdir()?;
+    let mut image_args = Vec::with_capacity(images.len() + 1);
+    for (index, image) in images.into_iter().enumerate() {
+        if image.base64.len() > MAX_HOST_CODEX_IMAGE_BYTES.div_ceil(3) * 4 {
+            return Err(AppError::InvalidArgument(
+                "Images must be 4 MB or less.".into(),
+            ));
+        }
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(image.base64)
+            .map_err(|_| AppError::InvalidArgument("Invalid image attachment bytes.".into()))?;
+        if bytes.is_empty() || bytes.len() > MAX_HOST_CODEX_IMAGE_BYTES {
+            return Err(AppError::InvalidArgument(
+                "Images must be nonempty and 4 MB or less.".into(),
+            ));
+        }
+        let (mime, _, _) = crate::image_sniff::sniff_image(&bytes)
+            .filter(|(mime, w, h)| {
+                *mime == image.mime && crate::image_sniff::dimensions_within_caps(*w, *h)
+            })
+            .ok_or_else(|| {
+                AppError::InvalidArgument(
+                    "Image attachment is invalid or exceeds the supported raster size.".into(),
+                )
+            })?;
+        let ext = match mime {
+            "image/png" => "png",
+            "image/jpeg" => "jpg",
+            "image/webp" => "webp",
+            _ => {
+                return Err(AppError::InvalidArgument(
+                    "Only PNG, JPEG, and WebP image attachments are supported.".into(),
+                ));
+            }
+        };
+        let path = dir.path().join(format!("attachment-{index}.{ext}"));
+        let escaped = path.to_str().ok_or_else(|| {
+            AppError::InvalidArgument("The temporary image path is not valid UTF-8.".into())
+        })?;
+        // Codex treats commas in --image values as separators. Refuse an
+        // unusual temporary directory name rather than let Codex read a
+        // different path from the one we staged.
+        if escaped.contains(',') {
+            return Err(AppError::InvalidArgument(
+                "The temporary image directory cannot contain commas.".into(),
+            ));
+        }
+        std::fs::write(&path, bytes)?;
+        image_args.push(format!("--image={escaped}"));
+    }
+    // With no delimiter exec's variadic --image can consume the stdin
+    // sentinel. resume also accepts --image after the explicit thread id.
+    image_args.push("--".into());
+    let stdin_position = args.len() - 1;
+    debug_assert_eq!(args[stdin_position], "-");
+    args.splice(stdin_position..stdin_position, image_args);
+    Ok(Some(dir))
+}
+
 /// Runs one turn of a write-capable agent session: the CLI implements
 /// `user_prompt` full-auto inside `worktree_path` (a throwaway worktree — the
 /// sandbox boundary). `resume = false` starts, `true` continues. Streams the
@@ -4679,6 +4772,7 @@ pub async fn agent_session(
     // Explicitly mount our read-only, remote-bound MCP server on the host.
     mcp_self: Option<bool>,
     mcp_self_remote: Option<String>,
+    input_images: Option<Vec<AgentSessionImage>>,
     on_event: Channel<ReviewEvent>,
 ) -> AppResult<Option<ReviewEvent>> {
     if !valid_cancel_id(&session_id) {
@@ -4889,7 +4983,13 @@ pub async fn agent_session(
         }
     };
 
-    let inner = session_permission_args(kind, inner, permission_mode.as_deref(), read_only)?;
+    let mut inner = session_permission_args(kind, inner, permission_mode.as_deref(), read_only)?;
+    let _image_dir = stage_host_codex_images(
+        kind,
+        container,
+        input_images.unwrap_or_default(),
+        &mut inner,
+    )?;
 
     // Container isolation: wrap the same invocation in an ephemeral,
     // worktree-confined container. The agent CLI lives in the image, so we don't
@@ -7666,6 +7766,93 @@ opencode/x-preview-f-free
     fn flag_value<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
         let i = args.iter().position(|a| a == flag)?;
         args.get(i + 1).map(String::as_str)
+    }
+
+    const TEST_CHAT_PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG2sAAAAASUVORK5CYII=";
+
+    fn png_input() -> AgentSessionImage {
+        AgentSessionImage {
+            mime: "image/png".into(),
+            base64: TEST_CHAT_PNG.into(),
+        }
+    }
+
+    #[test]
+    fn codex_chat_images_use_scoped_temporary_files_on_initial_and_resumed_turns() {
+        for resume in [false, true] {
+            let mut args =
+                codex_session_args("model", resume, false, Some("thread"), "", true, false);
+            let dir = stage_host_codex_images(
+                AgentKind::Codex,
+                false,
+                vec![png_input(), png_input()],
+                &mut args,
+            )
+            .unwrap()
+            .unwrap();
+            let path = dir.path().join("attachment-0.png");
+            let second = dir.path().join("attachment-1.png");
+            assert_eq!(
+                args[args.len() - 4..],
+                [
+                    format!("--image={}", path.display()),
+                    format!("--image={}", second.display()),
+                    "--".into(),
+                    "-".into()
+                ]
+            );
+            let bytes = std::fs::read(&path).unwrap();
+            assert_eq!(
+                crate::image_sniff::sniff_image(&bytes),
+                Some(("image/png", 1, 1))
+            );
+            if resume {
+                assert!(args.windows(2).any(|pair| pair == ["resume", "thread"]));
+            }
+            drop(dir);
+            assert!(!path.exists());
+            assert!(!second.exists());
+        }
+    }
+
+    #[test]
+    fn codex_chat_image_staging_refuses_unsupported_sessions_and_bad_payloads() {
+        let mut args = vec!["-".into()];
+        assert!(
+            stage_host_codex_images(AgentKind::Claude, false, vec![png_input()], &mut args)
+                .is_err()
+        );
+        assert!(
+            stage_host_codex_images(AgentKind::Codex, true, vec![png_input()], &mut args).is_err()
+        );
+        assert!(
+            stage_host_codex_images(
+                AgentKind::Codex,
+                false,
+                (0..4).map(|_| png_input()).collect(),
+                &mut args
+            )
+            .is_err()
+        );
+        for image in [
+            AgentSessionImage {
+                mime: "image/jpeg".into(),
+                ..png_input()
+            },
+            AgentSessionImage {
+                base64: "!".into(),
+                ..png_input()
+            },
+            AgentSessionImage {
+                base64: "A".repeat(MAX_HOST_CODEX_IMAGE_BYTES.div_ceil(3) * 4 + 1),
+                ..png_input()
+            },
+        ] {
+            assert!(
+                stage_host_codex_images(AgentKind::Codex, false, vec![image], &mut args).is_err()
+            );
+        }
+        assert_eq!(args, ["-"]);
     }
 
     #[test]

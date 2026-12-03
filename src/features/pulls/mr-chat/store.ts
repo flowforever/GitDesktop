@@ -36,6 +36,12 @@ import {
 } from "./context";
 import { loadMrChats, saveMrChats } from "./persistence";
 
+import {
+  MAX_PENDING_MR_CHAT_BYTES,
+  type MrChatUpload,
+  mrChatUploadBytes,
+} from "./uploads";
+
 export interface MrChatSession {
   id: string;
   mr: MrChatIdentity;
@@ -61,6 +67,7 @@ export interface QueuedMrMessage {
   headSha: MrChatContext["headSha"];
   attachments: MrChatAttachment[];
   file: MrChatFileContext | null;
+  uploads?: readonly MrChatUpload[];
 }
 
 interface MrChatState {
@@ -87,6 +94,7 @@ interface MrChatState {
     attachments: MrChatAttachment[],
     permissionMode?: AgentPermissionMode,
     file?: MrChatFileContext | null,
+    uploads?: readonly MrChatUpload[],
   ) => string | null;
   openReview: (
     context: MrChatContext,
@@ -100,6 +108,7 @@ interface MrChatState {
     prompt: string,
     attachments: MrChatAttachment[],
     file?: MrChatFileContext | null,
+    uploads?: readonly MrChatUpload[],
   ) => void;
   cancel: (id: string, context: MrChatContext) => void;
   complete: (id: string, context: MrChatContext) => void;
@@ -182,9 +191,13 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
     attachments: MrChatAttachment[],
     resume: boolean,
     file?: MrChatFileContext | null,
+    uploads: readonly MrChatUpload[] = [],
   ) => {
     const initial = get().sessions.find((session) => session.id === id);
     if (!initial || !matchesMrChat(initial, context)) return;
+    const inputImages = uploads
+      .filter((upload) => upload.kind === "image")
+      .map(({ mime, base64 }) => ({ mime, base64 }));
     const permissionMode =
       initial.permissionMode ??
       defaultAgentPermission(initial.agent, initial.readOnly);
@@ -353,7 +366,9 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
               permissionMode,
               includeMrLink: !resumeAttempt,
               file: prepared.file,
+              uploads,
             }),
+            ...(inputImages.length ? { inputImages } : {}),
             worktreePath: initial.repoPath,
             sessionId: flight.sessionId,
             resume: resumeAttempt,
@@ -550,6 +565,7 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
       attachments,
       permissionMode = defaultAgentPermission(agent),
       file,
+      uploads = [],
     ) => {
       const message = prompt.trim();
       if (
@@ -581,7 +597,7 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
           },
         ],
       });
-      void turn(id, context, message, attachments, false, file);
+      void turn(id, context, message, attachments, false, file, uploads);
       return id;
     },
     openReview: (context, agent, model, effort) => {
@@ -615,7 +631,7 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
       set((state) => ({ sessions: [...state.sessions, session] }));
       return { id, created: true };
     },
-    send: (id, context, prompt, attachments, file) => {
+    send: (id, context, prompt, attachments, file, uploads = []) => {
       const session = get().sessions.find((entry) => entry.id === id);
       const message = prompt.trim();
       if (
@@ -638,6 +654,7 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
         attachments,
         session.turns.length > 0,
         file,
+        uploads,
       );
     },
     queue: (id, context, message) => {
@@ -652,6 +669,15 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
         !message.prompt.trim() ||
         !validContext(context) ||
         !matchesMrChat(session, context)
+      )
+        return false;
+      const queuedBytes = Object.values(get().queued).reduce(
+        (size, entry) => size + mrChatUploadBytes(entry?.uploads),
+        0,
+      );
+      if (
+        queuedBytes + mrChatUploadBytes(message.uploads) >
+        MAX_PENDING_MR_CHAT_BYTES
       )
         return false;
       set((state) => ({ queued: { ...state.queued, [id]: message } }));
@@ -686,6 +712,7 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
           message.prompt,
           message.attachments,
           message.file,
+          message.uploads,
         );
     },
     cancel: (id, context) => {

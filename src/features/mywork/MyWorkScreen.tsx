@@ -30,6 +30,7 @@ import { toast } from "sonner";
 import { ListRowSkeletons } from "@/components/list-row-skeleton";
 import { ProviderIcon } from "@/components/provider-icon";
 import { RelativeTime } from "@/components/relative-time";
+import { SelectClipText } from "@/components/select-clip-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,6 +47,13 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -490,10 +498,14 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
   const openPr = useUiStore((s) => s.openPr);
   const openIssue = useUiStore((s) => s.openIssue);
   const [filter, setFilter] = useState("");
+  const [author, setAuthor] = useState<string | null>(null);
+  const [label, setLabel] = useState<string | null>(null);
   const [collapsedRepos, setCollapsedRepos] = useState<Set<string>>(
     () => new Set(),
   );
-  const filtering = filter.trim().length > 0;
+  const filtering =
+    filter.trim().length > 0 ||
+    (category !== "todos" && (author !== null || label !== null));
   const toggleRepository = (key: string) => {
     setCollapsedRepos((previous) => {
       const next = new Set(previous);
@@ -576,7 +588,7 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
 
   const items = page.items;
   const groups = groupMyWorkByRepository(
-    filterMyWork(items, "all", filter),
+    filterMyWork(items, "all", filter, { author, label }),
   ).map((group) => ({
     ...group,
     collapsed: !filtering && collapsedRepos.has(group.key),
@@ -1119,6 +1131,24 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
                 className="work-search h-[34px] rounded-[6px] pl-8"
               />
             </div>
+            {category !== "todos" && (
+              <div className="flex shrink-0 items-center gap-1.5">
+                <MyWorkFacet
+                  name="Author"
+                  selection={author}
+                  values={items.flatMap((item) =>
+                    item.authorLogin ? [item.authorLogin] : [],
+                  )}
+                  onChange={setAuthor}
+                />
+                <MyWorkFacet
+                  name="Label"
+                  selection={label}
+                  values={items.flatMap((item) => item.labels ?? [])}
+                  onChange={setLabel}
+                />
+              </div>
+            )}
             {category === "team" && (
               <Button
                 size="sm"
@@ -1591,6 +1621,59 @@ function MyWorkList({
   );
 }
 
+/** A facet only narrows the rows already fetched for the queue and status. */
+function MyWorkFacet({
+  name,
+  selection,
+  values,
+  onChange,
+}: {
+  name: "Author" | "Label";
+  selection: string | null;
+  values: string[];
+  onChange: (next: string | null) => void;
+}) {
+  const options = [
+    ...new Set(selection === null ? values : [...values, selection]),
+  ].sort((a, b) => a.localeCompare(b));
+  const display = (value: string) => (name === "Author" ? `@${value}` : value);
+  return (
+    <Select
+      value={selection === null ? "all" : `value:${selection}`}
+      onValueChange={(value) =>
+        onChange(value?.startsWith("value:") ? value.slice(6) : null)
+      }
+    >
+      <SelectTrigger
+        aria-label={`Filter by ${name.toLowerCase()}`}
+        className={cn(
+          "h-[34px] max-w-36 shrink-0 rounded-[6px]",
+          selection !== null && "border-primary/40 bg-accent",
+        )}
+        title={selection === null ? name : `${name}: ${display(selection)}`}
+      >
+        <SelectValue>
+          {selection === null ? name : display(selection)}
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent
+        align="start"
+        alignItemWithTrigger={false}
+        className="min-w-44"
+      >
+        <SelectItem value="all">
+          {name === "Author" ? "All authors" : "All labels"}
+        </SelectItem>
+        {options.map((option) => (
+          <SelectItem value={`value:${option}`} key={option}>
+            <SelectClipText>{display(option)}</SelectClipText>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 /** Keep status discoverable without reserving a row below the result list. */
 function MyWorkNotices({
   legs,
@@ -1642,11 +1725,16 @@ function MyWorkNotices({
               className={capped ? "text-warning" : undefined}
             />
           </PopoverTrigger>
-          <PopoverContent align="end">
+          <PopoverContent
+            align="end"
+            className="max-h-(--available-height) overflow-y-auto"
+          >
             <PopoverTitle>Work results status</PopoverTitle>
-            {notices.map((line) => (
-              <PopoverDescription key={line}>{line}</PopoverDescription>
-            ))}
+            <div className="max-h-48 overflow-y-auto break-words">
+              {notices.map((line) => (
+                <PopoverDescription key={line}>{line}</PopoverDescription>
+              ))}
+            </div>
           </PopoverContent>
         </Popover>
       )}

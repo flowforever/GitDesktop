@@ -1,4 +1,4 @@
-/* Review workspace chrome shared by the A2 focus view and the B2 chat view.
+/* The compact review rail and Conversation-only workbench chrome.
    Keep code monospaced and use the application's semantic statuses. */
 .review-workbench {
   --review-base: var(--workbench-base, var(--background));
@@ -61,25 +61,103 @@
   font-weight: 600;
 }
 
+.review-workbench-nav {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  height: 28px;
+  min-width: 0;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  padding-inline: 0.875rem;
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.review-workbench-nav-tabs {
+  display: flex;
+  flex: none;
+  gap: 0.125rem;
+}
+
 .review-workbench-tab {
-  position: relative;
-  min-height: 2.3125rem;
-  border-radius: 5px 5px 0 0;
+  width: 1.625rem;
+  height: 1.5rem;
+  border-radius: 4px;
   color: var(--muted-foreground);
 }
 
 .review-workbench-tab[aria-pressed="true"] {
+  border-color: color-mix(in oklch, var(--primary) 35%, var(--border));
   background: var(--accent);
   color: var(--primary);
-  font-weight: 650;
 }
 
-.review-workbench-tab[aria-pressed="true"]::after {
-  position: absolute;
-  inset: auto -1px -1px;
-  height: 2px;
-  background: var(--primary);
-  content: "";
+.review-workbench-nav-divider {
+  flex: none;
+  width: 1px;
+  height: 1rem;
+  background: var(--border);
+}
+
+.review-workbench-nav-author,
+.review-workbench-nav-branches {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.review-workbench-nav-author {
+  max-width: 8rem;
+  color: var(--foreground);
+}
+
+.review-workbench-nav-branches .review-workbench-branch {
+  padding-block: 0.125rem;
+}
+
+.review-workbench-mr-link {
+  flex: none;
+  border-radius: 4px;
+  color: var(--muted-foreground);
+}
+
+.review-workbench-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  border-bottom: 1px solid var(--border);
+  padding: 0.375rem 1rem;
+  background: var(--review-panel);
+  font-family: var(--font-sans);
+}
+
+.review-workbench-actions-label {
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+}
+
+.review-workbench-actions-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.375rem;
+  margin-inline-start: auto;
+}
+
+.review-workbench-actions-controls [data-slot="button"] {
+  border-radius: 6px;
 }
 
 .review-workbench-status {
@@ -214,31 +292,9 @@
     gap: 0.1875rem;
   }
 
-  .review-workbench-files-toolbar .review-workbench-scope {
-    gap: 0.1875rem;
-    width: 3.8125rem;
-    padding-inline: 0.125rem;
-    font-size: 0.6875rem;
-  }
-
-  .review-workbench-files-toolbar .review-workbench-scope-icon {
-    width: 0.625rem;
-    height: 0.625rem;
-  }
-
   .review-workbench-files-toolbar
     :where([data-slot="button"]):not(.review-workbench-scope) {
     width: 1.125rem;
-  }
-}
-
-@container review-files (width < 13rem) {
-  .review-workbench-files-toolbar .review-workbench-scope {
-    width: 1.5rem;
-  }
-
-  .review-workbench-files-toolbar .review-workbench-scope-label {
-    display: none;
   }
 }
 

@@ -290,7 +290,7 @@ async function openPrEdit(extra: Record<string, boolean> = {}) {
 }
 
 describe("RemotePrView header disclosure", () => {
-  it("keeps a visible MR heading and separates navigation from request actions", async () => {
+  it("keeps one compact navigation and moves request actions to Conversation", async () => {
     useUiStore.setState({
       repoTab: "pulls",
       selectedPr: { kind: "remote", id: "7" },
@@ -307,16 +307,26 @@ describe("RemotePrView header disclosure", () => {
     expect(heading).toBeVisible();
     const header = heading.closest("header")!;
     const row = header.querySelector('[data-slot="detail-title-row"]')!;
+    const navigation = screen.getByRole("navigation", {
+      name: "Review sections",
+    });
+    const actions = screen.getByRole("group", { name: "MR actions" });
     for (const name of [
       "Conversation (0)",
       "Commits (0)",
       "Files (0)",
       "Review",
     ]) {
-      expect(header).toContainElement(button(name));
-      expect(row).not.toContainElement(button(name));
+      expect(navigation).toContainElement(button(name));
+      expect(button(name)).toHaveTextContent(/^$/);
+      expect(header).not.toContainElement(button(name));
     }
-    expect(row).toContainElement(button("Close"));
+    expect(navigation).toContainElement(button("MR Link"));
+    expect(navigation).toHaveTextContent("@someone");
+    expect(navigation).toHaveTextContent("feat");
+    expect(navigation).toHaveTextContent("main");
+    expect(actions).toContainElement(button("Close"));
+    expect(row).not.toContainElement(button("Close"));
     expect(row).toContainElement(button("GitLab"));
     expect(heading).toHaveTextContent(/^Merge request seven$/);
     expect(header).toHaveTextContent("owner / repo");
@@ -327,8 +337,22 @@ describe("RemotePrView header disclosure", () => {
     expect(stateBadge).toBeVisible();
     expect(stateBadge).toHaveTextContent("Open");
     expect(row).not.toContainElement(stateBadge);
+    fireEvent.click(button("Files (0)"));
+    expect(button("Files (0)")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("navigation", { name: "Review sections" })).toBe(
+      navigation,
+    );
+    expect(heading).not.toBeInTheDocument();
+    expect(actions).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /show .* details|focus mode/i }),
+    ).not.toBeInTheDocument();
     fireEvent.click(button("Commits (0)"));
     expect(button("Commits (0)")).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.queryByRole("group", { name: "MR actions" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(button("Conversation (0)"));
     fireEvent.click(button("Show merge request details"));
     expect(button("Hide merge request details")).toHaveAttribute(
       "aria-expanded",
@@ -348,7 +372,39 @@ describe("RemotePrView header disclosure", () => {
         "closed · Renamed request #7 — GitDesktop (Dev)",
       ),
     );
-    expect(row).toContainElement(button("Reopen"));
+    expect(screen.getByRole("group", { name: "MR actions" })).toContainElement(
+      button("Reopen"),
+    );
+  });
+
+  it("keeps the same right chat dock and Conversation viewport across section and metadata changes", async () => {
+    useUiStore.setState({
+      repoTab: "pulls",
+      selectedPr: { kind: "remote", id: "7" },
+    });
+    mount();
+    const chat = await screen.findByRole("group", { name: "MR chat pane" });
+    const composer = box();
+    const viewport = chat.previousElementSibling?.querySelector<HTMLElement>(
+      '[data-slot="scroll-area-viewport"]',
+    );
+    expect(viewport).not.toBeNull();
+    fireEvent.click(button("Show merge request details"));
+    expect(screen.getByRole("group", { name: "MR chat pane" })).toBe(chat);
+    fireEvent.click(button("Files (0)"));
+    expect(screen.getByRole("group", { name: "MR chat pane" })).toBe(chat);
+    expect(composer).not.toBeVisible();
+    fireEvent.click(button("Conversation (0)"));
+    expect(box()).toBe(composer);
+    expect(
+      chat.previousElementSibling?.querySelector(
+        '[data-slot="scroll-area-viewport"]',
+      ),
+    ).toBe(viewport);
+    expect(button("Hide merge request details")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
   });
 
   it("keeps standalone section controls in the top row during loading", async () => {
@@ -360,13 +416,11 @@ describe("RemotePrView header disclosure", () => {
     });
     mount({ windowTitleSuffix: "GitDesktop (Dev)" });
     const tab = await screen.findByRole("button", { name: "Conversation" });
-    const row = tab.closest('[data-slot="detail-title-row"]');
-    expect(row).not.toBeNull();
-    expect(row).toContainElement(
-      await screen.findByRole("button", { name: "GitLab" }),
-    );
+    const row = screen.getByRole("navigation", { name: "Review sections" });
+    expect(row).toContainElement(tab);
+    expect(within(row).getAllByRole("button")).toHaveLength(4);
     expect(tab).toBeDisabled();
-    expect(row?.querySelector('[data-slot="badge"]')).toBeNull();
+    expect(row.querySelector('[data-slot="badge"]')).toBeNull();
     await waitFor(() =>
       expect(setWindowTitle).toHaveBeenCalledWith(
         "merge request #7 — GitDesktop (Dev)",
@@ -380,7 +434,7 @@ describe("RemotePrView header disclosure", () => {
     );
   });
 
-  it("places draft, close and merge controls beside checkout in the title row", async () => {
+  it("places draft, close and merge controls in the Conversation action strip", async () => {
     vi.mocked(forgeStatus).mockResolvedValue({
       ...GITLAB,
       implemented: {
@@ -394,22 +448,31 @@ describe("RemotePrView header disclosure", () => {
       name: /Merge request seven/,
     });
     const header = heading.closest("header")!;
-    for (const name of ["Convert to draft", "Close", "Merge", "GitLab"]) {
+    const actions = screen.getByRole("group", { name: "MR actions" });
+    for (const name of [
+      "Convert to draft",
+      "Close",
+      "Merge",
+      "Search MR changes",
+    ]) {
       const control = button(name);
-      expect(header).toContainElement(control);
-      expect(
-        control.closest('[data-slot="detail-title-actions"]'),
-      ).not.toBeNull();
+      expect(actions).toContainElement(control);
+      expect(header).not.toContainElement(control);
     }
+    expect(header).toContainElement(button("GitLab"));
+    expect(actions).not.toContainElement(button("GitLab"));
   });
 
-  it("keeps the reopened action in the title row of a closed MR", async () => {
+  it("keeps the reopen action in the Conversation action strip of a closed MR", async () => {
     vi.mocked(forgePrView).mockResolvedValue({ ...pr(), state: "CLOSED" });
     mount();
     const heading = await screen.findByRole("heading", {
       name: /Merge request seven/,
     });
-    expect(heading.closest("header")).toContainElement(button("Reopen"));
+    expect(screen.getByRole("group", { name: "MR actions" })).toContainElement(
+      button("Reopen"),
+    );
+    expect(heading.closest("header")).not.toContainElement(button("Reopen"));
   });
 
   it("keeps the compact title controls in place while the MR is loading", async () => {
@@ -582,13 +645,14 @@ describe("RemotePrView header disclosure", () => {
     const client = mount();
     await screen.findByText("Merge request seven");
     const toggle = button("Show merge request details");
+    const overview = within(toggle.closest("header")!);
     const details = document.getElementById(
       toggle.getAttribute("aria-controls")!,
     );
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(details).not.toBeVisible();
     expect(screen.getByText("Open", { exact: true })).toBeVisible();
-    expect(screen.getByText("feat", { exact: true })).toBeVisible();
+    expect(overview.getByText("feat", { exact: true })).toBeVisible();
     expect(button("GitLab")).toBeVisible();
     expect(button("Conversation (0)")).toBeVisible();
     expect(button("Files (0)")).toBeVisible();
@@ -597,7 +661,7 @@ describe("RemotePrView header disclosure", () => {
     await user.keyboard("{Enter}");
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(details).toBeVisible();
-    expect(screen.getByText("feat", { exact: true })).toBeVisible();
+    expect(overview.getByText("feat", { exact: true })).toBeVisible();
     act(() => {
       client.setQueryData(prDetailsOptions(REPO, 7, "origin").queryKey, {
         ...pr(),

@@ -1,8 +1,8 @@
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
-  CaretDownIcon,
   ClockIcon,
+  FilesIcon,
 } from "@phosphor-icons/react";
 import {
   type ComponentProps,
@@ -261,8 +261,6 @@ export function PrFilesPane({
   fileHistory,
   navigationRequest,
   onNavigationConsumed,
-  onContentScroll,
-  onShowHeader,
 }: {
   fileRailWidth?: number;
   files: PrFile[];
@@ -302,8 +300,6 @@ export function PrFilesPane({
   fileHistory?: PrFileHistory;
   navigationRequest?: MrChatFileNavigationRequest;
   onNavigationConsumed?: (id: string) => void;
-  onContentScroll?: (scrollTop: number) => void;
-  onShowHeader?: () => void;
 } & DiffThreadWiring) {
   const diffEntity = `${lens ?? ""}#${number ?? ""}`;
   const scopeKey = JSON.stringify([repoPath, diffEntity, blameRev ?? null]);
@@ -628,8 +624,8 @@ export function PrFilesPane({
             </span>
             <DisabledReasonButton
               variant={scope.allFiles ? "secondary" : "outline"}
-              size="xs"
-              className="review-workbench-scope shrink-0 rounded-sm font-sans"
+              size="icon-xs"
+              className="review-workbench-scope shrink-0 rounded-sm"
               aria-label={`File scope: ${scope.allFiles ? "All files" : changesLabel}`}
               aria-pressed={scope.allFiles}
               title={`${scope.allFiles ? "All files" : changesLabel} · ${scope.allFiles ? `Show ${changesLabel}` : "Show all files"}`}
@@ -649,13 +645,10 @@ export function PrFilesPane({
               }
               onClick={toggleFileScope}
             >
-              <CaretDownIcon
+              <FilesIcon
                 aria-hidden
-                className="review-workbench-scope-icon size-2.5"
+                weight={scope.allFiles ? "fill" : "regular"}
               />
-              <span className="review-workbench-scope-label">
-                {scope.allFiles ? "All files" : "Changes"}
-              </span>
             </DisabledReasonButton>
             <span className="ml-auto inline-flex items-center gap-1">
               <span
@@ -741,23 +734,11 @@ export function PrFilesPane({
         }
       />
       <main className="review-workbench-diff @container/review-diff relative flex min-h-0 min-w-0 flex-1 flex-col">
-        {(showFileViewToggle || onShowHeader) && (
+        {showFileViewToggle && (
           <div
             className="review-workbench-file-controls flex min-w-0 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1"
-            data-review-combine-controls={
-              showFileViewToggle && !fullFile && !onShowHeader ? "" : undefined
-            }
+            data-review-combine-controls={!fullFile ? "" : undefined}
           >
-            {onShowHeader && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                onClick={onShowHeader}
-              >
-                Show MR details
-              </Button>
-            )}
             {fullFile && (
               <span
                 title="Before: MR base · After: MR head"
@@ -805,20 +786,7 @@ export function PrFilesPane({
             </div>
           </div>
         )}
-        <div
-          ref={contentRef}
-          className="review-workbench-code min-h-0 flex-1"
-          onScrollCapture={(event) => {
-            const target = event.target;
-            // Ignore inline composers and file search. Only the main code
-            // pane can change the review chrome.
-            if (
-              target instanceof HTMLElement &&
-              target.hasAttribute("data-mr-review-scroller")
-            )
-              onContentScroll?.(target.scrollTop);
-          }}
-        >
+        <div ref={contentRef} className="review-workbench-code min-h-0 flex-1">
           <PrChatFileNavigation
             request={navigationRequest}
             scope={{

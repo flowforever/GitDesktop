@@ -361,6 +361,8 @@ export interface AgentSessionArgs {
   /** Mount GitDesktop's read-only query tools for this host session. */
   mcpSelf?: boolean;
   mcpSelfRemote?: RemoteLens;
+  /** Bounded, user-chosen raster bytes for the host Codex input, never paths. */
+  inputImages?: { mime: string; base64: string }[];
   onEvent: (event: ReviewEvent) => void;
 }
 
@@ -408,6 +410,7 @@ export async function runAgentSession(
     mcpServers: args.mcpServers,
     mcpSelf: Boolean(args.mcpSelf),
     mcpSelfRemote: args.mcpSelfRemote,
+    ...(args.inputImages?.length ? { inputImages: args.inputImages } : {}),
     onEvent: channel,
   });
   await gate.finish(returned);

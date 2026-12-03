@@ -98,11 +98,19 @@ export function filterMyWork(
   items: readonly MyWorkItem[],
   tab: MyWorkTab,
   query: string,
+  facets: { author: string | null; label: string | null } = {
+    author: null,
+    label: null,
+  },
 ): MyWorkItem[] {
   const q = query.trim().toLowerCase();
   return items.filter((item) => {
     if (tab === "prs" && !item.isPullRequest) return false;
     if (tab === "issues" && item.isPullRequest) return false;
+    if (facets.author !== null && item.authorLogin !== facets.author)
+      return false;
+    if (facets.label !== null && !item.labels?.includes(facets.label))
+      return false;
     if (!q) return true;
     return (
       item.title.toLowerCase().includes(q) ||

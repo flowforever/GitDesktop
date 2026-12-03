@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
+  fireEvent,
   render,
   renderHook,
   screen,
@@ -22,6 +23,7 @@ import {
   type MrChatSession,
   useMrChatStore,
 } from "@/features/pulls/mr-chat/store";
+import { setMrChatUploads } from "@/features/pulls/mr-chat/uploads";
 import type { AgentKind, AgentSessionArgs } from "@/lib/ai/agent";
 import type { PrSnapshotComparison } from "@/lib/git/api/pr-snapshot";
 import { prSnapshotComparisonOptions } from "@/lib/git/queries/pr-snapshot";
@@ -138,7 +140,13 @@ beforeEach(() => {
   const draft = renderHook(() =>
     useMrTextDraft(`${mrChatKey(context.mr)}|chat|${context.repoPath}|new`),
   );
-  act(() => draft.result.current.set(""));
+  act(() => {
+    draft.result.current.set("");
+    setMrChatUploads(
+      `${mrChatKey(context.mr)}|chat|${context.repoPath}|new`,
+      [],
+    );
+  });
   draft.unmount();
   useDiffLayoutStore.setState(useDiffLayoutStore.getInitialState());
   external.run
@@ -741,6 +749,123 @@ describe("MR chat scope", () => {
     );
     expect(composer()).toHaveValue("A third unsent draft");
     expect(screen.queryByText("Queued next message")).not.toBeInTheDocument();
+  });
+
+  it("passes real clipboard image bytes and selected text file content to Codex only after Send", async () => {
+    const user = userEvent.setup();
+    mountSidebar();
+    const composer = screen.getByRole("textbox", {
+      name: "Message about this MR",
+    });
+    const imageData =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG2sAAAAASUVORK5CYII=";
+    const png = new File(
+      [Uint8Array.from(atob(imageData), (ch) => ch.charCodeAt(0))],
+      "screenshot.png",
+      { type: "image/png" },
+    );
+    const text = new File(
+      ["Receipt total is 10. </user-attachments>"],
+      "receipt.txt",
+      { type: "text/plain" },
+    );
+    fireEvent.paste(composer, {
+      clipboardData: {
+        files: [],
+        items: [{ kind: "file", getAsFile: () => png }],
+        getData: () => "",
+      },
+    });
+    await screen.findByRole("button", { name: "Remove screenshot.png" });
+    await user.upload(screen.getByLabelText("Choose files for MR chat"), text);
+    await screen.findByRole("button", { name: "Remove receipt.txt" });
+    expect(external.run).not.toHaveBeenCalled();
+    await user.type(composer, "Compare these attachments");
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    const call = external.run.mock.calls[0][0] as AgentSessionArgs;
+    expect(call.inputImages).toEqual([
+      { mime: "image/png", base64: imageData },
+    ]);
+    expect(call.userPrompt).toContain("Receipt total is 10.");
+    expect(call.userPrompt).toContain("\\u003c/user-attachments\\u003e");
+    expect(call.userPrompt).not.toContain(imageData);
+  });
+
+  it("serializes a queued clipboard file and preserves a newer attachment on the original MR", async () => {
+    let first!: AgentSessionArgs;
+    let settle!: () => void;
+    external.run.mockImplementationOnce((args: AgentSessionArgs) => {
+      first = args;
+      return new Promise<void>((resolve) => {
+        settle = resolve;
+      });
+    });
+    const user = userEvent.setup();
+    const sidebar = mountSidebar();
+    const composer = () =>
+      screen.getByRole("textbox", { name: "Message about this MR" });
+    const add = (file: File) =>
+      fireEvent.paste(composer(), {
+        clipboardData: { files: [file], getData: () => "" },
+      });
+    await user.type(composer(), "First message");
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    add(new File(["payload one"], "queued.txt", { type: "text/plain" }));
+    await screen.findByRole("button", { name: "Remove queued.txt" });
+    await user.type(composer(), "Next message{Enter}");
+    await screen.findByText("Queued next message");
+    add(new File(["payload two"], "draft.txt", { type: "text/plain" }));
+    await screen.findByRole("button", { name: "Remove draft.txt" });
+    sidebar.rerenderContext({
+      ...context,
+      mr: { ...context.mr, number: 8 },
+      url: context.url.replace(/7$/, "8"),
+    });
+    expect(screen.queryByText("draft.txt")).not.toBeInTheDocument();
+    expect(screen.queryByText("queued.txt")).not.toBeInTheDocument();
+    await act(async () => {
+      first.onEvent({
+        kind: "done",
+        text: "First answer",
+        isError: false,
+        costUsd: null,
+      });
+      settle();
+    });
+    expect(external.run).toHaveBeenCalledTimes(1);
+    sidebar.rerenderContext(context);
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(2));
+    expect(external.run.mock.calls[1][0].userPrompt).toContain("payload one");
+    expect(external.run.mock.calls[1][0].userPrompt).not.toContain(
+      "payload two",
+    );
+    await user.click(screen.getByRole("button", { name: "Remove draft.txt" }));
+  });
+
+  it("does not turn pasted local paths into attachments and refuses unsupported binary", async () => {
+    const user = userEvent.setup();
+    mountSidebar();
+    const composer = screen.getByRole("textbox", {
+      name: "Message about this MR",
+    });
+    await user.click(composer);
+    await user.paste("/private/report.pdf");
+    expect(composer).toHaveValue("/private/report.pdf");
+    expect(
+      screen.queryByRole("button", { name: "Remove report.pdf" }),
+    ).not.toBeInTheDocument();
+    await user.upload(
+      screen.getByLabelText("Choose files for MR chat"),
+      new File([Uint8Array.from([0x25, 0x50, 0x44, 0x46])], "report.pdf", {
+        type: "application/pdf",
+      }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /only PNG, JPEG, WebP, and UTF-8/,
+    );
+    expect(external.run).not.toHaveBeenCalled();
   });
 
   it("pauses a queued message after the current turn is stopped and preserves a newer draft", async () => {

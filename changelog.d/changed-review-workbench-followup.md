@@ -1,3 +1,4 @@
-- My Work keeps filters and actions together and gives the grouped list the remaining window height.
-- Review Detail aligns the merge request header, status strip, file tree, diff and AI Chat in one workspace.
+- My Work keeps filters and actions together, combines Author and Label with text search, and gives the grouped list the remaining window height.
+- Review Detail uses a compact icon bar across sections, keeps collapsible MR information and actions in Conversation, and docks AI Chat on the right at full height.
 - Keep typing while AI Chat responds, or explicitly queue one follow-up for the current review.
+- Paste or choose supported images and text files in MR Chat and review the attachments before sending.

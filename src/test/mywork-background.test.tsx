@@ -8,6 +8,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MyWorkScreen } from "@/features/mywork/MyWorkScreen";
 import { WorkItemMetadata } from "@/features/mywork/WorkItemMetadata";
@@ -421,6 +422,52 @@ describe("My works background lists", () => {
         "Results may be incomplete. Filtering only searches loaded items.",
       ),
     ).toBeVisible();
+  });
+  it("combines Author and Label with text while retaining grouped navigation", async () => {
+    const make = (
+      number: number,
+      authorLogin: string,
+      label: string,
+      title: string,
+    ): MyWorkItem => ({
+      ...item("mine"),
+      number,
+      authorLogin,
+      labels: [label],
+      title,
+      url: `https://git.test/team/repo/-/merge_requests/${number}`,
+    });
+    overrideItems = [
+      make(1, "alice", "frontend", "Alpha update"),
+      make(2, "alice", "infra", "Alpha runners"),
+      make(3, "bob", "frontend", "Alpha widget"),
+      make(4, "alice", "frontend", "Beta update"),
+    ];
+    const user = userEvent.setup();
+    show({ background: false });
+    const inbox = await screen.findByRole("listbox", { name: "Your work" });
+    const selectFacet = async (facet: string, option: string) => {
+      await user.click(screen.getByRole("combobox", { name: facet }));
+      await user.click(await screen.findByRole("option", { name: option }));
+    };
+    await selectFacet("Filter by author", "@alice");
+    expect(within(inbox).getAllByRole("option")).toHaveLength(3);
+    // Available labels come from the loaded set, independently of Author.
+    await selectFacet("Filter by label", "frontend");
+    expect(within(inbox).getAllByRole("option")).toHaveLength(2);
+    const input = screen.getByRole("combobox", { name: "Filter your work" });
+    fireEvent.change(input, { target: { value: "Alpha" } });
+    expect(within(inbox).getAllByRole("option")).toHaveLength(1);
+    const row = within(inbox).getByRole("option", { name: /Alpha update/ });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input).toHaveAttribute("aria-activedescendant", row.id);
+    await selectFacet("Filter by author", "All authors");
+    expect(
+      within(inbox).getByRole("option", { name: /Alpha widget/ }),
+    ).toBeVisible();
+    expect(
+      within(inbox).queryByRole("option", { name: /Alpha runners/ }),
+    ).not.toBeInTheDocument();
   });
   it("groups by repository and host while arrow keys follow the visible options", async () => {
     const make = (
