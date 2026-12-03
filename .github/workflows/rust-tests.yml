@@ -312,12 +312,12 @@ jobs:
           - platform: windows-2025
             shard: 2
             clippy: false
-          # Use the macOS 15 arm64 image; both macOS 26 shards repeatedly
-          # canceled before getting a runner on the fork.
-          - platform: macos-15
+          # Hosted ARM jobs on this fork repeatedly canceled before starting.
+          # Keep both native macOS test shards on the available Intel image.
+          - platform: macos-26-intel
             shard: 1
             clippy: true
-          - platform: macos-15
+          - platform: macos-26-intel
             shard: 2
             clippy: false
           - platform: ubuntu-24.04
