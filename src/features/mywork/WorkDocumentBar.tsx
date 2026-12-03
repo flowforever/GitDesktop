@@ -1,4 +1,9 @@
-import { FolderIcon, XIcon } from "@phosphor-icons/react";
+import {
+  FolderIcon,
+  GitBranchIcon,
+  TrayIcon,
+  XIcon,
+} from "@phosphor-icons/react";
 import { hasChordModifier } from "@/lib/hotkeys/binding";
 import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
 import { hasMrTextDraft } from "@/lib/pulls/mr-document-drafts";
@@ -101,7 +106,7 @@ export function WorkDocumentBar() {
     <div
       role="tablist"
       aria-label="Work documents"
-      className="flex min-w-0 shrink-0 border-b bg-muted/40"
+      className="work-document-strip flex min-w-0 shrink-0 items-center gap-1 border-b px-3 py-1.5"
       onKeyDown={(event) => {
         if (hasChordModifier(event)) return;
         if (
@@ -142,16 +147,21 @@ export function WorkDocumentBar() {
           tabIndex={selected === id ? 0 : -1}
           onClick={() => activateWorkTab(id)}
           className={cn(
-            "shrink-0 border-r border-b-2 border-b-transparent px-4 py-2 text-xs focus-visible:outline-2 focus-visible:outline-ring",
+            "work-document-pill flex h-8 shrink-0 items-center gap-2 rounded-sm border border-transparent px-2.5 text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
             selected === id
-              ? "border-b-primary bg-accent font-semibold text-foreground"
+              ? "is-current font-semibold"
               : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
           )}
         >
-          {label}
+          {id === "home" ? (
+            <TrayIcon className="size-3.5" aria-hidden />
+          ) : (
+            <FolderIcon className="size-3.5" aria-hidden />
+          )}
+          <span className="max-sm:sr-only">{label}</span>
         </button>
       ))}
-      <div className="flex min-w-0 flex-1 overflow-x-auto">
+      <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
         {tabs.map((tab) => {
           const { id } = tab;
           const title =
@@ -170,10 +180,8 @@ export function WorkDocumentBar() {
             <div
               key={id}
               className={cn(
-                "flex max-w-64 shrink-0 items-center border-r border-b-2 border-b-transparent",
-                selected === id
-                  ? "border-b-primary bg-accent"
-                  : "hover:bg-muted/60",
+                "work-document-pill flex h-8 max-w-64 shrink-0 items-center rounded-sm border border-transparent",
+                selected === id ? "is-current" : "hover:bg-muted/60",
               )}
             >
               <button
@@ -193,9 +201,9 @@ export function WorkDocumentBar() {
                 onClick={() => activateWorkTab(id)}
                 title={tooltip}
                 className={cn(
-                  "min-w-0 truncate px-3 py-2 text-xs focus-visible:outline-2 focus-visible:outline-ring",
+                  "h-full min-w-0 truncate rounded-sm px-2.5 text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                   selected === id
-                    ? "font-semibold text-foreground"
+                    ? "font-semibold"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -203,7 +211,13 @@ export function WorkDocumentBar() {
                   {tab.kind === "repository" ? (
                     <FolderIcon aria-hidden className="inline-block size-3" />
                   ) : (
-                    <>!{tab.document.number}</>
+                    <>
+                      <GitBranchIcon
+                        aria-hidden
+                        className="mr-1.5 inline-block size-3.5"
+                      />
+                      !{tab.document.number}
+                    </>
                   )}
                 </span>
                 {title}

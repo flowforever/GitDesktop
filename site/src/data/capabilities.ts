@@ -367,7 +367,7 @@ export const capabilities: Capability[] = [
     group: "AI · agents & sessions",
     ai: true,
     label:
-      "Collapsible, resizable MR chat — choose a Harness and its permissions, query MR context through MCP, attach selected code, and open answer file links in the diff tree",
+      "Collapsible, resizable MR chat — resume a dedicated AI review chat, edit or save its prompt, attach selected code, and open answer file links in the diff tree",
   },
   {
     group: "Pull requests & review",
@@ -604,7 +604,7 @@ export const capabilities: Capability[] = [
   {
     group: "Repository & workspace",
     label:
-      "My works — five GitLab categories with combined personal and watched MRs, Open / Merged filters, background loading, authors and colored labels, native Todos and complete MR detail tabs",
+      "My works — five GitLab categories in a sidebar, repository-grouped MRs, Open / Merged filters, author and status metadata, native Todos and complete MR detail tabs",
     ai: false,
     highlight: true,
   },

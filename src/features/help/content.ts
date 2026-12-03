@@ -288,6 +288,9 @@ Use **Repositories** to open the repository list, clone a project or create a re
 
 ## Five categories
 
+Choose a category in the left sidebar. Request rows are grouped by repository.
+The title is the primary line; labels, author, state and time help scan each row.
+
 - **My Merge Requests** is the default: MRs assigned to you, listing you as a
   reviewer, created by you or added with **Watch MR**. Each MR appears once.
 - **Team Merge Requests** finds MRs matching any configured label across all
@@ -323,6 +326,10 @@ page limit or an unreachable instance may leave
 items missing. Existing rows remain available if a refresh fails.
 
 ## MR detail tabs
+
+When you scroll down in the diff, the app hides the request header to leave
+more room for code. Scroll to the top or choose **Show MR details** to restore
+the header.
 
 MR rows open in separate application tabs above the category bar. Reopening the
 same MR selects its existing tab. Details use the same complete review, editing,
@@ -1681,8 +1688,12 @@ choice, which stays fixed until its response has fully finished. Requested edits
 apply to the current checkout; they do not automatically check out the MR branch
 or create a commit. The mounted MCP tools provide queries in every permission mode.
 
-Use **Collapse MR chat** to reclaim code space, then **Expand MR chat** to bring
-it back. Drag the chat's left boundary to resize it, or focus that separator and
+The chat is initially collapsed. Use **Expand MR chat** to open it and
+**Collapse MR chat** to reclaim code space.
+**AI Review** opens a dedicated chat for the current MR and resumes that chat
+when one already exists. Edit the review prompt before sending; **Save as
+default** makes that text available to future reviews. The chat starts
+read-only and does not post a review on your behalf. Drag the chat's left boundary to resize it, or focus that separator and
 use the arrow keys. Your width, draft, attachments and running conversation are
 preserved when you collapse or expand the pane.
 

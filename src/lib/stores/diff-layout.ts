@@ -16,7 +16,7 @@ export const useDiffLayoutStore = create<DiffLayoutState>()((set) => ({
   fileRailWidth: 288,
   oldPanePercent: 50,
   mrChatWidth: 384,
-  mrChatCollapsed: false,
+  mrChatCollapsed: true,
   setFileRailWidth: (fileRailWidth) => set({ fileRailWidth }),
   setOldPanePercent: (oldPanePercent) => set({ oldPanePercent }),
   setMrChatWidth: (mrChatWidth) => set({ mrChatWidth }),

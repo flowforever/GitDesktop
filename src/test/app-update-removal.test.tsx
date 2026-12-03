@@ -5,7 +5,8 @@ import {
   QueryClientProvider,
 } from "@tanstack/react-query";
 import { getVersion } from "@tauri-apps/api/app";
-import { act, render, screen, within } from "@testing-library/react";
+import { isTauri } from "@tauri-apps/api/core";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Toaster } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,21 +17,30 @@ import { settingsKeys } from "@/lib/settings/queries";
 import { useUiStore } from "@/lib/stores/ui";
 
 const updater = vi.hoisted(() => ({
-  check: vi.fn(async () => ({ version: "99.0.0", close: vi.fn() })),
+  check: vi.fn<() => Promise<{ version: string; close: () => void } | null>>(
+    async () => ({ version: "99.0.0", close: vi.fn() }),
+  ),
 }));
 
 vi.mock("@tauri-apps/plugin-updater", () => updater);
 vi.mock("@tauri-apps/api/app", () => ({
   getVersion: vi.fn(async () => "0.99.0"),
+  getIdentifier: vi.fn(async () => "io.github.flowforever.gitdesktop"),
   getTauriVersion: vi.fn(async () => "2.10.0"),
 }));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(async () => undefined),
+  isTauri: vi.fn(() => false),
 }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
     onFocusChanged: async () => () => undefined,
+    outerPosition: async () => ({ x: 0, y: 0 }),
+    outerSize: async () => ({ width: 1000, height: 800 }),
+    onMoved: async () => () => undefined,
+    onResized: async () => () => undefined,
   }),
+  currentMonitor: async () => null,
 }));
 vi.mock("@/lib/settings/api", async (original) => ({
   ...(await original<typeof import("@/lib/settings/api")>()),
@@ -129,6 +139,7 @@ vi.mock("@/features/shortcuts/ShortcutsDialog", () => ({
 let client: QueryClient;
 
 beforeEach(() => {
+  vi.clearAllMocks();
   useUiStore.setState(useUiStore.getInitialState(), true);
   useUiStore.setState({ view: "welcome" });
   const settings = {
@@ -151,6 +162,7 @@ afterEach(() => {
   focusManager.setFocused(undefined);
   onlineManager.setOnline(true);
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 function show() {
@@ -223,5 +235,44 @@ describe("App self-update removal", () => {
     ).toBeNull();
     expect(updater.check).not.toHaveBeenCalled();
     mounted.unmount();
+  });
+});
+
+describe("signed fork stable updates in App", () => {
+  it("checks silently at launch and exposes one manual control only in Settings → About", async () => {
+    vi.stubEnv("VITE_GITDESKTOP_FORK_STABLE", "1");
+    vi.mocked(isTauri).mockReturnValueOnce(true);
+    updater.check.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+    const user = userEvent.setup();
+    show();
+
+    await waitFor(() => expect(updater.check).toHaveBeenCalledOnce());
+    expect(
+      screen.queryByRole("button", { name: /Check.*for updates/ }),
+    ).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    const sections = await screen.findByRole("navigation", {
+      name: "Settings sections",
+    });
+    expect(
+      screen.queryByRole("button", { name: /Check.*for updates/ }),
+    ).toBeNull();
+    await user.click(within(sections).getByRole("button", { name: "About" }));
+    const heading = await screen.findByRole("heading", { name: "About" });
+    const about = heading.closest("section");
+    if (!about) throw new Error("Missing About section");
+    const checkButton = within(about).getByRole("button", {
+      name: "Check for updates",
+    });
+    expect(
+      screen.getAllByRole("button", { name: "Check for updates" }),
+    ).toHaveLength(1);
+    expect(updater.check).toHaveBeenCalledOnce();
+    await user.click(checkButton);
+    expect(
+      await within(about).findByText("No update is available."),
+    ).toBeVisible();
+    expect(updater.check).toHaveBeenCalledTimes(2);
   });
 });

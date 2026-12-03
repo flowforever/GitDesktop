@@ -1,11 +1,18 @@
 import {
   ArrowSquareOutIcon,
   ArrowsClockwiseIcon,
+  CaretRightIcon,
+  ChatCircleIcon,
+  CheckSquareIcon,
   CircleDashedIcon,
   CircleNotchIcon,
   EyeIcon,
+  FolderIcon,
   FolderPlusIcon,
   GitPullRequestIcon,
+  MagnifyingGlassIcon,
+  TrayIcon,
+  UsersThreeIcon,
 } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -79,6 +86,7 @@ import { cn } from "@/lib/utils";
 import { ConnectWorkRepoDialog } from "./ConnectWorkRepoDialog";
 import {
   filterMyWork,
+  groupMyWorkByRepository,
   MY_WORK_LISTBOX_ID,
   matchLocalRepos,
   mergeMyWorkPages,
@@ -99,6 +107,17 @@ import {
  *  fresh array to every render. */
 const NO_RECENTS: RecentRepo[] = [];
 const NO_LABELS: string[] = [];
+
+const WORK_CATEGORY_ICONS = {
+  mine: TrayIcon,
+  team: UsersThreeIcon,
+  mentioned: ChatCircleIcon,
+  todos: CheckSquareIcon,
+  issues: CircleDashedIcon,
+} satisfies Record<WorkCategory, typeof TrayIcon>;
+
+const WORK_ROW_COLUMNS =
+  "grid grid-cols-[minmax(0,1fr)_minmax(3.5rem,13%)_minmax(4rem,14%)_1rem] @min-[40rem]/work-list:grid-cols-[minmax(0,1fr)_minmax(5rem,16%)_minmax(4.25rem,12%)_minmax(5rem,15%)_1rem]";
 
 // Per-provider copy as Records rather than ternary chains, so adding a forge is
 // one entry per surface and no sentence can silently keep another's wording.
@@ -463,6 +482,18 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
   const openPr = useUiStore((s) => s.openPr);
   const openIssue = useUiStore((s) => s.openIssue);
   const [filter, setFilter] = useState("");
+  const [collapsedRepos, setCollapsedRepos] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const filtering = filter.trim().length > 0;
+  const toggleRepository = (key: string) => {
+    setCollapsedRepos((previous) => {
+      const next = new Set(previous);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
   // The active row is tracked by URL (unique per item) rather than by index, so
   // a filter change can't silently retarget the selection to a different item.
   const [activeUrl, setActiveUrl] = useState<string | null>(null);
@@ -536,7 +567,15 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
   const pendingGenRef = useRef(0);
 
   const items = page.items;
-  const visible = filterMyWork(items, "all", filter);
+  const groups = groupMyWorkByRepository(
+    filterMyWork(items, "all", filter),
+  ).map((group) => ({
+    ...group,
+    collapsed: !filtering && collapsedRepos.has(group.key),
+  }));
+  const visible = groups.flatMap((group) =>
+    group.collapsed ? [] : group.items,
+  );
 
   const anySettled = enabledLegs.some(settled);
   const allSettled = enabledLegs.every(settled);
@@ -953,169 +992,242 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex items-center gap-2 border-b px-3 py-2">
-        <span className="text-sm font-medium">My works</span>
-        {showCounts && (
-          <span className="text-xs tabular-nums text-muted-foreground">
-            {category === "todos"
-              ? (todos.data?.items.length ?? "")
-              : items.length}
-          </span>
-        )}
-        <Button
-          variant="outline"
-          size="sm"
-          className="ml-auto"
-          onClick={() => setWatchOpen(true)}
-        >
-          <EyeIcon aria-hidden />
-          Watch MR
-        </Button>
-        <Button variant="ghost" size="sm" onClick={openHelp}>
-          Help
-        </Button>
-        <Button variant="ghost" size="sm" onClick={() => openSettings()}>
-          Settings
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Refresh"
-          title="Refresh"
-          disabled={refreshing}
-          onClick={refresh}
-        >
-          {refreshing ? <Spinner /> : <ArrowsClockwiseIcon />}
-        </Button>
-      </header>
-
-      <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
+    <div className="my-work-design flex min-h-0 flex-1 font-sans">
+      <aside
+        aria-label="Work queues"
+        className="my-work-queues w-32 shrink-0 overflow-y-auto border-r px-2 py-5 sm:w-[12rem] sm:px-3 lg:w-[15.625rem] lg:py-6"
+      >
+        <p className="px-2.5 pb-3 font-mono text-[10px] font-semibold tracking-wide text-muted-foreground uppercase sm:pb-4">
+          Work queues
+        </p>
         <Tabs
+          orientation="vertical"
           value={category}
           onValueChange={(v) => setCategory(v as WorkCategory)}
-          className="max-w-full overflow-x-auto"
+          className="w-full"
         >
-          <TabsList>
-            {WORK_CATEGORIES.map(({ value, label }) => (
-              <TabsTrigger
-                key={value}
-                value={value}
-                className="data-active:border-border data-active:bg-background data-active:text-foreground data-active:font-medium dark:data-active:border-border dark:data-active:bg-background/70 dark:data-active:text-foreground"
-              >
-                {label}
-                <Count n={gitlabOn ? categoryCounts[value] : null} />
-              </TabsTrigger>
-            ))}
+          <TabsList
+            aria-label="Work queues"
+            aria-orientation="vertical"
+            className="w-full gap-1 bg-transparent p-0"
+          >
+            {WORK_CATEGORIES.map(({ value, label }) => {
+              const Icon = WORK_CATEGORY_ICONS[value];
+              return (
+                <TabsTrigger
+                  key={value}
+                  value={value}
+                  className="work-queue-button min-h-9 flex-none rounded-sm border-0 px-2.5 text-left whitespace-normal lg:min-h-[38px] lg:text-[13px]"
+                >
+                  <Icon className="size-3.5" aria-hidden />
+                  <span className="flex-1">{label}</span>
+                  <Count n={gitlabOn ? categoryCounts[value] : null} />
+                </TabsTrigger>
+              );
+            })}
           </TabsList>
         </Tabs>
-        {category === "team" && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setLabelsOpen(true)}
-          >
-            Configure labels
-            {teamLabels.length > 0 ? ` (${teamLabels.length})` : ""}
-          </Button>
+        {gitlabOn && (
+          <div className="mx-2.5 mt-5 border-t pt-3 text-[11px] text-muted-foreground">
+            <p className="font-semibold text-success">
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-1.5 rounded-full bg-current align-middle"
+              />
+              GitLab connected
+            </p>
+            <p className="mt-1">
+              {hosts.data?.length ?? 0}{" "}
+              {hosts.data?.length === 1 ? "host" : "hosts"}
+            </p>
+          </div>
         )}
-        <div className="flex min-w-72 flex-1 items-center gap-2">
-          {category !== "todos" && category !== "issues" && (
-            <ToggleGroup
-              aria-label="MR status"
-              variant="outline"
-              size="sm"
-              spacing={0}
-              value={[mrStatus]}
-              onValueChange={(next) => {
-                if (next[0] === "open" || next[0] === "merged")
-                  setMrStatus(next[0]);
-              }}
-            >
-              <ToggleGroupItem value="open" className="h-8">
-                Open
-              </ToggleGroupItem>
-              <ToggleGroupItem value="merged" className="h-8">
-                Merged
-              </ToggleGroupItem>
-            </ToggleGroup>
-          )}
-          <Input
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            onKeyDown={onInputKeyDown}
-            placeholder="Filter by title, repository, or number"
-            aria-label="Filter your work"
-            role={category === "todos" ? undefined : "combobox"}
-            aria-expanded={
-              category === "todos" ? undefined : interactive.length > 0
-            }
-            // Same predicate as aria-expanded, and the same set the list renders:
-            // the listbox only mounts in the list branch, so pointing at its id
-            // from any other state — including the grace window's skeletons —
-            // would reference a node that isn't there.
-            aria-controls={
-              category !== "todos" && interactive.length > 0
-                ? MY_WORK_LISTBOX_ID
-                : undefined
-            }
-            aria-autocomplete={category === "todos" ? undefined : "list"}
-            aria-activedescendant={category === "todos" ? undefined : activeId}
-            className="h-8 min-w-40 flex-1"
-          />
-        </div>
-      </div>
+      </aside>
+      <section
+        className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-3 sm:p-5 lg:px-6 lg:py-5"
+        aria-label="My Work"
+      >
+        <header className="flex flex-wrap items-center gap-2">
+          <div className="mr-auto">
+            <h1 className="text-xl font-bold tracking-tight sm:text-[30px]/9">
+              My Work
+            </h1>
+            <p className="mt-1 text-[13px] text-muted-foreground">
+              Merge requests, mentions and to-dos from your GitLab workspace.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-sm border-primary/25 bg-accent text-primary dark:border-primary/25 dark:bg-accent"
+            onClick={() => setWatchOpen(true)}
+          >
+            <EyeIcon aria-hidden />
+            Watch MR
+          </Button>
+          <Button variant="ghost" size="sm" onClick={openHelp}>
+            Help
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => openSettings()}>
+            Settings
+          </Button>
+          <Button
+            variant="outline"
+            size="icon-sm"
+            className="size-8 rounded-sm"
+            aria-label="Refresh"
+            title="Refresh"
+            disabled={refreshing}
+            onClick={refresh}
+          >
+            {refreshing ? <Spinner /> : <ArrowsClockwiseIcon />}
+          </Button>
+        </header>
 
-      {category === "todos" ? (
-        <WorkTodosList
-          query={todos}
-          connected={gitlabOn}
-          sourcesPending={hosts.isPending}
-          filter={filter}
-          completing={completeTodo.isPending}
-          completionNotice={
-            completeTodo.isPaused
-              ? "Offline. To-do completion will resume when the connection returns."
-              : null
-          }
-          onComplete={(todo) =>
-            void completeTodo
-              .mutateAsync({ host: todo.host, id: todo.id })
-              .catch(toastError)
-          }
-          onRetry={refresh}
-          onOpen={(todo) => {
-            if (todo.item) void openItem(todo.item);
-            else void openUrl(todo.url);
-          }}
+        <div className="mt-1 flex flex-wrap items-center gap-2.5">
+          {category === "team" && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setLabelsOpen(true)}
+            >
+              Configure labels
+              {teamLabels.length > 0 ? ` (${teamLabels.length})` : ""}
+            </Button>
+          )}
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
+            {category !== "todos" && category !== "issues" && (
+              <ToggleGroup
+                aria-label="MR status"
+                size="sm"
+                spacing={1}
+                className="work-status-switch h-[34px] rounded-[6px] border p-0.5 data-[size=sm]:rounded-[6px]"
+                value={[mrStatus]}
+                onValueChange={(next) => {
+                  if (next[0] === "open" || next[0] === "merged")
+                    setMrStatus(next[0]);
+                }}
+              >
+                <ToggleGroupItem
+                  value="open"
+                  className="h-7 rounded-[5px] px-2.5"
+                >
+                  Open
+                </ToggleGroupItem>
+                <ToggleGroupItem
+                  value="merged"
+                  className="h-7 rounded-[5px] px-2.5"
+                >
+                  Merged
+                </ToggleGroupItem>
+              </ToggleGroup>
+            )}
+            <div className="relative order-first w-full max-w-[316px] sm:min-w-52 sm:flex-1">
+              <MagnifyingGlassIcon
+                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <Input
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                onKeyDown={onInputKeyDown}
+                placeholder="Filter by title, repository, or number"
+                aria-label="Filter your work"
+                role={category === "todos" ? undefined : "combobox"}
+                aria-expanded={
+                  category === "todos" ? undefined : interactive.length > 0
+                }
+                // Same predicate as aria-expanded, and the same set the list renders:
+                // the listbox only mounts in the list branch, so pointing at its id
+                // from any other state — including the grace window's skeletons —
+                // would reference a node that isn't there.
+                aria-controls={
+                  category !== "todos" && interactive.length > 0
+                    ? MY_WORK_LISTBOX_ID
+                    : undefined
+                }
+                aria-autocomplete={category === "todos" ? undefined : "list"}
+                aria-activedescendant={
+                  category === "todos" ? undefined : activeId
+                }
+                className="work-search h-[34px] rounded-[6px] pl-8"
+              />
+            </div>
+          </div>
+          {showCounts && (
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {category === "todos"
+                ? `${todos.data?.items.length ?? 0} to-dos`
+                : filtering
+                  ? `${visible.length} of ${items.length} items`
+                  : `${items.length} items`}
+            </span>
+          )}
+        </div>
+
+        {category === "todos" ? (
+          <WorkTodosList
+            query={todos}
+            connected={gitlabOn}
+            sourcesPending={hosts.isPending}
+            filter={filter}
+            completing={completeTodo.isPending}
+            completionNotice={
+              completeTodo.isPaused
+                ? "Offline. To-do completion will resume when the connection returns."
+                : null
+            }
+            onComplete={(todo) =>
+              void completeTodo
+                .mutateAsync({ host: todo.host, id: todo.id })
+                .catch(toastError)
+            }
+            onRetry={refresh}
+            onOpen={(todo) => {
+              if (todo.item) void openItem(todo.item);
+              else void openUrl(todo.url);
+            }}
+          />
+        ) : category === "team" && teamLabels.length === 0 ? (
+          <QuietLine>
+            Configure your team labels to find matching merge requests.
+          </QuietLine>
+        ) : (
+          <MyWorkBody
+            loading={loading}
+            offline={offline}
+            errors={fatal ? errors : NO_ERRORS}
+            // "Items may be missing", never "the page is full": a leg hit its
+            // server-side cap, the merged union overshot, or a provider lost part of
+            // its results. True on a page that arrives short, so the copy it drives
+            // may only claim incompleteness.
+            capped={page.truncated}
+            noSources={sources.isSuccess && enabledLegs.length === 0}
+            answered={answeredLegs.map((l) => l.provider)}
+            allSettled={enabledLegs.every(settledNow)}
+            items={items}
+            visible={visible}
+            groups={groups}
+            filtering={filtering}
+            onToggleRepository={toggleRepository}
+            mrStatus={mrStatus}
+            activeIndex={activeIndex}
+            recents={recents}
+            pendingOpenUrl={pendingOpenUrl}
+            onRetry={refresh}
+            onSelect={setActiveUrl}
+            onOpen={(item, opts) => void openItem(item, opts)}
+          />
+        )}
+        {/* Outside every body branch and never unmounted: a live region announces
+          CHANGES, so one that appears already carrying its first line is silent.
+          Given nothing to say while the error screen owns the message. */}
+        <MyWorkNotices
+          legs={fatal ? NO_LEGS : enabledLegs}
+          bodyOffline={offline}
+          sourcesFailed={!fatal && sources.isError}
         />
-      ) : category === "team" && teamLabels.length === 0 ? (
-        <QuietLine>
-          Configure your team labels to find matching merge requests.
-        </QuietLine>
-      ) : (
-        <MyWorkBody
-          loading={loading}
-          offline={offline}
-          errors={fatal ? errors : NO_ERRORS}
-          // "Items may be missing", never "the page is full": a leg hit its
-          // server-side cap, the merged union overshot, or a provider lost part of
-          // its results. True on a page that arrives short, so the copy it drives
-          // may only claim incompleteness.
-          capped={page.truncated}
-          noSources={sources.isSuccess && enabledLegs.length === 0}
-          answered={answeredLegs.map((l) => l.provider)}
-          allSettled={enabledLegs.every(settledNow)}
-          items={items}
-          visible={visible}
-          activeIndex={activeIndex}
-          recents={recents}
-          pendingOpenUrl={pendingOpenUrl}
-          onRetry={refresh}
-          onSelect={setActiveUrl}
-          onOpen={(item, opts) => void openItem(item, opts)}
-        />
-      )}
+      </section>
       {labelsOpen && (
         <TeamLabelsDialog
           labels={teamLabels}
@@ -1137,17 +1249,13 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
           }}
         />
       )}
-      {/* Outside every body branch and never unmounted: a live region announces
-          CHANGES, so one that appears already carrying its first line is silent.
-          Given nothing to say while the error screen owns the message. */}
-      <MyWorkNotices
-        legs={fatal ? NO_LEGS : enabledLegs}
-        bodyOffline={offline}
-        sourcesFailed={!fatal && sources.isError}
-      />
     </div>
   );
 }
+
+type MyWorkRepository = ReturnType<typeof groupMyWorkByRepository>[number] & {
+  collapsed: boolean;
+};
 
 /** Opens an item, optionally overriding the worktree preference. */
 type OpenItem = (item: MyWorkItem, opts?: { preferWorktree?: boolean }) => void;
@@ -1165,6 +1273,10 @@ function MyWorkBody({
   allSettled,
   items,
   visible,
+  groups,
+  filtering,
+  onToggleRepository,
+  mrStatus,
   activeIndex,
   recents,
   pendingOpenUrl,
@@ -1184,6 +1296,10 @@ function MyWorkBody({
   allSettled: boolean;
   items: MyWorkItem[];
   visible: MyWorkItem[];
+  groups: MyWorkRepository[];
+  filtering: boolean;
+  onToggleRepository: (key: string) => void;
+  mrStatus: MrListStatus;
   activeIndex: number;
   recents: readonly RecentRepo[];
   pendingOpenUrl: string | null;
@@ -1235,7 +1351,7 @@ function MyWorkBody({
       <QuietLine>{nothing}</QuietLine>
     );
   }
-  if (visible.length === 0) {
+  if (groups.length === 0) {
     return (
       <>
         <QuietLine>No items match.</QuietLine>
@@ -1247,6 +1363,10 @@ function MyWorkBody({
     <>
       <MyWorkList
         items={visible}
+        groups={groups}
+        filtering={filtering}
+        onToggleRepository={onToggleRepository}
+        mrStatus={mrStatus}
         activeIndex={activeIndex}
         recents={recents}
         pendingOpenUrl={pendingOpenUrl}
@@ -1262,6 +1382,10 @@ function MyWorkBody({
  *  (capture phase records the row before the menu opens). */
 function MyWorkList({
   items,
+  groups,
+  filtering,
+  onToggleRepository,
+  mrStatus,
   activeIndex,
   recents,
   pendingOpenUrl,
@@ -1269,6 +1393,10 @@ function MyWorkList({
   onOpen,
 }: {
   items: MyWorkItem[];
+  groups: MyWorkRepository[];
+  filtering: boolean;
+  onToggleRepository: (key: string) => void;
+  mrStatus: MrListStatus;
   activeIndex: number;
   recents: readonly RecentRepo[];
   pendingOpenUrl: string | null;
@@ -1277,10 +1405,27 @@ function MyWorkList({
 }) {
   const parentRef = useRef<HTMLDivElement>(null);
   const [menuItem, setMenuItem] = useState<MyWorkItem | null>(null);
+  const rowIndex = new Map<string, number>();
+  const rows: (
+    | { kind: "repository"; group: (typeof groups)[number] }
+    | { kind: "item"; item: MyWorkItem }
+  )[] = [];
+  for (const group of groups) {
+    rows.push({ kind: "repository", group });
+    if (group.collapsed) continue;
+    for (const item of group.items) {
+      rowIndex.set(item.url, rows.length);
+      rows.push({ kind: "item", item });
+    }
+  }
   const virtualizer = useVirtualizer({
-    count: items.length,
+    count: rows.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => 58,
+    getItemKey: (index) => {
+      const row = rows[index];
+      return row.kind === "repository" ? `repo:${row.group.key}` : row.item.url;
+    },
+    estimateSize: (index) => (rows[index].kind === "repository" ? 32 : 52),
     overscan: 12,
   });
 
@@ -1301,8 +1446,9 @@ function MyWorkList({
       skipAlignRef.current = false;
       return;
     }
-    if (activeIndex >= 0) {
-      virtualizer.scrollToIndex(activeIndex, { align: "auto" });
+    const index = activeItemUrl ? rowIndex.get(activeItemUrl) : undefined;
+    if (index !== undefined) {
+      virtualizer.scrollToIndex(index, { align: "auto" });
     }
   }, [activeItemUrl]);
 
@@ -1328,7 +1474,21 @@ function MyWorkList({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="work-list @container/work-list flex min-h-0 flex-1 flex-col overflow-hidden rounded-[8px] border">
+      <div
+        aria-hidden
+        className={cn(
+          WORK_ROW_COLUMNS,
+          "shrink-0 items-center gap-2 border-b bg-muted/50 px-3 py-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase",
+        )}
+      >
+        <span className="pl-6">
+          {items[0]?.isPullRequest ? "Merge request" : "Issue"}
+        </span>
+        <span className="hidden @min-[40rem]/work-list:inline">Author</span>
+        <span>Status</span>
+        <span>Updated</span>
+      </div>
       <ContextMenu>
         {/* The scroll element keeps its own ref rather than riding the Trigger's
             render prop — the virtualizer needs that node, and a merged-ref miss
@@ -1341,41 +1501,59 @@ function MyWorkList({
             />
           }
         >
-          {/* Arrow-key navigation lives on the filter Input (combobox pattern),
-              so the listbox itself is neither a Tab stop nor the owner of
-              aria-activedescendant — focus never leaves the input, and a second
-              copy here would be inert. A pure a11y container. */}
-          <div
-            ref={parentRef}
-            className="min-h-0 flex-1 overflow-y-auto"
-            role="listbox"
-            id={MY_WORK_LISTBOX_ID}
-            aria-label="Your work"
-          >
+          <div ref={parentRef} className="min-h-0 flex-1 overflow-y-auto">
             <div
               className="relative w-full"
               style={{ height: `${virtualizer.getTotalSize()}px` }}
             >
+              {/* Group toggles are outside the listbox's accessibility tree.
+                  Only clickable work items participate in combobox navigation. */}
+              <div
+                role="listbox"
+                id={MY_WORK_LISTBOX_ID}
+                aria-label="Your work"
+                className="absolute inset-0"
+              >
+                {virtualizer.getVirtualItems().map((v) => {
+                  const row = rows[v.index];
+                  if (row.kind !== "item") return null;
+                  return (
+                    <div
+                      key={v.key}
+                      data-index={v.index}
+                      ref={virtualizer.measureElement}
+                      role="presentation"
+                      className="absolute top-0 left-0 w-full"
+                      style={{ transform: `translateY(${v.start}px)` }}
+                    >
+                      <MyWorkRow
+                        item={row.item}
+                        local={hasOpenableMatch(row.item, recents)}
+                        active={row.item.url === activeItemUrl}
+                        pending={row.item.url === pendingOpenUrl}
+                        mrStatus={mrStatus}
+                        onSelect={onSelect}
+                        onOpen={onOpen}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
               {virtualizer.getVirtualItems().map((v) => {
-                const item = items[v.index];
+                const row = rows[v.index];
+                if (row.kind !== "repository") return null;
                 return (
                   <div
                     key={v.key}
                     data-index={v.index}
                     ref={virtualizer.measureElement}
-                    // Presentation wrapper so the virtualizer's positioning div
-                    // doesn't sit between the listbox and its options.
-                    role="presentation"
-                    className="absolute top-0 left-0 w-full"
+                    className="absolute top-0 left-0 z-10 w-full"
                     style={{ transform: `translateY(${v.start}px)` }}
                   >
-                    <MyWorkRow
-                      item={item}
-                      local={hasOpenableMatch(item, recents)}
-                      active={v.index === activeIndex}
-                      pending={item.url === pendingOpenUrl}
-                      onSelect={onSelect}
-                      onOpen={onOpen}
+                    <MyWorkRepositoryHeader
+                      group={row.group}
+                      filtering={filtering}
+                      onToggle={onToggleRepository}
                     />
                   </div>
                 );
@@ -1465,11 +1643,64 @@ function CapNote() {
 }
 
 /** One inbox row: labels follow the title; author and age occupy the second line. */
+function MyWorkRepositoryHeader({
+  group,
+  filtering,
+  onToggle,
+}: {
+  group: MyWorkRepository;
+  filtering: boolean;
+  onToggle: (key: string) => void;
+}) {
+  const className =
+    "work-repo-heading flex h-8 w-full items-center gap-2 border-b px-3 text-left text-xs font-semibold";
+  const content = (
+    <>
+      <CaretRightIcon
+        aria-hidden
+        className={cn(
+          "size-3 shrink-0 text-muted-foreground",
+          !group.collapsed && "rotate-90",
+        )}
+      />
+      <FolderIcon
+        className="size-3.5 shrink-0 text-muted-foreground"
+        aria-hidden
+      />
+      <span className="truncate">{group.repo.repoFullName}</span>
+      <Count n={group.items.length} />
+      <span className="ml-auto flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
+        <ProviderIcon
+          provider={group.repo.provider}
+          className="size-3 shrink-0"
+        />
+        <span className="truncate">{group.repo.host}</span>
+      </span>
+    </>
+  );
+  if (filtering) return <div className={className}>{content}</div>;
+  return (
+    <button
+      type="button"
+      aria-label={`${group.repo.repoFullName} on ${group.repo.host || providerLabel(group.repo.provider)}, ${group.items.length} items`}
+      aria-expanded={!group.collapsed}
+      className={cn(
+        className,
+        "hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+      )}
+      onClick={() => onToggle(group.key)}
+    >
+      {content}
+    </button>
+  );
+}
+
 function MyWorkRow({
   item,
   local,
   active,
   pending,
+  mrStatus,
   onSelect,
   onOpen,
 }: {
@@ -1477,6 +1708,7 @@ function MyWorkRow({
   local: boolean;
   active: boolean;
   pending: boolean;
+  mrStatus: MrListStatus;
   onSelect: (url: string) => void;
   onOpen: OpenItem;
 }) {
@@ -1507,85 +1739,82 @@ function MyWorkRow({
         onOpen(item, { preferWorktree: !e.shiftKey });
       }}
       className={cn(
-        "flex w-full items-center gap-2 border-b px-3 py-2 text-left text-xs",
-        active ? "bg-accent text-accent-foreground" : "hover:bg-muted/60",
+        WORK_ROW_COLUMNS,
+        "min-h-[52px] w-full items-center gap-2 border-b px-3 py-1.5 text-left text-xs",
+        active
+          ? "work-row-current bg-accent text-accent-foreground shadow-[inset_3px_0_var(--color-ring)]"
+          : "hover:bg-muted/60",
       )}
     >
-      {/* role="img" prunes the glyph's own markup, so the label is what carries
-          the PR-vs-issue distinction to readers — never the shape alone. */}
-      <span
-        role="img"
-        aria-label={typeLabel}
-        title={typeLabel}
-        className="mt-0.5 flex shrink-0 self-start items-center text-muted-foreground"
-      >
-        <Icon className="size-3.5" aria-hidden />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="shrink-0 tabular-nums text-muted-foreground">
-            {item.isPullRequest ? "!" : "#"}
-            {item.number}
-          </span>
+      <span className="flex min-w-0 items-start gap-2.5">
+        <span
+          role="img"
+          aria-label={typeLabel}
+          title={typeLabel}
+          className="mt-0.5 shrink-0 text-muted-foreground"
+        >
+          <Icon className="size-3.5" aria-hidden />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span
-            className="min-w-0 truncate font-medium"
+            className="truncate text-sm font-bold"
             onMouseEnter={clipTitleFromText}
           >
             {item.title}
           </span>
-          <WorkItemLabels
-            item={item}
-            className="max-w-[60%] shrink-0 flex-nowrap overflow-hidden"
-          />
-          {item.isDraft && (
-            <Badge variant="secondary" className="h-4 shrink-0">
-              Draft
-            </Badge>
-          )}
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="shrink-0 tabular-nums text-muted-foreground">
+              {item.isPullRequest ? "!" : "#"}
+              {item.number}
+            </span>
+            <WorkItemLabels
+              item={item}
+              className="flex-nowrap overflow-hidden [&_[data-slot=badge]]:rounded-[4px]"
+            />
+          </span>
+          <span className="sr-only">
+            {item.repoFullName}, {providerLabel(item.provider)}, {item.host}
+          </span>
         </span>
+      </span>
+      <span className="sr-only min-w-0 @min-[40rem]/work-list:not-sr-only @min-[40rem]/work-list:inline-flex">
         <WorkItemAuthor login={item.authorLogin} />
       </span>
-      <span className="flex max-w-[32%] shrink-0 flex-col items-end gap-1.5 text-[11px] text-muted-foreground sm:max-w-64">
-        {/* The glyph is decorative, so the forge rides the row's ACCESSIBLE text,
-          announced after the name (rows are scanned by repo): one name can live
-          on several forges, and a shape says nothing to a screen reader.
-          `sr-only` is absolutely positioned, so the name's truncation is
-          untouched. Kept on ↗ rows too — their hint names the HOST, which on a
-          self-managed server doesn't reveal the forge. */}
-        <span className="flex min-w-0 max-w-full items-center gap-1">
-          <ProviderIcon provider={item.provider} className="size-3 shrink-0" />
-          <span className="min-w-0 truncate" onMouseEnter={clipTitleFromText}>
-            {item.repoFullName}
-          </span>
-          <span className="sr-only">, {providerLabel(item.provider)}</span>
-          {!local && (
-            <span
-              role="img"
-              aria-label={browserLabel}
-              title={browserLabel}
-              className="flex shrink-0 items-center text-muted-foreground"
-            >
-              {item.isPullRequest ? (
-                <FolderPlusIcon className="size-3" aria-hidden />
-              ) : (
-                <ArrowSquareOutIcon className="size-3" aria-hidden />
-              )}
-            </span>
+      <span>
+        <Badge
+          variant={item.isDraft ? "secondary" : "outline"}
+          className={cn(
+            "h-5 max-w-full gap-1 rounded-[4px] border-0 font-semibold",
+            item.isDraft || mrStatus === "merged"
+              ? "bg-merged/15 text-merged"
+              : "bg-success/15 text-success",
           )}
-          {pending && (
-            <span
-              className="flex shrink-0 items-center text-muted-foreground"
-              aria-hidden
-            >
-              <CircleNotchIcon className="size-3.5 animate-spin" />
-            </span>
-          )}
-        </span>
+        >
+          <span aria-hidden className="size-1.5 rounded-full bg-current" />
+          {item.isDraft
+            ? "Draft"
+            : item.isPullRequest && mrStatus === "merged"
+              ? "Merged"
+              : "Open"}
+        </Badge>
+      </span>
+      <span className="truncate text-[11px] text-muted-foreground">
         {parseableDate(item.updatedAt) && (
-          <span className="shrink-0 text-muted-foreground">
-            <RelativeTime date={item.updatedAt} />
-          </span>
+          <RelativeTime date={item.updatedAt} />
         )}
+      </span>
+      <span className="text-muted-foreground">
+        {pending ? (
+          <CircleNotchIcon className="size-3.5 animate-spin" aria-hidden />
+        ) : !local ? (
+          <span role="img" aria-label={browserLabel} title={browserLabel}>
+            {item.isPullRequest ? (
+              <FolderPlusIcon className="size-3" aria-hidden />
+            ) : (
+              <ArrowSquareOutIcon className="size-3" aria-hidden />
+            )}
+          </span>
+        ) : null}
       </span>
     </button>
   );
@@ -1596,7 +1825,7 @@ function MyWorkRow({
 function Count({ n }: { n: number | null }) {
   if (n === null) return null;
   return (
-    <span className="ml-1.5 text-[10px] tabular-nums text-muted-foreground">
+    <span className="ml-1 shrink-0 rounded-[5px] bg-muted/75 px-1.5 font-mono text-[10px] leading-4 tabular-nums text-muted-foreground">
       {n}
     </span>
   );

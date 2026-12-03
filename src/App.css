@@ -187,6 +187,32 @@
   --destructive: oklch(0.7 0.155 22);
 }
 
+/* The stable fork uses its own accent across the Light, Dark and Slate
+   appearances. Status, destructive and diff colors keep their meaning. */
+:root[data-app-brand="giteverything"] {
+  --primary: #b2243a;
+  --primary-foreground: #fff;
+  --accent: #fbe4e8;
+  --ring: #bd3047;
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-ring: var(--ring);
+}
+
+:root.dark[data-app-brand="giteverything"] {
+  --primary: #ff7b8a;
+  --primary-foreground: #221017;
+  --accent: #492830;
+  --ring: #fa8491;
+}
+
+:root.dark.slate[data-app-brand="giteverything"] {
+  --primary: #ee818e;
+  --accent: #4c303a;
+  --ring: #ee8e99;
+}
+
 /* Shiki diff/JSON token colors. The Shiki theme (features/diff/shiki-theme.ts)
    emits these var() references as each token's inline `color:`, so a theme
    toggle re-colors already-tokenized spans by cascade — nothing re-tokenizes.
@@ -335,4 +361,65 @@
 .diff-tailwindcss-wrapper .diff-widget-tooltip::before,
 .diff-tailwindcss-wrapper .diff-widget-tooltip::after {
   display: none !important;
+}
+
+/* B1/A2/B2 workbench surfaces. Keep syntax and result colors separate from
+   the brand accent, and let the Light/Slate settings keep their own palette. */
+.work-document-strip {
+  background: var(--workbench-rail, var(--card));
+  font-family: var(--font-sans);
+}
+
+.work-document-pill.is-current {
+  border-color: color-mix(in oklch, var(--primary) 32%, var(--border));
+  background: var(--accent);
+  color: var(--primary);
+}
+
+.my-work-design {
+  background: var(--workbench-base, var(--background));
+}
+
+.my-work-queues {
+  background: var(--workbench-rail, var(--card));
+}
+
+.work-queue-button[data-active] {
+  background: var(--accent);
+  color: var(--primary);
+  font-weight: 700;
+  box-shadow: inset 2px 0 var(--primary);
+}
+
+.my-work-design .work-search,
+.work-status-switch {
+  background: var(--workbench-base, var(--background));
+}
+
+.work-status-switch [aria-pressed="true"] {
+  background: var(--workbench-raised, var(--muted));
+  color: var(--foreground);
+  font-weight: 700;
+}
+
+.work-list {
+  background: var(--workbench-rail, var(--card));
+}
+
+.work-repo-heading {
+  background: var(--workbench-raised, var(--muted));
+}
+
+.work-row-current {
+  background: color-mix(
+    in oklch,
+    var(--primary) 16%,
+    var(--workbench-rail, var(--card))
+  );
+}
+
+:root.dark:not(.slate)[data-app-brand="giteverything"] {
+  --workbench-base: #15181e;
+  --workbench-rail: #191d24;
+  --workbench-raised: #232b37;
 }

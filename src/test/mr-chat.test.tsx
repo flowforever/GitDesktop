@@ -213,11 +213,14 @@ function mountSidebar(
   enabled = true,
   selectionOptions: {
     request?: MrChatSelectionRequest | null;
+    reviewRequest?: string;
     onConsumed?: (id: string) => void;
     onOpenFile?: (reference: string) => void;
   } = {},
 ) {
   let selectionRequest = selectionOptions.request ?? null;
+  let reviewRequest = selectionOptions.reviewRequest;
+  if (collapsible) useDiffLayoutStore.getState().setMrChatCollapsed(false);
   let currentContext = current;
   let currentEnabled = enabled;
   const client = new QueryClient({
@@ -249,6 +252,7 @@ function mountSidebar(
       selectionRequest={selectionRequest}
       onSelectionConsumed={selectionOptions.onConsumed}
       onOpenFile={selectionOptions.onOpenFile}
+      reviewRequest={reviewRequest}
     />
   );
   const ui = (value: MrChatContext) => (
@@ -269,6 +273,10 @@ function mountSidebar(
       currentContext = value;
       result.rerender(ui(value));
     },
+    rerenderReview: (value: string) => {
+      reviewRequest = value;
+      result.rerender(ui(currentContext));
+    },
     rerenderSelection: (value: MrChatSelectionRequest | null) => {
       selectionRequest = value;
       result.rerender(ui(currentContext));
@@ -279,6 +287,54 @@ function mountSidebar(
     },
   };
 }
+
+describe("on-demand AI review chat", () => {
+  it("creates a read-only draft, resumes the same session and sends only after approval", async () => {
+    const user = userEvent.setup();
+    const sidebar = mountSidebar(context, false, {}, true, {
+      reviewRequest: "first",
+    });
+    const editor = await screen.findByPlaceholderText(
+      "Edit your review prompt…",
+    );
+    expect((editor as HTMLTextAreaElement).value).toContain(
+      "Review the changes",
+    );
+    expect(useMrChatStore.getState().sessions).toHaveLength(1);
+    expect(useMrChatStore.getState().sessions[0]).toMatchObject({
+      purpose: "review",
+      readOnly: true,
+      running: false,
+      turns: [],
+    });
+    expect(external.run).not.toHaveBeenCalled();
+    await user.clear(editor);
+    await user.type(editor, "Only inspect cache invalidation.");
+    sidebar.rerenderReview("second");
+    expect(editor).toHaveValue("Only inspect cache invalidation.");
+    expect(useMrChatStore.getState().sessions).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    expect(useMrChatStore.getState().sessions[0].turns[0]?.prompt).toBe(
+      "Only inspect cache invalidation.",
+    );
+  });
+
+  it("does not reuse a different MR or checkout's review session", () => {
+    const store = useMrChatStore.getState();
+    const a = store.openReview(context, "codex", "", "");
+    const b = store.openReview(
+      { ...context, repoPath: "/repos/other" },
+      "codex",
+      "",
+      "",
+    );
+    const c = store.openReview(context, "claude", "", "");
+    expect(a?.created).toBe(true);
+    expect(b?.id).not.toBe(a?.id);
+    expect(c).toEqual({ id: a?.id, created: false });
+  });
+});
 
 describe("MR chat scope", () => {
   it("retains the actual chat's draft, attachments, and session after collapsing", async () => {

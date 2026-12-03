@@ -546,7 +546,7 @@ export function diffShellViolations(surfaceRaw, imageRaw, rowRaw) {
   const placements = [
     [
       captureAt(
-        String.raw`<div\s+(?<ref>ref=\{scrollerCaptureRef\})\s+className="min-h-0 flex-1 overflow-auto">\s*(?<child>\{previewOn\b)`,
+        String.raw`<div\s+(?<ref>ref=\{scrollerCaptureRef\})\s+data-mr-review-scroller\s+className="min-h-0 flex-1 overflow-auto"\s*>\s*(?<child>\{previewOn\b)`,
         "{previewOn",
         "ref={scrollerCaptureRef}",
       ),
@@ -554,7 +554,7 @@ export function diffShellViolations(surfaceRaw, imageRaw, rowRaw) {
     ],
     [
       captureAt(
-        String.raw`<div\s+key="arm-typechange"\s+(?<ref>ref=\{scrollerCaptureRef\})\s+className="min-h-0 flex-1 overflow-auto"\s*>\s*(?<child>\{halves\.binaryFirst\b)`,
+        String.raw`<div\s+key="arm-typechange"\s+(?<ref>ref=\{scrollerCaptureRef\})\s+data-mr-review-scroller\s+className="min-h-0 flex-1 overflow-auto"\s*>\s*(?<child>\{halves\.binaryFirst\b)`,
         "{halves.binaryFirst",
         "ref={scrollerCaptureRef}",
       ),
@@ -955,7 +955,7 @@ test("diff shell: negative controls trip the pin named beside them", () => {
   caught(
     swap(
       surface,
-      '<div ref={scrollerCaptureRef} className="min-h-0 flex-1 overflow-auto">',
+      '<div\n        ref={scrollerCaptureRef}\n        data-mr-review-scroller\n        className="min-h-0 flex-1 overflow-auto"\n      >',
       '<div className="min-h-0 flex-1 overflow-auto">',
     ),
     image,
@@ -1011,7 +1011,7 @@ test("diff shell: negative controls trip the pin named beside them", () => {
     swap(
       swap(
         surface,
-        '<div ref={scrollerCaptureRef} className="min-h-0 flex-1 overflow-auto">',
+        '<div\n        ref={scrollerCaptureRef}\n        data-mr-review-scroller\n        className="min-h-0 flex-1 overflow-auto"\n      >',
         '<div className="min-h-0 flex-1 overflow-auto">',
       ),
       '<InfoNote className="shrink-0">',

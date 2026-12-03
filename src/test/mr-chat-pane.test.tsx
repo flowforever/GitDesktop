@@ -12,6 +12,7 @@ const observers = new Set<{
 
 beforeEach(() => {
   useDiffLayoutStore.setState(useDiffLayoutStore.getInitialState());
+  useDiffLayoutStore.getState().setMrChatCollapsed(false);
   observers.clear();
   vi.stubGlobal(
     "ResizeObserver",
@@ -138,6 +139,16 @@ function pointer(target: Element, type: string, clientX: number) {
 }
 
 describe("docked MR chat pane", () => {
+  it("reserves the full diff width on the default layout", () => {
+    useDiffLayoutStore.setState(useDiffLayoutStore.getInitialState());
+    mount();
+    expect(
+      screen.getByRole("button", { name: "Expand MR chat" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("textbox", { name: "Message" }),
+    ).not.toBeInTheDocument();
+  });
   it("collapses to an expand strip without losing a draft, attachments, or ongoing chat", async () => {
     mount();
     const draft = screen.getByRole("textbox", { name: "Message" });

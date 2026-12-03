@@ -290,7 +290,7 @@ async function openPrEdit(extra: Record<string, boolean> = {}) {
 }
 
 describe("RemotePrView header disclosure", () => {
-  it("moves the standalone MR title and state into the window title and its sections beside the actions", async () => {
+  it("keeps a visible MR heading and separates navigation from request actions", async () => {
     useUiStore.setState({
       repoTab: "pulls",
       selectedPr: { kind: "remote", id: "7" },
@@ -304,7 +304,7 @@ describe("RemotePrView header disclosure", () => {
     const heading = screen.getByRole("heading", {
       name: /Merge request seven/,
     });
-    expect(heading).toHaveClass("sr-only");
+    expect(heading).toBeVisible();
     const header = heading.closest("header")!;
     const row = header.querySelector('[data-slot="detail-title-row"]')!;
     for (const name of [
@@ -312,12 +312,13 @@ describe("RemotePrView header disclosure", () => {
       "Commits (0)",
       "Files (0)",
       "Review",
-      "Close",
-      "GitLab",
     ]) {
-      expect(row).toContainElement(button(name));
+      expect(header).toContainElement(button(name));
+      expect(row).not.toContainElement(button(name));
     }
-    expect(header.querySelector('[data-slot="badge"]')).toBeNull();
+    expect(row).toContainElement(button("Close"));
+    expect(row).toContainElement(button("GitLab"));
+    expect(heading.querySelector('[data-slot="badge"]')).toBeVisible();
     fireEvent.click(button("Commits (0)"));
     expect(button("Commits (0)")).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(button("Show merge request details"));
