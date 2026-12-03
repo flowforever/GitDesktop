@@ -248,7 +248,7 @@ export function diffShellViolations(surfaceRaw, imageRaw, rowRaw) {
   const rowLiterals = pathRow === null ? [] : occurrences(rowRaw, ROW, pathRow);
   need(
     rowLiterals.length === 1 &&
-      /^border-b px-3 py-1\.5">\s*<PathText\s+path=\{filePath\}/.test(
+      /^border-b px-3 py-1\.5"\s*>\s*<PathText\s+path=\{filePath\}/.test(
         rowRaw.slice(rowLiterals[0]),
       ),
     "DiffPathRow renders one path-row literal with PathText naming its file",

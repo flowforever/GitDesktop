@@ -62,6 +62,7 @@ export function DetailRail({
   className,
   header,
   headerClassName,
+  defaultWidth = 288,
   role,
   children,
 }: {
@@ -71,6 +72,8 @@ export function DetailRail({
    *  which owns the row's height — it must not grow past one short line. */
   header?: ReactNode;
   headerClassName?: string;
+  /** Initial width for this view; a user resize always wins. */
+  defaultWidth?: number;
   role?: AriaRole;
   children: ReactNode;
 }) {
@@ -84,7 +87,7 @@ export function DetailRail({
       : 560;
   const minWidth = Math.min(160, maxWidth);
   const width = Math.round(
-    Math.min(maxWidth, Math.max(minWidth, preferredWidth)),
+    Math.min(maxWidth, Math.max(minWidth, preferredWidth ?? defaultWidth)),
   );
   const settings = useSettings();
   const saveSettings = useSaveSettings();

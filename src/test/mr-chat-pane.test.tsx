@@ -40,7 +40,7 @@ beforeEach(() => {
       // width; give those two boxes distinct sizes to catch that feedback loop.
       const width =
         this.getAttribute("aria-label") === "MR chat pane"
-          ? Number.parseFloat(this.style.width) || 384
+          ? Number.parseFloat(this.style.width) || 340
           : Number(
               this.closest("[data-layout-width]")?.getAttribute(
                 "data-layout-width",
@@ -185,7 +185,7 @@ describe("docked MR chat pane", () => {
     mount();
     const initial = width();
     const separator = handle();
-    expect(initial).toBe(384);
+    expect(initial).toBe(340);
     expect(separator).toHaveAttribute("aria-orientation", "vertical");
     pointer(separator, "pointerdown", 1000);
     pointer(separator, "pointermove", 880);
@@ -201,7 +201,7 @@ describe("docked MR chat pane", () => {
     const separator = handle();
     separator.focus();
     fireEvent.keyDown(separator, { key: "ArrowLeft" });
-    expect(width()).toBeGreaterThan(384);
+    expect(width()).toBeGreaterThan(340);
     const grown = width();
     fireEvent.keyDown(separator, { key: "ArrowRight" });
     expect(width()).toBeLessThan(grown);

@@ -1,12 +1,15 @@
 import {
   ArrowCounterClockwiseIcon,
+  ArrowRightIcon,
   ArrowSquareOutIcon,
   CaretDownIcon,
   CaretRightIcon,
   ChatCircleIcon,
   CheckCircleIcon,
+  CheckIcon,
   ClockCountdownIcon,
   DotsThreeIcon,
+  FolderIcon,
   GitBranchIcon,
   GitMergeIcon,
   PencilSimpleIcon,
@@ -90,7 +93,7 @@ import {
   unknownListNotice,
   unknownListsNotice,
 } from "@/features/conversations/remote-section-state";
-import { AuthorAvatar, LabelChip } from "@/features/conversations/Thread";
+import { LabelChip } from "@/features/conversations/Thread";
 import { useCancelOnIdentityChange } from "@/features/conversations/useAiStream";
 import { useMentionCandidates } from "@/features/conversations/useMentionCandidates";
 import { useThreadJumpHotkeys } from "@/features/conversations/useThreadJumpHotkeys";
@@ -296,6 +299,7 @@ import { useLatestRef } from "@/lib/use-latest-ref";
 import { useRetained } from "@/lib/use-retained";
 import { cn } from "@/lib/utils";
 import { ChecksRollup } from "./ChecksRollup";
+import { checkPresentation, isOutstanding } from "./check-presentation";
 import { LinkedIssuesField } from "./LinkedIssuesField";
 import { mergeStripArm } from "./merge-strip-arm";
 import { parseMrChatIdentity } from "./mr-chat/context";
@@ -344,6 +348,7 @@ import {
   type ReviewHeaderMode,
   reviewHeaderAfterScroll,
 } from "./review-header-focus";
+import "./review-workbench.css";
 import {
   StackOffer,
   type StackOfferHandle,
@@ -831,6 +836,7 @@ export function RemotePrView({
   const [section, setSection] = useState<PrSection>(
     () => savedDocument()?.section ?? "conversation",
   );
+  const chatCollapsed = useDiffLayoutStore((layout) => layout.mrChatCollapsed);
   const [headerExpanded, setHeaderExpanded] = useState(false);
   const [fileHeaderMode, setFileHeaderMode] =
     useState<ReviewHeaderMode>("expanded");
@@ -3360,27 +3366,37 @@ export function RemotePrView({
   // Every arm renders inside the same host and frame, so the frame's focus sink
   // survives an arm swap and the hold dims whichever arm the held PR showed.
   const chatCodeHostRef = useRef<HTMLDivElement>(null);
-  const framed = (content: ReactNode, sidebar?: ReactNode) => (
+  const framed = (
+    content: ReactNode,
+    sidebar?: ReactNode,
+    chrome?: ReactNode,
+  ) => (
     <div
       ref={setHostNode}
       tabIndex={-1}
-      className="flex h-full flex-col outline-none"
+      className="review-workbench flex h-full min-h-0 flex-col outline-none"
       {...heldParentProps(hold.holding)}
     >
-      <HeldFrame holding={hold.holding} className="flex h-full min-h-0">
-        <div
-          ref={chatCodeHostRef}
-          className="relative flex min-h-0 min-w-0 flex-1 flex-col"
-        >
-          {content}
-          <MrChatSelectionAction
-            hostRef={chatCodeHostRef}
-            context={chatScope}
-            enabled={chatInteractive}
-            onRequest={chatSelection.enqueue}
-          />
+      <HeldFrame
+        holding={hold.holding}
+        className="flex h-full min-h-0 flex-col"
+      >
+        {chrome}
+        <div className="review-workbench-panes flex min-h-0 flex-1">
+          <div
+            ref={chatCodeHostRef}
+            className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+          >
+            {content}
+            <MrChatSelectionAction
+              hostRef={chatCodeHostRef}
+              context={chatScope}
+              enabled={chatInteractive}
+              onRequest={chatSelection.enqueue}
+            />
+          </div>
+          {sidebar}
         </div>
-        {sidebar}
       </HeldFrame>
     </div>
   );
@@ -4311,8 +4327,9 @@ export function RemotePrView({
   const sectionTabs = availableSections.map((s) => (
     <Button
       key={s}
-      variant={section === s ? "secondary" : "ghost"}
-      size="xs"
+      variant="ghost"
+      size="sm"
+      className="review-workbench-tab"
       aria-pressed={section === s}
       onClick={() => pickSection(s)}
     >
@@ -4320,7 +4337,44 @@ export function RemotePrView({
     </Button>
   ));
 
-  return framed(
+  const repositoryLabel =
+    chatIdentity?.repoFullName.replaceAll("/", " / ") ?? null;
+  const requestMark = `${provider === "gitlab" ? "!" : "#"}${pr.number}`;
+  const stateLabel = pr.isDraft
+    ? "Draft"
+    : pr.state.charAt(0).toUpperCase() + pr.state.slice(1).toLowerCase();
+  const pipelineStatus = mergeState.data?.pipelineStatus;
+  const checks = pr.checksUnknown ? [] : pr.checks;
+  const hasFailedCheck = checks.some(
+    (check) => checkPresentation(check.status, providerKey).bucket === "failed",
+  );
+  const hasOutstandingCheck = checks.some((check) =>
+    isOutstanding(check, providerKey),
+  );
+  const hasPassedCheck = checks.some(
+    (check) => checkPresentation(check.status, providerKey).bucket === "passed",
+  );
+  // A GitLab pipeline is its own verdict. Else summarize only the complete
+  // check rollup, without treating a missing or skipped-only read as a pass.
+  let checkSummary: { label: string; tone: string } | null = null;
+  if (pipelineStatus === "success")
+    checkSummary = { label: "Pipeline passed", tone: "text-success" };
+  else if (pipelineStatus === "failed")
+    checkSummary = { label: "Pipeline failed", tone: "text-destructive" };
+  else if (pipelineInFlight)
+    checkSummary = { label: "Pipeline in progress", tone: "text-warning" };
+  else if (hasFailedCheck)
+    checkSummary = { label: "Checks failed", tone: "text-destructive" };
+  else if (hasOutstandingCheck)
+    checkSummary = { label: "Checks incomplete", tone: "text-warning" };
+  else if (hasPassedCheck)
+    checkSummary = { label: "Checks passed", tone: "text-success" };
+  const discussionCount =
+    !reviewThreads.isError && !reviewThreads.isPlaceholderData
+      ? threadClaims.visibleThreads?.length
+      : undefined;
+
+  const chrome = (
     <>
       <DegradedListNotice
         noun={`this ${prNoun}`}
@@ -4331,60 +4385,23 @@ export function RemotePrView({
       />
       <header
         hidden={headerHidden}
-        className="@container/pr-header shrink-0 space-y-2 border-b px-4 py-3 font-sans sm:px-6 [&_[data-slot=button]]:rounded-sm"
+        className="review-workbench-header @container/pr-header shrink-0 px-4 pt-4 font-sans sm:px-6 sm:pt-5"
       >
+        <div className="review-workbench-crumb flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+          {repositoryLabel && (
+            <>
+              <FolderIcon aria-hidden className="size-3.5 shrink-0" />
+              <span className="truncate">{repositoryLabel}</span>
+              <CaretRightIcon aria-hidden className="size-3 shrink-0" />
+            </>
+          )}
+          <span className="shrink-0 font-mono">{requestMark}</span>
+        </div>
         <DetailTitleRow
           headingAs="h2"
-          headingClassName="min-w-0 text-xl font-semibold tracking-tight sm:text-2xl"
-          heading={
-            <>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                className="mr-1 cursor-pointer align-middle"
-                aria-expanded={headerExpanded}
-                aria-controls={headerDetailsId}
-                aria-label={`${headerExpanded ? "Hide" : "Show"} ${prNoun} details`}
-                title={`${headerExpanded ? "Hide" : "Show"} ${prNoun} details`}
-                onClick={() => setHeaderExpanded((expanded) => !expanded)}
-              >
-                <CaretRightIcon
-                  aria-hidden
-                  className={cn(
-                    "transition-transform duration-150 motion-reduce:transition-none",
-                    headerExpanded && "rotate-90",
-                  )}
-                />
-              </Button>
-              <Badge
-                variant={pr.state === "OPEN" ? "default" : "secondary"}
-                className="mr-2 align-middle"
-              >
-                {pr.isDraft ? "Draft" : pr.state.toLowerCase()}
-              </Badge>
-              {pr.title}{" "}
-              <span className="font-normal text-muted-foreground">
-                #{pr.number}
-              </span>
-            </>
-          }
+          headingClassName="review-workbench-title min-w-0 text-xl font-bold tracking-tight sm:text-[28px]/9"
+          heading={pr.title}
         >
-          {aiEnabled && chatIdentity && (
-            <DisabledReasonButton
-              size="xs"
-              disabled={!chatInteractive}
-              reason={
-                chatInteractive
-                  ? undefined
-                  : "Wait for the current review to load."
-              }
-              onClick={openAiReview}
-              title="Open or resume the AI review chat for this merge request"
-            >
-              <SparkleIcon data-icon="inline-start" />
-              AI Review
-            </DisabledReasonButton>
-          )}
           {/* Request state actions stay in the title row, individually gated by
           provider support, permissions and pending writes. */}
           {openActionsShown && (
@@ -4706,10 +4723,105 @@ export function RemotePrView({
             <ArrowSquareOutIcon data-icon="inline-start" />
             {hostName ?? OPEN_IN_BROWSER}
           </Button>
+          {aiEnabled && chatIdentity && (
+            <DisabledReasonButton
+              variant="outline"
+              className="review-workbench-ai-action"
+              data-chat-open={!chatCollapsed || undefined}
+              size="sm"
+              disabled={!chatInteractive}
+              reason={
+                chatInteractive
+                  ? undefined
+                  : "Wait for the current review to load."
+              }
+              onClick={openAiReview}
+              title="Open or resume the AI review chat for this merge request"
+            >
+              <SparkleIcon data-icon="inline-start" />
+              AI Review
+            </DisabledReasonButton>
+          )}
+          {isOpen && canSubmitReview && (
+            <DisabledReasonButton
+              size="sm"
+              disabled={busy}
+              reason={composerReason ?? BUSY_HOLD_FALLBACK_REASON}
+              onClick={() => setSubmitOpen(true)}
+              title="Submit a review (verdict, summary, and any pending comments)"
+            >
+              <CheckIcon data-icon="inline-start" />
+              Review…
+            </DisabledReasonButton>
+          )}
         </DetailTitleRow>
+        <div className="review-workbench-meta flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
+          <span
+            className={cn(
+              "review-workbench-badge",
+              pr.isDraft
+                ? "text-merged"
+                : pr.state === "OPEN"
+                  ? "text-success"
+                  : pr.state === "MERGED"
+                    ? "text-merged"
+                    : "text-muted-foreground",
+            )}
+          >
+            <span aria-hidden className="size-1.5 rounded-full bg-current" />
+            {stateLabel}
+          </span>
+          {pr.author && (
+            <span className="truncate">
+              {provider === "bitbucket" ? "" : "@"}
+              {displayLogin(pr.author).replace(/^@/, "")}
+            </span>
+          )}
+          {pr.locked === true && (
+            <Badge variant="secondary">
+              locked
+              {pr.activeLockReason
+                ? ` · ${pr.activeLockReason.replace(/_/g, "-")}`
+                : ""}
+            </Badge>
+          )}
+          <span className="flex min-w-0 items-center gap-2 font-mono">
+            <span
+              className="review-workbench-branch truncate"
+              title={pr.headRefName}
+            >
+              {pr.headRefName}
+            </span>
+            <ArrowRightIcon aria-label="into" className="size-3.5 shrink-0" />
+            <span
+              className="review-workbench-branch truncate"
+              title={pr.baseRefName}
+            >
+              {pr.baseRefName}
+            </span>
+          </span>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="cursor-pointer"
+            aria-expanded={headerExpanded}
+            aria-controls={headerDetailsId}
+            aria-label={`${headerExpanded ? "Hide" : "Show"} ${prNoun} details`}
+            title={`${headerExpanded ? "Hide" : "Show"} ${prNoun} details`}
+            onClick={() => setHeaderExpanded((expanded) => !expanded)}
+          >
+            <CaretRightIcon
+              aria-hidden
+              className={cn(
+                "transition-transform duration-150 motion-reduce:transition-none",
+                headerExpanded && "rotate-90",
+              )}
+            />
+          </Button>
+        </div>
         <div id={headerDetailsId} hidden={!headerExpanded}>
           <TabPanel active={headerExpanded}>
-            <div className="space-y-2">
+            <div className="space-y-2 py-3">
               <JiraRefRow
                 repoPath={repoPath}
                 sources={[
@@ -4718,33 +4830,6 @@ export function RemotePrView({
                   { label: "branch name", text: pr.headRefName },
                 ]}
               />
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                {pr.locked === true && (
-                  <Badge variant="secondary">
-                    locked
-                    {pr.activeLockReason
-                      ? ` · ${pr.activeLockReason.replace(/_/g, "-")}`
-                      : ""}
-                  </Badge>
-                )}
-                <AuthorAvatar
-                  login={pr.author}
-                  avatarUrl={pr.authorAvatarUrl}
-                />
-                <span>{displayLogin(pr.author)}</span>
-                <span>•</span>
-                <span className="font-mono">{pr.headRefName}</span>
-                <span>→</span>
-                <span className="font-mono">{pr.baseRefName}</span>
-                {/* Hidden while `totalsUnknown`; the Files notice explains the gap. */}
-                {!totalsUnknown && (
-                  <DiffStat
-                    added={pr.additions}
-                    deleted={pr.deletions}
-                    className="flex items-center gap-2"
-                  />
-                )}
-              </div>
               {/* One label/value grid for every meta field, two pairs wide until the
             PANEL (not the viewport) is too narrow for them — the PR view's width
             tracks its panel, so this is a container query. `minmax(0,…)` lets a
@@ -4882,68 +4967,94 @@ export function RemotePrView({
         {stackOfferNote ? (
           <p className="text-xs text-muted-foreground">{stackOfferNote}</p>
         ) : null}
-        <div className="flex flex-wrap gap-1 pt-1">{sectionTabs}</div>
+        <div className="review-workbench-tabs flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0">
+          {sectionTabs}
+          {!totalsUnknown && (
+            <DiffStat
+              added={pr.additions}
+              deleted={pr.deletions}
+              className="ml-auto flex shrink-0 items-center gap-3 font-mono"
+            />
+          )}
+        </div>
       </header>
 
       {!headerHidden && (
-        <PrMergeabilityBanner
-          arm={bannerArm}
-          base={pr.baseRefName}
-          head={pr.headRefName}
-          promotionKind={promotionKind}
-          provider={shown}
-          forkBlocked={!!pr.crossRepository}
-          hasResolveWorktree={resolveWorktree !== null}
-          busy={
-            resolveMergePending || abortResolvePending || detailsPlaceholder
-          }
-          // Ranked like `busy` above it, then offline; the running write outranks it.
-          resolveHeldReason={(() => {
-            switch (true) {
-              case detailsPlaceholder:
-                return staleReason;
-              case resolveMergePending:
-                return ACT_PENDING_REASON;
-              // A Discard holds Resolve too, but isn't Resolve's own write.
-              case abortResolvePending:
-                return "Discarding the resolution…";
-              default:
-                return offlineHold;
-            }
-          })()}
-          conflictFiles={predictedFiles}
-          predictedClean={predictedClean}
-          forgeUnreachable={forgeUnreachable}
-          behindBy={behindBy}
-          blockedRequirements={blockedRequirements}
-          blockedApprovals={blockedApprovals}
-          blockedReason={gitlabBlockedNote}
-          pendingOffline={pendingOffline}
-          updateBlockedReason={updateBlockedReason}
-          // A placeholder holds the update without its spinner, which only real
-          // waits draw; a hold leaves it as it was, the frame being inert.
-          updateHeldReason={staleReason ?? offlineHold}
-          // Busy-shaped, not a reason — the banner supplies its own words for the wait,
-          // which now spans GitHub's whole queued update rather than one CLI call.
-          updateBusy={
-            updateBranchPending ||
-            updatingBranch ||
-            defaultBranchSettling ||
-            rulesSettling
-          }
-          // The two waits the generic busy wording would misdescribe, so each gets its
-          // own arm rather than claiming the pull request is still loading.
-          updateAwaitingDefault={defaultBranchSettling}
-          updateAwaitingRules={rulesSettling}
-          updateSubmitting={updateBranchPending}
-          onResolve={() => void runResolve(false)}
-          onResolveWithAi={() => void runResolve(true)}
-          onDiscard={() => void discardResolve()}
-          onRetry={mergeability.retry}
-          onUpdateBranch={() => void runUpdateBranch(false)}
-          onUpdateWithRebase={() => void runUpdateBranch(true)}
-          retryBusy={mergeability.isFetching}
-        />
+        <div className="review-workbench-status flex shrink-0 flex-wrap items-center border-b font-sans">
+          {checkSummary && (
+            <span className={cn("review-workbench-badge", checkSummary.tone)}>
+              <span aria-hidden className="size-1.5 rounded-full bg-current" />
+              {checkSummary.label}
+            </span>
+          )}
+          <div className="review-workbench-mergeability min-w-0 flex-1">
+            <PrMergeabilityBanner
+              arm={bannerArm}
+              base={pr.baseRefName}
+              head={pr.headRefName}
+              promotionKind={promotionKind}
+              provider={shown}
+              forkBlocked={!!pr.crossRepository}
+              hasResolveWorktree={resolveWorktree !== null}
+              busy={
+                resolveMergePending || abortResolvePending || detailsPlaceholder
+              }
+              // Ranked like `busy` above it, then offline; the running write outranks it.
+              resolveHeldReason={(() => {
+                switch (true) {
+                  case detailsPlaceholder:
+                    return staleReason;
+                  case resolveMergePending:
+                    return ACT_PENDING_REASON;
+                  // A Discard holds Resolve too, but isn't Resolve's own write.
+                  case abortResolvePending:
+                    return "Discarding the resolution…";
+                  default:
+                    return offlineHold;
+                }
+              })()}
+              conflictFiles={predictedFiles}
+              predictedClean={predictedClean}
+              forgeUnreachable={forgeUnreachable}
+              behindBy={behindBy}
+              blockedRequirements={blockedRequirements}
+              blockedApprovals={blockedApprovals}
+              blockedReason={gitlabBlockedNote}
+              pendingOffline={pendingOffline}
+              updateBlockedReason={updateBlockedReason}
+              // A placeholder holds the update without its spinner, which only real
+              // waits draw; a hold leaves it as it was, the frame being inert.
+              updateHeldReason={staleReason ?? offlineHold}
+              // Busy-shaped, not a reason — the banner supplies its own words for the wait,
+              // which now spans GitHub's whole queued update rather than one CLI call.
+              updateBusy={
+                updateBranchPending ||
+                updatingBranch ||
+                defaultBranchSettling ||
+                rulesSettling
+              }
+              // The two waits the generic busy wording would misdescribe, so each gets its
+              // own arm rather than claiming the pull request is still loading.
+              updateAwaitingDefault={defaultBranchSettling}
+              updateAwaitingRules={rulesSettling}
+              updateSubmitting={updateBranchPending}
+              onResolve={() => void runResolve(false)}
+              onResolveWithAi={() => void runResolve(true)}
+              onDiscard={() => void discardResolve()}
+              onRetry={mergeability.retry}
+              onUpdateBranch={() => void runUpdateBranch(false)}
+              onUpdateWithRebase={() => void runUpdateBranch(true)}
+              retryBusy={mergeability.isFetching}
+            />
+          </div>
+          {discussionCount !== undefined && discussionCount > 0 && (
+            <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <ChatCircleIcon aria-hidden className="size-3.5" />
+              {discussionCount} discussion{" "}
+              {discussionCount === 1 ? "thread" : "threads"}
+            </span>
+          )}
+        </div>
       )}
 
       {/* Same slot as the banner above, and shown whatever section is active: an
@@ -4961,7 +5072,11 @@ export function RemotePrView({
         stale={detailsPlaceholder}
         selected={isSelectedPr && hold.interactive}
       />
+    </>
+  );
 
+  return framed(
+    <>
       {aiEnabled && canComment && section === "review" && (
         <PrReviewPanel
           prKind="remote"
@@ -5596,6 +5711,9 @@ export function RemotePrView({
           {!filesMissing && (
             <PrFilesPane
               files={pr.files}
+              fileRailWidth={
+                aiEnabled && chatIdentity && !chatCollapsed ? 220 : 258
+              }
               interactionEnabled={
                 isSelectedPr && !detailsStale && hold.interactive
               }
@@ -5875,6 +5993,7 @@ export function RemotePrView({
         )}
       </MrChatPane>
     ) : null,
+    chrome,
   );
 }
 

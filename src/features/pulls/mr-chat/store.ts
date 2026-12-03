@@ -56,7 +56,25 @@ export interface MrChatSession {
   turns: SessionTurn[];
 }
 
+export interface QueuedMrMessage {
+  prompt: string;
+  headSha: MrChatContext["headSha"];
+  attachments: MrChatAttachment[];
+  file: MrChatFileContext | null;
+}
+
 interface MrChatState {
+  queued: Partial<Record<string, QueuedMrMessage>>;
+  queue: (
+    id: string,
+    context: MrChatContext,
+    message: QueuedMrMessage,
+  ) => boolean;
+  takeQueued: (
+    id: string,
+    context: MrChatContext,
+  ) => QueuedMrMessage | undefined;
+  sendQueued: (id: string, context: MrChatContext) => void;
   sessions: MrChatSession[];
   hydrated: boolean;
   hydrate: () => Promise<void>;
@@ -503,6 +521,7 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
   });
   return {
     sessions: [],
+    queued: {},
     hydrated: false,
     hydrate: () => {
       if (get().hydrated) return Promise.resolve();
@@ -621,6 +640,54 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
         file,
       );
     },
+    queue: (id, context, message) => {
+      const session = get().sessions.find((entry) => entry.id === id);
+      const afterTurn = session?.turns.at(-1);
+      if (
+        !session ||
+        !afterTurn ||
+        session.cancelling ||
+        (!session.running && afterTurn.status !== "done") ||
+        get().queued[id] ||
+        !message.prompt.trim() ||
+        !validContext(context) ||
+        !matchesMrChat(session, context)
+      )
+        return false;
+      set((state) => ({ queued: { ...state.queued, [id]: message } }));
+      return true;
+    },
+    takeQueued: (id, context) => {
+      const session = get().sessions.find((entry) => entry.id === id);
+      const message = get().queued[id];
+      if (!session || !message || !matchesMrChat(session, context)) return;
+      const queued = { ...get().queued };
+      delete queued[id];
+      set({ queued });
+      return message;
+    },
+    sendQueued: (id, context) => {
+      const session = get().sessions.find((entry) => entry.id === id);
+      const message = get().queued[id];
+      if (
+        !session ||
+        !message ||
+        session.running ||
+        session.cancelling ||
+        session.turns.at(-1)?.status !== "done" ||
+        message.headSha !== context.headSha ||
+        !validContext(context)
+      )
+        return;
+      if (get().takeQueued(id, context))
+        get().send(
+          id,
+          context,
+          message.prompt,
+          message.attachments,
+          message.file,
+        );
+    },
     cancel: (id, context) => {
       const session = get().sessions.find((entry) => entry.id === id);
       if (
@@ -679,6 +746,7 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
       const session = get().sessions.find((entry) => entry.id === id);
       if (!session || session.running || !matchesMrChat(session, context))
         return;
+      if (get().queued[id]) return;
       patch(id, (entry) => ({ ...entry, state: "completed" }));
     },
     setModel: (id, context, model) =>

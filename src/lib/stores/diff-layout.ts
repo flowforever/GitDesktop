@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 interface DiffLayoutState {
-  fileRailWidth: number;
+  fileRailWidth: number | null;
   oldPanePercent: number;
   mrChatWidth: number;
   mrChatCollapsed: boolean;
@@ -13,9 +13,9 @@ interface DiffLayoutState {
 
 /** Session layout survives keyed file panes without growing native settings. */
 export const useDiffLayoutStore = create<DiffLayoutState>()((set) => ({
-  fileRailWidth: 288,
+  fileRailWidth: null,
   oldPanePercent: 50,
-  mrChatWidth: 384,
+  mrChatWidth: 340,
   mrChatCollapsed: true,
   setFileRailWidth: (fileRailWidth) => set({ fileRailWidth }),
   setOldPanePercent: (oldPanePercent) => set({ oldPanePercent }),

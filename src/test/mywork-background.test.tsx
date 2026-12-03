@@ -24,6 +24,7 @@ import { getTransport, installTransport } from "@/lib/transport";
 
 let labels: string[];
 let overrideItems: MyWorkItem[] | null;
+let truncated: boolean;
 let hosts: string[];
 let sections: string[];
 let requests: { section: string; status: string; watchedUrls: string[] }[];
@@ -68,6 +69,7 @@ const item = (section: string): MyWorkItem => ({
 beforeEach(() => {
   labels = [];
   overrideItems = null;
+  truncated = false;
   hosts = ["git.test"];
   sections = [];
   requests = [];
@@ -121,7 +123,7 @@ beforeEach(() => {
               title: `${status === "merged" ? "merged " : ""}${section} work item`,
             },
           ],
-          truncated: false,
+          truncated,
         } as T;
       }
       if (command === "gitlab_work_todos") {
@@ -386,6 +388,39 @@ describe("My works background lists", () => {
     );
     expect(sections).toEqual([]);
     expect(todoReads).toBe(0);
+  });
+  it("keeps work actions in the filter toolbar and discloses partial results there", async () => {
+    truncated = true;
+    show({ background: false });
+    await screen.findByRole("option", { name: /mine work item/ });
+    const toolbar = screen.getByRole("group", { name: "My Work controls" });
+    expect(
+      within(toolbar).getByRole("combobox", { name: "Filter your work" }),
+    ).toBeInTheDocument();
+    for (const name of ["Watch MR", "Help", "Settings", "Refresh"]) {
+      expect(within(toolbar).getByRole("button", { name })).toBeInTheDocument();
+    }
+    expect(
+      screen.queryByText(
+        "Merge requests, mentions and to-dos from your GitLab workspace.",
+      ),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/This list may be missing items/),
+    ).not.toBeInTheDocument();
+
+    const indicator = within(toolbar).getByRole("button", {
+      name: "Work results status",
+    });
+    fireEvent.click(indicator);
+    const status = await screen.findByRole("dialog", {
+      name: "Work results status",
+    });
+    expect(
+      within(status).getByText(
+        "Results may be incomplete. Filtering only searches loaded items.",
+      ),
+    ).toBeVisible();
   });
   it("groups by repository and host while arrow keys follow the visible options", async () => {
     const make = (

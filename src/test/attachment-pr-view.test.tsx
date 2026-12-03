@@ -318,7 +318,15 @@ describe("RemotePrView header disclosure", () => {
     }
     expect(row).toContainElement(button("Close"));
     expect(row).toContainElement(button("GitLab"));
-    expect(heading.querySelector('[data-slot="badge"]')).toBeVisible();
+    expect(heading).toHaveTextContent(/^Merge request seven$/);
+    expect(header).toHaveTextContent("owner / repo");
+    expect(header).toHaveTextContent("!7");
+    const stateBadge = header.querySelector<HTMLElement>(
+      ".review-workbench-badge",
+    );
+    expect(stateBadge).toBeVisible();
+    expect(stateBadge).toHaveTextContent("Open");
+    expect(row).not.toContainElement(stateBadge);
     fireEvent.click(button("Commits (0)"));
     expect(button("Commits (0)")).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(button("Show merge request details"));
@@ -579,7 +587,8 @@ describe("RemotePrView header disclosure", () => {
     );
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(details).not.toBeVisible();
-    expect(screen.getByText("open", { exact: true })).toBeVisible();
+    expect(screen.getByText("Open", { exact: true })).toBeVisible();
+    expect(screen.getByText("feat", { exact: true })).toBeVisible();
     expect(button("GitLab")).toBeVisible();
     expect(button("Conversation (0)")).toBeVisible();
     expect(button("Files (0)")).toBeVisible();

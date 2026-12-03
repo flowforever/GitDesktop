@@ -1,0 +1,3 @@
+- My Work keeps filters and actions together and gives the grouped list the remaining window height.
+- Review Detail aligns the merge request header, status strip, file tree, diff and AI Chat in one workspace.
+- Keep typing while AI Chat responds, or explicitly queue one follow-up for the current review.

@@ -198,7 +198,7 @@ beforeEach(() => {
         unkeyableSections: 0,
       }),
     );
-  useMrChatStore.setState({ sessions: [], hydrated: true });
+  useMrChatStore.setState({ sessions: [], queued: {}, hydrated: true });
 });
 afterEach(() => {
   for (const client of clients.splice(0)) client.clear();
@@ -696,6 +696,123 @@ describe("MR chat scope", () => {
     await user.click(screen.getByRole("button", { name: "Send message" }));
     await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
     expect(external.run.mock.calls[0][0]).toMatchObject({ resume: false });
+  });
+
+  it("queues an explicit follow-up while keeping the next draft editable", async () => {
+    let first!: AgentSessionArgs;
+    let settle!: () => void;
+    external.run.mockImplementationOnce((args: AgentSessionArgs) => {
+      first = args;
+      return new Promise<void>((resolve) => {
+        settle = resolve;
+      });
+    });
+    const user = userEvent.setup();
+    mountSidebar();
+    const composer = () =>
+      screen.getByRole("textbox", { name: "Message about this MR" });
+
+    await user.type(composer(), "Start a response");
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(composer()).toHaveFocus());
+    await user.keyboard("Explicitly queued follow-up");
+    expect(composer()).toHaveValue("Explicitly queued follow-up");
+    await user.click(screen.getByRole("button", { name: "Queue message" }));
+    expect(screen.getByText("Queued next message")).toBeInTheDocument();
+    await user.type(composer(), "A third unsent draft");
+
+    act(() =>
+      first.onEvent({
+        kind: "done",
+        text: "First answer",
+        isError: false,
+        costUsd: null,
+      }),
+    );
+    expect(external.run).toHaveBeenCalledTimes(1);
+    await act(async () => settle());
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(2));
+    expect(external.run.mock.calls[1][0].userPrompt).toContain(
+      "Explicitly queued follow-up",
+    );
+    expect(external.run.mock.calls[1][0].userPrompt).not.toContain(
+      "A third unsent draft",
+    );
+    expect(composer()).toHaveValue("A third unsent draft");
+    expect(screen.queryByText("Queued next message")).not.toBeInTheDocument();
+  });
+
+  it("pauses a queued message after the current turn is stopped and preserves a newer draft", async () => {
+    let settle!: () => void;
+    external.run.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          settle = resolve;
+        }),
+    );
+    const user = userEvent.setup();
+    mountSidebar();
+    const composer = () =>
+      screen.getByRole("textbox", { name: "Message about this MR" });
+
+    await user.type(composer(), "Start a response");
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    await user.type(composer(), "Keep the queued message{Enter}");
+    await user.type(composer(), "Keep this newer draft");
+    await user.click(screen.getByRole("button", { name: "Stop response" }));
+    await act(async () => settle());
+    await screen.findByText("Queued message paused");
+    expect(external.run).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "Merge into draft" }));
+    expect(composer()).toHaveValue(
+      "Keep the queued message\n\nKeep this newer draft",
+    );
+    expect(external.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not dispatch a queued follow-up on another MR or changed revision", async () => {
+    let first!: AgentSessionArgs;
+    let settle!: () => void;
+    external.run.mockImplementationOnce((args: AgentSessionArgs) => {
+      first = args;
+      return new Promise<void>((resolve) => {
+        settle = resolve;
+      });
+    });
+    const user = userEvent.setup();
+    const sidebar = mountSidebar();
+    const composer = () =>
+      screen.getByRole("textbox", { name: "Message about this MR" });
+
+    await user.type(composer(), "First MR question");
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    await user.type(composer(), "Keep this follow-up{Enter}");
+    sidebar.rerenderContext({
+      ...context,
+      mr: { ...context.mr, number: 8 },
+      url: context.url.replace(/7$/, "8"),
+    });
+    await act(async () => {
+      first.onEvent({
+        kind: "done",
+        text: "First answer",
+        isError: false,
+        costUsd: null,
+      });
+      settle();
+    });
+    expect(composer()).toHaveValue("");
+    expect(screen.queryByText("Keep this follow-up")).not.toBeInTheDocument();
+    expect(external.run).toHaveBeenCalledTimes(1);
+
+    sidebar.rerenderContext({ ...context, headSha: "c".repeat(40) });
+    await screen.findByText("Queued message paused");
+    expect(external.run).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "Edit queued" }));
+    expect(composer()).toHaveValue("Keep this follow-up");
   });
 
   it("holds another turn until the cancelled CLI transport settles after the cancellation signal", async () => {

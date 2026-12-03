@@ -30,7 +30,10 @@ export function DiffPathRow({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 border-b px-3 py-1.5">
+    <div
+      data-diff-path-row
+      className="flex items-center justify-between gap-2 border-b px-3 py-1.5"
+    >
       <PathText
         path={filePath}
         className="flex-1 font-mono text-xs text-muted-foreground"

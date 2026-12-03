@@ -156,6 +156,18 @@ function ScopedMrChat({
     selectedId === undefined
       ? sessions.at(-1)
       : sessions.find((entry) => entry.id === selectedId);
+  const sessionId = session?.id;
+  const queued = useMrChatStore((state) =>
+    sessionId ? state.queued[sessionId] : undefined,
+  );
+  const busy = Boolean(session?.running || session?.cancelling);
+  const runQueued = useEffectEvent(() => {
+    if (sessionId) useMrChatStore.getState().sendQueued(sessionId, context);
+  });
+  useEffect(() => {
+    if (enabled && queued && !busy && queued.headSha === context.headSha)
+      runQueued();
+  }, [enabled, queued, busy, context.headSha]);
   const [agentPick, setAgentPick] = useState<AgentKind | null>(null);
   const agent = session?.agent ?? agentPick ?? defaultAgentKind(settings.data);
   const defaults = agentDefaultsFor(settings.data, agent);
@@ -562,12 +574,13 @@ function ScopedMrChat({
       !enabled ||
       !hydrated ||
       !message ||
-      session?.running ||
+      queued ||
       session?.cancelling ||
       loadingFile ||
       preparingContext
     )
       return;
+    const queueRequested = session?.running === true;
     const file = code.readFile();
     if (!file && code.hasPaintedFile()) {
       setAttachmentError(
@@ -615,11 +628,30 @@ function ScopedMrChat({
         const liveSession = store.sessions.find(
           (entry) => entry.id === session.id,
         );
-        if (!liveSession || liveSession.running || liveSession.cancelling)
-          throw new Error(
-            "Wait for the current chat response before sending again.",
-          );
-        store.send(session.id, context, message, activeAttachments, metadata);
+        if (queueRequested) {
+          if (
+            !store.queue(session.id, context, {
+              prompt: message,
+              headSha: context.headSha,
+              attachments: activeAttachments,
+              file: metadata,
+            })
+          )
+            throw new Error(
+              "The current response was interrupted. Your draft was kept.",
+            );
+        } else {
+          if (
+            !liveSession ||
+            liveSession.running ||
+            liveSession.cancelling ||
+            store.queued[session.id]
+          )
+            throw new Error(
+              "Wait for the current chat response before sending again.",
+            );
+          store.send(session.id, context, message, activeAttachments, metadata);
+        }
       } else {
         const id = store.start(
           context,
@@ -636,6 +668,20 @@ function ScopedMrChat({
       }
       draft.set("");
       setAttachments([]);
+      if (!session) {
+        // The first send remounts the conversation with its new session key.
+        // Restore typing focus to the new editor so the next draft can start.
+        requestAnimationFrame(() => {
+          if (
+            live.current &&
+            currentEnabled.current &&
+            document.activeElement === document.body
+          )
+            focusComposer();
+        });
+      } else {
+        focusComposer();
+      }
     } catch (error) {
       if (live.current && fileRead.current === token)
         setAttachmentError(errorMessage(error));
@@ -664,11 +710,41 @@ function ScopedMrChat({
         ? "Preparing the current file's paths and revisions…"
         : loadingFile
           ? "Wait for the file attachment to load."
-          : !draft.value.trim()
-            ? "Type a message about this MR."
-            : session?.running
-              ? "Wait for the agent, or stop its current response."
-              : null;
+          : queued
+            ? "One message is already queued."
+            : session?.cancelling
+              ? "The agent is stopping. You can keep editing your draft."
+              : !draft.value.trim()
+                ? "Type a message about this MR."
+                : null;
+  const busyHintId = useId();
+  const queuePaused =
+    queued &&
+    (queued.headSha !== context.headSha ||
+      (!busy && session?.turns.at(-1)?.status !== "done"));
+  const restoreQueued = () => {
+    if (!sessionId || preparingContext || loadingFile) return;
+    const message = useMrChatStore.getState().takeQueued(sessionId, context);
+    if (!message) return;
+    draft.set((text) =>
+      text ? `${message.prompt}\n\n${text}` : message.prompt,
+    );
+    if (message.headSha === context.headSha)
+      setAttachments((current) => [
+        ...message.attachments.filter(
+          (queuedAttachment) =>
+            !current.some(
+              (attachment) => attachment.id === queuedAttachment.id,
+            ),
+        ),
+        ...current,
+      ]);
+    else
+      setAttachmentError(
+        "The MR changed. Reattach code from the current revision before sending.",
+      );
+    focusComposer();
+  };
 
   const footer = (
     <div className="flex flex-col gap-2">
@@ -812,13 +888,51 @@ function ScopedMrChat({
           {presetStatus}
         </p>
       )}
+      {queued && (
+        <div className="flex min-w-0 items-center gap-2 rounded-md border px-2 py-1.5 text-xs">
+          <div className="min-w-0 flex-1">
+            <p role="status" className="font-medium">
+              {queuePaused ? "Queued message paused" : "Queued next message"}
+            </p>
+            <p className="truncate text-muted-foreground" title={queued.prompt}>
+              {queued.prompt}
+            </p>
+            {queuePaused && (
+              <p className="text-muted-foreground">
+                {queued.headSha !== context.headSha
+                  ? "The MR changed. Review your message before sending."
+                  : "The previous turn did not finish successfully."}
+              </p>
+            )}
+          </div>
+          <DisabledReasonButton
+            variant="ghost"
+            size="xs"
+            disabled={!enabled || preparingContext || loadingFile}
+            reason="Wait for the current MR or file context to finish loading."
+            onClick={restoreQueued}
+          >
+            {draft.value ? "Merge into draft" : "Edit queued"}
+          </DisabledReasonButton>
+        </div>
+      )}
+      {busy && (
+        <p id={busyHintId} className="text-xs text-muted-foreground">
+          {session?.cancelling
+            ? "Stopping… You can keep editing your next draft."
+            : "Generating a response. Keep typing or queue your next message."}
+        </p>
+      )}
       <textarea
         ref={composerRef}
         aria-label="Message about this MR"
+        aria-describedby={busy ? busyHintId : undefined}
         placeholder={
-          session?.purpose === "review"
-            ? "Edit your review prompt…"
-            : "Ask about this MR…"
+          busy
+            ? "Write your next message…"
+            : session?.purpose === "review" && !session.turns.length
+              ? "Edit your review prompt…"
+              : "Ask about this MR…"
         }
         value={draft.value}
         readOnly={!enabled || !hydrated}
@@ -831,7 +945,7 @@ function ScopedMrChat({
             !event.nativeEvent.isComposing
           ) {
             event.preventDefault();
-            submit();
+            void submit();
           }
         }}
         className="max-h-40 min-h-20 w-full resize-y rounded-[7px] border border-input bg-background px-2.5 py-2 text-xs leading-relaxed outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50"
@@ -859,45 +973,48 @@ function ScopedMrChat({
             else setStartEffort({ agent, value });
           }}
         />
-        {session?.running ? (
+        {session?.running && (
           <Button
-            size="sm"
+            size="icon-sm"
             variant="outline"
             aria-label="Stop response"
-            className="shrink-0"
+            title="Stop response"
+            className="shrink-0 rounded-sm"
             onClick={() =>
               useMrChatStore.getState().cancel(session.id, context)
             }
           >
-            <StopIcon data-icon="inline-start" /> Stop
+            <StopIcon aria-hidden />
           </Button>
-        ) : (
-          <DisabledReasonButton
-            size="sm"
-            aria-label="Send message"
-            disabled={pendingReason !== null}
-            reason={pendingReason}
-            wrapperClassName="shrink-0"
-            onClick={submit}
-          >
-            {preparingContext ? (
-              <>
-                <Spinner className="size-3" /> Preparing…
-              </>
-            ) : (
-              "Send"
-            )}
-          </DisabledReasonButton>
         )}
+        <DisabledReasonButton
+          size="sm"
+          aria-label={busy ? "Queue message" : "Send message"}
+          disabled={pendingReason !== null}
+          reason={pendingReason}
+          wrapperClassName="shrink-0"
+          className="rounded-sm"
+          onClick={submit}
+        >
+          {preparingContext ? (
+            <>
+              <Spinner className="size-3" /> Preparing…
+            </>
+          ) : busy ? (
+            "Queue"
+          ) : (
+            "Send"
+          )}
+        </DisabledReasonButton>
       </div>
     </div>
   );
   return (
     <aside
       aria-labelledby={headingId}
-      className="ph-no-capture flex h-full min-h-0 w-full min-w-0 flex-col border-l bg-background"
+      className="ph-no-capture flex h-full min-h-0 w-full min-w-0 flex-col border-l bg-[var(--workbench-rail,var(--card))] font-sans"
     >
-      <header className="shrink-0 border-b">
+      <header className="shrink-0 border-b [&_[data-slot=select-trigger]]:rounded-sm">
         <h2 id={headingId} className="sr-only">
           {AGENT_LABELS[agent]} chat
         </h2>

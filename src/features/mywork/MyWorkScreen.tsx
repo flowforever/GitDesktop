@@ -13,6 +13,7 @@ import {
   MagnifyingGlassIcon,
   TrayIcon,
   UsersThreeIcon,
+  WarningCircleIcon,
 } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -38,6 +39,13 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -636,19 +644,19 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
     category !== "todos" && activeIndex >= 0,
   );
   // Only a total failure earns the error screen — one failed leg among several
-  // is a quiet notice under the rows the rest supplied.
+  // is a quiet toolbar notice alongside the rows the rest supplied.
   const errors = failedLegs(
     sources.isError ? sources.error : null,
     enabledLegs,
   );
   // And only when there is nothing for it to replace: rows an earlier fetch or
-  // another leg supplied outlive the failure, which drops to a notice line.
+  // another leg supplied outlive the failure, which drops to a toolbar notice.
   const fatal = errors.length > 0 && items.length === 0;
   // Nothing drawn, a leg parked before it ever answered, and every other leg
   // parked or settled: the inbox waits for the connection, never an endless
   // skeleton or an empty claim. A leg that answered empty doesn't count: zero
-  // rows is a loaded answer, so the empty copy stays and the notice line beneath
-  // says it's parked.
+  // rows is a loaded answer, so the empty copy stays and the toolbar reports
+  // that refreshing is paused.
   const offline =
     !fatal &&
     items.length === 0 &&
@@ -1044,58 +1052,16 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
         )}
       </aside>
       <section
-        className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-3 sm:p-5 lg:px-6 lg:py-5"
+        className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-3 pt-3 sm:px-5 sm:pt-4 lg:px-6"
         aria-label="My Work"
       >
-        <header className="flex flex-wrap items-center gap-2">
-          <div className="mr-auto">
-            <h1 className="text-xl font-bold tracking-tight sm:text-[30px]/9">
-              My Work
-            </h1>
-            <p className="mt-1 text-[13px] text-muted-foreground">
-              Merge requests, mentions and to-dos from your GitLab workspace.
-            </p>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 rounded-sm border-primary/25 bg-accent text-primary dark:border-primary/25 dark:bg-accent"
-            onClick={() => setWatchOpen(true)}
-          >
-            <EyeIcon aria-hidden />
-            Watch MR
-          </Button>
-          <Button variant="ghost" size="sm" onClick={openHelp}>
-            Help
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => openSettings()}>
-            Settings
-          </Button>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            className="size-8 rounded-sm"
-            aria-label="Refresh"
-            title="Refresh"
-            disabled={refreshing}
-            onClick={refresh}
-          >
-            {refreshing ? <Spinner /> : <ArrowsClockwiseIcon />}
-          </Button>
-        </header>
-
-        <div className="mt-1 flex flex-wrap items-center gap-2.5">
-          {category === "team" && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setLabelsOpen(true)}
-            >
-              Configure labels
-              {teamLabels.length > 0 ? ` (${teamLabels.length})` : ""}
-            </Button>
-          )}
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
+        <h1 className="sr-only">My Work</h1>
+        <header
+          className="flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-2"
+          role="group"
+          aria-label="My Work controls"
+        >
+          <div className="flex min-w-52 flex-1 flex-wrap items-center gap-2.5">
             {category !== "todos" && category !== "issues" && (
               <ToggleGroup
                 aria-label="MR status"
@@ -1122,7 +1088,7 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
                 </ToggleGroupItem>
               </ToggleGroup>
             )}
-            <div className="relative order-first w-full max-w-[316px] sm:min-w-52 sm:flex-1">
+            <div className="relative min-w-28 max-w-[316px] flex-1">
               <MagnifyingGlassIcon
                 className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden
@@ -1153,17 +1119,67 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
                 className="work-search h-[34px] rounded-[6px] pl-8"
               />
             </div>
+            {category === "team" && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setLabelsOpen(true)}
+              >
+                Configure labels
+                {teamLabels.length > 0 ? ` (${teamLabels.length})` : ""}
+              </Button>
+            )}
           </div>
-          {showCounts && (
-            <span className="text-xs tabular-nums text-muted-foreground">
-              {category === "todos"
-                ? `${todos.data?.items.length ?? 0} to-dos`
-                : filtering
-                  ? `${visible.length} of ${items.length} items`
-                  : `${items.length} items`}
-            </span>
-          )}
-        </div>
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            {showCounts && (
+              <span className="shrink-0 text-xs whitespace-nowrap tabular-nums text-muted-foreground">
+                {category === "todos"
+                  ? `${todos.data?.items.length ?? 0} to-dos`
+                  : filtering
+                    ? `${visible.length} of ${items.length} items`
+                    : `${items.length} items`}
+              </span>
+            )}
+
+            <MyWorkNotices
+              legs={fatal ? NO_LEGS : enabledLegs}
+              bodyOffline={offline}
+              sourcesFailed={!fatal && sources.isError}
+              capped={
+                category !== "todos" &&
+                !loading &&
+                items.length > 0 &&
+                page.truncated
+              }
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 rounded-sm border-primary/25 bg-accent text-primary dark:border-primary/25 dark:bg-accent"
+              onClick={() => setWatchOpen(true)}
+            >
+              <EyeIcon aria-hidden />
+              Watch MR
+            </Button>
+            <Button variant="ghost" size="sm" onClick={openHelp}>
+              Help
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => openSettings()}>
+              Settings
+            </Button>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              className="size-8 rounded-sm"
+              aria-label="Refresh"
+              title="Refresh"
+              disabled={refreshing}
+              onClick={refresh}
+            >
+              {refreshing ? <Spinner /> : <ArrowsClockwiseIcon />}
+            </Button>
+          </div>
+        </header>
 
         {category === "todos" ? (
           <WorkTodosList
@@ -1219,14 +1235,6 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
             onOpen={(item, opts) => void openItem(item, opts)}
           />
         )}
-        {/* Outside every body branch and never unmounted: a live region announces
-          CHANGES, so one that appears already carrying its first line is silent.
-          Given nothing to say while the error screen owns the message. */}
-        <MyWorkNotices
-          legs={fatal ? NO_LEGS : enabledLegs}
-          bodyOffline={offline}
-          sourcesFailed={!fatal && sources.isError}
-        />
       </section>
       {labelsOpen && (
         <TeamLabelsDialog
@@ -1335,11 +1343,10 @@ function MyWorkBody({
   }
   if (items.length === 0) {
     // Every claim here is scoped to the forges that ANSWERED, so a failed leg's
-    // reach is never spoken for; the notice below names it instead. One answering
+    // reach is never spoken for; the toolbar notice names it instead. One answering
     // forge names itself; several can only speak neutrally, since the empty
-    // answer is every one of theirs. A capped EMPTY page carries its own sentence
-    // rather than CapNote: the note's filter advice has nothing to narrow, but
-    // the page must not read as "nothing exists".
+    // answer is every one of theirs. A capped empty page must not read as
+    // "nothing exists".
     const sole = answered.length === 1 ? answered[0] : null;
     const source = sole ? providerLabel(sole) : "Your forges";
     const nothing = "No open items in this category.";
@@ -1352,29 +1359,21 @@ function MyWorkBody({
     );
   }
   if (groups.length === 0) {
-    return (
-      <>
-        <QuietLine>No items match.</QuietLine>
-        {capped && <CapNote />}
-      </>
-    );
+    return <QuietLine>No items match.</QuietLine>;
   }
   return (
-    <>
-      <MyWorkList
-        items={visible}
-        groups={groups}
-        filtering={filtering}
-        onToggleRepository={onToggleRepository}
-        mrStatus={mrStatus}
-        activeIndex={activeIndex}
-        recents={recents}
-        pendingOpenUrl={pendingOpenUrl}
-        onSelect={onSelect}
-        onOpen={onOpen}
-      />
-      {capped && <CapNote />}
-    </>
+    <MyWorkList
+      items={visible}
+      groups={groups}
+      filtering={filtering}
+      onToggleRepository={onToggleRepository}
+      mrStatus={mrStatus}
+      activeIndex={activeIndex}
+      recents={recents}
+      pendingOpenUrl={pendingOpenUrl}
+      onSelect={onSelect}
+      onOpen={onOpen}
+    />
   );
 }
 
@@ -1592,24 +1591,19 @@ function MyWorkList({
   );
 }
 
-/** One muted line per configured leg that is still working or already broken,
- *  under whatever the body rendered, plus the sources probe's own failure. The
- *  caller keeps this mounted through every body state — a live region announces
- *  changes to itself, never the content it first appears holding — so with
- *  nothing to say it renders an empty, zero-height container. */
+/** Keep status discoverable without reserving a row below the result list. */
 function MyWorkNotices({
   legs,
   bodyOffline,
   sourcesFailed,
+  capped,
 }: {
   legs: MyWorkLeg[];
-  /** The body already says the inbox waits offline; parked legs add nothing. */
   bodyOffline: boolean;
   sourcesFailed: boolean;
+  capped: boolean;
 }) {
   const lines = legs.flatMap((leg) => {
-    // A parked leg is waiting, not failing: no failure line. Its drawn rows are
-    // its last loaded ones only when they aren't another key's placeholder.
     if (leg.query.isPaused) {
       if (bodyOffline) return [];
       return hasOwnData(leg)
@@ -1620,25 +1614,43 @@ function MyWorkNotices({
     return settledNow(leg) ? [] : [FETCH_NOTICE[leg.provider]];
   });
   if (sourcesFailed) lines.push(SOURCES_NOTICE);
+  if (capped)
+    lines.push(
+      "Results may be incomplete. Filtering only searches loaded items.",
+    );
+  const notices = [...new Set(lines)];
   return (
-    <div aria-live="polite" className="px-3 text-[11px] text-muted-foreground">
-      {/* Deduped: several parked legs share the one offline line. */}
-      {[...new Set(lines)].map((line) => (
-        <p key={line} className="py-1">
-          {line}
-        </p>
-      ))}
-    </div>
-  );
-}
-
-/** The one-page-of-results note. Rendered by the body, not the list, so it
- *  survives a filter that matches nothing. */
-function CapNote() {
-  return (
-    <p className="px-3 py-2 text-center text-[11px] text-muted-foreground">
-      This list may be missing items. Filter to narrow what's loaded.
-    </p>
+    <>
+      <span className="sr-only" aria-live="polite">
+        {notices.join(" ")}
+      </span>
+      {notices.length > 0 && (
+        <Popover>
+          <PopoverTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Work results status"
+                title="Work results status"
+                className="size-8 text-muted-foreground"
+              />
+            }
+          >
+            <WarningCircleIcon
+              aria-hidden
+              className={capped ? "text-warning" : undefined}
+            />
+          </PopoverTrigger>
+          <PopoverContent align="end">
+            <PopoverTitle>Work results status</PopoverTitle>
+            {notices.map((line) => (
+              <PopoverDescription key={line}>{line}</PopoverDescription>
+            ))}
+          </PopoverContent>
+        </Popover>
+      )}
+    </>
   );
 }
 
