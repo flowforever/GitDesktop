@@ -93,9 +93,16 @@ export function useHotkeysListener() {
     ) {
       e.preventDefault();
     }
-    if (consumed || e.repeat) return;
+    if (consumed) return;
     const binding = eventToBinding(e);
     if (!binding) return;
+    const id = byBinding.get(binding);
+    if (e.repeat) {
+      // Holding the close chord must neither close the next tab nor leak to a
+      // window-close accelerator, even after the active Review tab is gone.
+      if (id === "work-close-review" && hasLiveHandler(id)) e.preventDefault();
+      return;
+    }
     if (isEditableTarget(e.target) && !firesInEditable(binding)) return;
     // Typeahead surfaces only ever swallow modifier-less bindings, and only
     // character keys and Space, which is all typeahead consumes: a mod/alt
@@ -106,7 +113,6 @@ export function useHotkeysListener() {
       isTypeaheadTarget(e.target)
     )
       return;
-    const id = byBinding.get(binding);
     // These chords search the visible diff/MR before falling back to their
     // repository actions. An explicit search override (including Unbound) wins.
     const search =
@@ -132,8 +138,8 @@ export function useHotkeysListener() {
     // only when a dispatch ran, so a disabled action leaves the press to the
     // focused button, checkbox or scroller. A chord that NOTHING on screen owns
     // (the action exists in the registry but no component registered it — e.g.
-    // Ctrl+W / Ctrl+F on the repositories list, where RepositoryView is
-    // unmounted) keeps its native meaning: we leave it alone. (The
+    // Ctrl+F on the repositories list, where RepositoryView is unmounted)
+    // keeps its native meaning: we leave it alone. (The
     // editable-target guard above already exits for typing contexts.)
     if (id && hasLiveHandler(id)) {
       const ran = dispatchAction(id);

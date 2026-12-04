@@ -2,6 +2,8 @@
 // module's evaluation can reach an invoke() — this import stays FIRST.
 import "@/lib/transport/install-desktop";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { isTauri } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { domAnimation, LazyMotion, MotionConfig } from "motion/react";
 import { StrictMode, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
@@ -9,6 +11,8 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ErrorDialog } from "@/features/errors/ErrorDialog";
+import { REVIEW_WINDOW_PREFIX } from "@/features/review-windows/bridge";
+import { DetachedReviewWindow } from "@/features/review-windows/DetachedReviewWindow";
 import { initAnalytics } from "@/lib/analytics";
 import { calmTransition } from "@/lib/motion";
 import { queryClient } from "@/lib/query-client";
@@ -30,6 +34,11 @@ import "@git-diff-view/react/styles/diff-view.css";
 // Apply the saved theme (System / Light / Dark / Slate) before first paint,
 // reading a localStorage mirror synchronously so a saved override doesn't flash
 // through the OS default; the authoritative store value reconciles below.
+const native = isTauri();
+const detachedReview =
+  native && getCurrentWindow().label.startsWith(REVIEW_WINDOW_PREFIX);
+const macTitlebar = native && /Mac/.test(navigator.platform);
+if (macTitlebar) document.documentElement.dataset.reviewMac = "";
 initTheme();
 // Same idiom for the GUI zoom: its mirror applies now, and it reconciles
 // against the settings store itself.
@@ -41,7 +50,7 @@ loadSettings()
   .then((s) => {
     // Reconcile the flash-mirror against the authoritative persisted value.
     commitTheme(s.theme);
-    initAnalytics(s.analyticsEnabled, s.recordReplay);
+    if (!detachedReview) initAnalytics(s.analyticsEnabled, s.recordReplay);
   })
   .catch(() => {
     // Analytics is best-effort — never surface its failures.
@@ -78,7 +87,7 @@ createRoot(document.getElementById("root")!).render(
               `m` keeps the bundle small (use m.*, never motion.*). */}
           <LazyMotion features={domAnimation} strict>
             <MotionConfig reducedMotion="user" transition={calmTransition}>
-              <App />
+              {detachedReview ? <DetachedReviewWindow /> : <App />}
             </MotionConfig>
           </LazyMotion>
         </ErrorBoundary>

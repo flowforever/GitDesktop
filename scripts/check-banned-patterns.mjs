@@ -5524,6 +5524,8 @@ export const CHECKS = [
       // Synthetic wheel/keyboard events whose modifier flags are the input
       // under test, not a platform-modifier read the registry could own.
       "src/test/zoom-controller.test.ts",
+      // Exercise both native modifier inputs regardless of the test runner OS.
+      "src/test/close-review-tab-hotkey.test.tsx",
     ],
     message:
       "derive the platform modifier via the hotkeys helpers (formatBinding/isMac) — new hand-rolled ctrl/meta checks need an allowlist entry with rationale",

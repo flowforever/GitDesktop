@@ -848,3 +848,17 @@ export function watchPostedCopies(
   });
   return stop;
 }
+
+/** Object URLs for pending review comment images belong to the current WebView.
+ * Protect the draft until it can be sent or its local images are removed. */
+export function hasReviewDraftAttachments(repoPath: string, number: number) {
+  const keys = (["pr-comment", "pr-edit"] as const).flatMap((surface) =>
+    ["origin", "upstream"].map((lens) =>
+      draftKeyFor(surface, `${repoPath}#${lens}#${number}`),
+    ),
+  );
+  return keys.some(
+    (key) =>
+      Boolean(entries.get(key)?.images.length) || stagesInFlight(key) > 0,
+  );
+}

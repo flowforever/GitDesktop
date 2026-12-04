@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { focusDetachedReview } from "@/features/review-windows/bridge";
 import { repoOriginPath, validateRepo } from "@/lib/git/api/repo";
 import { normPath } from "@/lib/git/path";
 import type { CommitAuthor, RemoteLens, RepoInfo } from "@/lib/git/types";
@@ -527,6 +528,8 @@ export interface UiState {
   openPr: (target: {
     document?: MrDocument;
     closeDocumentId?: string;
+    /** The detached owner transferring this document back to the main window. */
+    returningWindowLabel?: string;
     kind: "remote" | "local";
     repoPath: string;
     repoName: string;
@@ -1202,6 +1205,14 @@ export const useUiStore = create<UiState>()((set, get) => {
           // at request time. The caller gets this navigation's own epoch to compare
           // against.
           if (target.stillValid?.(epochAtRequest) === false) return;
+          if (
+            target.document &&
+            focusDetachedReview(
+              documentId(target.document),
+              target.returningWindowLabel,
+            )
+          )
+            return;
           // Before the set, inside this callback: react-query updates an
           // observer's result synchronously, so the flush below renders the
           // caller's write and this selection in one pass.

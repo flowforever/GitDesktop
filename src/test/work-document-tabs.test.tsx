@@ -8,6 +8,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  MR_WINDOW_DRAG_TYPE,
   useWorkTabNavigation,
   WorkDocumentBar,
 } from "@/features/mywork/WorkDocumentBar";
@@ -15,6 +16,7 @@ import { repoOriginPath, validateRepo } from "@/lib/git/api/repo";
 import { hasLiveHandler } from "@/lib/hotkeys/handler-registry";
 import { dispatchAction } from "@/lib/hotkeys/hotkeys";
 import { useUiStore } from "@/lib/stores/ui";
+import { documentId } from "@/lib/stores/work-documents";
 
 vi.mock("@/lib/git/api/repo", async (original) => ({
   ...(await original<typeof import("@/lib/git/api/repo")>()),
@@ -320,4 +322,126 @@ describe("fixed work tabs", () => {
       expect(tab("Repositories")).toHaveAttribute("aria-selected", "true");
     },
   );
+});
+
+describe("title-bar review tab controls", () => {
+  it("reserves space for macOS window controls outside the scrolling rail", () => {
+    openDocuments();
+    render(<WorkDocumentBar titleBar />);
+    const strip = screen.getByRole("tablist", { name: "Work documents" });
+    const rail = strip.querySelector(".work-titlebar-rail");
+    expect(strip).toHaveAttribute("data-titlebar", "true");
+    expect(strip.querySelector(".work-titlebar-lights")).toHaveAttribute(
+      "data-tauri-drag-region",
+    );
+    expect(rail).not.toContainElement(tab("My works"));
+    expect(rail).not.toContainElement(tab("Repositories"));
+    expect(rail).toContainElement(tab(/Second merge request/));
+    expect(
+      rail?.querySelector("[data-document-kind=mr].is-current"),
+    ).toContainElement(tab(/Second merge request/));
+  });
+
+  it("lists the open review tabs in the overflow menu", async () => {
+    openDocuments();
+    const user = userEvent.setup();
+    render(<WorkDocumentBar titleBar />);
+    await user.click(screen.getByRole("button", { name: "More work tabs" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: /First merge request/ }),
+    );
+    await waitFor(() =>
+      expect(tab(/First merge request/)).toHaveAttribute(
+        "aria-selected",
+        "true",
+      ),
+    );
+  });
+
+  it("passes the selected MR identity to Open in New Window", async () => {
+    openDocuments();
+    const detach = vi.fn();
+    const user = userEvent.setup();
+    render(<WorkDocumentBar titleBar onDetachMr={detach} />);
+    fireEvent.contextMenu(tab(/Second merge request/), {
+      clientX: 150,
+      clientY: 25,
+    });
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Open in New Window" }),
+    );
+    expect(detach).toHaveBeenCalledExactlyOnceWith(documentId(SECOND));
+  });
+
+  function pointer(target: HTMLElement, type: string, x: number, y: number) {
+    const event = new MouseEvent(type, {
+      button: 0,
+      bubbles: true,
+      clientX: x,
+      clientY: y,
+    });
+    Object.defineProperties(event, {
+      pointerId: { value: 1 },
+      pointerType: { value: "mouse" },
+    });
+    fireEvent(target, event);
+  }
+
+  it("detaches only on a real drag released outside the title bar", () => {
+    openDocuments();
+    const detach = vi.fn();
+    render(<WorkDocumentBar titleBar onDetachMr={detach} />);
+    const strip = screen.getByRole("tablist", { name: "Work documents" });
+    vi.spyOn(strip, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      right: 1100,
+      top: 0,
+      bottom: 50,
+      x: 0,
+      y: 0,
+      width: 1100,
+      height: 50,
+      toJSON: () => ({}),
+    });
+    const control = tab(/Second merge request/);
+    pointer(control, "pointerdown", 400, 24);
+    pointer(control, "pointerup", 430, 26);
+    expect(detach).not.toHaveBeenCalled();
+
+    pointer(control, "pointerdown", 400, 24);
+    fireEvent.keyDown(window, { key: "Escape" });
+    pointer(control, "pointerup", 420, 86);
+    expect(detach).not.toHaveBeenCalled();
+
+    pointer(control, "pointerdown", 400, 24);
+    pointer(control, "pointercancel", 410, 60);
+    pointer(control, "pointerup", 420, 86);
+    expect(detach).not.toHaveBeenCalled();
+
+    pointer(control, "pointerdown", 400, 24);
+    pointer(control, "pointerup", 420, 86);
+    expect(detach).toHaveBeenCalledExactlyOnceWith(documentId(SECOND));
+  });
+
+  it("accepts an MR docking drop over the target tab, but ignores unrelated files", () => {
+    openDocuments();
+    const dock = vi.fn();
+    render(<WorkDocumentBar titleBar onDockMr={dock} />);
+    const control = tab(/Second merge request/);
+    const dataTransfer = {
+      types: [MR_WINDOW_DRAG_TYPE],
+      getData: (type: string) =>
+        type === MR_WINDOW_DRAG_TYPE ? documentId(FIRST) : "",
+    };
+    fireEvent.dragOver(control, { dataTransfer });
+    expect(screen.getByText("Drop here to dock")).toBeInTheDocument();
+    fireEvent.drop(control, { dataTransfer });
+    expect(screen.queryByText("Drop here to dock")).not.toBeInTheDocument();
+    expect(dock).toHaveBeenCalledExactlyOnceWith(
+      documentId(FIRST),
+      documentId(SECOND),
+    );
+    fireEvent.drop(control, { dataTransfer: { types: ["Files"] } });
+    expect(dock).toHaveBeenCalledTimes(1);
+  });
 });

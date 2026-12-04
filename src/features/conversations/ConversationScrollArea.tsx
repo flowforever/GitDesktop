@@ -64,6 +64,7 @@ export function ConversationScrollArea({
   className,
   children,
   resetKey,
+  reviewScroll = false,
 }: {
   ref?: Ref<ConversationScrollHandle>;
   /** Layout classes for the outer wrapper (it supplies its own
@@ -72,6 +73,7 @@ export function ConversationScrollArea({
   children: ReactNode;
   /** Reset the viewport on identity change without remounting shared chrome. */
   resetKey?: string;
+  reviewScroll?: boolean;
 }) {
   const areaRef = useRef<HTMLDivElement>(null);
   // True while a smooth jump animates, so the intermediate positions don't
@@ -172,6 +174,7 @@ export function ConversationScrollArea({
   // scrollbar.
   return (
     <div
+      data-mr-discussion-scroll={reviewScroll || undefined}
       className={cn(
         "relative min-h-0 overflow-hidden",
         VIEWPORT_FOCUS_RING_CLASS,

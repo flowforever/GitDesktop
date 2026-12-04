@@ -102,3 +102,25 @@ export function useMrCommentDraft(entityKey: string) {
       }
     : local;
 }
+
+/** Only the moving MR's drafts cross the local window boundary. */
+export function exportMrDrafts(id: string) {
+  return Object.fromEntries(
+    Object.entries(useMrDraftStore.getState().entries).filter(([key]) =>
+      key.startsWith(`${id}|`),
+    ),
+  );
+}
+
+export function importMrDrafts(id: string, drafts: Record<string, string>) {
+  useMrDraftStore.setState(({ entries }) => ({
+    entries: {
+      ...Object.fromEntries(
+        Object.entries(entries).filter(([key]) => !key.startsWith(`${id}|`)),
+      ),
+      ...Object.fromEntries(
+        Object.entries(drafts).filter(([key]) => key.startsWith(`${id}|`)),
+      ),
+    },
+  }));
+}

@@ -129,6 +129,7 @@ pub struct AppState {
     /// webview's memory, so a quit discards them; pushed from the frontend, and
     /// false until it reports, which keeps quitting unguarded before that sync.
     parked_writes: AtomicBool,
+    parked_review_writes: AtomicBool,
     /// When the last quit prompt was emitted, in [`monotonic_ms`]; 0 = none open.
     quit_prompt_emitted_ms: AtomicU64,
     /// Whether the frontend's listener received that prompt. It acks before asking,
@@ -146,6 +147,7 @@ impl Default for AppState {
             agent_cancels: Arc::new(SyncMutex::new(HashMap::new())),
             close_to_tray: AtomicBool::new(true),
             parked_writes: AtomicBool::new(false),
+            parked_review_writes: AtomicBool::new(false),
             quit_prompt_emitted_ms: AtomicU64::new(0),
             quit_prompt_acked: AtomicBool::new(false),
         }
@@ -383,6 +385,15 @@ impl AppState {
         self.parked_writes.store(parked, Ordering::Relaxed);
     }
 
+    #[cfg(desktop)]
+    pub fn set_parked_review_writes(&self, parked: bool) {
+        self.parked_review_writes.store(parked, Ordering::Relaxed);
+    }
+
+    pub fn has_parked_review_writes(&self) -> bool {
+        self.parked_review_writes.load(Ordering::Relaxed)
+    }
+
     pub fn ack_quit_prompt(&self) {
         self.quit_prompt_acked.store(true, Ordering::Relaxed);
     }
@@ -397,7 +408,7 @@ impl AppState {
     /// here; the ack and close commands may, which errs toward prompting again.
     pub fn begin_quit(&self, now_ms: u64) -> QuitDecision {
         let decision = quit_decision(
-            self.parked_writes.load(Ordering::Relaxed),
+            self.parked_writes.load(Ordering::Relaxed) || self.has_parked_review_writes(),
             self.quit_prompt_emitted_ms.load(Ordering::Relaxed),
             self.quit_prompt_acked.load(Ordering::Relaxed),
             now_ms,

@@ -36,6 +36,10 @@ export const GROUP_ORDER = [
 ] as const;
 
 export const capabilities: Capability[] = [
+  {
+    group: "Pull requests & review",
+    label: "Open MR reviews in separate windows and dock them back as tabs",
+  },
   // — Diffs & staging —
   {
     group: "Diffs & staging",

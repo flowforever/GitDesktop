@@ -1,0 +1,89 @@
+/* The title-bar rail has its own scroll container. The pinned tabs and native
+   macOS traffic lights never scroll with review documents. */
+.work-titlebar-tabs {
+  position: relative;
+  min-height: 44px;
+}
+
+.work-titlebar-tabs[data-titlebar] {
+  min-height: 50px;
+  user-select: none;
+}
+
+.work-titlebar-lights {
+  flex: 0 0 76px;
+  align-self: stretch;
+}
+
+.work-titlebar-divider {
+  flex: 0 0 1px;
+  height: 23px;
+  margin-inline: 2px;
+  background: var(--border);
+}
+
+.work-titlebar-rail {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1 1 0;
+  gap: 4px;
+  padding-block: 4px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+
+.work-titlebar-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.work-titlebar-document {
+  box-sizing: border-box;
+  flex: 0 0 min(132px, 100cqw);
+  min-width: 0;
+}
+
+.work-titlebar-document.is-current[data-document-kind="mr"] {
+  flex-basis: min(396px, 100cqw);
+}
+
+.work-titlebar-empty {
+  align-self: stretch;
+  flex: 1 0 0;
+}
+
+.work-titlebar-grip {
+  flex: 0 0 24px;
+  align-self: stretch;
+}
+
+.work-titlebar-more {
+  display: grid;
+  flex: none;
+  width: 28px;
+  height: 30px;
+  place-items: center;
+  border-radius: 5px;
+  color: var(--muted-foreground);
+}
+
+.work-titlebar-more:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.work-titlebar-drop-hint {
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  right: 68px;
+  z-index: 1;
+  transform: translateY(-50%);
+  border: 1px dashed var(--primary);
+  border-radius: 6px;
+  padding: 6px 10px;
+  background: var(--accent);
+  color: var(--primary);
+  font-size: 12px;
+}

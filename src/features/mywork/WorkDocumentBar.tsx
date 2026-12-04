@@ -1,10 +1,34 @@
 import {
+  ArrowSquareOutIcon,
+  DotsThreeIcon,
   FolderIcon,
   GitBranchIcon,
+  LinkIcon,
   TrayIcon,
   XIcon,
 } from "@phosphor-icons/react";
-import { hasChordModifier } from "@/lib/hotkeys/binding";
+import {
+  type DragEvent,
+  type PointerEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { copyText } from "@/lib/clipboard";
+import { hasChordModifier, isMac } from "@/lib/hotkeys/binding";
 import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
 import { hasMrTextDraft } from "@/lib/pulls/mr-document-drafts";
 import { queryClient } from "@/lib/query-client";
@@ -18,6 +42,7 @@ import {
   workDocumentTabs,
 } from "@/lib/stores/work-documents";
 import { cn } from "@/lib/utils";
+import "./work-document-bar.css";
 
 export async function closeMrDocument(id: string) {
   const doc = useUiStore
@@ -96,23 +121,163 @@ export function useWorkTabNavigation(enabled: boolean) {
   useHotkeyAction("work-previous-document", () => cycleWorkTab(-1), enabled);
 }
 
-export function WorkDocumentBar() {
+export const MR_WINDOW_DRAG_TYPE = "application/x-giteverything-mr-window";
+const DETACH_DRAG_THRESHOLD = 9;
+
+export interface WorkDocumentBarProps {
+  titleBar?: boolean;
+  onDetachMr?: (id: string) => void;
+  onDockMr?: (id: string, beforeId?: string) => void;
+  dockDragActive?: boolean;
+}
+
+function dockTarget(event: DragEvent): string | undefined {
+  const element =
+    event.target instanceof Element
+      ? event.target.closest<HTMLElement>("[data-work-document]")
+      : null;
+  return element?.dataset.workDocument;
+}
+
+function isDockDrag(event: DragEvent) {
+  return Array.from(event.dataTransfer.types ?? []).includes(
+    MR_WINDOW_DRAG_TYPE,
+  );
+}
+
+/** Scroll only the MR rail, not the document/outer window scroll containers. */
+function revealTab(rail: HTMLDivElement, tab: HTMLElement) {
+  const bounds = rail.getBoundingClientRect();
+  const item = tab.getBoundingClientRect();
+  if (item.left < bounds.left) rail.scrollLeft -= bounds.left - item.left;
+  else if (item.right > bounds.right)
+    rail.scrollLeft += item.right - bounds.right;
+}
+
+export function WorkDocumentBar({
+  titleBar = false,
+  onDetachMr,
+  onDockMr,
+  dockDragActive = false,
+}: WorkDocumentBarProps = {}) {
   const documents = useUiStore((state) => state.workDocuments);
   const selected = useUiStore(selectedWorkTab);
   const ids = workTabIds(documents);
   const tabs = workDocumentTabs(documents);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const railRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{
+    id: string;
+    pointerId: number;
+    x: number;
+    y: number;
+    cancelled: boolean;
+  } | null>(null);
+  const suppressClick = useRef<string | null>(null);
+  const [receiving, setReceiving] = useState(false);
+
+  useLayoutEffect(() => {
+    const rail = railRef.current;
+    const control = document.getElementById(
+      `work-tab-${encodeURIComponent(selected)}`,
+    );
+    const tab = control?.closest<HTMLElement>("[data-work-document]");
+    if (!rail || !tab || !rail.contains(tab) || !documents.activeId) return;
+    const sync = () => revealTab(rail, tab);
+    sync();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(sync);
+    observer.observe(rail);
+    observer.observe(tab);
+    return () => observer.disconnect();
+  }, [selected, documents]);
+
+  useLayoutEffect(() => {
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && drag.current) drag.current.cancelled = true;
+    };
+    window.addEventListener("keydown", cancel, true);
+    return () => window.removeEventListener("keydown", cancel, true);
+  }, []);
+
+  function startMrDrag(event: PointerEvent<HTMLButtonElement>, id: string) {
+    // Do not capture a touch scroll, right-click, or macOS Ctrl-click.
+    if (
+      event.pointerType !== "mouse" ||
+      event.button !== 0 ||
+      (isMac && event.getModifierState("Control"))
+    )
+      return;
+    suppressClick.current = null;
+    drag.current = {
+      id,
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      cancelled: false,
+    };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+
+  function endMrDrag(event: PointerEvent<HTMLButtonElement>, id: string) {
+    const started = drag.current;
+    if (!started || started.id !== id || started.pointerId !== event.pointerId)
+      return;
+    drag.current = null;
+    const moved = Math.hypot(
+      event.clientX - started.x,
+      event.clientY - started.y,
+    );
+    if (moved < DETACH_DRAG_THRESHOLD && !started.cancelled) return;
+    // A pointer capture makes the release target the tab even when it is not
+    // under the pointer. Do not let the resulting click activate that tab.
+    suppressClick.current = id;
+    const rect = stripRef.current?.getBoundingClientRect();
+    if (
+      !started.cancelled &&
+      rect &&
+      (event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom)
+    )
+      onDetachMr?.(id);
+  }
 
   return (
     <div
+      ref={stripRef}
       role="tablist"
       aria-label="Work documents"
-      className="work-document-strip flex min-w-0 shrink-0 items-center gap-1 border-b px-3 py-1.5"
+      data-titlebar={titleBar || undefined}
+      data-dock-target={receiving || dockDragActive || undefined}
+      className="work-document-strip work-titlebar-tabs flex min-w-0 shrink-0 items-center gap-1 border-b px-3"
+      onDragOver={(event) => {
+        if (!onDockMr || !isDockDrag(event)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        if (!receiving) setReceiving(true);
+      }}
+      onDragLeave={(event) => {
+        if (
+          !(event.relatedTarget instanceof Node) ||
+          !event.currentTarget.contains(event.relatedTarget)
+        )
+          setReceiving(false);
+      }}
+      onDrop={(event) => {
+        setReceiving(false);
+        if (!onDockMr || !isDockDrag(event)) return;
+        event.preventDefault();
+        const id = event.dataTransfer.getData(MR_WINDOW_DRAG_TYPE);
+        if (id) onDockMr(id, dockTarget(event));
+      }}
       onKeyDown={(event) => {
         if (hasChordModifier(event)) return;
         if (
           !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key) ||
-          (event.target instanceof HTMLElement &&
-            event.target.dataset.closeDocument !== undefined)
+          !(event.target instanceof HTMLElement) ||
+          !event.target.closest("[data-work-tab]")
         )
           return;
         event.preventDefault();
@@ -132,9 +297,18 @@ export function WorkDocumentBar() {
                 ids.length;
         const id = ids[next];
         activateWorkTab(id);
-        document.getElementById(`work-tab-${encodeURIComponent(id)}`)?.focus();
+        document
+          .getElementById(`work-tab-${encodeURIComponent(id)}`)
+          ?.focus({ preventScroll: true });
       }}
     >
+      {titleBar && (
+        <div
+          className="work-titlebar-lights"
+          aria-hidden
+          data-tauri-drag-region=""
+        />
+      )}
       {FIXED_TABS.map(({ id, label, panel }) => (
         <button
           key={id}
@@ -161,7 +335,8 @@ export function WorkDocumentBar() {
           <span className="max-sm:sr-only">{label}</span>
         </button>
       ))}
-      <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
+      <div aria-hidden className="work-titlebar-divider" />
+      <div ref={railRef} className="work-titlebar-rail">
         {tabs.map((tab) => {
           const { id } = tab;
           const title =
@@ -176,11 +351,13 @@ export function WorkDocumentBar() {
             tab.kind === "repository"
               ? `Close repository ${tab.document.repoName}`
               : `Close ${tab.document.repoFullName} !${tab.document.number}`;
-          return (
+          const detach = tab.kind === "mr" && onDetachMr;
+          const pill = (
             <div
-              key={id}
+              data-work-document={id}
+              data-document-kind={tab.kind}
               className={cn(
-                "work-document-pill flex h-8 max-w-64 shrink-0 items-center rounded-sm border border-transparent",
+                "work-document-pill work-titlebar-document flex h-8 shrink-0 items-center rounded-sm border border-transparent",
                 selected === id ? "is-current" : "hover:bg-muted/60",
               )}
             >
@@ -198,29 +375,44 @@ export function WorkDocumentBar() {
                     : undefined
                 }
                 tabIndex={selected === id ? 0 : -1}
-                onClick={() => activateWorkTab(id)}
+                onClick={(event) => {
+                  if (suppressClick.current === id && event.detail > 0) {
+                    suppressClick.current = null;
+                    return;
+                  }
+                  activateWorkTab(id);
+                }}
+                onPointerDown={
+                  detach ? (event) => startMrDrag(event, id) : undefined
+                }
+                onPointerUp={
+                  detach ? (event) => endMrDrag(event, id) : undefined
+                }
+                onLostPointerCapture={() => {
+                  if (drag.current?.id === id) drag.current = null;
+                }}
+                onPointerCancel={() => {
+                  if (drag.current?.id === id) drag.current = null;
+                }}
                 title={tooltip}
                 className={cn(
-                  "h-full min-w-0 truncate rounded-sm px-2.5 text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                  "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-sm px-2 text-left text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                   selected === id
                     ? "font-semibold"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                <span className="mr-2 font-mono text-muted-foreground">
+                <span className="flex shrink-0 items-center gap-1.5 font-mono text-muted-foreground">
                   {tab.kind === "repository" ? (
                     <FolderIcon aria-hidden className="inline-block size-3" />
                   ) : (
                     <>
-                      <GitBranchIcon
-                        aria-hidden
-                        className="mr-1.5 inline-block size-3.5"
-                      />
-                      !{tab.document.number}
+                      <GitBranchIcon aria-hidden className="size-3.5" />!
+                      {tab.document.number}
                     </>
                   )}
                 </span>
-                {title}
+                <span className="min-w-0 truncate">{title}</span>
               </button>
               <button
                 type="button"
@@ -233,8 +425,89 @@ export function WorkDocumentBar() {
               </button>
             </div>
           );
+          if (!detach || tab.kind !== "mr") {
+            return (
+              <div key={id} className="contents">
+                {pill}
+              </div>
+            );
+          }
+          const url = tab.document.url;
+          return (
+            <ContextMenu key={id}>
+              <ContextMenuTrigger render={pill} />
+              <ContextMenuContent
+                side="bottom"
+                className="min-w-48 rounded-lg p-1"
+              >
+                <ContextMenuItem onClick={() => detach(id)}>
+                  <ArrowSquareOutIcon /> Open in New Window
+                </ContextMenuItem>
+                {url && (
+                  <ContextMenuItem
+                    onClick={() => void copyText(url, "MR link copied")}
+                  >
+                    <LinkIcon /> Copy MR Link
+                  </ContextMenuItem>
+                )}
+                <ContextMenuSeparator />
+                <ContextMenuItem onClick={() => void closeDocumentTab(id)}>
+                  <XIcon /> Close Tab
+                </ContextMenuItem>
+              </ContextMenuContent>
+            </ContextMenu>
+          );
         })}
+        {titleBar && (
+          <div
+            className="work-titlebar-empty"
+            aria-hidden
+            data-tauri-drag-region=""
+          />
+        )}
       </div>
+      {titleBar && (
+        <div
+          className="work-titlebar-grip"
+          aria-hidden
+          data-tauri-drag-region=""
+        />
+      )}
+      {(receiving || dockDragActive) && (
+        <div className="work-titlebar-drop-hint" aria-hidden>
+          Drop here to dock
+        </div>
+      )}
+      {tabs.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            className="work-titlebar-more"
+            aria-label="More work tabs"
+            title="More work tabs"
+          >
+            <DotsThreeIcon className="size-5" aria-hidden />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            className="max-w-80 min-w-52 rounded-lg p-1"
+          >
+            {tabs.map(({ document, id, kind }) => (
+              <DropdownMenuItem
+                key={id}
+                aria-current={selected === id || undefined}
+                onClick={() => activateWorkTab(id)}
+              >
+                {kind === "mr" ? <GitBranchIcon /> : <FolderIcon />}
+                <span className="truncate">
+                  {kind === "mr"
+                    ? `!${document.number} ${document.title}`
+                    : document.repoName}
+                </span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
     </div>
   );
 }

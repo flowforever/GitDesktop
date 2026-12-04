@@ -90,6 +90,11 @@ import {
   type PaintedMrFile,
   useMrChatCodeContext,
 } from "./useMrChatCodeContext";
+import {
+  clearIncomingReviewChatSelection,
+  getIncomingReviewChatSelection,
+  rememberReviewChatSelection,
+} from "./window-selection";
 
 interface MrChatSidebarProps {
   context: MrChatContext;
@@ -160,9 +165,14 @@ function ScopedMrChat({
   const sessions = allSessions.filter((session) =>
     matchesMrChat(session, context),
   );
-  const [selectedId, setSelectedId] = useState<string | null | undefined>(
-    undefined,
+  const [selectedId, setSelectedId] = useState<string | null | undefined>(() =>
+    getIncomingReviewChatSelection(mrChatKey(context.mr)),
   );
+  useEffect(() => {
+    const identity = mrChatKey(context.mr);
+    rememberReviewChatSelection(identity, selectedId);
+    clearIncomingReviewChatSelection(identity);
+  }, [context.mr, selectedId]);
   const session =
     selectedId === undefined
       ? sessions.at(-1)

@@ -83,6 +83,10 @@ instead, see [Development](#development).
   keys in the OS keychain, and one switch that
   [hides every AI surface](#ai-configuration).
 
+- **Detachable MR reviews.** Keep My Works and Repositories in the main window,
+  move individual reviews to a second window, and dock them back into the tab
+  strip. The macOS title bar shows more of the active MR title.
+
 ## Features
 
 The full catalog, area by area. The deepest provider sections fold away;
