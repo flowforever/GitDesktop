@@ -157,14 +157,16 @@ function ScopedMrChat({
   reviewRequest,
 }: MrChatSidebarProps) {
   const panelActive = usePanelActive();
-  const enabled = interactive && panelActive;
+  const panelEnabled = interactive && panelActive;
   const queryClient = useQueryClient();
   const settings = useSettings();
   const allSessions = useMrChatStore((state) => state.sessions);
   const hydrated = useMrChatStore((state) => state.hydrated);
-  const sessions = allSessions.filter((session) =>
-    matchesMrChat(session, context),
-  );
+  // Listing a transcript is scoped to the MR. Running the agent still
+  // requires the saved checkout and active state through matchesMrChat.
+  const mrKey = mrChatKey(context.mr);
+  const sessions = allSessions.filter((entry) => mrChatKey(entry.mr) === mrKey);
+  const ongoing = sessions.filter((entry) => matchesMrChat(entry, context));
   const [selectedId, setSelectedId] = useState<string | null | undefined>(() =>
     getIncomingReviewChatSelection(mrChatKey(context.mr)),
   );
@@ -173,10 +175,16 @@ function ScopedMrChat({
     rememberReviewChatSelection(identity, selectedId);
     clearIncomingReviewChatSelection(identity);
   }, [context.mr, selectedId]);
-  const session =
+  const selectedSession =
     selectedId === undefined
-      ? sessions.at(-1)
+      ? (ongoing.at(-1) ?? sessions.at(-1))
       : sessions.find((entry) => entry.id === selectedId);
+  const session =
+    selectedSession && matchesMrChat(selectedSession, context)
+      ? selectedSession
+      : undefined;
+  const history = session ? undefined : selectedSession;
+  const enabled = panelEnabled && !history;
   const sessionId = session?.id;
   const queued = useMrChatStore((state) =>
     sessionId ? state.queued[sessionId] : undefined,
@@ -190,7 +198,8 @@ function ScopedMrChat({
       runQueued();
   }, [enabled, queued, busy, context.headSha]);
   const [agentPick, setAgentPick] = useState<AgentKind | null>(null);
-  const agent = session?.agent ?? agentPick ?? defaultAgentKind(settings.data);
+  const agent =
+    selectedSession?.agent ?? agentPick ?? defaultAgentKind(settings.data);
   const defaults = agentDefaultsFor(settings.data, agent);
   const [startModel, setStartModel] = useState<{
     agent: AgentKind;
@@ -223,7 +232,7 @@ function ScopedMrChat({
     ["new", "New chat"],
     ...sessions.map((entry): [string, string] => [
       entry.id,
-      `${AGENT_LABELS[entry.agent]} · ${entry.purpose === "review" ? "AI Review" : (entry.turns[0]?.prompt.split("\n")[0] ?? "Chat")}${entry.running ? " · Working…" : " · Awaiting input"}`,
+      `${AGENT_LABELS[entry.agent]} · ${entry.purpose === "review" ? "AI Review" : (entry.turns[0]?.prompt.split("\n")[0] ?? "Chat")}${matchesMrChat(entry, context) ? (entry.running ? " · Working…" : " · Awaiting input") : " · History"}`,
     ]),
   ]);
   const permissionsLocked =
@@ -343,8 +352,8 @@ function ScopedMrChat({
     requestAnimationFrame(focusComposer);
   });
   useEffect(() => {
-    if (enabled && hydrated && reviewRequest) openReview(reviewRequest);
-  }, [enabled, hydrated, reviewRequest]);
+    if (panelEnabled && hydrated && reviewRequest) openReview(reviewRequest);
+  }, [panelEnabled, hydrated, reviewRequest]);
 
   const newChat = () => {
     chooseConversation(null);
@@ -785,7 +794,7 @@ function ScopedMrChat({
     }
   };
   useHotkeyAction("mr-chat-focus", focusComposer, enabled);
-  useHotkeyAction("mr-chat-new", newChat, enabled);
+  useHotkeyAction("mr-chat-new", newChat, panelEnabled);
   useHotkeyAction(
     "mr-chat-attach-file",
     () => void attachFile(),
@@ -1217,12 +1226,12 @@ function ScopedMrChat({
         </h2>
         <div className="flex min-h-10 min-w-0 items-center gap-1 px-2 py-1.5">
           <div className="shrink-0">
-            {session ? (
+            {selectedSession ? (
               <span
                 className="px-1 text-xs font-medium"
                 title="Start a new chat to choose another harness"
               >
-                {AGENT_LABELS[session.agent]}
+                {AGENT_LABELS[selectedSession.agent]}
               </span>
             ) : (
               <AgentPicker
@@ -1236,60 +1245,67 @@ function ScopedMrChat({
               />
             )}
           </div>
-          <Label htmlFor={permissionsId} className="sr-only">
-            Permissions
-          </Label>
-          <Select
-            items={Object.fromEntries(
-              permissionOptions.map((option) => [option.value, option.label]),
-            )}
-            value={permissionMode}
-            disabled={permissionsLocked}
-            onValueChange={(mode) => {
-              if (permissionsLocked || !isAgentPermissionMode(agent, mode))
-                return;
-              if (session)
-                useMrChatStore
-                  .getState()
-                  .setPermissionMode(session.id, context, mode);
-              else setStartPermission({ agent, mode });
-            }}
-          >
-            <SelectTrigger
-              id={permissionsId}
-              size="sm"
-              aria-label="Permissions"
-              aria-describedby={permissionsHintId}
-              title={permissionsHint}
-              className="w-auto max-w-24 min-w-0 shrink-0 border-0 px-1 text-muted-foreground shadow-none hover:bg-muted dark:bg-transparent"
-            >
-              <SelectValue
-                className="min-w-0 truncate"
-                onMouseEnter={clipTitleFromText}
-              />
-            </SelectTrigger>
-            <SelectContent
-              align="end"
-              alignItemWithTrigger={false}
-              className="w-auto min-w-(--anchor-width) max-w-[calc(100vw-2rem)]"
-            >
-              <SelectGroup>
-                {permissionOptions.map((option) => (
-                  <SelectItem
-                    key={option.value}
-                    value={option.value}
-                    aria-description={option.description}
-                  >
-                    <SelectClipText>{option.label}</SelectClipText>
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+          {!history && (
+            <>
+              <Label htmlFor={permissionsId} className="sr-only">
+                Permissions
+              </Label>
+              <Select
+                items={Object.fromEntries(
+                  permissionOptions.map((option) => [
+                    option.value,
+                    option.label,
+                  ]),
+                )}
+                value={permissionMode}
+                disabled={permissionsLocked}
+                onValueChange={(mode) => {
+                  if (permissionsLocked || !isAgentPermissionMode(agent, mode))
+                    return;
+                  if (session)
+                    useMrChatStore
+                      .getState()
+                      .setPermissionMode(session.id, context, mode);
+                  else setStartPermission({ agent, mode });
+                }}
+              >
+                <SelectTrigger
+                  id={permissionsId}
+                  size="sm"
+                  aria-label="Permissions"
+                  aria-describedby={permissionsHintId}
+                  title={permissionsHint}
+                  className="w-auto max-w-24 min-w-0 shrink-0 border-0 px-1 text-muted-foreground shadow-none hover:bg-muted dark:bg-transparent"
+                >
+                  <SelectValue
+                    className="min-w-0 truncate"
+                    onMouseEnter={clipTitleFromText}
+                  />
+                </SelectTrigger>
+                <SelectContent
+                  align="end"
+                  alignItemWithTrigger={false}
+                  className="w-auto min-w-(--anchor-width) max-w-[calc(100vw-2rem)]"
+                >
+                  <SelectGroup>
+                    {permissionOptions.map((option) => (
+                      <SelectItem
+                        key={option.value}
+                        value={option.value}
+                        aria-description={option.description}
+                      >
+                        <SelectClipText>{option.label}</SelectClipText>
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </>
+          )}
           {sessions.length > 0 && (
             <Select
               items={conversationItems}
-              value={session?.id ?? "new"}
+              value={selectedSession?.id ?? "new"}
               onValueChange={(value) => {
                 if (value === "new") newChat();
                 else chooseConversation(value);
@@ -1297,8 +1313,8 @@ function ScopedMrChat({
             >
               <SelectTrigger
                 size="sm"
-                aria-label="Ongoing MR chats"
-                title={conversationItems[session?.id ?? "new"]}
+                aria-label="MR chat history"
+                title={conversationItems[selectedSession?.id ?? "new"]}
                 className="min-w-0 flex-1 border-0 px-1 text-muted-foreground shadow-none hover:bg-muted dark:bg-transparent"
               >
                 <SelectValue
@@ -1317,7 +1333,7 @@ function ScopedMrChat({
                       key={id}
                       value={id}
                       onClick={() => {
-                        if (id === "new" && !session) newChat();
+                        if (id === "new" && !selectedSession) newChat();
                       }}
                     >
                       <SelectClipText>{label}</SelectClipText>
@@ -1372,25 +1388,51 @@ function ScopedMrChat({
           </Button>
         </div>
       )}
-      {!session && (
+      {!selectedSession && (
         <p className="px-4 pt-4 text-xs leading-relaxed text-muted-foreground">
           Ask about this MR or request a change. Attach the file you are viewing
           or select code to add context.
         </p>
       )}
       <SessionConversationView
-        key={session?.id ?? "new"}
-        turns={session?.turns ?? []}
-        baseDir={context.repoPath}
+        key={selectedSession?.id ?? "new"}
+        turns={selectedSession?.turns ?? []}
+        baseDir={selectedSession?.repoPath ?? context.repoPath}
+        resendable={!history}
         // MR chats have no checkpoint commits; finished turns say Completed
         // independently of the CLI's permission to edit the checkout.
         readOnly
-        onOpenFile={onOpenFile}
+        // The MR file navigator targets the current checkout, not the one
+        // that wrote a historical transcript.
+        onOpenFile={history ? undefined : onOpenFile}
         onEditResend={(prompt) => {
           draft.set(prompt);
           focusComposer();
         }}
-        footer={footer}
+        footer={
+          history ? (
+            <div className="flex flex-col gap-2 text-xs">
+              <p role="status">
+                {history.state === "completed"
+                  ? "This chat has ended."
+                  : "Read-only here. Reopen this MR from the original checkout to continue."}
+              </p>
+              <code className="break-all text-muted-foreground">
+                {history.repoPath}
+              </code>
+              <Button
+                size="xs"
+                className="self-start"
+                disabled={!panelEnabled}
+                onClick={newChat}
+              >
+                New chat in this checkout
+              </Button>
+            </div>
+          ) : (
+            footer
+          )
+        }
       />
     </aside>
   );
