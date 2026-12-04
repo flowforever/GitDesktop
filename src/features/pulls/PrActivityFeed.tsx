@@ -214,6 +214,7 @@ function ReviewAnchor({
  */
 function TimelineReviewThread({
   thread,
+  mentions,
   revealTarget,
   ...props
 }: Omit<
@@ -228,6 +229,7 @@ function TimelineReviewThread({
     <ReviewThreadCard
       {...props}
       thread={thread}
+      mentions={mentions}
       expanded={expanded || !!revealTarget}
       onToggleExpand={() => setExpanded((current) => !current)}
       revealTarget={revealTarget}
