@@ -335,6 +335,11 @@ the discussion while the toolbar stays visible. When open, the AI chat stays
 docked at the right. Collapsing it frees the full width; use the chat icon at
 the right end of the toolbar to reopen it.
 
+The AI chat picker shows saved chats for this merge request, even if you open
+it from a different checkout. Chats from another checkout show their original
+path and are read-only here. Reopen the MR from that checkout to continue, or
+start a new chat in the current checkout.
+
 Copy a direct GitLab MR link and launch or switch back to the app to open its
 review tab. The link must come from a connected GitLab host. If the checkout
 isn't connected, the app asks which checkout to use. This does not add the MR to

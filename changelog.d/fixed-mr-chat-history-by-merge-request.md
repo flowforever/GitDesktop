@@ -1,0 +1,1 @@
+- Show saved AI chats by merge request across local checkouts, without resuming a chat in the wrong worktree.

@@ -388,7 +388,7 @@ describe("MR chat scope", () => {
       screen.getByRole("button", { name: "Remove src/cache.ts" }),
     ).toBeVisible();
     expect(
-      screen.getByRole("combobox", { name: "Ongoing MR chats" }),
+      screen.getByRole("combobox", { name: "MR chat history" }),
     ).toHaveTextContent("collapse-retention");
     expect(external.cancel).not.toHaveBeenCalled();
   });
@@ -450,7 +450,7 @@ describe("MR chat scope", () => {
     ).toBeNull();
   });
 
-  it("shows only ongoing sessions belonging to this exact MR and repository", async () => {
+  it("shows saved chats across checkouts for only this exact MR", async () => {
     useMrChatStore.setState({
       sessions: [
         savedSession("Current waiting chat"),
@@ -467,22 +467,59 @@ describe("MR chat scope", () => {
     });
     const user = userEvent.setup();
     mountSidebar();
-    await user.click(
-      screen.getByRole("combobox", { name: "Ongoing MR chats" }),
-    );
+    await user.click(screen.getByRole("combobox", { name: "MR chat history" }));
     expect(
       await screen.findByRole("option", { name: /Current waiting chat/ }),
     ).toBeInTheDocument();
-    for (const name of [
-      "Other MR",
-      "Other project",
-      "Other host",
-      "Other checkout",
-      "Completed chat",
-    ])
+    expect(
+      screen.getByRole("option", { name: /Other checkout.*History/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: /Completed chat.*History/ }),
+    ).toBeInTheDocument();
+    for (const name of ["Other MR", "Other project", "Other host"])
       expect(
         screen.queryByRole("option", { name: new RegExp(name) }),
       ).not.toBeInTheDocument();
+  });
+
+  it("keeps remote-checkout transcripts read-only and resumes only in their original checkout", async () => {
+    const otherCheckout = "/repos/review-worktree";
+    const session = savedSession("Existing chat", {
+      repoPath: otherCheckout,
+      permissionMode: "full-access",
+    });
+    external.load.mockResolvedValue([session]);
+    useMrChatStore.setState({ sessions: [], hydrated: false });
+    const user = userEvent.setup();
+    const sidebar = mountSidebar();
+    expect(await screen.findByText("Existing chat answer")).toBeInTheDocument();
+    expect(screen.getByText(otherCheckout)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("textbox", { name: "Message about this MR" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Send message" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("combobox", { name: "Permissions" }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "New chat in this checkout" }),
+    );
+    expect(
+      screen.getByRole("textbox", { name: "Message about this MR" }),
+    ).toBeInTheDocument();
+    expect(useMrChatStore.getState().sessions).toEqual([session]);
+    await user.click(screen.getByRole("combobox", { name: "MR chat history" }));
+    await user.click(
+      await screen.findByRole("option", { name: /Existing chat.*History/ }),
+    );
+    sidebar.rerenderContext({ ...context, repoPath: otherCheckout });
+    expect(screen.getByText("Existing chat answer")).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: "Message about this MR" }),
+    ).toBeInTheDocument();
   });
 
   it("sends only the MR link when a native conversation starts and resumes without repeating MR metadata", async () => {
@@ -1321,6 +1358,60 @@ describe("queued Add to chat selections", () => {
     expect(external.run).not.toHaveBeenCalled();
   });
 
+  it("routes an explicit Add to chat from cross-checkout history into the current checkout draft", async () => {
+    const saved = savedSession("Other checkout", {
+      repoPath: "/repos/history",
+    });
+    useMrChatStore.setState({ sessions: [saved] });
+    const consumed = vi.fn();
+    const user = userEvent.setup();
+    const sidebar = mountSidebar(context, false, {}, true, {
+      onConsumed: consumed,
+    });
+    sidebar.client.setQueryData(
+      prSnapshotComparisonOptions(
+        context.repoPath,
+        7,
+        HEAD,
+        "src/cache.ts",
+        "origin",
+      ).queryKey,
+      comparison,
+    );
+    expect(screen.getByText("Other checkout answer")).toBeInTheDocument();
+
+    sidebar.rerenderSelection({
+      ...request(),
+      id: "wrong-checkout",
+      repoPath: saved.repoPath,
+    });
+    await screen.findByRole("alert");
+    expect(screen.getByText("Other checkout answer")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("textbox", { name: "Message about this MR" }),
+    ).not.toBeInTheDocument();
+
+    sidebar.rerenderSelection(request());
+    await screen.findByRole("button", { name: "Remove src/cache.ts" });
+    expect(consumed.mock.calls).toEqual([
+      ["wrong-checkout"],
+      ["selection-request"],
+    ]);
+    expect(useMrChatStore.getState().sessions).toEqual([saved]);
+    expect(external.run).not.toHaveBeenCalled();
+
+    await user.type(
+      screen.getByRole("textbox", { name: "Message about this MR" }),
+      "Explain the selected code",
+    );
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    await waitFor(() => expect(external.run).toHaveBeenCalledOnce());
+    expect(useMrChatStore.getState().sessions).toContainEqual(saved);
+    expect(useMrChatStore.getState().sessions.at(-1)?.repoPath).toBe(
+      context.repoPath,
+    );
+  });
+
   it.each(["MR", "repo", "head", "code"] as const)(
     "rejects a stale %s packet and consumes only its matching request id",
     async (change) => {
@@ -1632,16 +1723,12 @@ describe("MR chat harness permissions", () => {
     const user = userEvent.setup();
     mountSidebar();
     expect(permissions()).toHaveTextContent("Read-only");
-    expect(screen.queryByText("Ongoing MR chats")).not.toBeInTheDocument();
-    await user.click(
-      screen.getByRole("combobox", { name: "Ongoing MR chats" }),
-    );
+    expect(screen.queryByText("MR chat history")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("combobox", { name: "MR chat history" }));
     await user.click(await screen.findByRole("option", { name: "New chat" }));
     expect(permissions()).toHaveTextContent("Auto");
     await choose(user, "Full Access");
-    await user.click(
-      screen.getByRole("combobox", { name: "Ongoing MR chats" }),
-    );
+    await user.click(screen.getByRole("combobox", { name: "MR chat history" }));
     await user.click(await screen.findByRole("option", { name: "New chat" }));
     expect(permissions()).toHaveTextContent("Auto");
     await waitFor(() =>
@@ -1672,17 +1759,13 @@ describe("MR chat harness permissions", () => {
     });
     const user = userEvent.setup();
     const sidebar = mountSidebar();
-    await user.click(
-      screen.getByRole("combobox", { name: "Ongoing MR chats" }),
-    );
+    await user.click(screen.getByRole("combobox", { name: "MR chat history" }));
     await user.click(
       await screen.findByRole("option", { name: /restricted-chat/ }),
     );
     expect(permissions()).toHaveTextContent("Read-only");
     await choose(user, "Full Access");
-    await user.click(
-      screen.getByRole("combobox", { name: "Ongoing MR chats" }),
-    );
+    await user.click(screen.getByRole("combobox", { name: "MR chat history" }));
     await user.click(
       await screen.findByRole("option", { name: /editable-chat/ }),
     );
