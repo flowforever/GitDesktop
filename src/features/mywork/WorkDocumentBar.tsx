@@ -28,7 +28,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { copyText } from "@/lib/clipboard";
-import { hasChordModifier } from "@/lib/hotkeys/binding";
+import { hasChordModifier, isMac } from "@/lib/hotkeys/binding";
 import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
 import { hasMrTextDraft } from "@/lib/pulls/mr-document-drafts";
 import { queryClient } from "@/lib/query-client";
@@ -202,7 +202,11 @@ export function WorkDocumentBar({
 
   function startMrDrag(event: PointerEvent<HTMLButtonElement>, id: string) {
     // Do not capture a touch scroll, right-click, or macOS Ctrl-click.
-    if (event.pointerType !== "mouse" || event.button !== 0 || event.ctrlKey)
+    if (
+      event.pointerType !== "mouse" ||
+      event.button !== 0 ||
+      (isMac && event.getModifierState("Control"))
+    )
       return;
     suppressClick.current = null;
     drag.current = {
