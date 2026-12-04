@@ -14,7 +14,10 @@ import {
   saveReviewScroll,
   useDetachedReviews,
 } from "@/features/review-windows/bridge";
-import { receiveReturnedReview } from "@/features/review-windows/useReviewWindows";
+import {
+  receiveReturnedReview,
+  relinquishMainReview,
+} from "@/features/review-windows/useReviewWindows";
 import { exportMrDrafts, importMrDrafts } from "@/lib/pulls/mr-document-drafts";
 import { registerRepoShellWarmup, useUiStore } from "@/lib/stores/ui";
 import { documentId, type MrDocument } from "@/lib/stores/work-documents";
@@ -190,6 +193,81 @@ describe("docking ownership", () => {
       }));
       useUiStore.setState(original);
       vi.useRealTimers();
+    }
+  });
+});
+
+describe("detaching from the main title bar", () => {
+  it("waits for the deferred WebView transition before releasing the selected MR", async () => {
+    const initial = useUiStore.getState();
+    const saved = Object.getOwnPropertyDescriptor(
+      document,
+      "startViewTransition",
+    );
+    let apply: (() => void) | undefined;
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: (update: () => void) => {
+        apply = update;
+        return {
+          ready: Promise.resolve(),
+          finished: Promise.resolve(),
+          skipTransition: () => undefined,
+        };
+      },
+    });
+    try {
+      const other = { ...doc, number: 41 };
+      useUiStore.setState({
+        view: "repo",
+        repoPath: doc.repoPath,
+        repoTab: "pulls",
+        selectedPr: { kind: "remote", id: String(doc.number) },
+        workDocuments: { documents: [other, doc], activeId: id },
+      });
+      let released: boolean | undefined;
+      const move = relinquishMainReview(id).then((ok) => {
+        released = ok;
+      });
+      await Promise.resolve();
+      expect(released).toBeUndefined();
+      expect(useUiStore.getState().workDocuments.activeId).toBe(id);
+      expect(apply).toBeTypeOf("function");
+      apply?.();
+      await move;
+      expect(released).toBe(true);
+      expect(useUiStore.getState().view).toBe("mywork");
+      expect(useUiStore.getState().workDocuments).toMatchObject({
+        documents: [other],
+        activeId: null,
+      });
+    } finally {
+      if (saved) Object.defineProperty(document, "startViewTransition", saved);
+      else Reflect.deleteProperty(document, "startViewTransition");
+      useUiStore.setState(initial);
+    }
+  });
+
+  it("does not switch pages when moving a background MR", async () => {
+    const initial = useUiStore.getState();
+    const other = { ...doc, number: 41 };
+    const otherId = documentId(other);
+    try {
+      useUiStore.setState({
+        view: "repo",
+        repoPath: doc.repoPath,
+        repoTab: "pulls",
+        selectedPr: { kind: "remote", id: String(other.number) },
+        workDocuments: { documents: [other, doc], activeId: otherId },
+      });
+      await expect(relinquishMainReview(id)).resolves.toBe(true);
+      expect(useUiStore.getState()).toMatchObject({
+        view: "repo",
+        selectedPr: { kind: "remote", id: String(other.number) },
+        workDocuments: { documents: [other], activeId: otherId },
+      });
+    } finally {
+      useUiStore.setState(initial);
     }
   });
 });

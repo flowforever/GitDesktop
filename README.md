@@ -85,7 +85,8 @@ instead, see [Development](#development).
 
 - **Detachable MR reviews.** Keep My Works and Repositories in the main window,
   move individual reviews to a second window, and dock them back into the tab
-  strip. The macOS title bar shows more of the active MR title.
+  strip. The macOS title bar shows more of the active MR title. Click My Works
+  or Repositories to switch pages, or drag either pinned tab to move the window.
 
 ## Features
 

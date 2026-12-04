@@ -633,7 +633,11 @@ export interface UiState {
   closeHelp: () => void;
   openExplore: () => void;
   closeExplore: () => void;
-  openMyWork: () => void;
+  openMyWork: (transfer?: {
+    id: string;
+    stillValid: () => boolean;
+    onApplied: () => void;
+  }) => void;
   closeMyWork: () => void;
   setRepoTab: (tab: RepoTab) => void;
   setCompareBranch: (branch: string | null) => void;
@@ -1612,14 +1616,41 @@ export const useUiStore = create<UiState>()((set, get) => {
       bumpEpochNow();
       startViewTransition(() => set({ view: get().previousView }));
     },
-    openMyWork: () => {
-      if (interceptSettingsLeave(() => get().openMyWork())) return;
-      bumpEpochNow();
+    openMyWork: (transfer) => {
+      if (interceptSettingsLeave(() => get().openMyWork(transfer))) return;
+      const epoch = bumpEpochNow();
       startViewTransition(() => {
+        const state = get();
+        if (transfer) {
+          if (
+            state.interactionEpoch !== epoch ||
+            !transfer.stillValid() ||
+            !state.workDocuments.documents.some(
+              (doc) => documentId(doc) === transfer.id,
+            )
+          )
+            return;
+          const workDocuments = closeDocument(state.workDocuments, transfer.id);
+          if (state.workDocuments.activeId !== transfer.id) {
+            // Transferring a background review must not navigate the main window.
+            set({ workDocuments });
+            transfer.onApplied();
+            return;
+          }
+          // One transition and one state update: never depend on a second
+          // close action running before the first navigation has applied.
+          set({
+            view: "mywork",
+            previousView: "mywork",
+            workDocuments: { ...workDocuments, activeId: null },
+          });
+          transfer.onApplied();
+          return;
+        }
         set({
           view: "mywork",
           previousView: "mywork",
-          workDocuments: { ...get().workDocuments, activeId: null },
+          workDocuments: { ...state.workDocuments, activeId: null },
         });
       });
     },
