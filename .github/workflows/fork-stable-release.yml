@@ -34,7 +34,8 @@ jobs:
     if: github.repository == 'flowforever/GitDesktop' && github.ref == 'refs/heads/master'
     environment: fork-stable-signing
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    # The universal DMG builds both architectures on the Intel host.
+    timeout-minutes: ${{ matrix.slot == 'macos' && 90 || 60 }}
     strategy:
       fail-fast: false
       matrix:
