@@ -289,6 +289,33 @@ async function openPrEdit(extra: Record<string, boolean> = {}) {
   return client;
 }
 
+describe("RemotePrView LGTM comment shortcut", () => {
+  it("posts a plain comment when empty, without submitting an approval", async () => {
+    const response = deferred<never>();
+    vi.mocked(forgePrComment).mockReturnValue(response.promise);
+    mount();
+    const lgtm = await screen.findByRole("button", { name: "LGTM" });
+    fireEvent.click(lgtm);
+    await waitFor(() => expect(forgePrComment).toHaveBeenCalledOnce());
+    expect(vi.mocked(forgePrComment).mock.calls[0]).toContain("LGTM");
+    expect(box()).toHaveValue("");
+    expect(vi.mocked(forgePrRequestChanges)).not.toHaveBeenCalled();
+    await act(async () => response.reject(new Error("retry")));
+    await waitFor(() => expect(box()).toHaveValue("LGTM"));
+  });
+
+  it("appends to an existing draft without posting it", async () => {
+    mount();
+    const lgtm = await screen.findByRole("button", { name: "LGTM" });
+    box().scrollIntoView = vi.fn();
+    fireEvent.change(box(), { target: { value: "Reviewed the tests.\n" } });
+    fireEvent.click(lgtm);
+    expect(box()).toHaveValue("Reviewed the tests.\nLGTM");
+    expect(box()).toHaveFocus();
+    expect(forgePrComment).not.toHaveBeenCalled();
+  });
+});
+
 describe("RemotePrView header disclosure", () => {
   it("keeps one compact navigation and moves request actions to Conversation", async () => {
     useUiStore.setState({
@@ -2261,6 +2288,8 @@ describe("a stage in flight holds every post of the pull request draft", () => {
     const stage = await stageInFlight();
     fireEvent.change(box(), { target: { value: "No image yet" } });
     await waitFor(() => expectHeld(button("Comment")));
+    expectHeld(button("LGTM"));
+    fireEvent.click(button("LGTM"));
     expectHeld(button("Close with comment"));
     fireEvent.click(button("Comment"));
     fireEvent.click(button("Close with comment"));

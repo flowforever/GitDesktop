@@ -1644,8 +1644,8 @@ reminds you to reconnect before it lapses.
 
 The compact icon bar switches between **Conversation**, **Commits**, **Files**
 and **Review**. The detailed request header and action strip are in
-**Conversation**. Use the caret beside the branches there to show or hide
-metadata and checks. Draft, Close, Merge, Search changes, Checkout and Edit
+**Conversation**. The **MR details** (or **PR details**) strip previews reviewers,
+assignees and labels. Open it to show the full details and checks. Draft, Close, Merge, Search changes, Checkout and Edit
 appear in the action strip when available. **AI Review** opens a chat session;
 **Review…** opens the form to submit a human review.
 In **Files**, changes are grouped into a **folder tree**. Expand or collapse folders,
@@ -1892,8 +1892,11 @@ already loaded. A GitHub token without **read:org** can't list your teams, so th
 **My teams** row says so and hands you the \`gh auth refresh -s read:org\` that fixes it.
 
 The Conversation tab is a single **date-sorted activity feed** — reviews, comments,
-pushed commits, and events all interleaved oldest-to-newest. Every entry carries a
-**relative timestamp** (e.g. *2 days ago*), and hovering it reveals the exact local
+pushed commits, and events all interleaved oldest-to-newest. Use **Discussion only**
+to hide system events. Comments attached to a line show a short diff above the
+comment when its revision can be verified. **LGTM** appends a line to an existing
+draft without sending, or posts a plain comment when the box is empty. It does not
+approve the request. Every entry carries a **relative timestamp** (e.g. *2 days ago*), and hovering it reveals the exact local
 date and time. A run of pushes collapses
 into one **pushed N commits** row that expands to the commits (arrow-navigable), and each
 commit's short SHA is clickable — it jumps to that commit's detail. On GitHub, events show

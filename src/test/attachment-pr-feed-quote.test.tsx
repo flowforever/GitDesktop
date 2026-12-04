@@ -1,11 +1,17 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import {
   PrActivityFeed,
   usePrThreadClaims,
 } from "@/features/pulls/PrActivityFeed";
-import type { PrDetails, PrThreadOut } from "@/lib/git/types";
+import type { PrDetails, PrThreadOut, ReviewThreadOut } from "@/lib/git/types";
 import { unmockedCommands } from "./setup";
 
 // The rows' host lookup; it never answers here.
@@ -47,11 +53,21 @@ const PR = {
   commitsUnknown: false,
 } as unknown as PrDetails;
 
-function Feed({ onQuote }: { onQuote: (body: string) => void }) {
-  const claims = usePrThreadClaims(PR, []);
+function Feed({
+  onQuote,
+  pr = PR,
+  threads = [],
+  fileDiffLookup = () => undefined,
+}: {
+  onQuote: (body: string) => void;
+  pr?: PrDetails;
+  threads?: ReviewThreadOut[];
+  fileDiffLookup?: (path: string) => string | undefined;
+}) {
+  const claims = usePrThreadClaims(pr, threads);
   return (
     <PrActivityFeed
-      pr={PR}
+      pr={pr}
       timeline={{
         data: [],
         isError: false,
@@ -64,7 +80,7 @@ function Feed({ onQuote }: { onQuote: (body: string) => void }) {
       claims={claims}
       providerKey="github"
       suggestionApply={{} as never}
-      fileDiffLookup={() => undefined}
+      fileDiffLookup={fileDiffLookup}
       disabledReason={undefined}
       revealThreadId={null}
       setRevealThreadId={() => undefined}
@@ -115,5 +131,92 @@ describe("the PR feed offers no Quote reply on a just-posted row", () => {
       await screen.findByRole("menuitem", { name: "Quote reply" }),
     );
     expect(onQuote).toHaveBeenCalledWith("hosted words");
+  });
+});
+
+describe("Discussion timeline", () => {
+  const diff =
+    "@@ -48,2 +48,2 @@\n const subtotal = sumItems(items);\n-return subtotal;\n+return withDiscount(subtotal);";
+  const inline: ReviewThreadOut = {
+    id: "discussion-7",
+    reviewId: "",
+    path: "src/checkout.ts",
+    line: 49,
+    startLine: 0,
+    side: "new",
+    isResolved: false,
+    isOutdated: false,
+    diffHunk: diff,
+    comments: [
+      row({
+        id: "first",
+        date: "2025-12-31T23:00:00Z",
+        body: "Please test the discount.",
+      }),
+    ],
+  };
+
+  it("puts a GitLab-style line thread and its diff above later events, and hides only system rows", () => {
+    const pr = {
+      ...PR,
+      commits: [
+        {
+          oid: "abc1234",
+          author: "maya",
+          headline: "Add a test",
+          date: "2026-01-01T12:00:00Z",
+        },
+      ],
+    } as PrDetails;
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Feed
+          pr={pr}
+          threads={[inline]}
+          fileDiffLookup={() => diff}
+          onQuote={() => undefined}
+        />
+      </QueryClientProvider>,
+    );
+    const timeline = screen.getByRole("list", { name: "Discussion timeline" });
+    const before = within(timeline).getAllByRole("listitem");
+    expect(before).toHaveLength(4);
+    expect(before[0]).toHaveTextContent("Please test the discount.");
+    expect(within(before[0]).getByText(/return subtotal/)).toBeVisible();
+    expect(within(before[0]).getByText(/sumItems/)).toBeVisible();
+    const excerpt = within(before[0]).getByText(/return withDiscount/);
+    const body = within(before[0]).getByText("Please test the discount.");
+    expect(
+      excerpt.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(before[1]).toHaveTextContent("hosted words");
+    expect(before[2]).toHaveTextContent("pushed 1 commit");
+    const toggle = screen.getByRole("switch", { name: "Discussion only" });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+    expect(within(timeline).getAllByRole("listitem")).toHaveLength(3);
+    expect(
+      screen.queryByRole("button", { name: "pushed 1 commit" }),
+    ).toBeNull();
+    expect(excerpt).toBeVisible();
+    fireEvent.click(toggle);
+    expect(
+      screen.getByRole("button", { name: "pushed 1 commit" }),
+    ).toBeVisible();
+  });
+
+  it("does not synthesize a diff for an outdated anchor", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Feed
+          threads={[{ ...inline, isOutdated: true, diffHunk: "" }]}
+          fileDiffLookup={() => diff}
+          onQuote={() => undefined}
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("Please test the discount.")).toBeVisible();
+    expect(screen.getByText("Outdated")).toBeVisible();
+    expect(screen.queryByText(/return withDiscount/)).toBeNull();
   });
 });

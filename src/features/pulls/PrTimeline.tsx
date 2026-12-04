@@ -113,7 +113,10 @@ function RailIcon({
   label: string;
 }) {
   return (
-    <div className="relative flex w-5 shrink-0 justify-center">
+    <div
+      data-timeline-event-icon
+      className="relative flex w-5 shrink-0 justify-center"
+    >
       {/* The vertical connective rail: 1px, neutral (border token). */}
       <div
         aria-hidden

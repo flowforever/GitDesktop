@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { DegradedListNotice } from "@/features/conversations/ConversationListPanel";
 import { reviewCommentsNotice } from "@/features/conversations/remote-section-state";
-import { Thread } from "@/features/conversations/Thread";
+import { AuthorAvatar, Thread } from "@/features/conversations/Thread";
 import type { MentionSource } from "@/features/conversations/useMentionCandidates";
 import type { PendingThreadWrites } from "@/lib/git/queries";
 import type {
@@ -33,6 +33,7 @@ import { pendingWriteReason } from "@/lib/offline-writes";
 import { useMrScopedDraft } from "@/lib/pulls/mr-document-drafts";
 import { toastError } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { discussionDiffHunk } from "./discussion-diff";
 import { synthesizeThreadHunk } from "./suggestion-utils";
 
 /**
@@ -102,6 +103,7 @@ export function threadToMarkdown(thread: ReviewThreadOut): string {
  *  raw content including the leading +/-/space marker. */
 interface HunkLine {
   number: number | null;
+  oldNumber: number | null;
   kind: "add" | "del" | "context";
   text: string;
 }
@@ -277,9 +279,10 @@ function recoverOriginals(
  *  no parseable header (render nothing rather than guess). */
 function parseHunk(hunk: string): HunkLine[] | null {
   const lines = hunk.split("\n");
-  const header = lines[0]?.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+  const header = lines[0]?.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
   if (!header) return null;
-  let newNo = Number(header[1]);
+  let oldNo = Number(header[1]);
+  let newNo = Number(header[2]);
   const out: HunkLine[] = [];
   for (const raw of lines.slice(1)) {
     // GitHub's diffHunk has no trailing empty line, but guard anyway.
@@ -292,14 +295,16 @@ function parseHunk(hunk: string): HunkLine[] | null {
     // would refuse a legitimate suggestion).
     if (marker === "\\") continue;
     if (marker === "+") {
-      out.push({ number: newNo, kind: "add", text: raw });
+      out.push({ number: newNo, oldNumber: null, kind: "add", text: raw });
       newNo += 1;
     } else if (marker === "-") {
-      out.push({ number: null, kind: "del", text: raw });
+      out.push({ number: null, oldNumber: oldNo, kind: "del", text: raw });
+      oldNo += 1;
     } else {
       // Context line (leading space) — or a stray blank; both advance new-side.
-      out.push({ number: newNo, kind: "context", text: raw });
+      out.push({ number: newNo, oldNumber: oldNo, kind: "context", text: raw });
       newNo += 1;
+      oldNo += 1;
     }
   }
   return out;
@@ -346,14 +351,24 @@ function DiffRow({
  * line is the hunk's tail). `ph-no-capture` because the Conversation ScrollArea is
  * NOT redacted (only the diff pane is) and this shows user code.
  */
-function HunkExcerpt({ hunk, label }: { hunk: string; label: string }) {
+function HunkExcerpt({
+  hunk,
+  label,
+  centered = false,
+  useOldSide = false,
+}: {
+  hunk: string;
+  label: string;
+  centered?: boolean;
+  useOldSide?: boolean;
+}) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const parsed = parseHunk(hunk);
   // Show the tail — the anchored line sits at the hunk's end, like GitHub.
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, []);
+    if (el && !centered) el.scrollTop = el.scrollHeight;
+  }, [centered]);
   if (!parsed || parsed.length === 0) return null;
   return (
     <div className="ph-no-capture overflow-hidden rounded border text-xs">
@@ -367,7 +382,11 @@ function HunkExcerpt({ hunk, label }: { hunk: string; label: string }) {
           <DiffRow
             key={`${i}-${ln.number ?? "d"}`}
             kind={ln.kind}
-            gutter={ln.number ?? ""}
+            gutter={
+              (useOldSide
+                ? (ln.oldNumber ?? ln.number)
+                : (ln.number ?? ln.oldNumber)) ?? ""
+            }
             // Keep the leading +/-/space marker so the meaning isn't color-alone.
             text={ln.text}
           />
@@ -518,6 +537,7 @@ export function ReviewThreadCard({
   onDeleteComment,
   pendingWrites,
   compact = false,
+  timeline = false,
   onRowFocus,
   provider = "github",
   apply,
@@ -530,6 +550,8 @@ export function ReviewThreadCard({
   expanded: boolean;
   onToggleExpand: () => void;
   compact?: boolean;
+  /** Standalone line thread in the Conversation timeline. */
+  timeline?: boolean;
   /** Fired when the header button gains focus (keeps list activeIndex in sync). */
   onRowFocus?: () => void;
   /** True when this card is the target of a pending "reveal" (a timeline "View
@@ -588,14 +610,15 @@ export function ReviewThreadCard({
   const [appliedBlocks, setAppliedBlocks] = useState<Set<string>>(
     () => new Set(),
   );
-  // The hunk this thread renders/gates Apply against: the provider's own `diffHunk`
-  // when present (GitHub), else one synthesized from the file's current diff section
-  // (GitLab/Bitbucket return none). Outdated threads keep the degraded render — never
-  // synthesize against a diff the thread may no longer match.
+  // In Conversation use only the provider's anchored hunk. In Files, keep
+  // Bitbucket's current-diff fallback; GitLab tells us when its refs match.
   const effectiveHunk =
     thread.diffHunk !== ""
       ? thread.diffHunk
-      : !thread.isOutdated && fileDiffLookup
+      : !timeline &&
+          provider !== "gitlab" &&
+          !thread.isOutdated &&
+          fileDiffLookup
         ? (synthesizeThreadHunk(fileDiffLookup(thread.path) ?? "", thread) ??
           "")
         : "";
@@ -605,7 +628,12 @@ export function ReviewThreadCard({
   const anchorLabel = lineLabel(thread.startLine, thread.line);
   // The excerpt only makes sense outside a diff (in compact mode the card already
   // sits under the real lines); absent when there's no hunk.
-  const showExcerpt = !compact && effectiveHunk !== "";
+  const centeredHunk =
+    timeline && thread.diffHunk
+      ? discussionDiffHunk(thread.diffHunk, thread)
+      : null;
+  const excerptHunk = centeredHunk ?? effectiveHunk;
+  const showExcerpt = !compact && excerptHunk !== "";
 
   async function submitReply() {
     if (!onReply || !replyBody.trim() || replyBusy) return;
@@ -637,7 +665,22 @@ export function ReviewThreadCard({
   }
 
   return (
-    <div ref={rootRef} className={cn("border", compact ? "text-xs" : "")}>
+    <div
+      ref={rootRef}
+      className={cn(
+        "border",
+        compact ? "text-xs" : "",
+        timeline && "relative min-w-0 rounded-lg bg-card/30",
+      )}
+    >
+      {timeline && (
+        <span className="discussion-timeline-avatar">
+          <AuthorAvatar
+            login={thread.comments[0]?.author ?? ""}
+            avatarUrl={thread.comments[0]?.authorAvatarUrl}
+          />
+        </span>
+      )}
       <div
         className={cn(
           "flex items-center gap-2",
@@ -660,9 +703,11 @@ export function ReviewThreadCard({
           />
           {/* Line-range chip only — the file-group header (conversation) or the
               anchored diff line (compact) already carries the path. */}
-          {anchorLabel && (
+          {(timeline || anchorLabel) && (
             <span className="truncate font-mono text-muted-foreground">
-              {anchorLabel}
+              {timeline
+                ? [thread.path, anchorLabel].filter(Boolean).join(" · ")
+                : anchorLabel}
             </span>
           )}
           {thread.isOutdated && (
@@ -704,7 +749,16 @@ export function ReviewThreadCard({
           )}
         >
           {showExcerpt && (
-            <HunkExcerpt hunk={effectiveHunk} label={anchorLabel} />
+            <HunkExcerpt
+              hunk={excerptHunk}
+              centered={centeredHunk !== null}
+              useOldSide={thread.side === "old"}
+              label={
+                timeline
+                  ? [thread.path, anchorLabel].filter(Boolean).join(" · ")
+                  : anchorLabel
+              }
+            />
           )}
           {thread.comments.map((c) => {
             const commentKey = c.id || `${c.author}-${c.date}`;
@@ -1138,6 +1192,7 @@ export function ReviewThreadList({
  */
 export function ReviewThreadsBlock({
   threads,
+  noticeOnly = false,
   truncated,
   isError,
   isPaused = false,
@@ -1160,6 +1215,7 @@ export function ReviewThreadsBlock({
 }: {
   /** `undefined` while the read hasn't loaded; `[]` is a loaded answer. */
   threads: ReviewThreadOut[] | undefined;
+  noticeOnly?: boolean;
   /** The threads read's `threadsTruncated` wire flag: the read hit a cap or a
    *  thread's replies could not all be read, so the threads may be partial.
    *  Required so no caller can silently drop it. */
@@ -1194,7 +1250,7 @@ export function ReviewThreadsBlock({
   /** Cleared once the inner list reveals the thread. */
   onRevealed?: () => void;
 } & ThreadCallbacks) {
-  const drawn = threads !== undefined && threads.length > 0;
+  const drawn = !noticeOnly && threads !== undefined && threads.length > 0;
   const notice = reviewCommentsNotice({
     threadCount: threads?.length,
     truncated,

@@ -7817,6 +7817,10 @@ struct GlabNotePosition {
     old_line: Option<u32>,
     #[serde(default, deserialize_with = "null_to_default")]
     head_sha: String,
+    #[serde(default, deserialize_with = "null_to_default")]
+    base_sha: String,
+    #[serde(default, deserialize_with = "null_to_default")]
+    start_sha: String,
     /// Present only on multi-line diff notes: the range's start/end line refs. We
     /// read the START line for `start_line`; a single-line note omits it. Every
     /// field is Option per the untrusted-JSON rule.
@@ -8067,14 +8071,91 @@ fn external_reviews_out(
     })
 }
 
+#[derive(Deserialize)]
+struct GlabDiscussionDiff {
+    iid: u64,
+    diff_refs: Option<GlabDiffRefs>,
+    #[serde(default, deserialize_with = "null_to_default")]
+    changes: Vec<GlabChange>,
+}
+
+fn has_discussion_diff_refs(position: &GlabNotePosition) -> bool {
+    [&position.base_sha, &position.start_sha, &position.head_sha]
+        .iter()
+        .all(|sha| (sha.len() == 40 || sha.len() == 64) && sha.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+/// Use the diff returned with matching revision refs, not a newer patch that
+/// happens to include the same filename and line number.
+fn gl_discussion_hunk(
+    diff: &GlabDiscussionDiff,
+    position: &GlabNotePosition,
+    path: &str,
+    side: &str,
+    line: u32,
+    start_line: u32,
+) -> (bool, String) {
+    let Some(refs) = diff.diff_refs.as_ref() else {
+        return (false, String::new());
+    };
+    if !has_discussion_diff_refs(position)
+        || [&refs.base_sha, &refs.start_sha, &refs.head_sha]
+            .iter()
+            .any(|sha| (sha.len() != 40 && sha.len() != 64) || !sha.bytes().all(|b| b.is_ascii_hexdigit()))
+    {
+        return (false, String::new());
+    }
+    if refs.base_sha != position.base_sha
+        || refs.start_sha != position.start_sha
+        || refs.head_sha != position.head_sha
+    {
+        return (true, String::new());
+    }
+    if line == 0 || path.is_empty() {
+        return (false, String::new());
+    }
+    let mut matching = diff.changes.iter().filter(|change| {
+        let side_path = if side == "old" { &change.old_path } else { &change.new_path };
+        side_path == path
+            && change.old_path == position.old_path
+            && change.new_path == position.new_path
+    });
+    let Some(change) = matching.next() else {
+        return (false, String::new());
+    };
+    if matching.next().is_some()
+        || change.collapsed == Some(true)
+        || change.too_large == Some(true)
+        || !change.diff.starts_with("@@ ")
+    {
+        return (false, String::new());
+    }
+    let mut start = 0;
+    for end in change
+        .diff
+        .match_indices("\n@@ ")
+        .map(|(i, _)| i + 1)
+        .chain(std::iter::once(change.diff.len()))
+    {
+        let hunk = change.diff[start..end].trim_end_matches(['\n', '\r']);
+        if hunk.len() <= 32 * 1024
+            && gl_diff_line_refs(hunk, side, u64::from(line)).is_some()
+            && (start_line == 0 || gl_diff_line_refs(hunk, side, u64::from(start_line)).is_some())
+        {
+            return (false, hunk.to_owned());
+        }
+        start = end;
+    }
+    (false, String::new())
+}
+
 /// File:line-anchored review threads on an MR — positioned diff-note discussions
 /// mapped onto `ReviewThreadOut`. A thread is a discussion with at least one
 /// non-system positioned note; path/line come from the first such note (see
 /// `gl_thread_anchor`), resolution from the first resolvable one (GitLab resolves
 /// whole discussions, not individual notes), `start_line` from a multi-line note's
-/// `position.line_range` (0 when single-line). GitLab's flat discussions API exposes
-/// no per-thread "outdated" bit nor a diff excerpt, so `is_outdated` is always false
-/// and `diff_hunk` always empty.
+/// `position.line_range` (0 when single-line). Diff context is optional and
+/// only drawn from a changes payload whose version matches the note.
 pub async fn review_threads(repo_path: &str, number: u64) -> AppResult<ReviewThreadsOut> {
     let enc = encode_project(&project_path(repo_path).await?);
     let (discussions, outcome) = fetch_mr_discussions(repo_path, &enc, number).await;
@@ -8082,7 +8163,23 @@ pub async fn review_threads(repo_path: &str, number: u64) -> AppResult<ReviewThr
 
     // Resolve the signed-in user once, tolerantly — a failure just hides every
     // comment's edit/delete (drives `viewer_did_author`), it must not fail the read.
-    let viewer = current_user_login(repo_path).await;
+    let read_diff = async {
+        if !discussions.iter().flat_map(|d| &d.notes).any(|note| {
+            !note.system && note.position.as_ref().is_some_and(has_discussion_diff_refs)
+        }) {
+            return None;
+        }
+        let endpoint = format!("projects/{enc}/merge_requests/{number}/changes");
+        // Context is optional; a slow diff read cannot hold the comments for
+        // the full write/network timeout.
+        let out = run_glab(Some(repo_path), &["api", &endpoint], Duration::from_secs(8))
+            .await
+            .ok()?;
+        serde_json::from_str::<GlabDiscussionDiff>(&out.stdout_lossy())
+            .ok()
+            .filter(|diff| diff.iid == number)
+    };
+    let (viewer, diff) = tokio::join!(current_user_login(repo_path), read_diff);
 
     let mut threads: Vec<ReviewThreadOut> = Vec::new();
     for d in &discussions {
@@ -8137,6 +8234,9 @@ pub async fn review_threads(repo_path: &str, number: u64) -> AppResult<ReviewThr
         if comments.is_empty() {
             continue;
         }
+        let (is_outdated, diff_hunk) = diff.as_ref()
+            .map(|diff| gl_discussion_hunk(diff, position, &path, side, line, start_line))
+            .unwrap_or_default();
         threads.push(ReviewThreadOut {
             id: d.id.clone(),
             path,
@@ -8144,12 +8244,8 @@ pub async fn review_threads(repo_path: &str, number: u64) -> AppResult<ReviewThr
             start_line,
             side: side.into(),
             is_resolved,
-            // GitLab's flat discussions API has no cheap per-thread "outdated"
-            // bit, so this is always false (staleness is inferred elsewhere).
-            is_outdated: false,
-            // No diff excerpt on the note — the frontend falls back to the MR diff
-            // at the anchored line.
-            diff_hunk: String::new(),
+            is_outdated,
+            diff_hunk,
             // GitLab doesn't model review objects here (pr_view emits no reviews),
             // so there's no owning review id to attach.
             review_id: String::new(),
@@ -17196,6 +17292,37 @@ mod tests {
         assert_eq!(items[0].commit_sha, "");
         // resolved true but not resolvable → not resolved.
         assert!(!items[0].is_resolved);
+    }
+
+    #[test]
+    fn gl_discussion_hunk_requires_all_revision_refs_and_anchors_the_correct_hunk() {
+        let base = "1".repeat(40);
+        let start = "2".repeat(40);
+        let head = "3".repeat(40);
+        let diff: GlabDiscussionDiff = serde_json::from_value(serde_json::json!({
+            "iid": 7,
+            "diff_refs": { "base_sha": base, "start_sha": start, "head_sha": head },
+            "changes": [{
+                "old_path": "src/checkout.ts",
+                "new_path": "src/checkout.ts",
+                "diff": "@@ -1 +1 @@\n-old unrelated\n+new unrelated\n@@ -48,2 +48,2 @@\n context\n-old subtotal\n+new subtotal\n"
+            }]
+        })).unwrap();
+        let position = GlabNotePosition {
+            old_path: "src/checkout.ts".into(),
+            new_path: "src/checkout.ts".into(),
+            base_sha: base,
+            start_sha: start,
+            head_sha: head,
+            ..Default::default()
+        };
+        let (outdated, hunk) = gl_discussion_hunk(&diff, &position, "src/checkout.ts", "new", 49, 48);
+        assert!(!outdated);
+        assert_eq!(hunk, "@@ -48,2 +48,2 @@\n context\n-old subtotal\n+new subtotal");
+        let different_revision = GlabNotePosition { head_sha: "4".repeat(40), ..position };
+        assert_eq!(gl_discussion_hunk(&diff, &different_revision, "src/checkout.ts", "new", 49, 0), (true, String::new()));
+        let unknown_revision = GlabNotePosition { base_sha: String::new(), ..different_revision };
+        assert_eq!(gl_discussion_hunk(&diff, &unknown_revision, "src/checkout.ts", "new", 49, 0), (false, String::new()));
     }
 
     #[test]
