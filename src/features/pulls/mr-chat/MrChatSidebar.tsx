@@ -545,8 +545,15 @@ function ScopedMrChat({
         );
       } else {
         const verified = verifySelection(request.selection);
-        if (verified) attach(verified);
-        else
+        if (verified) {
+          if (history) {
+            // An explicit Add to chat targets this checkout, not the
+            // historical transcript the user happened to be reading.
+            chooseConversation(ongoing.at(-1)?.id ?? null);
+            requestAnimationFrame(focusComposer);
+          }
+          attach(verified);
+        } else
           setAttachmentError(
             "The selection does not match the current MR snapshot. Reload the file context and select its code again.",
           );
@@ -556,7 +563,7 @@ function ScopedMrChat({
   );
   useEffect(() => {
     if (
-      !enabled ||
+      !panelEnabled ||
       !hydrated ||
       !selectionRequest ||
       handledSelection.current === selectionRequest.id
@@ -564,7 +571,7 @@ function ScopedMrChat({
       return;
     handledSelection.current = selectionRequest.id;
     applySelectionRequest(selectionRequest);
-  }, [enabled, hydrated, selectionRequest]);
+  }, [panelEnabled, hydrated, selectionRequest]);
 
   const currentFileContext = async (
     file: PaintedMrFile,
@@ -1420,6 +1427,11 @@ function ScopedMrChat({
               <code className="break-all text-muted-foreground">
                 {history.repoPath}
               </code>
+              {attachmentError && (
+                <p role="alert" className="text-destructive">
+                  {attachmentError}
+                </p>
+              )}
               <Button
                 size="xs"
                 className="self-start"
