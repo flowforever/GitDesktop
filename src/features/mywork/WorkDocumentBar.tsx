@@ -28,6 +28,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { TitleBarUpdateReminder } from "@/features/updates/PreviewUpdateNotice";
 import { copyText } from "@/lib/clipboard";
 import { hasChordModifier, isMac } from "@/lib/hotkeys/binding";
 import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
@@ -537,6 +538,7 @@ export function WorkDocumentBar({
           Drop here to dock
         </div>
       )}
+      <TitleBarUpdateReminder />
       {tabs.length > 0 && (
         <DropdownMenu>
           <DropdownMenuTrigger
