@@ -1,6 +1,14 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import { type ReactNode, useLayoutEffect, useMemo, useRef } from "react";
+import {
+  Children,
+  type ReactNode,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { RelativeTime } from "@/components/relative-time";
+import { Switch } from "@/components/ui/switch";
 import { DegradedListNotice } from "@/features/conversations/ConversationListPanel";
 import { sectionReadNotice } from "@/features/conversations/remote-section-state";
 import {
@@ -33,6 +41,7 @@ import {
 } from "./PrTimeline";
 import {
   lineLabel,
+  ReviewThreadCard,
   ReviewThreadList,
   type SuggestionApply,
   threadToMarkdown,
@@ -203,6 +212,32 @@ function ReviewAnchor({
  * pairs ARE the disabled-control convention and must not collapse to one write
  * flag.
  */
+function TimelineReviewThread({
+  thread,
+  mentions,
+  revealTarget,
+  ...props
+}: Omit<
+  React.ComponentProps<typeof ReviewThreadCard>,
+  "expanded" | "onToggleExpand" | "timeline"
+>) {
+  const [expanded, setExpanded] = useState(!thread.isResolved);
+  useLayoutEffect(() => {
+    if (revealTarget) setExpanded(true);
+  }, [revealTarget]);
+  return (
+    <ReviewThreadCard
+      {...props}
+      thread={thread}
+      mentions={mentions}
+      expanded={expanded || !!revealTarget}
+      onToggleExpand={() => setExpanded((current) => !current)}
+      revealTarget={revealTarget}
+      timeline
+    />
+  );
+}
+
 export function PrActivityFeed({
   pr,
   timeline,
@@ -322,6 +357,14 @@ export function PrActivityFeed({
     wrapperReviewIds,
     wrappedThreadFor,
   } = claims;
+  const [discussionOnly, setDiscussionOnly] = useState(false);
+  const comments = pr.comments.filter((comment) =>
+    hasVisibleBody(comment.body),
+  );
+  const discussionCount =
+    comments.length +
+    claims.visibleThreadCount +
+    renderedReviews.filter((review) => hasVisibleBody(review.body)).length;
   // Feed-constant, so it's read once here rather than per event row.
   const ghHost = useActiveForgeGhHost();
   // Newest commit date drives approval staleness, max over all dates rather than
@@ -365,9 +408,11 @@ export function PrActivityFeed({
             key={`reply-wrap-${r.id || `${r.author}-${r.date}`}`}
             revealTarget={revealTarget}
             onRevealed={onReviewRevealed}
-            className="flex items-start gap-2 text-xs"
+            className="relative flex items-start gap-2 text-xs"
           >
-            <AuthorAvatar login={r.author} avatarUrl={r.authorAvatarUrl} />
+            <span className="discussion-timeline-avatar">
+              <AuthorAvatar login={r.author} avatarUrl={r.authorAvatarUrl} />
+            </span>
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 py-1 text-muted-foreground">
               <span className="font-medium text-foreground">
                 {displayLogin(r.author)}
@@ -403,6 +448,13 @@ export function PrActivityFeed({
       continue;
     }
     const ownThreads = threadsByReview.get(r.id) ?? [];
+    if (
+      discussionOnly &&
+      !revealTarget &&
+      ownThreads.length === 0 &&
+      !hasVisibleBody(r.body)
+    )
+      continue;
     const copyMarkdown =
       ownThreads.length > 0
         ? [
@@ -431,6 +483,7 @@ export function PrActivityFeed({
         >
           <Thread
             thread={r}
+            timeline
             onQuote={
               onQuote && canWrite && hasVisibleBody(r.body)
                 ? () => onQuote(r.body)
@@ -474,7 +527,7 @@ export function PrActivityFeed({
   }
 
   // Conversation comments.
-  for (const c of pr.comments.filter((c) => hasVisibleBody(c.body))) {
+  for (const c of comments) {
     entries.push({
       date: c.date,
       sortKey: 2,
@@ -484,6 +537,7 @@ export function PrActivityFeed({
         <div key={`comment-${c.id}`} data-comment-id={c.id}>
           <Thread
             thread={c}
+            timeline
             // A just-posted row is not quoted: its staged names are re-issued
             // to this same draft, so a quote could bind to a later paste.
             onQuote={
@@ -529,9 +583,41 @@ export function PrActivityFeed({
     });
   }
 
+  // Standalone inline comments (including GitLab) belong at their root
+  // comment's timestamp, not in a separate block after the conversation.
+  for (const thread of claims.residualThreads) {
+    entries.push({
+      date: thread.comments[0]?.date ?? "",
+      sortKey: 2,
+      node: (
+        <TimelineReviewThread
+          key={`line-${thread.id}`}
+          thread={thread}
+          provider={providerKey}
+          apply={suggestionApply}
+          fileDiffLookup={fileDiffLookup}
+          mentions={mentions}
+          onQuote={onQuote}
+          onReply={canThreadReply ? onThreadReply : undefined}
+          onResolve={canThreadResolve ? onThreadResolve : undefined}
+          pendingWrites={pendingThreadWrites}
+          onEditComment={
+            canEditOwnThreadComments ? onEditThreadComment : undefined
+          }
+          onDeleteComment={
+            canEditOwnThreadComments ? onDeleteThreadComment : undefined
+          }
+          editHeld={editHeld}
+          revealTarget={thread.id === revealThreadId}
+          onRevealed={() => setRevealThreadId(null)}
+        />
+      ),
+    });
+  }
+
   // Commits — carried as bare markers; adjacent runs coalesce into
   // a single "pushed N commits" row after sorting.
-  for (const c of pr.commits) {
+  for (const c of discussionOnly ? [] : pr.commits) {
     entries.push({
       date: c.date,
       sortKey: 0,
@@ -547,7 +633,10 @@ export function PrActivityFeed({
 
   // Timeline events — provider-neutral (GitHub, GitLab, Bitbucket);
   // empty otherwise.
-  for (const [i, ev] of (stale ? [] : (timeline.data ?? [])).entries()) {
+  for (const [i, ev] of (stale || discussionOnly
+    ? []
+    : (timeline.data ?? [])
+  ).entries()) {
     entries.push({
       date: ev.date,
       sortKey: 3,
@@ -580,16 +669,46 @@ export function PrActivityFeed({
   // The notice mounts even over an empty feed: its live region only announces
   // text arriving after it is in the DOM, and its wrapper catches a Retry's focus.
   return (
-    <>
+    <section className="review-workbench-discussion" aria-label="Discussion">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-base font-semibold">
+          Discussion{" "}
+          <span className="rounded-full bg-muted px-2 text-xs tabular-nums text-muted-foreground">
+            {discussionCount}
+          </span>
+        </h3>
+        <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+          <Switch
+            checked={discussionOnly}
+            onCheckedChange={setDiscussionOnly}
+            aria-label="Discussion only"
+          />
+          Discussion only
+        </label>
+      </div>
       <DegradedListNotice
         noun="timeline events"
-        degraded={notice !== null}
+        degraded={!discussionOnly && notice !== null}
         message={notice?.message}
         retryLabel={notice?.retryLabel}
         onRetry={notice?.retry ? () => void timeline.refetch() : undefined}
         className="px-0 pb-0"
       />
-      {rendered.length > 0 && <div className="space-y-4">{rendered}</div>}
-    </>
+      {rendered.length > 0 ? (
+        <ol
+          className="discussion-timeline"
+          role="list"
+          aria-label="Discussion timeline"
+        >
+          {Children.map(rendered, (row) => (
+            <li>{row}</li>
+          ))}
+        </ol>
+      ) : discussionOnly ? (
+        <p className="text-xs text-muted-foreground">
+          No discussion comments to show.
+        </p>
+      ) : null}
+    </section>
   );
 }

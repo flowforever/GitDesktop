@@ -107,8 +107,10 @@ export function Thread({
   copyMarkdown,
   disabledReason,
   mentions,
+  timeline = false,
 }: {
   thread: PrThreadOut;
+  timeline?: boolean;
   onQuote?: () => void;
   /** Overrides how the (non-editing, non-minimized) body is rendered. Absent =
    *  the default `<Markdown>` render, byte-identical to before — issues and
@@ -165,12 +167,24 @@ export function Thread({
   const minimized = thread.isMinimized;
   const disabledSuffix = disabledReason ? ` — ${disabledReason}` : "";
   return (
-    <div className="group space-y-1">
-      <p className="flex items-center gap-2 text-xs">
-        <AuthorAvatar
-          login={thread.author}
-          avatarUrl={thread.authorAvatarUrl}
-        />
+    <div
+      className="group space-y-1"
+      data-discussion-card={timeline || undefined}
+    >
+      <p className="flex min-w-0 items-center gap-2 text-xs">
+        {timeline ? (
+          <span className="discussion-timeline-avatar">
+            <AuthorAvatar
+              login={thread.author}
+              avatarUrl={thread.authorAvatarUrl}
+            />
+          </span>
+        ) : (
+          <AuthorAvatar
+            login={thread.author}
+            avatarUrl={thread.authorAvatarUrl}
+          />
+        )}
         <span className="font-medium">
           {thread.author ? displayLogin(thread.author) : "unknown"}
         </span>

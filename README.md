@@ -619,8 +619,10 @@ in one click.
   and **Retry** on GitLab (offered as soon as the job fails) retries
   just that job.
 - **Line-anchored review comments**, from Copilot, CodeRabbit, or humans:
-  rendered grouped by file in the Conversation and at their exact line in
-  the Files diff, with reply-in-thread, resolve/unresolve, and edit/delete
+  appear in the Conversation timeline with short code excerpts when the
+  revision can be verified, and at their exact line in the Files diff. Use
+  **Discussion only** to hide system activity and **LGTM** to append or post
+  a comment. Threads support reply-in-thread, resolve/unresolve, and edit/delete
   of your own. A reviewer's **suggested change** can be applied straight to
   your working tree (verified against the file, staged when safe), on
   **GitLab and Bitbucket** too — something even GitHub's API can't do.

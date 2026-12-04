@@ -836,6 +836,7 @@ export function RemotePrView({
     () => savedDocument()?.section ?? "conversation",
   );
   const chatCollapsed = useDiffLayoutStore((layout) => layout.mrChatCollapsed);
+  const commentPosts = useRef(new Set<string>());
   const [headerExpanded, setHeaderExpanded] = useState(false);
   const [conversationVisited, setConversationVisited] = useState(
     section === "conversation",
@@ -2610,9 +2611,38 @@ export function RemotePrView({
     }
   }
 
-  async function submitComment() {
-    const body = compose.value.trim();
-    if (!body || detailsStale || conversationHold.composer !== null) return;
+  function submitComment() {
+    void postConversationComment(compose.value.trim());
+  }
+
+  function handleLgtm() {
+    if (
+      !canComment ||
+      busy ||
+      detailsStale ||
+      conversationHold.composer !== null ||
+      attachments.attaching
+    )
+      return;
+    if (compose.value.trim()) {
+      compose.set(`${compose.value.trimEnd()}\nLGTM`);
+      composerRef.current?.focus();
+      return;
+    }
+    void postConversationComment("LGTM");
+  }
+
+  async function postConversationComment(body: string) {
+    if (
+      !body ||
+      !canComment ||
+      busy ||
+      detailsStale ||
+      conversationHold.composer !== null ||
+      attachments.attaching ||
+      commentPosts.current.has(entityKey)
+    )
+      return;
     // Clear the draft immediately (the perceived-speed win) and append the
     // synthetic comment optimistically; on error restore the draft, but only if
     // that PR's composer is still empty so we never clobber newly-typed text.
@@ -2623,6 +2653,7 @@ export function RemotePrView({
       body,
       hostedImagesFor(mentions.refs?.repoPath, mentions.ghHost) !== undefined,
     );
+    commentPosts.current.add(submittedFor);
     compose.set("");
     try {
       const outcome = await comment.mutateAsync({
@@ -2645,6 +2676,8 @@ export function RemotePrView({
       compose.setFor(submittedFor, (prev) => (prev.trim() ? prev : body));
       latchIfArchived(submittedFor, e);
       onError(e);
+    } finally {
+      commentPosts.current.delete(submittedFor);
     }
   }
 
@@ -3802,7 +3835,7 @@ export function RemotePrView({
   // and the Conversation suggestion threads can synthesize a hunk on hunk-less
   // providers (GitLab/Bitbucket) to gain the Apply affordance.
   const fileDiffLookup = (path: string): string | undefined =>
-    fileSections.get(path);
+    diffStale ? undefined : fileSections.get(path);
 
   // The inline line-comment composer for the Files tab: only when the provider allows
   // creating a thread, anchored to the selected file (its section prefills a
@@ -4565,10 +4598,12 @@ export function RemotePrView({
                   {pr.baseRefName}
                 </span>
               </span>
+            </div>
+            <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-muted/50 px-2 py-1">
               <Button
                 variant="ghost"
-                size="icon-xs"
-                className="cursor-pointer"
+                size="xs"
+                className="shrink-0 cursor-pointer font-semibold"
                 aria-expanded={headerExpanded}
                 aria-controls={headerDetailsId}
                 aria-label={`${headerExpanded ? "Hide" : "Show"} ${prNoun} details`}
@@ -4583,6 +4618,48 @@ export function RemotePrView({
                   )}
                 />
               </Button>
+              {[
+                {
+                  name: "Reviewers",
+                  values: [
+                    ...new Set([
+                      ...pr.reviewers.map((user) => user.label),
+                      ...completedReviewers.map((reviewer) => reviewer.login),
+                    ]),
+                  ],
+                },
+                {
+                  name: "Assignees",
+                  values: pr.assignees.map((user) => user.label),
+                },
+                {
+                  name: "Labels",
+                  values: pr.labels.map((label) => label.name),
+                },
+              ]
+                .filter(({ values }) => values.length > 0)
+                .map(({ name, values }) => (
+                  <div
+                    key={name}
+                    className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs"
+                  >
+                    <span className="text-muted-foreground">{name}</span>
+                    {values.slice(0, 2).map((value) => (
+                      <span
+                        key={value}
+                        className="max-w-32 truncate rounded border bg-background px-1.5 py-0.5"
+                        title={value}
+                      >
+                        {value}
+                      </span>
+                    ))}
+                    {values.length > 2 && (
+                      <span className="text-muted-foreground">
+                        +{values.length - 2}
+                      </span>
+                    )}
+                  </div>
+                ))}
             </div>
             <div id={headerDetailsId} hidden={!headerExpanded}>
               <TabPanel active={headerExpanded}>
@@ -5258,10 +5335,14 @@ export function RemotePrView({
             className="flex-1"
           >
             {conversationChrome}
-            <div key={hold.shownKey} className="space-y-4 p-4">
-              <div className="group space-y-1 border-b pb-3">
+            <div
+              key={hold.shownKey}
+              className="space-y-4 px-4 py-3 font-sans sm:px-6"
+            >
+              <div className="group space-y-1.5 border-b pb-3">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <h3 className="text-base font-semibold">Description</h3>
                     {pr.body.trim() ? (
                       <Markdown
                         refs={mentions.refs}
@@ -5439,69 +5520,14 @@ export function RemotePrView({
                     }
                     reactionPickerHeld={reactionPickerHeld}
                   />
-                  {/* Residual review threads — those NOT shown inline under a review
-                      above: all threads on GitLab/Bitbucket (no reviewId), plus
-                      standalone line comments on GitHub. Retitled when reviews claimed
-                      threads above so it doesn't read as a duplicate. */}
                   <ReviewThreadsBlock
-                    // `undefined` until the read lands, so the block can tell a
-                    // first load parked offline from a loaded empty answer.
-                    threads={
-                      threadClaims.visibleThreads === undefined
-                        ? undefined
-                        : threadClaims.residualThreads
-                    }
+                    noticeOnly
+                    threads={threadClaims.visibleThreads}
                     truncated={reviewThreads.data?.threadsTruncated ?? false}
-                    heading={
-                      threadClaims.claimedThreadIds.size > 0
-                        ? "Other line comments"
-                        : "Review comments"
-                    }
                     isError={reviewThreads.isError}
                     isPaused={reviewThreads.isPaused}
                     isFetching={reviewThreads.isFetching}
                     onRetry={() => void reviewThreads.refetch()}
-                    onQuote={quoteHeld ? undefined : quoteReply}
-                    onReply={
-                      canThreadReply
-                        ? (threadId, body) =>
-                            threadReply.mutateAsync({
-                              number,
-                              lens,
-                              threadId,
-                              body,
-                            })
-                        : undefined
-                    }
-                    onResolve={
-                      canThreadResolve
-                        ? (threadId, resolved) =>
-                            threadResolve.mutateAsync({
-                              number,
-                              lens,
-                              threadId,
-                              resolved,
-                            })
-                        : undefined
-                    }
-                    pendingWrites={pendingThreadWrites}
-                    onEditComment={
-                      canEditOwnThreadComments && !detailsPlaceholder
-                        ? saveThreadCommentEdit
-                        : undefined
-                    }
-                    onDeleteComment={
-                      canEditOwnThreadComments && !detailsPlaceholder
-                        ? askDeleteThreadComment
-                        : undefined
-                    }
-                    editHeld={detailsPlaceholder}
-                    provider={providerKey}
-                    apply={suggestionApply}
-                    fileDiffLookup={fileDiffLookup}
-                    mentions={mentions}
-                    revealThreadId={revealThreadId}
-                    onRevealed={() => setRevealThreadId(null)}
                   />
                   {/* What the FEED holds, not what the payload does: the viewer's own
                       pending review and its draft line comments are carried by the notice
@@ -5565,6 +5591,30 @@ export function RemotePrView({
               holdKey={entityKey}
               actions={
                 <>
+                  <DisabledReasonButton
+                    variant="outline"
+                    size="sm"
+                    disabled={
+                      busy ||
+                      detailsStale ||
+                      conversationHold.composer !== null ||
+                      attachments.attaching
+                    }
+                    reason={
+                      conversationHold.composer ??
+                      (attachments.attaching
+                        ? ATTACHING_REASON
+                        : (composerReason ?? staleReason))
+                    }
+                    title={
+                      compose.value.trim()
+                        ? "Append LGTM on a new line"
+                        : "Post LGTM as a comment"
+                    }
+                    onClick={handleLgtm}
+                  >
+                    LGTM
+                  </DisabledReasonButton>
                   {/* The Review control opens the batch submit dialog for every
                       provider (verdict + summary + pending draft comments). GitHub
                       rides `canWrite` via canSubmitReview; GitLab/Bitbucket enable it
