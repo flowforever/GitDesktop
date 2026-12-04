@@ -1,15 +1,17 @@
 import {
   CaretDownIcon,
+  DotsThreeIcon,
   FolderIcon,
   TreeStructureIcon,
 } from "@phosphor-icons/react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { PathText } from "@/components/path-text";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useUserWorktreesPeek } from "@/lib/git/queries/worktrees";
@@ -23,12 +25,14 @@ export function RepoWorktreeMenu({
   onSelectPath,
   onShownChange,
   disabled = false,
+  workbenchActions,
 }: {
   repoPath: string;
   repoName: string;
   onSelectPath: (path: string) => void;
   onShownChange: (shown: boolean) => void;
   disabled?: boolean;
+  workbenchActions?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<UserWorktree[] | null>(null);
@@ -68,20 +72,35 @@ export function RepoWorktreeMenu({
             variant="ghost"
             size="sm"
             className="mr-1 h-7 gap-1 px-1.5"
-            aria-label={`Worktrees for ${repoName}`}
-            title={`Worktrees for ${repoName}`}
+            aria-label={`${workbenchActions ? "Actions" : "Worktrees"} for ${repoName}`}
+            title={`${workbenchActions ? "Actions" : "Worktrees"} for ${repoName}`}
             disabled={disabled}
           />
         }
       >
-        <TreeStructureIcon aria-hidden className="size-3.5" />
-        <CaretDownIcon aria-hidden className="size-3" />
+        {workbenchActions ? (
+          <DotsThreeIcon aria-hidden weight="bold" className="size-4" />
+        ) : (
+          <>
+            <TreeStructureIcon aria-hidden className="size-3.5" />
+            <CaretDownIcon aria-hidden className="size-3" />
+          </>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        aria-label={`Worktrees for ${repoName}`}
+        aria-label={`${workbenchActions ? "Actions" : "Worktrees"} for ${repoName}`}
         className="w-80 max-w-[calc(100vw-2rem)]"
       >
+        {workbenchActions && (
+          <>
+            {workbenchActions}
+            <DropdownMenuSeparator />
+            <p className="px-2 py-1 text-[11px] font-medium text-muted-foreground">
+              Open worktree
+            </p>
+          </>
+        )}
         {snapshot === null ? (
           worktrees.isError ? (
             <>

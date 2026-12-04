@@ -1,10 +1,14 @@
 import {
   BuildingsIcon,
+  CaretDownIcon,
+  CaretRightIcon,
   CloudIcon,
   FolderIcon,
+  GitBranchIcon,
   GitForkIcon,
   GlobeSimpleIcon,
   LockSimpleIcon,
+  MagnifyingGlassIcon,
   TreeStructureIcon,
 } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -20,6 +24,10 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
@@ -38,6 +46,8 @@ import {
   openWithProgram,
 } from "@/lib/git/api";
 import { useRepoOwners } from "@/lib/git/queries";
+import { useUserWorktreesPeek } from "@/lib/git/queries/worktrees";
+import { isSessionBranchName } from "@/lib/git/ref-name";
 import {
   type ForgeProvider,
   knownProvider,
@@ -45,7 +55,7 @@ import {
   providerLabel,
 } from "@/lib/git/types";
 import { formatBinding, hasChordModifier } from "@/lib/hotkeys/binding";
-import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { useEffectiveBindings, useHotkeyAction } from "@/lib/hotkeys/hotkeys";
 import { useReopenHint } from "@/lib/last-checkout/hint";
 import {
   persistRepoVisibility,
@@ -159,6 +169,7 @@ export function RepoList({
   onRemoveRepo,
   fillHeight = false,
   showWorktrees = false,
+  workbench = false,
 }: {
   currentPath?: string | null;
   onOpened?: () => void;
@@ -166,8 +177,10 @@ export function RepoList({
   onRemoveRepo: (repo: RecentRepo) => void;
   fillHeight?: boolean;
   showWorktrees?: boolean;
+  workbench?: boolean;
 }) {
   const settings = useSettings();
+  const filterBinding = useEffectiveBindings().get("focus-filter");
   const recents = settings.data?.recentRepos ?? [];
   const owners = useRepoOwners(recents.map((r) => r.path));
   const persistOwners = usePersistRepoOwners();
@@ -175,6 +188,7 @@ export function RepoList({
   const open = useOpenRepoByPath();
   const openWorktree = useOpenWorktree();
   const [filter, setFilter] = useState("");
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [highlight, setHighlight] = useState(-1);
   const [openingPath, setOpeningPath] = useState<string | null>(null);
   // The row order at an open's click, held until the open resolves false: the
@@ -332,7 +346,7 @@ export function RepoList({
 
   // Recent shortcut (only when not filtering). Excluded from the owner groups
   // below so a repo is never listed twice.
-  const recent = q ? [] : filtered.slice(0, RECENT_COUNT);
+  const recent = q ? [] : filtered.slice(0, workbench ? 3 : RECENT_COUNT);
   const recentPaths = new Set(recent.map((r) => r.path));
 
   // Group the remaining repos by owner; "Other" (no remote) sorts last.
@@ -350,10 +364,21 @@ export function RepoList({
     return a.localeCompare(b);
   });
 
-  // Flattened render order, for arrow-key navigation.
+  const isCollapsed = (key: string) => workbench && !q && collapsed.has(key);
+  function toggleGroup(key: string) {
+    setHighlight(-1);
+    setCollapsed((previous) => {
+      const next = new Set(previous);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }
+  // Flattened render order for the keyboard cursor; filtered results open all groups.
   const visible = [
-    ...recent,
-    ...groupNames.flatMap((name) => groups.get(name) ?? []),
+    ...(isCollapsed("recent") ? [] : recent),
+    ...groupNames.flatMap((name) =>
+      isCollapsed(`owner:${name}`) ? [] : (groups.get(name) ?? []),
+    ),
   ];
   // -1 sentinel = no cursor yet (unarrowed since the last filter edit, or the
   // list was empty). With a filter typed the first match is the cursor (Enter
@@ -506,7 +531,19 @@ export function RepoList({
   const editorName =
     (settings.data?.externalEditorName ?? "").trim() || "editor";
 
+  const menuProps = {
+    editor,
+    editorName,
+    terminal: settings.data?.terminal,
+    terminalPath: settings.data?.terminalPath,
+    terminalCommand: settings.data?.terminalCommand,
+    onAlias: onAliasRepo,
+    onRemove: onRemoveRepo,
+  };
   const sectionProps = {
+    workbench,
+    ownerOf,
+    menuProps,
     currentPath: currentPath ?? null,
     highlightedPath,
     openingPath,
@@ -518,35 +555,60 @@ export function RepoList({
 
   return (
     <div className={cn("flex min-h-0 flex-col", fillHeight && "md:flex-1")}>
-      <div className={FILTER_ROW_CLASS}>
-        <Input
-          // the filter is the keyboard entry point of this surface
-          autoFocus
-          ref={filterInputRef}
-          autoComplete="off"
-          value={filter}
-          onChange={(e) => {
-            setFilter(e.target.value);
-            setHighlight(-1);
-          }}
-          onKeyDown={handleKeyDown}
-          placeholder="Filter repositories"
-          aria-label="Filter repositories"
-          role="combobox"
-          // The listbox is always rendered (the empty state lives inside it), and
-          // aria-expanded reflects popup visibility, not result count.
-          aria-expanded={true}
-          aria-controls={REPO_LISTBOX_ID}
-          aria-autocomplete="list"
-          aria-activedescendant={
-            highlightedPath ? repoOptionId(highlightedPath) : undefined
-          }
-          className={FILTER_INPUT_CLASS}
-        />
+      <div
+        className={workbench ? "repositories-list-heading" : FILTER_ROW_CLASS}
+      >
+        {workbench && (
+          <div className="repositories-list-title">
+            <h2
+              className="repositories-section-title"
+              id="repositories-local-heading"
+            >
+              Local repositories
+            </h2>
+            <span className="repositories-count">{filtered.length}</span>
+          </div>
+        )}
+        <div className={workbench ? "repositories-search" : undefined}>
+          {workbench && (
+            <MagnifyingGlassIcon className="size-3.5" aria-hidden />
+          )}
+          <Input
+            // the filter is the keyboard entry point of this surface
+            autoFocus
+            ref={filterInputRef}
+            autoComplete="off"
+            value={filter}
+            onChange={(e) => {
+              setFilter(e.target.value);
+              setHighlight(-1);
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder={
+              workbench ? "Search name, owner, or path" : "Filter repositories"
+            }
+            aria-label="Filter repositories"
+            role="combobox"
+            // The listbox is always rendered (the empty state lives inside it), and
+            // aria-expanded reflects popup visibility, not result count.
+            aria-expanded={true}
+            aria-controls={REPO_LISTBOX_ID}
+            aria-autocomplete="list"
+            aria-activedescendant={
+              highlightedPath ? repoOptionId(highlightedPath) : undefined
+            }
+            className={
+              workbench ? "repositories-search-input" : FILTER_INPUT_CLASS
+            }
+          />
+          {workbench && filterBinding && (
+            <kbd>{formatBinding(filterBinding)}</kbd>
+          )}
+        </div>
       </div>
       <ScrollArea
         className={cn(
-          LIST_VIEWPORT_CLASS,
+          !workbench && LIST_VIEWPORT_CLASS,
           fillHeight &&
             "md:flex-1 md:overflow-hidden md:**:data-[slot=scroll-area-viewport]:max-h-none",
         )}
@@ -579,12 +641,28 @@ export function RepoList({
               </p>
             ) : (
               <>
-                <RepoSection title="Recent" repos={recent} {...sectionProps} />
+                <RepoSection
+                  title={workbench ? "Recently opened" : "Recent"}
+                  repos={recent}
+                  collapsed={isCollapsed("recent")}
+                  onToggle={
+                    workbench && !q ? () => toggleGroup("recent") : undefined
+                  }
+                  {...sectionProps}
+                />
                 {groupNames.map((name) => (
                   <RepoSection
                     key={name}
-                    title={name}
+                    title={
+                      workbench && name === OTHER_GROUP ? "Local only" : name
+                    }
                     repos={groups.get(name) ?? []}
+                    collapsed={isCollapsed(`owner:${name}`)}
+                    onToggle={
+                      workbench && !q
+                        ? () => toggleGroup(`owner:${name}`)
+                        : undefined
+                    }
                     {...sectionProps}
                   />
                 ))}
@@ -597,13 +675,7 @@ export function RepoList({
                 repo={menuRepo}
                 owner={ownerOf(menuRepo) ?? null}
                 provider={providerOf(menuRepo)}
-                editor={editor}
-                editorName={editorName}
-                terminal={settings.data?.terminal}
-                terminalPath={settings.data?.terminalPath}
-                terminalCommand={settings.data?.terminalCommand}
-                onAlias={onAliasRepo}
-                onRemove={onRemoveRepo}
+                {...menuProps}
                 openMainWorkspace={
                   menuHint && menuRepo
                     ? () => handleOpen(menuRepo.path, { preferMain: true })
@@ -620,6 +692,12 @@ export function RepoList({
 }
 
 interface RepoRowsProps {
+  workbench: boolean;
+  ownerOf: (repo: RecentRepo) => string | undefined;
+  menuProps: Omit<
+    Parameters<typeof RepoMenuItems>[0],
+    "repo" | "owner" | "provider" | "openMainWorkspace" | "busy" | "dropdown"
+  >;
   currentPath: string | null;
   highlightedPath: string | null;
   openingPath: string | null;
@@ -637,19 +715,49 @@ interface RepoRowsProps {
 function RepoSection({
   title,
   repos,
+  collapsed,
+  onToggle,
   ...rowProps
-}: RepoRowsProps & { title: string; repos: RecentRepo[] }) {
+}: RepoRowsProps & {
+  title: string;
+  repos: RecentRepo[];
+  collapsed: boolean;
+  onToggle?: () => void;
+}) {
   if (repos.length === 0) return null;
   return (
     // Presentation wrapper so this section div (and its header <p>) doesn't sit
     // as a non-option node between the listbox and its options in the a11y tree.
     <div role="presentation">
-      <p className="px-3 pt-2 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-        {title}
-      </p>
-      {repos.map((r) => (
-        <RepoRow key={`${title}:${r.path}`} repo={r} {...rowProps} />
-      ))}
+      {rowProps.workbench ? (
+        onToggle ? (
+          <button
+            type="button"
+            className="repositories-group"
+            aria-expanded={!collapsed}
+            onClick={onToggle}
+          >
+            {collapsed ? (
+              <CaretRightIcon aria-hidden />
+            ) : (
+              <CaretDownIcon aria-hidden />
+            )}
+            {title} <span>{repos.length}</span>
+          </button>
+        ) : (
+          <p className="repositories-group">
+            {title} <span>{repos.length}</span>
+          </p>
+        )
+      ) : (
+        <p className="px-3 pt-2 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+          {title}
+        </p>
+      )}
+      {!collapsed &&
+        repos.map((r) => (
+          <RepoRow key={`${title}:${r.path}`} repo={r} {...rowProps} />
+        ))}
     </div>
   );
 }
@@ -670,6 +778,9 @@ function visibilityBadge(
 
 function RepoRow({
   repo,
+  workbench,
+  ownerOf,
+  menuProps,
   currentPath,
   highlightedPath,
   openingPath,
@@ -698,12 +809,28 @@ function RepoRow({
     openingPath !== null || worktreeMenuShown,
   );
 
+  const worktrees = useUserWorktreesPeek(repo.path, workbench);
+  const current =
+    currentPath !== null &&
+    frozenPathKey(currentPath) === frozenPathKey(repo.path);
+  const checkoutPath = hint?.path ?? repo.path;
+  const branch = workbench
+    ? worktrees.data?.find(
+        (row) => frozenPathKey(row.path) === frozenPathKey(checkoutPath),
+      )?.branch
+    : undefined;
+  const visibleBranch =
+    branch && !isSessionBranchName(branch) ? branch : undefined;
+  const owner = ownerOf(repo);
+  const remoteName = owner ? `${owner} / ${repo.repoName || repo.name}` : host;
   return (
     <div
       data-repo-path={repo.path}
       data-highlighted={highlighted || undefined}
       className={cn(
         "flex items-center",
+        workbench && "repositories-row",
+        workbench && current && "repositories-row-current",
         currentPath === repo.path
           ? "bg-accent text-accent-foreground"
           : highlighted
@@ -716,7 +843,10 @@ function RepoRow({
         id={repoOptionId(repo.path)}
         role="option"
         aria-selected={highlighted}
-        className="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 text-left"
+        className={cn(
+          "flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 text-left",
+          workbench && "repositories-entry",
+        )}
         aria-describedby={hint ? reopenDescId(repo.path) : undefined}
         onClick={(e) => onOpen(repo.path, { preferMain: e.shiftKey })}
         // Shift+click is the main-workspace escape; keep it from selecting text.
@@ -725,19 +855,47 @@ function RepoRow({
         }}
         disabled={openingPath !== null}
       >
-        <LeadingGlyph opening={opening} provider={provider} host={host} />
+        {workbench ? (
+          <span
+            className="repositories-provider"
+            data-provider={provider ?? undefined}
+          >
+            <LeadingGlyph opening={opening} provider={provider} host={host} />
+          </span>
+        ) : (
+          <LeadingGlyph opening={opening} provider={provider} host={host} />
+        )}
         <span className="min-w-0 flex-1">
           <span
-            className={cn("block truncate text-xs", repo.alias && "italic")}
+            className={cn(
+              "block truncate text-xs",
+              workbench && "repositories-repo-title",
+              repo.alias && !workbench && "italic",
+            )}
             title={repo.alias ? repo.name : undefined}
           >
             {repoDisplayName(repo)}
+            {workbench && current && (
+              <span className="repositories-current">Current</span>
+            )}
           </span>
-          <PathText
-            path={repo.path}
-            className="text-[11px] text-muted-foreground"
-          />
-          {hint && (
+          {workbench ? (
+            <span className="repositories-repo-meta">
+              {remoteName && (
+                <>
+                  <span className="truncate">{remoteName}</span>
+                  <span aria-hidden>·</span>
+                </>
+              )}
+              <PathText path={repo.path} />
+            </span>
+          ) : (
+            <PathText
+              path={repo.path}
+              className="text-[11px] text-muted-foreground"
+            />
+          )}
+          {hint && !workbench && (
             <span
               className="flex min-w-0 items-center gap-1 text-[10px] leading-tight text-muted-foreground"
               title={reopenTitle(hint.name)}
@@ -752,6 +910,15 @@ function RepoRow({
             </span>
           )}
         </span>
+        {workbench && (visibleBranch || hint) && (
+          <span
+            className="repositories-branch"
+            title={hint ? reopenTitle(hint.name) : visibleBranch}
+          >
+            <GitBranchIcon aria-hidden className="size-3.5 shrink-0" />
+            <span className="truncate">{visibleBranch || hint?.name}</span>
+          </span>
+        )}
         {repo.isFork && (
           <span
             className="shrink-0 text-muted-foreground"
@@ -780,6 +947,21 @@ function RepoRow({
           disabled={openingPath !== null}
           onSelectPath={(path) => onOpen(repo.path, { worktreePath: path })}
           onShownChange={setWorktreeMenuShown}
+          workbenchActions={
+            workbench ? (
+              <RepoMenuItems
+                {...menuProps}
+                repo={repo}
+                owner={owner ?? null}
+                provider={provider}
+                openMainWorkspace={
+                  hint ? () => onOpen(repo.path, { preferMain: true }) : null
+                }
+                busy={openingPath !== null}
+                dropdown
+              />
+            ) : undefined
+          }
         />
       )}
       {/* `hidden`, not sr-only: a describedby reference still reads it, and it
@@ -860,6 +1042,7 @@ function RepoMenuItems({
   onRemove,
   openMainWorkspace,
   busy,
+  dropdown = false,
 }: {
   repo: RecentRepo;
   owner: string | null;
@@ -877,12 +1060,15 @@ function RepoMenuItems({
   /** An open is in flight while the menu is open; the escape item holds with
    *  its reason, and a closing menu keeps the label the user clicked. */
   busy: boolean;
+  dropdown?: boolean;
 }) {
+  const Item = dropdown ? DropdownMenuItem : ContextMenuItem;
+  const Separator = dropdown ? DropdownMenuSeparator : ContextMenuSeparator;
   return (
     <>
       {openMainWorkspace && (
         <>
-          <ContextMenuItem
+          <Item
             className={MENU_HELD_ROW_CLASS}
             disabled={busy}
             onClick={openMainWorkspace}
@@ -890,26 +1076,22 @@ function RepoMenuItems({
             {/* A disabled item's tooltip never shows, so the reason rides the
                 label. */}
             Open in main workspace{busy && " (a repository is opening)"}
-          </ContextMenuItem>
-          <ContextMenuSeparator />
+          </Item>
+          <Separator />
         </>
       )}
-      <ContextMenuItem onClick={() => onAlias(repo)}>
+      <Item onClick={() => onAlias(repo)}>
         {repo.alias ? "Change alias…" : "Create alias…"}
-      </ContextMenuItem>
-      <ContextMenuItem
-        onClick={() => copyText(repo.name, "Repository name copied")}
-      >
+      </Item>
+      <Item onClick={() => copyText(repo.name, "Repository name copied")}>
         Copy repo name
-      </ContextMenuItem>
-      <ContextMenuItem
-        onClick={() => copyText(repo.path, "Repository path copied")}
-      >
+      </Item>
+      <Item onClick={() => copyText(repo.path, "Repository path copied")}>
         Copy repo path
-      </ContextMenuItem>
-      <ContextMenuSeparator />
+      </Item>
+      <Separator />
       {owner && (
-        <ContextMenuItem
+        <Item
           onClick={() =>
             forgeRepoUrl(repo.path)
               .then((url) => openUrl(url))
@@ -920,9 +1102,9 @@ function RepoMenuItems({
               Bitbucket); unrecognized hosts route through gh (Enterprise etc.),
               so GitHub is the honest default label. */}
           {viewOnLabel(provider)}
-        </ContextMenuItem>
+        </Item>
       )}
-      <ContextMenuItem
+      <Item
         onClick={() =>
           openInTerminal(
             repo.path,
@@ -933,21 +1115,19 @@ function RepoMenuItems({
         }
       >
         Open in terminal
-      </ContextMenuItem>
-      <ContextMenuItem
-        onClick={() => openWithDefault(repo.path).catch(toastError)}
-      >
+      </Item>
+      <Item onClick={() => openWithDefault(repo.path).catch(toastError)}>
         Show in Explorer
-      </ContextMenuItem>
+      </Item>
       {editor && (
-        <ContextMenuItem
+        <Item
           onClick={() => openWithProgram(editor, repo.path).catch(toastError)}
         >
           Open in {editorName}
-        </ContextMenuItem>
+        </Item>
       )}
-      <ContextMenuSeparator />
-      <ContextMenuItem onClick={() => onRemove(repo)}>Remove…</ContextMenuItem>
+      <Separator />
+      <Item onClick={() => onRemove(repo)}>Remove…</Item>
     </>
   );
 }

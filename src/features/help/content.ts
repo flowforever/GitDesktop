@@ -342,6 +342,12 @@ your watch list. If your OS asks for clipboard access, allow it to use this
 feature. Turn it off under **Settings → General → Open GitLab MR links from the
 clipboard**.
 
+**Repositories** keeps Open repository, Clone, and Create at the top. Use
+{{kbd:focus-filter}} to search by name, owner, or local path. The most recently
+opened repositories sit above the owner groups, and the row's action menu
+also opens its worktrees. **Recent worktrees** reopens a linked checkout
+without switching the main checkout's branch.
+
 On macOS, work tabs share the title bar with the window controls. My Works and
 Repositories stay fixed; the selected MR widens and scrolls into view without
 moving those entries. Click a pinned tab to switch pages, or drag it to move

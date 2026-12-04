@@ -1,8 +1,7 @@
-import { TreeStructureIcon } from "@phosphor-icons/react";
+import { GitBranchIcon } from "@phosphor-icons/react";
 import { useQueries } from "@tanstack/react-query";
 import { useId } from "react";
 import { ListRowSkeletons } from "@/components/list-row-skeleton";
-import { PathText } from "@/components/path-text";
 import { RelativeTime } from "@/components/relative-time";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -55,21 +54,19 @@ export function RecentWorktreesPanel() {
   return (
     <section
       aria-labelledby={headingId}
-      className="mt-2 flex min-h-0 flex-1 flex-col gap-2"
+      className="repositories-card repositories-worktrees"
     >
-      <div className="shrink-0 px-1">
+      <div className="repositories-worktrees-heading">
         <div className="flex items-center justify-between gap-2">
-          <h2 id={headingId} className="font-heading text-sm font-medium">
+          <h2 id={headingId} className="repositories-section-title">
             Recent worktrees
           </h2>
           {entries.length > 0 && (
-            <span className="text-[11px] tabular-nums text-muted-foreground">
-              {entries.length}
-            </span>
+            <span className="repositories-count">{entries.length}</span>
           )}
         </div>
         <p className="text-[11px] text-muted-foreground">
-          Latest 20 by Git activity
+          Reopen a branch without switching your main checkout.
         </p>
       </div>
       {failed && (
@@ -85,7 +82,7 @@ export function RecentWorktreesPanel() {
           Loading more worktrees…
         </p>
       )}
-      <ScrollArea className="h-72 min-h-0 overflow-hidden border bg-background md:h-auto md:flex-1">
+      <ScrollArea className="repositories-worktrees-scroll min-h-0 overflow-hidden">
         {entries.length > 0 ? (
           <ul
             role="listbox"
@@ -105,40 +102,35 @@ export function RecentWorktreesPanel() {
                     type="button"
                     role="option"
                     aria-selected={navigation.isActive(entry)}
-                    className="flex w-full min-w-0 items-start gap-2 border-b px-3 py-2 text-left outline-none hover:bg-muted/50 focus-visible:bg-accent focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+                    className="repositories-worktree-row flex w-full min-w-0 items-center gap-2.5 px-3 py-2.5 text-left outline-none hover:bg-accent/50 focus-visible:bg-accent focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+                    title={worktree.path}
                     onClick={() => void openWorktree(worktree.path)}
                   >
-                    <TreeStructureIcon
-                      aria-hidden
-                      className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                    />
+                    <span className="repositories-worktree-icon">
+                      <GitBranchIcon aria-hidden className="size-3.5" />
+                    </span>
                     <span className="min-w-0 flex-1">
-                      <span className="flex min-w-0 items-center justify-between gap-2">
-                        <span
-                          className="truncate text-xs font-medium"
-                          onMouseEnter={clipTitleFromText}
-                        >
-                          {repoDisplayName(repo)}
-                        </span>
-                        {activityMs !== null && (
-                          <span className="shrink-0 text-[10px] text-muted-foreground">
-                            <RelativeTime
-                              date={new Date(activityMs).toISOString()}
-                            />
-                          </span>
-                        )}
-                      </span>
                       <span
-                        className="block truncate font-mono text-[11px]"
+                        className="block truncate font-mono text-[11.5px] font-semibold"
                         onMouseEnter={clipTitleFromText}
                       >
                         {name}
                       </span>
-                      <PathText
-                        path={worktree.path}
-                        className="text-[11px] text-muted-foreground"
-                      />
+                      <span
+                        className="mt-1 block truncate text-[11px] text-muted-foreground"
+                        onMouseEnter={clipTitleFromText}
+                      >
+                        {repoDisplayName(repo)}
+                      </span>
+                      <span className="sr-only">{worktree.path}</span>
                     </span>
+                    {activityMs !== null && (
+                      <span className="shrink-0 text-[10px] text-muted-foreground">
+                        <RelativeTime
+                          date={new Date(activityMs).toISOString()}
+                        />
+                      </span>
+                    )}
                   </button>
                 </li>
               );
