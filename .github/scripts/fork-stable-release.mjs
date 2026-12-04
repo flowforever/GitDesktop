@@ -75,12 +75,15 @@ export function configFor(version, pubkey, slotName) {
   assert.ok(Object.hasOwn(slots, slotName), "Unknown stable release platform");
   const macOS = slotName === "macos";
   const upstream = read(new URL("../../src-tauri/tauri.conf.json", import.meta.url));
+  const windows = macOS
+    ? read(new URL("../../src-tauri/tauri.macos.conf.json", import.meta.url)).app.windows
+    : upstream.app.windows;
   return {
     productName: slotName === "windows" ? windowsInstallName : productName,
     mainBinaryName: "gitdesktop-flowforever",
     identifier,
     version,
-    app: { windows: upstream.app.windows.map((window) => ({ ...window, title: productName })) },
+    app: { windows: windows.map((window) => ({ ...window, title: productName })) },
     bundle: {
       createUpdaterArtifacts: !macOS,
       resources: { "../LICENSE": "LICENSE", "../NOTICE": "NOTICE" },

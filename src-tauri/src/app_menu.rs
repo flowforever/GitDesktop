@@ -35,6 +35,7 @@ const ID_NEW_REPO: &str = "gd-menu-new-repo";
 const ID_OPEN_REPO: &str = "gd-menu-open-repo";
 const ID_CLONE_REPO: &str = "gd-menu-clone-repo";
 const ID_SETTINGS: &str = "gd-menu-settings";
+const ID_CLOSE_WINDOW: &str = "gd-menu-close-window";
 /// Recents items encode their repo path in the id, so a click needs no lookup
 /// table and can't read a stale row after a concurrent submenu rebuild.
 const ID_RECENT_PREFIX: &str = "gd-menu-recent:";
@@ -47,6 +48,8 @@ enum MenuTarget<'a> {
     OpenRecent(&'a str),
     /// Dispatch this frontend action id.
     Action(&'static str),
+    /// Request the focused native window to close, without an accelerator.
+    CloseWindow,
     /// Not ours — leave it alone.
     Ignore,
 }
@@ -68,6 +71,7 @@ fn classify_menu_id(id: &str) -> MenuTarget<'_> {
         ID_OPEN_REPO => MenuTarget::Action("add-local-repository"),
         ID_CLONE_REPO => MenuTarget::Action("clone-repository"),
         ID_SETTINGS => MenuTarget::Action("open-settings"),
+        ID_CLOSE_WINDOW => MenuTarget::CloseWindow,
         _ => MenuTarget::Ignore,
     }
 }
@@ -135,7 +139,9 @@ fn build_menu(app: &AppHandle, recent: &Submenu<Wry>) -> tauri::Result<Menu<Wry>
             &MenuItem::with_id(app, ID_CLONE_REPO, "Clone Repository…", true, None::<&str>)?,
             recent,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::close_window(app, None)?,
+            // The predefined Close menu item intercepts Command-W before
+            // WebKit. The rebindable Close Review tab action owns that chord.
+            &MenuItem::with_id(app, ID_CLOSE_WINDOW, "Close Window", true, None::<&str>)?,
         ],
     )?;
 
@@ -172,8 +178,6 @@ fn build_menu(app: &AppHandle, recent: &Submenu<Wry>) -> tauri::Result<Menu<Wry>
         &[
             &PredefinedMenuItem::minimize(app, None)?,
             &PredefinedMenuItem::maximize(app, None)?,
-            &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::close_window(app, None)?,
         ],
     )?;
 
@@ -213,6 +217,18 @@ fn handle_menu_event(app: &AppHandle, event: MenuEvent) {
     let (name, payload) = match classify_menu_id(event.id.as_ref()) {
         MenuTarget::OpenRecent(path) => ("app-menu-open-recent", path),
         MenuTarget::Action(action) => ("app-menu-action", action),
+        MenuTarget::CloseWindow => {
+            // Do not reveal/focus main before closing: the active window can
+            // be a detached Review. close() follows the ordinary lifecycle.
+            if let Some(window) = app
+                .webview_windows()
+                .into_values()
+                .find(|window| window.is_focused().unwrap_or(false))
+            {
+                let _ = window.close();
+            }
+            return;
+        }
         MenuTarget::Ignore => return,
     };
     // Close-to-tray can leave the window hidden while the menu bar stays
@@ -308,6 +324,14 @@ mod tests {
         ] {
             assert_eq!(classify_menu_id(id), MenuTarget::Action(action), "id: {id}");
         }
+    }
+
+    #[test]
+    fn close_window_id_routes_to_the_native_window() {
+        assert_eq!(
+            classify_menu_id("gd-menu-close-window"),
+            MenuTarget::CloseWindow
+        );
     }
 
     #[test]

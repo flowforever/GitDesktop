@@ -166,6 +166,19 @@ pub(crate) fn request_quit(app: &AppHandle) -> bool {
 /// when the user's "close to tray" preference is on. When it's off, the close
 /// quits through the same parked-writes check as the tray "Quit".
 pub fn handle_window_event(window: &Window, event: &WindowEvent) {
+    #[cfg(desktop)]
+    if window.label().starts_with("mr-review-") {
+        match event {
+            WindowEvent::CloseRequested { api, .. } => {
+                // A native close goes through the same draft guard as Cmd/Ctrl-W.
+                api.prevent_close();
+                let _ = window.emit_to(window.label(), "review-window-close-requested", ());
+            }
+            WindowEvent::Destroyed => crate::review_windows::forget(window.app_handle(), window.label()),
+            _ => {}
+        }
+        return;
+    }
     match event {
         WindowEvent::CloseRequested { api, .. } => {
             // Final flush for movement the debounce below hasn't caught yet — a

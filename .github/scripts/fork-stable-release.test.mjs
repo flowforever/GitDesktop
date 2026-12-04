@@ -32,6 +32,9 @@ test("fork overlay never uses the upstream identity or signing key", () => {
   assert.equal(mac.mainBinaryName, "gitdesktop-flowforever");
   assert.equal(mac.bundle.createUpdaterArtifacts, false);
   assert.equal(mac.bundle.macOS.signingIdentity, "-");
+  assert.equal(mac.app.windows[0].titleBarStyle, "Overlay");
+  assert.equal(mac.app.windows[0].hiddenTitle, true);
+  assert.equal(configFor("0.15.0", pubkey, "windows").app.windows[0].titleBarStyle, undefined);
   assert.deepEqual(mac.plugins.updater, { pubkey, endpoints: [endpoint], requireSignedVersion: true });
   assert.equal(configFor("0.15.0", pubkey, "windows").bundle.createUpdaterArtifacts, true);
   assert.throws(() => configFor("0.15.0", upstream.plugins.updater.pubkey, "macos"), /upstream/);

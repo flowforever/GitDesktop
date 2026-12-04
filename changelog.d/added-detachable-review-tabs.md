@@ -1,0 +1,1 @@
+- Move individual MR review tabs to their own window and dock them back into the main window. On macOS, work tabs share the title bar and the selected MR widens and scrolls into view. Settings → Keyboard now includes Close Review tab, defaulting to Command+W on macOS and Ctrl+W elsewhere.

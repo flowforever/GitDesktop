@@ -1,0 +1,17 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "review-window",
+  "description": "Controls for detached local MR review windows",
+  "windows": ["mr-review-*"],
+  "platforms": ["macOS", "windows", "linux"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-set-title",
+    "core:webview:allow-set-webview-zoom",
+    "opener:default",
+    "store:default",
+    "dialog:default"
+  ]
+}

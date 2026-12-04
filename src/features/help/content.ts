@@ -342,6 +342,17 @@ your watch list. If your OS asks for clipboard access, allow it to use this
 feature. Turn it off under **Settings → General → Open GitLab MR links from the
 clipboard**.
 
+On macOS, work tabs share the title bar with the window controls. My Works and
+Repositories stay fixed; the selected MR widens and scrolls into view without
+moving those entries. {{kbd:work-close-review}} closes the selected Review tab
+or its standalone window. Change the shortcut in **Settings → Keyboard**.
+
+Right-click an MR tab and select **Open in New Window**, or drag it out of the
+tab strip. Selecting the same MR again focuses its window. Use **Move to Main
+Window** or drag the detached MR label onto the main title bar to dock it.
+Finish pending writes, send or remove staged comment images, and let any
+active AI Chat turn finish before moving the review.
+
 MR rows open in separate application tabs above the category bar. Reopening the
 same MR selects its existing tab. Details use the same complete review, editing,
 merge and local Git capabilities as the repository view, with the same permission

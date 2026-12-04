@@ -36,6 +36,8 @@ mod preview_update;
 mod pty;
 mod research;
 mod review_notes;
+#[cfg(desktop)]
+mod review_windows;
 mod secrets;
 mod sessions;
 mod state;
@@ -77,6 +79,8 @@ pub fn run() {
         )),
         None => builder,
     };
+    #[cfg(desktop)]
+    let builder = builder.manage(review_windows::ReviewWindows::default());
     builder
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(nav_guard::init())
@@ -828,6 +832,28 @@ pub fn run() {
             tray::quit_prompt_closed,
             tray::quit_app,
             app_menu::set_recent_repos_menu,
+            #[cfg(desktop)]
+            review_windows::review_window_open,
+            #[cfg(desktop)]
+            review_windows::review_window_boot,
+            #[cfg(desktop)]
+            review_windows::review_window_ready,
+            #[cfg(desktop)]
+            review_windows::review_window_show,
+            #[cfg(desktop)]
+            review_windows::review_window_destroy,
+            #[cfg(desktop)]
+            review_windows::review_window_set_drag,
+            #[cfg(desktop)]
+            review_windows::review_window_over_main,
+            #[cfg(desktop)]
+            review_windows::review_window_return,
+            #[cfg(desktop)]
+            review_windows::review_window_read_return,
+            #[cfg(desktop)]
+            review_windows::review_window_set_parked,
+            #[cfg(desktop)]
+            review_windows::review_windows_have_parked,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")

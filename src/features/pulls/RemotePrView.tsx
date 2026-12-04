@@ -5252,6 +5252,7 @@ export function RemotePrView({
           {/* Reset the scroll and discussion when switching MRs. Keep the
               request header mounted so a shared stack can retain its state. */}
           <ConversationScrollArea
+            reviewScroll
             resetKey={hold.shownKey}
             ref={jumpRef}
             className="flex-1"

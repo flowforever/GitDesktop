@@ -63,6 +63,11 @@ import {
   refreshFailed,
 } from "@/features/conversations/remote-section-state";
 import { claimRepoOpen } from "@/features/repository/useOpenRepoByPath";
+import {
+  detachedReviewKey,
+  focusDetachedReview,
+  useDetachedReviews,
+} from "@/features/review-windows/bridge";
 import { clipTitleFromText } from "@/lib/clip-title";
 import { copyText } from "@/lib/clipboard";
 import { suppressContextMenu } from "@/lib/context-menu";
@@ -726,6 +731,7 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
     // view change), so a continuation from a previous mount stays superseded;
     // the view is read live because the screen can be gone entirely.
     const gen = ++openGen;
+    if (item.isPullRequest && focusDetachedReview(documentId(item))) return;
     if (
       item.isPullRequest &&
       !opts?.connectedRepo &&
@@ -1812,6 +1818,11 @@ function MyWorkRow({
   onSelect: (url: string) => void;
   onOpen: OpenItem;
 }) {
+  const detached = useDetachedReviews(
+    (state) =>
+      item.isPullRequest &&
+      Boolean(state.labels[detachedReviewKey(documentId(item))]),
+  );
   const Icon = item.isPullRequest ? GitPullRequestIcon : CircleDashedIcon;
   const typeLabel = item.isPullRequest ? "Merge request" : "Issue";
   const browserLabel = item.isPullRequest
@@ -1862,6 +1873,11 @@ function MyWorkRow({
           >
             {item.title}
           </span>
+          {detached && (
+            <span className="inline-flex w-fit items-center gap-1 rounded border border-primary/25 bg-primary/5 px-1.5 text-[10px] text-primary">
+              <ArrowSquareOutIcon aria-hidden /> Focus window
+            </span>
+          )}
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="shrink-0 tabular-nums text-muted-foreground">
               {item.isPullRequest ? "!" : "#"}

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { focusDetachedReview } from "@/features/review-windows/bridge";
 import { repoOriginPath, validateRepo } from "@/lib/git/api/repo";
 import { normPath } from "@/lib/git/path";
 import type { CommitAuthor, RemoteLens, RepoInfo } from "@/lib/git/types";
@@ -1191,6 +1192,8 @@ export const useUiStore = create<UiState>()((set, get) => {
       );
     },
     openPr: (target) => {
+      if (target.document && focusDetachedReview(documentId(target.document)))
+        return;
       if (interceptSettingsLeave(() => get().openPr(target))) return;
       const epochAtRequest = bumpEpochNow();
       // Read at request time (repoViewMotion), so a warm-up hold can't move it.

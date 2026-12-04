@@ -166,3 +166,20 @@ export function setMrChatUploads(
 export function useMrChatUploads(key: string) {
   return useSyncExternalStore(subscribe, () => getMrChatUploads(key));
 }
+
+export function exportMrChatUploads(id: string) {
+  return [...draftUploads].filter(([key]) => key.startsWith(`${id}|chat|`));
+}
+
+export function importMrChatUploads(
+  id: string,
+  uploads: Array<[string, readonly MrChatUpload[]]>,
+) {
+  for (const key of [...draftUploads.keys()]) {
+    if (key.startsWith(`${id}|chat|`)) draftUploads.delete(key);
+  }
+  for (const [key, files] of uploads) {
+    if (key.startsWith(`${id}|chat|`)) draftUploads.set(key, files);
+  }
+  for (const listener of listeners) listener();
+}

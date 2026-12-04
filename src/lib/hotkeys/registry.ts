@@ -128,6 +128,12 @@ export const ACTIONS = [
     defaultBinding: null,
   },
   {
+    id: "work-close-review",
+    label: "Close Review tab",
+    category: "Navigation",
+    defaultBinding: "mod+w",
+  },
+  {
     id: "work-configure-labels",
     label: "Configure team labels",
     category: "Navigation",
@@ -291,7 +297,8 @@ export const ACTIONS = [
     id: "back-to-repositories",
     label: "Back to My works",
     category: "Navigation",
-    defaultBinding: "mod+w",
+    // The conventional close chord belongs to the active Review tab.
+    defaultBinding: null,
   },
   {
     id: "go-back",

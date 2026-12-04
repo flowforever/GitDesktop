@@ -1,0 +1,49 @@
+.detached-review-title {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  height: 50px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--primary) 7%, var(--background));
+}
+:root[data-review-mac] .detached-review-title {
+  padding-left: 84px;
+}
+.detached-review-handle,
+.detached-review-dock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.detached-review-handle {
+  cursor: grab;
+  touch-action: none;
+}
+.detached-review-handle:active {
+  cursor: grabbing;
+}
+.detached-review-handle span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.detached-review-dock {
+  flex-shrink: 0;
+  background: var(--background);
+  color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+}
+.detached-review-dock:hover {
+  background: var(--accent);
+}
+.detached-review-dock:disabled {
+  opacity: 0.5;
+}

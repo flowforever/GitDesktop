@@ -9,13 +9,18 @@ import { toastComposedError } from "@/lib/toast";
 /** Whether any write is parked: pressed, then paused before its request until
  *  the connection returns. The mutation cache lives only in memory, so anything
  *  that ends the process discards these. */
-function hasParkedWrites(): boolean {
+export function hasParkedWrites(): boolean {
   return (
     queryClient.getMutationCache().findAll({
       status: "pending",
       predicate: (mutation) => mutation.state.isPaused,
     }).length > 0
   );
+}
+
+async function hasParkedWritesInAnyWindow(): Promise<boolean> {
+  if (hasParkedWrites()) return true;
+  return invoke<boolean>("review_windows_have_parked").catch(() => false);
 }
 
 type DiscardingAction = "quit" | "update";
@@ -44,7 +49,7 @@ export async function confirmDiscardParkedWrites(
   action: DiscardingAction,
   onAsk?: () => void,
 ): Promise<boolean> {
-  if (!hasParkedWrites()) return true;
+  if (!(await hasParkedWritesInAnyWindow())) return true;
   onAsk?.();
   const copy = DISCARD_COPY[action];
   return useConfirm.getState().ask({
@@ -77,7 +82,7 @@ function mirrorParkedWrites(): () => void {
 async function onQuitRequested() {
   // The ack, sent before asking, tells the backend this listener ran, so a later
   // quit asks again rather than reading the webview as hung and exiting.
-  if (hasParkedWrites()) {
+  if (await hasParkedWritesInAnyWindow()) {
     await invoke<void>("quit_prompt_shown").catch(() => undefined);
   }
   if (await confirmDiscardParkedWrites("quit")) {

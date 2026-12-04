@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -23,6 +23,8 @@ import { RepoNotificationsDialogHost } from "@/features/notifications/RepoNotifi
 import { RepositoryView } from "@/features/repository/RepositoryView";
 import { TabPanel } from "@/features/repository/TabPanel";
 import { usePickAndOpenRepo } from "@/features/repository/useOpenRepoByPath";
+import { ReviewScrollScope } from "@/features/review-windows/ReviewScrollScope";
+import { useReviewWindows } from "@/features/review-windows/useReviewWindows";
 import { SettingsScreen } from "@/features/settings/SettingsScreen";
 import { CommandPalette } from "@/features/shortcuts/CommandPalette";
 import { ShortcutsDialog } from "@/features/shortcuts/ShortcutsDialog";
@@ -38,6 +40,7 @@ import { appDisplayName } from "@/lib/app-display-name";
 import { useBackgroundPrSync } from "@/lib/automations/useBackgroundPrSync";
 import { refreshRepoOnFocus, useGitInstalled } from "@/lib/git/queries";
 import { useGitLabWorkBackground } from "@/lib/git/queries/gitlab-work";
+import { useCloseReviewTabAction } from "@/lib/hotkeys/close-review-tab";
 import { useHotkeyAction, useHotkeysListener } from "@/lib/hotkeys/hotkeys";
 import { useModalGateOpen } from "@/lib/hotkeys/modal-gate";
 import { useNavHistoryActions } from "@/lib/hotkeys/nav-history-actions";
@@ -102,6 +105,16 @@ function App() {
   // Screens with their own modals (e.g. Explore's clone dialog) register there.
   const screenModalOpen = useModalGateOpen();
   const dialogOpen = cloneOpen || createOpen || screenModalOpen;
+  const { detach, dragActive, moving } = useReviewWindows();
+  const titleBar = isTauri() && /Mac/.test(navigator.platform);
+  useCloseReviewTabAction(
+    focusedDocument
+      ? () => {
+          void closeDocumentTab(focusedDocument);
+        }
+      : null,
+    !dialogOpen && (!moving || moving !== focusedDocument),
+  );
   useClipboardMergeRequest(
     gitInstalled.isSuccess &&
       settings.data?.openClipboardMergeRequests === true,
@@ -389,7 +402,15 @@ function App() {
           scrollbar, and the root never becomes a scroll container that a focus
           or scrollIntoView could shift with no scrollbar to undo it. */}
       <div className="flex h-screen flex-col overflow-clip">
-        {workTabsVisible && <WorkDocumentBar />}
+        {(workTabsVisible || titleBar) && (
+          <WorkDocumentBar
+            titleBar={titleBar}
+            onDetachMr={
+              dialogOpen || shortcutsOpen || paletteOpen ? undefined : detach
+            }
+            dockDragActive={dragActive}
+          />
+        )}
         {view === "welcome" && (
           <div
             id="work-repositories-panel"
@@ -417,12 +438,22 @@ function App() {
             }
             className="flex min-h-0 flex-1 flex-col"
           >
-            <MrDocumentDraftScope id={focusedDocument}>
-              <RepositoryView
-                key={focusedTab ?? "repository"}
-                detailOnly={focusedDocument !== null}
-              />
-            </MrDocumentDraftScope>
+            <ReviewScrollScope
+              key={focusedDocument ?? "repository"}
+              id={focusedDocument}
+            >
+              <div
+                className="flex min-h-0 flex-1 flex-col"
+                inert={moving !== null && moving === focusedDocument}
+              >
+                <MrDocumentDraftScope id={focusedDocument}>
+                  <RepositoryView
+                    key={focusedTab ?? "repository"}
+                    detailOnly={focusedDocument !== null}
+                  />
+                </MrDocumentDraftScope>
+              </div>
+            </ReviewScrollScope>
           </div>
         )}
         {view === "settings" && <SettingsScreen />}

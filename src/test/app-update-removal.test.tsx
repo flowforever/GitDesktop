@@ -241,7 +241,7 @@ describe("App self-update removal", () => {
 describe("signed fork stable updates in App", () => {
   it("checks silently at launch and exposes one manual control only in Settings → About", async () => {
     vi.stubEnv("VITE_GITDESKTOP_FORK_STABLE", "1");
-    vi.mocked(isTauri).mockReturnValueOnce(true);
+    vi.mocked(isTauri).mockReturnValue(true);
     updater.check.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
     const user = userEvent.setup();
     show();
