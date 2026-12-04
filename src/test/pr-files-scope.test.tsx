@@ -101,6 +101,20 @@ async function expandSourceFolder() {
 }
 
 describe("MR file scope", () => {
+  it("puts the accessible scope toggle first without a Files label", async () => {
+    await mount();
+    const sidebar = screen.getByRole("complementary", { name: "File list" });
+    const toggle = within(sidebar).getByRole("button", {
+      name: "File scope: MR changes",
+    });
+    expect(within(sidebar).getAllByRole("button")[0]).toBe(toggle);
+    expect(within(sidebar).queryByText("Files", { exact: true })).toBeNull();
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(
+      within(sidebar).getByRole("button", { name: "Collapse file list" }),
+    ).toBeVisible();
+  });
+
   it("keeps unreadable names distinct and never opens their display spelling", async () => {
     snapshot.mockResolvedValue([
       { path: "src/\uFFFD.ts", undecodable: false },

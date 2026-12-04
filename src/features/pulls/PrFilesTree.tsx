@@ -432,7 +432,7 @@ export function PrFilesTree({
       className="min-w-0"
       defaultWidth={defaultWidth}
       header={header}
-      headerClassName="flex-1"
+      headerClassName="flex-1 pl-0"
     >
       {notice}
       {virtual ? (

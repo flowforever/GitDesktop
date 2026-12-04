@@ -616,12 +616,6 @@ export function PrFilesPane({
         sourceLabel={sourceLabel}
         header={
           <div className="review-workbench-files-toolbar flex min-w-0 flex-1 items-center gap-1">
-            <span
-              aria-hidden
-              className="review-workbench-files-label font-sans text-xs font-semibold"
-            >
-              Files
-            </span>
             <DisabledReasonButton
               variant={scope.allFiles ? "secondary" : "outline"}
               size="icon-xs"

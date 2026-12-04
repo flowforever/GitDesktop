@@ -343,8 +343,8 @@ feature. Turn it off under **Settings → General → Open GitLab MR links from 
 clipboard**.
 
 On macOS, work tabs share the title bar with the window controls. My Works and
-Repositories stay fixed; the selected MR widens and scrolls into view without
-moving those entries. Click a pinned tab to switch pages, or drag it to move
+Repositories stay fixed while the page scrolls; the selected MR widens and
+scrolls into view without moving those entries. Click a pinned tab to switch pages, or drag it to move
 the main window. {{kbd:work-close-review}} closes the selected Review tab
 or its standalone window. Change the shortcut in **Settings → Keyboard**.
 
@@ -1639,7 +1639,7 @@ appear in the action strip when available. **AI Review** opens a chat session;
 **Review…** opens the form to submit a human review.
 In **Files**, changes are grouped into a **folder tree**. Expand or collapse folders,
 use the arrow keys to navigate, and scroll horizontally to read complete file names.
-The file-scope icon at the top of the tree switches between the request's changed
+The leftmost icon above the file tree switches between the request's changed
 files and **All files**; hover it to see the current scope. The adjacent up/down
 arrows move between changed files, skipping unchanged source files. The tree
 expands the selected file's parents and scrolls it into view. Left/right arrows
