@@ -549,6 +549,11 @@ export const capabilities: Capability[] = [
   // — CI, tags & releases —
   {
     group: "CI, tags & releases",
+    label:
+      "GitEverything stable: title-bar update reminder with automatic checks every four hours",
+  },
+  {
+    group: "CI, tags & releases",
     label: "GitHub Actions — runs, jobs, steps, re-run, cancel & dispatch",
     highlight: true,
   },

@@ -1,3 +1,4 @@
+import { UploadSimpleIcon } from "@phosphor-icons/react";
 import { getIdentifier } from "@tauri-apps/api/app";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { check, type Update } from "@tauri-apps/plugin-updater";
@@ -21,7 +22,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { isMac } from "@/lib/hotkeys/binding";
+
+const STABLE_CHECK_INTERVAL = 4 * 60 * 60 * 1000;
 
 type InstallState = "available" | "installing" | "installed" | "failed";
 
@@ -33,11 +43,19 @@ function closeUpdate(update: Update) {
   void update.close().catch(() => undefined);
 }
 
+type TitleBarUpdate = {
+  version: string;
+  state: InstallState;
+  dialogOpen: boolean;
+  install: () => void;
+};
+
 const UpdateCheckContext = createContext<{
   check: () => void;
   checking: boolean;
   message: string;
   button: RefObject<HTMLButtonElement | null>;
+  titleBar: TitleBarUpdate | null;
 } | null>(null);
 
 /** The manual entry point borrows the single application-wide update check. */
@@ -62,8 +80,90 @@ export function CheckForUpdates() {
   );
 }
 
-// The signed preview and fork stable builds check on launch. Keep the check and
-// dialog in the application shell so navigating to About does not recheck.
+/** Stable automatic checks are passive until the user opens this control. */
+export function TitleBarUpdateReminder() {
+  const update = useContext(UpdateCheckContext)?.titleBar;
+  return update ? (
+    <TitleBarUpdatePopover key={update.version} update={update} />
+  ) : null;
+}
+
+function TitleBarUpdatePopover({ update }: { update: TitleBarUpdate }) {
+  const [open, setOpen] = useState(false);
+  const installing = update.state === "installing";
+  const installed = update.state === "installed";
+  const label = installed ? "Restart to update" : "Update available";
+  return (
+    <Popover
+      open={open && !update.dialogOpen}
+      onOpenChange={(next) => {
+        if (next || !installing) setOpen(next);
+      }}
+    >
+      <PopoverTrigger
+        aria-label={`${label}: ${update.version}`}
+        title={`${label}: ${update.version}`}
+        className="flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-primary/30 bg-primary/10 px-2 text-xs font-semibold whitespace-nowrap text-primary hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <UploadSimpleIcon aria-hidden className="size-3.5" />
+        <span className="hidden min-[520px]:inline">{label}</span>
+        <span className="hidden font-normal tabular-nums min-[720px]:inline">
+          {update.version}
+        </span>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80 gap-3 rounded-xl p-4">
+        <div className="space-y-1">
+          <PopoverTitle className="font-semibold">
+            GitEverything {update.version}
+          </PopoverTitle>
+          <PopoverDescription>
+            {installed
+              ? "Restart GitEverything to use this version."
+              : "A new version is ready to download."}
+          </PopoverDescription>
+        </div>
+        {update.state !== "available" && !installed && (
+          <p role="status">{installMessage(update.state, "GitEverything")}</p>
+        )}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={installing}
+            onClick={() => setOpen(false)}
+          >
+            {installed ? "Close" : "Later"}
+          </Button>
+          {!installing && !installed && (
+            <Button type="button" size="sm" onClick={update.install}>
+              {update.state === "failed" ? "Try again" : "Download update"}
+            </Button>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function installMessage(state: InstallState, name: string) {
+  switch (state) {
+    case "installing":
+      return isMac
+        ? "Downloading and verifying the disk image…"
+        : "Downloading and installing the update…";
+    case "installed":
+      return `Update installed. Restart ${name} to use it.`;
+    case "failed":
+      return isMac
+        ? "The disk image could not be verified or opened. You can try again."
+        : "The update could not be installed. You can try again.";
+    default:
+      return null;
+  }
+}
+
+// Keep one check and one signed installer handle in the main app shell.
 export function PreviewUpdateNotice({
   children,
   enabled = true,
@@ -73,7 +173,7 @@ export function PreviewUpdateNotice({
   enabled?: boolean;
   forkStable?: boolean;
 }) {
-  const name = forkStable ? "GitDesktop Flowforever" : "GitDesktop Preview";
+  const name = forkStable ? "GitEverything" : "GitDesktop Preview";
   const [eligible, setEligible] = useState(false);
   const [version, setVersion] = useState("");
   const [open, setOpen] = useState(false);
@@ -84,18 +184,36 @@ export function PreviewUpdateNotice({
   const pending = useRef(false);
   const resource = useRef<Update | null>(null);
   const installing = useRef(false);
+  const installed = useRef(false);
   const later = useRef<HTMLButtonElement>(null);
   const checkButton = useRef<HTMLButtonElement>(null);
 
   const checkForUpdate = useCallback(
     async (manual: boolean) => {
-      if (!mounted.current || pending.current || resource.current) return;
+      if (
+        !mounted.current ||
+        pending.current ||
+        installing.current ||
+        installed.current ||
+        (!forkStable && resource.current)
+      )
+        return;
       pending.current = true;
       setChecking(true);
       setMessage("");
       try {
         const candidate = await check({ timeout: 10_000 });
+        if (!mounted.current || installing.current || installed.current) {
+          if (candidate) closeUpdate(candidate);
+          return;
+        }
         if (!candidate) {
+          if (forkStable && resource.current) {
+            closeUpdate(resource.current);
+            resource.current = null;
+            setVersion("");
+            setOpen(false);
+          }
           if (manual && mounted.current)
             setMessage(
               forkStable
@@ -111,10 +229,16 @@ export function PreviewUpdateNotice({
           closeUpdate(candidate);
           return;
         }
-        resource.current = candidate;
-        setInstallState("available");
-        setVersion(candidate.version);
-        setOpen(true);
+        const previous = resource.current;
+        if (previous?.version === candidate.version) {
+          if (previous !== candidate) closeUpdate(candidate);
+        } else {
+          if (previous) closeUpdate(previous);
+          resource.current = candidate;
+          setInstallState("available");
+          setVersion(candidate.version);
+        }
+        if (!forkStable || manual) setOpen(true);
       } catch {
         // An offline or unavailable update feed never blocks startup.
         if (manual && mounted.current)
@@ -130,6 +254,7 @@ export function PreviewUpdateNotice({
   useEffect(() => {
     if (!enabled || !isTauri()) return;
     let active = true;
+    let timer: number | undefined;
     mounted.current = true;
     void getIdentifier()
       .then((identifier) => {
@@ -142,24 +267,33 @@ export function PreviewUpdateNotice({
         ) {
           setEligible(true);
           void checkForUpdate(false);
+          if (forkStable) {
+            timer = window.setInterval(
+              () => void checkForUpdate(false),
+              STABLE_CHECK_INTERVAL,
+            );
+          }
         }
       })
       .catch(() => undefined);
     return () => {
       active = false;
+      window.clearInterval(timer);
       mounted.current = false;
       if (resource.current) closeUpdate(resource.current);
       resource.current = null;
     };
   }, [checkForUpdate, enabled, forkStable]);
 
-  const dismiss = () => {
+  const dismiss = (handoff = false) => {
+    setOpen(false);
+    if (forkStable && !handoff) return;
     const candidate = resource.current;
     if (!candidate) return;
     dismissedVersions.add(candidate.version);
     closeUpdate(candidate);
     resource.current = null;
-    setOpen(false);
+    setVersion("");
   };
 
   const install = async () => {
@@ -177,7 +311,7 @@ export function PreviewUpdateNotice({
         if (!mounted.current) return;
         // The macOS quit guard may open its own confirmation for parked writes.
         // Close this dialog so it doesn't compete with that confirmation.
-        dismiss();
+        dismiss(true);
         const handoffMessage = quitting
           ? `Disk image opened. Quitting ${name}…`
           : `Disk image opened. Quit ${name} before replacing it in Applications.`;
@@ -190,6 +324,7 @@ export function PreviewUpdateNotice({
           restartAfterInstall: false,
           timeout: 120_000,
         });
+        installed.current = true;
         if (mounted.current) setInstallState("installed");
       }
     } catch {
@@ -208,6 +343,15 @@ export function PreviewUpdateNotice({
               checking,
               message,
               button: checkButton,
+              titleBar:
+                forkStable && version
+                  ? {
+                      version,
+                      state: installState,
+                      dialogOpen: open,
+                      install: () => void install(),
+                    }
+                  : null,
             }
           : null
       }
@@ -237,17 +381,7 @@ export function PreviewUpdateNotice({
               </DialogDescription>
             </DialogHeader>
             {installState !== "available" && (
-              <p role="status">
-                {installState === "installing"
-                  ? isMac
-                    ? "Downloading and verifying the disk image…"
-                    : "Downloading and installing the update…"
-                  : installState === "installed"
-                    ? `Update installed. Restart ${name} to use it.`
-                    : isMac
-                      ? "The disk image could not be verified or opened. You can try again."
-                      : "The update could not be installed. You can try again."}
-              </p>
+              <p role="status">{installMessage(installState, name)}</p>
             )}
             <DialogFooter>
               <Button
@@ -255,7 +389,7 @@ export function PreviewUpdateNotice({
                 variant="outline"
                 size="sm"
                 disabled={installState === "installing"}
-                onClick={dismiss}
+                onClick={() => dismiss()}
               >
                 {installState === "installed" ? "Close" : "Later"}
               </Button>

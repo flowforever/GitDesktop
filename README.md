@@ -90,6 +90,9 @@ instead, see [Development](#development).
 
 ## Features
 
+GitEverything stable checks for updates at launch and every four hours while
+running. If a new version is found, use **Update available** in the title bar.
+
 The full catalog, area by area. The deepest provider sections fold away;
 expand them when you want the detail.
 

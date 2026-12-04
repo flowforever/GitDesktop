@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { WorkDocumentBar } from "@/features/mywork/WorkDocumentBar";
 import {
   CheckForUpdates,
   PreviewUpdateNotice,
@@ -49,6 +50,7 @@ function AboutUpdateHarness({ about }: { about: boolean }) {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.resetAllMocks();
   platform.isMac = false;
   getIdentifier.mockResolvedValue("com.thebguy.gitdesktop.preview");
@@ -237,13 +239,13 @@ describe("signed preview updates", () => {
       downloadAndInstall: vi.fn(),
       close: vi.fn().mockResolvedValue(undefined),
     });
-    render(<PreviewUpdateNotice forkStable />);
-    const dialog = await screen.findByRole("dialog", {
-      name: "GitDesktop Flowforever update",
-    });
+    render(<StableUpdateHarness />);
     expect(
-      within(dialog).getByText("GitDesktop Flowforever 0.15.1 is available."),
+      await screen.findByRole("button", {
+        name: "Update available: 0.15.1",
+      }),
     ).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(check).toHaveBeenCalledOnce();
   });
 
@@ -318,5 +320,134 @@ describe("signed preview updates", () => {
     render(<PreviewUpdateNotice />);
     await waitFor(() => expect(check).toHaveBeenCalledOnce());
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});
+
+function StableUpdateHarness() {
+  return (
+    <PreviewUpdateNotice forkStable>
+      <WorkDocumentBar titleBar />
+      <CheckForUpdates />
+    </PreviewUpdateNotice>
+  );
+}
+
+function stableCandidate(version: string) {
+  return {
+    version,
+    close: vi.fn().mockResolvedValue(undefined),
+    downloadAndInstall: vi.fn().mockResolvedValue(undefined),
+  };
+}
+
+describe("GitEverything stable title-bar updates", () => {
+  function enableStable() {
+    isTauri.mockReturnValue(true);
+    getIdentifier.mockResolvedValue("io.github.flowforever.gitdesktop");
+  }
+
+  it("reveals a passive reminder at four hours, handles offline checks, and clears its timer", async () => {
+    enableStable();
+    vi.useFakeTimers();
+    const interval = 4 * 60 * 60 * 1000;
+    const first = stableCandidate("0.15.10");
+    const next = stableCandidate("0.15.11");
+    check
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(first)
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(next)
+      .mockResolvedValueOnce(null);
+    const { unmount } = render(<StableUpdateHarness />);
+    const advance = (ms: number) =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      });
+    const badge = (version: string) =>
+      screen.queryByRole("button", {
+        name: `Update available: ${version}`,
+      });
+    await advance(interval - 1);
+    expect(check).toHaveBeenCalledOnce();
+    expect(badge(first.version)).toBeNull();
+    await advance(1);
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(
+      within(screen.getByRole("tablist", { name: "Work documents" })).getByRole(
+        "button",
+        { name: `Update available: ${first.version}` },
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await advance(interval);
+    expect(check).toHaveBeenCalledTimes(3);
+    expect(badge(first.version)).toBeVisible();
+    await advance(interval);
+    expect(check).toHaveBeenCalledTimes(4);
+    expect(first.close).toHaveBeenCalledOnce();
+    expect(badge(first.version)).toBeNull();
+    expect(badge(next.version)).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await advance(interval);
+    expect(check).toHaveBeenCalledTimes(5);
+    expect(next.close).toHaveBeenCalledOnce();
+    expect(badge(next.version)).toBeNull();
+    unmount();
+    await advance(interval);
+    expect(check).toHaveBeenCalledTimes(5);
+  });
+
+  it("keeps the reminder after Later and hands off the signed Mac installer only on Download", async () => {
+    enableStable();
+    platform.isMac = true;
+    invoke.mockResolvedValue(true);
+    const update = stableCandidate("0.15.12");
+    check.mockResolvedValue(update);
+    const user = userEvent.setup();
+    render(<StableUpdateHarness />);
+    const reminder = await screen.findByRole("button", {
+      name: "Update available: 0.15.12",
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(reminder);
+    expect(
+      await screen.findByRole("heading", { name: "GitEverything 0.15.12" }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Later" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(reminder).toBeVisible();
+    expect(invoke).not.toHaveBeenCalled();
+    expect(update.close).not.toHaveBeenCalled();
+    await user.click(reminder);
+    await user.click(
+      await screen.findByRole("button", { name: "Download update" }),
+    );
+    expect(invoke).toHaveBeenCalledExactlyOnceWith("preview_open_signed_dmg", {
+      expectedVersion: "0.15.12",
+    });
+    expect(update.downloadAndInstall).not.toHaveBeenCalled();
+    await waitFor(() => expect(reminder).not.toBeInTheDocument());
+    expect(update.close).toHaveBeenCalledOnce();
+  });
+
+  it("still allows an explicit manual check to open the update dialog", async () => {
+    enableStable();
+    const update = stableCandidate("0.15.13");
+    check.mockResolvedValueOnce(null).mockResolvedValueOnce(update);
+    const user = userEvent.setup();
+    render(<StableUpdateHarness />);
+    await user.click(
+      await screen.findByRole("button", { name: "Check for updates" }),
+    );
+    expect(
+      await screen.findByRole("dialog", { name: "GitEverything update" }),
+    ).toBeVisible();
+    expect(update.downloadAndInstall).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Later" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(
+      screen.getByRole("button", { name: "Update available: 0.15.13" }),
+    ).toBeVisible();
+    expect(check).toHaveBeenCalledTimes(2);
   });
 });
