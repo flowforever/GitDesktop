@@ -528,6 +528,8 @@ export interface UiState {
   openPr: (target: {
     document?: MrDocument;
     closeDocumentId?: string;
+    /** The detached owner transferring this document back to the main window. */
+    returningWindowLabel?: string;
     kind: "remote" | "local";
     repoPath: string;
     repoName: string;
@@ -1192,8 +1194,6 @@ export const useUiStore = create<UiState>()((set, get) => {
       );
     },
     openPr: (target) => {
-      if (target.document && focusDetachedReview(documentId(target.document)))
-        return;
       if (interceptSettingsLeave(() => get().openPr(target))) return;
       const epochAtRequest = bumpEpochNow();
       // Read at request time (repoViewMotion), so a warm-up hold can't move it.
@@ -1205,6 +1205,14 @@ export const useUiStore = create<UiState>()((set, get) => {
           // at request time. The caller gets this navigation's own epoch to compare
           // against.
           if (target.stillValid?.(epochAtRequest) === false) return;
+          if (
+            target.document &&
+            focusDetachedReview(
+              documentId(target.document),
+              target.returningWindowLabel,
+            )
+          )
+            return;
           // Before the set, inside this callback: react-query updates an
           // observer's result synchronously, so the flush below renders the
           // caller's write and this selection in one pass.

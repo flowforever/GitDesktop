@@ -14,7 +14,9 @@ import {
   saveReviewScroll,
   useDetachedReviews,
 } from "@/features/review-windows/bridge";
+import { receiveReturnedReview } from "@/features/review-windows/useReviewWindows";
 import { exportMrDrafts, importMrDrafts } from "@/lib/pulls/mr-document-drafts";
+import { registerRepoShellWarmup, useUiStore } from "@/lib/stores/ui";
 import { documentId, type MrDocument } from "@/lib/stores/work-documents";
 
 const native = vi.hoisted(() => ({ invoke: vi.fn(async () => undefined) }));
@@ -100,5 +102,94 @@ describe("MR window transfer", () => {
     });
     forgetDetachedWindow("mr-review-1");
     expect(focusDetachedReview(id)).toBe(false);
+  });
+});
+
+describe("docking ownership", () => {
+  const label = "mr-review-1";
+
+  it("restores the detached owner while Settings is dirty, then docks on retry", async () => {
+    const original = useUiStore.getState();
+    try {
+      const guard = vi.fn();
+      useUiStore.setState({
+        view: "settings",
+        repoPath: doc.repoPath,
+        settingsLeaveGuard: guard,
+      });
+      rememberDetachedReview(id, label);
+      importMrDrafts(id, { [`${id}|comment`]: "Main draft before docking" });
+      const snapshot = {
+        ...captureReview(doc),
+        drafts: { [`${id}|comment`]: "Detached comment" },
+      };
+      await receiveReturnedReview({ label, snapshot, dock: true });
+      expect(useUiStore.getState().view).toBe("settings");
+      expect(guard).not.toHaveBeenCalled();
+      expect(exportMrDrafts(id)).toEqual({
+        [`${id}|comment`]: "Main draft before docking",
+      });
+      expect(focusDetachedReview(id)).toBe(true);
+      expect(native.invoke).not.toHaveBeenCalledWith("review_window_destroy", {
+        label,
+      });
+      expect(native.invoke).toHaveBeenCalledWith("review_window_cancel_dock", {
+        label,
+        message: expect.stringContaining("Settings"),
+      });
+
+      useUiStore.setState({ settingsLeaveGuard: null });
+      await receiveReturnedReview({ label, snapshot, dock: true });
+      expect(useUiStore.getState().workDocuments.activeId).toBe(id);
+      expect(exportMrDrafts(id)).toEqual(snapshot.drafts);
+      expect(native.invoke).toHaveBeenLastCalledWith("review_window_destroy", {
+        label,
+      });
+      expect(focusDetachedReview(id)).toBe(false);
+    } finally {
+      useUiStore.setState(original);
+    }
+  });
+
+  it("keeps the detached owner during warm-up and restores it after a superseded move", async () => {
+    const original = useUiStore.getState();
+    vi.useFakeTimers();
+    try {
+      let settle: () => void = () => undefined;
+      const settled = new Promise<void>((resolve) => {
+        settle = resolve;
+      });
+      registerRepoShellWarmup(() => ({ settled, stillCurrent: () => false }));
+      useUiStore.setState({ view: "mywork", repoPath: "/demo/other" });
+      rememberDetachedReview(id, label);
+      const done = receiveReturnedReview({
+        label,
+        snapshot: captureReview(doc),
+        dock: true,
+      });
+      expect(focusDetachedReview(id)).toBe(true);
+      expect(native.invoke).not.toHaveBeenCalledWith("review_window_destroy", {
+        label,
+      });
+      settle();
+      await vi.advanceTimersByTimeAsync(5000);
+      await done;
+      expect(useUiStore.getState().repoPath).toBe("/demo/other");
+      expect(native.invoke).toHaveBeenLastCalledWith(
+        "review_window_cancel_dock",
+        {
+          label,
+          message: expect.stringContaining("interrupted"),
+        },
+      );
+      expect(focusDetachedReview(id)).toBe(true);
+    } finally {
+      registerRepoShellWarmup(() => ({
+        settled: Promise.resolve(),
+        stillCurrent: () => true,
+      }));
+      useUiStore.setState(original);
+      vi.useRealTimers();
+    }
   });
 });

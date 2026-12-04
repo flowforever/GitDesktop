@@ -199,6 +199,27 @@ pub async fn review_window_read_return(window: WebviewWindow, label: String) -> 
 }
 
 #[tauri::command]
+pub async fn review_window_cancel_dock(
+    window: WebviewWindow,
+    label: String,
+    message: String,
+) -> Result<(), String> {
+    ensure_main(&window)?;
+    let app = window.app_handle();
+    {
+        let state = app.state::<ReviewWindows>();
+        let mut entries = state.entries.lock().map_err(|_| "Review window registry unavailable")?;
+        let entry = entries.values_mut().find(|entry| entry.label == label && entry.returning == Some(true))
+            .ok_or("The review is not docking.")?;
+        entry.returning = None;
+    }
+    let target = app.get_webview_window(&label).ok_or("The review window was closed.")?;
+    target.show().map_err(|e| e.to_string())?;
+    app.emit_to(label.as_str(), "review-window-dock-cancelled", message).map_err(|e| e.to_string())?;
+    target.unminimize().and_then(|_| target.set_focus()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub async fn review_window_set_parked(window: WebviewWindow, parked: bool) -> Result<(), String> {
     let app = window.app_handle();
     let state = app.state::<ReviewWindows>();

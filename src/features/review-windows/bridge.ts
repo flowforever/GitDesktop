@@ -112,9 +112,9 @@ export function forgetDetachedWindow(label: string) {
 }
 
 /** All paths (My Work, clipboard, keyboard, programmatic MR opens) reuse the owner. */
-export function focusDetachedReview(id: string): boolean {
+export function focusDetachedReview(id: string, exceptLabel?: string): boolean {
   const label = useDetachedReviews.getState().labels[detachedReviewKey(id)];
-  if (!label || !isTauri()) return false;
+  if (!label || label === exceptLabel || !isTauri()) return false;
   void invoke("review_window_show", { label }).catch(() => {
     // A native close may race this click. The destruction receipt removes the label.
   });

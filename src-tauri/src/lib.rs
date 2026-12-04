@@ -851,6 +851,8 @@ pub fn run() {
             #[cfg(desktop)]
             review_windows::review_window_read_return,
             #[cfg(desktop)]
+            review_windows::review_window_cancel_dock,
+            #[cfg(desktop)]
             review_windows::review_window_set_parked,
             #[cfg(desktop)]
             review_windows::review_windows_have_parked,

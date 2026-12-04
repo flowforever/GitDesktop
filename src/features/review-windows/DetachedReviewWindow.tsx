@@ -93,7 +93,7 @@ export function DetachedReviewWindow() {
   const exitRef = useRef<(dock: boolean) => void>(() => undefined);
   async function exit(dock: boolean) {
     const current = latestDocument.current;
-    if (!current || busy.current || modal) return;
+    if (!current || busy.current || modal || moving) return;
     busy.current = true;
     try {
       if (queryClient.isMutating() || hasParkedWrites()) {
@@ -142,11 +142,16 @@ export function DetachedReviewWindow() {
     !modal && !moving,
   );
   useEffect(() => {
-    const cleanup = listen("review-window-close-requested", () =>
-      exitRef.current(false),
-    );
+    const registrations = [
+      listen("review-window-close-requested", () => exitRef.current(false)),
+      listen<string>("review-window-dock-cancelled", ({ payload }) => {
+        setMoving(false);
+        if (payload) toastError(new Error(payload));
+      }),
+    ];
     return () => {
-      void cleanup.then((off) => off()).catch(() => undefined);
+      for (const registration of registrations)
+        void registration.then((off) => off()).catch(() => undefined);
     };
   }, []);
 

@@ -22,9 +22,14 @@ interface Returned {
   dock: boolean;
 }
 
-export function landReview(snapshot: ReviewSnapshot) {
+export function landReview(
+  snapshot: ReviewSnapshot,
+  options: Pick<
+    Parameters<ReturnType<typeof useUiStore.getState>["openPr"]>[0],
+    "returningWindowLabel" | "stillValid" | "onApplied"
+  > = {},
+) {
   const doc = snapshot.document;
-  hydrateReview(snapshot);
   useUiStore.getState().openPr({
     kind: "remote",
     ref: String(doc.number),
@@ -32,7 +37,81 @@ export function landReview(snapshot: ReviewSnapshot) {
     repoName: doc.repoName,
     section: doc.section ?? null,
     document: doc,
+    beforeSelect: () => hydrateReview(snapshot),
+    ...options,
   });
+}
+
+// A cancelled, superseded, or timed-out landing must leave the detached
+// window as the owner. Do not import its state before the actual navigation.
+const DOCK_LANDING_TIMEOUT_MS = 5000;
+
+function hasSettingsLeaveGuard() {
+  const ui = useUiStore.getState();
+  return ui.view === "settings" && ui.settingsLeaveGuard !== null;
+}
+
+export async function receiveReturnedReview({
+  label,
+  snapshot,
+  dock,
+}: Returned) {
+  if (!dock) {
+    hydrateReview(snapshot);
+    await invoke("review_window_destroy", { label });
+    return;
+  }
+
+  const settingsMessage =
+    "Save or discard your changes in Settings before moving this review.";
+  let refusal = settingsMessage;
+  const applied =
+    !hasSettingsLeaveGuard() &&
+    (await new Promise<boolean>((resolve, reject) => {
+      let live = true;
+      const finish = (ok: boolean) => {
+        live = false;
+        clearTimeout(timer);
+        resolve(ok);
+      };
+      const timer = setTimeout(() => {
+        refusal = "The move was interrupted. Try moving the review again.";
+        finish(false);
+      }, DOCK_LANDING_TIMEOUT_MS);
+      try {
+        landReview(snapshot, {
+          returningWindowLabel: label,
+          stillValid: (epoch) => {
+            if (!live) return false;
+            if (hasSettingsLeaveGuard()) {
+              finish(false);
+              return false;
+            }
+            if (useUiStore.getState().interactionEpoch !== epoch) {
+              refusal =
+                "The move was interrupted. Try moving the review again.";
+              finish(false);
+              return false;
+            }
+            return true;
+          },
+          onApplied: () => finish(true),
+        });
+      } catch (error) {
+        live = false;
+        clearTimeout(timer);
+        reject(error);
+      }
+    }).catch((error: unknown) => {
+      refusal = String(error);
+      return false;
+    }));
+  if (!applied) {
+    await invoke("review_window_cancel_dock", { label, message: refusal });
+    return;
+  }
+  forgetDetachedWindow(label);
+  await invoke("review_window_destroy", { label });
 }
 
 export function useReviewWindows() {
@@ -57,12 +136,7 @@ export function useReviewWindows() {
       }),
       listen<string>("review-window-returned", ({ payload: label }) => {
         void invoke<Returned>("review_window_read_return", { label })
-          .then(async ({ snapshot, dock }) => {
-            forgetDetachedWindow(label);
-            if (dock) landReview(snapshot);
-            else hydrateReview(snapshot);
-            await invoke("review_window_destroy", { label });
-          })
+          .then(receiveReturnedReview)
           .catch(toastError);
       }),
     ];
