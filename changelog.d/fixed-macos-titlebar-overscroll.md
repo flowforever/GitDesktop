@@ -1,0 +1,1 @@
+- Keep the window title bar in place when scrolling reaches the edge of My Works on macOS.
