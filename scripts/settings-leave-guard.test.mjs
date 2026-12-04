@@ -1000,8 +1000,8 @@ test("every view writer in the ui store consults the leave guard or is exempt", 
       "",
     ),
     once(
-      "      if (interceptSettingsLeave(() => get().openMyWork())) return;\n      bumpEpochNow();\n",
-      "      bumpEpochNow();\n      if (interceptSettingsLeave(() => get().openMyWork())) return;\n",
+      "      if (interceptSettingsLeave(() => get().openMyWork(transfer))) return;\n      const epoch = bumpEpochNow();\n",
+      "      const epoch = bumpEpochNow();\n      if (interceptSettingsLeave(() => get().openMyWork(transfer))) return;\n",
     ),
     once(
       "interceptSettingsLeave(() => get().openExplore())",

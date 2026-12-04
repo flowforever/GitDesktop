@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { hasParkedWrites } from "@/lib/parked-writes";
 import { queryClient } from "@/lib/query-client";
 import { useUiStore } from "@/lib/stores/ui";
-import { documentId, focusedWorkDocument } from "@/lib/stores/work-documents";
+import { documentId } from "@/lib/stores/work-documents";
 import { toastError } from "@/lib/toast";
 import {
   captureReview,
@@ -114,6 +114,37 @@ export async function receiveReturnedReview({
   await invoke("review_window_destroy", { label });
 }
 
+/** Wait until the source editor has been removed, not merely scheduled to close. */
+export function relinquishMainReview(id: string): Promise<boolean> {
+  if (hasSettingsLeaveGuard()) return Promise.resolve(false);
+  return new Promise((resolve, reject) => {
+    let live = true;
+    const timer = setTimeout(() => {
+      live = false;
+      resolve(false);
+    }, DOCK_LANDING_TIMEOUT_MS);
+    try {
+      useUiStore.getState().openMyWork({
+        id,
+        stillValid: () =>
+          live &&
+          !hasSettingsLeaveGuard() &&
+          !queryClient.isMutating() &&
+          !hasParkedWrites(),
+        onApplied: () => {
+          live = false;
+          clearTimeout(timer);
+          resolve(true);
+        },
+      });
+    } catch (error) {
+      live = false;
+      clearTimeout(timer);
+      reject(error);
+    }
+  });
+}
+
 export function useReviewWindows() {
   const [ready, setReady] = useState(false);
   const [moving, setMoving] = useState<string | null>(null);
@@ -181,16 +212,13 @@ export function useReviewWindows() {
       }
       if (!readyLabels.current.delete(label))
         throw new Error("The new review window did not become ready.");
-      // Relinquish the visible editor before showing its new owner.
-      rememberDetachedReview(id, label);
-      const current = useUiStore.getState();
-      if (focusedWorkDocument(current) === id) current.openMyWork();
-      useUiStore.getState().closeWorkDocument(id);
-      removed = !useUiStore
-        .getState()
-        .workDocuments.documents.some((entry) => documentId(entry) === id);
+      // Wait for the deferred view transition to remove the source editor.
+      removed = await relinquishMainReview(id);
       if (!removed)
-        throw new Error("The review tab is still open in the main window.");
+        throw new Error(
+          "The review move was interrupted. The tab is still in the main window.",
+        );
+      rememberDetachedReview(id, label);
       await invoke("review_window_show", { label });
     } catch (error) {
       if (label) {

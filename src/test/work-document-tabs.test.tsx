@@ -18,6 +18,12 @@ import { dispatchAction } from "@/lib/hotkeys/hotkeys";
 import { useUiStore } from "@/lib/stores/ui";
 import { documentId } from "@/lib/stores/work-documents";
 
+const dragMainWindow = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock("@tauri-apps/api/window", async (original) => ({
+  ...(await original<typeof import("@tauri-apps/api/window")>()),
+  getCurrentWindow: () => ({ startDragging: dragMainWindow }),
+}));
+
 vi.mock("@/lib/git/api/repo", async (original) => ({
   ...(await original<typeof import("@/lib/git/api/repo")>()),
   validateRepo: vi.fn(),
@@ -444,4 +450,46 @@ describe("title-bar review tab controls", () => {
     fireEvent.drop(control, { dataTransfer: { types: ["Files"] } });
     expect(dock).toHaveBeenCalledTimes(1);
   });
+});
+
+describe("macOS pinned title-bar tabs", () => {
+  it.each(["My works", "Repositories"])(
+    "moves the window when dragging %s, but preserves clicks and keyboard activation",
+    (name) => {
+      openDocuments();
+      dragMainWindow.mockClear();
+      render(<WorkDocumentBar titleBar />);
+      const control = tab(name);
+      function pointer(type: string, x: number) {
+        const event = new MouseEvent(type, {
+          bubbles: true,
+          button: 0,
+          buttons: 1,
+          screenX: x,
+          screenY: 40,
+        });
+        Object.defineProperties(event, {
+          pointerId: { value: 1 },
+          pointerType: { value: "mouse" },
+        });
+        fireEvent(control, event);
+      }
+      pointer("pointerdown", 50);
+      pointer("pointermove", 53);
+      expect(dragMainWindow).not.toHaveBeenCalled();
+      pointer("pointermove", 64);
+      pointer("pointermove", 80);
+      pointer("pointerup", 80);
+      fireEvent.click(control, { detail: 1 });
+      expect(dragMainWindow).toHaveBeenCalledTimes(1);
+      expect(store().view).toBe("repo");
+      pointer("pointerdown", 50);
+      pointer("pointerup", 50);
+      fireEvent.click(control, { detail: 1 });
+      expect(store().view).toBe(name === "My works" ? "mywork" : "welcome");
+      openDocuments();
+      fireEvent.click(control, { detail: 0 });
+      expect(store().view).toBe(name === "My works" ? "mywork" : "welcome");
+    },
+  );
 });

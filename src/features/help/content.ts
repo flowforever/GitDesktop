@@ -344,7 +344,8 @@ clipboard**.
 
 On macOS, work tabs share the title bar with the window controls. My Works and
 Repositories stay fixed; the selected MR widens and scrolls into view without
-moving those entries. {{kbd:work-close-review}} closes the selected Review tab
+moving those entries. Click a pinned tab to switch pages, or drag it to move
+the main window. {{kbd:work-close-review}} closes the selected Review tab
 or its standalone window. Change the shortcut in **Settings → Keyboard**.
 
 Right-click an MR tab and select **Open in New Window**, or drag it out of the

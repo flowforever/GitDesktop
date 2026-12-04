@@ -7,6 +7,7 @@ import {
   TrayIcon,
   XIcon,
 } from "@phosphor-icons/react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   type DragEvent,
   type PointerEvent,
@@ -174,6 +175,13 @@ export function WorkDocumentBar({
     cancelled: boolean;
   } | null>(null);
   const suppressClick = useRef<string | null>(null);
+  const fixedDrag = useRef<{
+    id: string;
+    pointerId: number;
+    x: number;
+    y: number;
+  } | null>(null);
+  const draggedFixed = useRef<string | null>(null);
   const [receiving, setReceiving] = useState(false);
 
   useLayoutEffect(() => {
@@ -199,6 +207,48 @@ export function WorkDocumentBar({
     window.addEventListener("keydown", cancel, true);
     return () => window.removeEventListener("keydown", cancel, true);
   }, []);
+
+  function beginFixedDrag(event: PointerEvent<HTMLButtonElement>, id: string) {
+    draggedFixed.current = null;
+    if (
+      !titleBar ||
+      event.pointerType !== "mouse" ||
+      event.button !== 0 ||
+      (isMac && event.getModifierState("Control"))
+    )
+      return;
+    fixedDrag.current = {
+      id,
+      pointerId: event.pointerId,
+      x: event.screenX,
+      y: event.screenY,
+    };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+
+  function moveFixedDrag(event: PointerEvent<HTMLButtonElement>, id: string) {
+    const start = fixedDrag.current;
+    if (!start || start.id !== id || start.pointerId !== event.pointerId)
+      return;
+    if (!(event.buttons & 1)) {
+      fixedDrag.current = null;
+      return;
+    }
+    if (Math.hypot(event.screenX - start.x, event.screenY - start.y) < 5)
+      return;
+    fixedDrag.current = null;
+    draggedFixed.current = id;
+    // A real drag stays a drag, even when the subsequent platform mouse-up
+    // also generates a click on the pinned tab.
+    void getCurrentWindow()
+      .startDragging()
+      .catch(() => undefined);
+  }
+
+  function endFixedDrag(event: PointerEvent<HTMLButtonElement>) {
+    if (fixedDrag.current?.pointerId === event.pointerId)
+      fixedDrag.current = null;
+  }
 
   function startMrDrag(event: PointerEvent<HTMLButtonElement>, id: string) {
     // Do not capture a touch scroll, right-click, or macOS Ctrl-click.
@@ -319,7 +369,16 @@ export function WorkDocumentBar({
           aria-selected={selected === id}
           aria-controls={id === "home" || selected === id ? panel : undefined}
           tabIndex={selected === id ? 0 : -1}
-          onClick={() => activateWorkTab(id)}
+          onPointerDown={(event) => beginFixedDrag(event, id)}
+          onPointerMove={(event) => moveFixedDrag(event, id)}
+          onPointerUp={endFixedDrag}
+          onPointerCancel={endFixedDrag}
+          onLostPointerCapture={endFixedDrag}
+          onClick={(event) => {
+            const dragged = event.detail > 0 && draggedFixed.current === id;
+            draggedFixed.current = null;
+            if (!dragged) activateWorkTab(id);
+          }}
           className={cn(
             "work-document-pill flex h-8 shrink-0 items-center gap-2 rounded-sm border border-transparent px-2.5 text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
             selected === id
