@@ -84,6 +84,7 @@ vi.mock("@/features/welcome/useRepoDrop", () => ({
 }));
 vi.mock("@/features/repository/useOpenRepoByPath", () => ({
   usePickAndOpenRepo: () => () => undefined,
+  useOpenRepoByPath: () => async () => true,
   useOpenWorktree: () => async () => true,
   repoOpenWatermark: () => () => true,
 }));
@@ -174,6 +175,15 @@ function show() {
   );
 }
 
+async function openSettingsFromRepositories(
+  user: ReturnType<typeof userEvent.setup>,
+) {
+  await user.click(
+    screen.getByRole("button", { name: "More repository actions" }),
+  );
+  await user.click(await screen.findByRole("menuitem", { name: "Settings" }));
+}
+
 describe("App self-update removal", () => {
   it("reads the installed version without checking releases on launch or later", async () => {
     vi.useFakeTimers();
@@ -204,7 +214,7 @@ describe("App self-update removal", () => {
   it("keeps Settings reachable without update check or download controls", async () => {
     const user = userEvent.setup();
     show();
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await openSettingsFromRepositories(user);
 
     const sections = await screen.findByRole("navigation", {
       name: "Settings sections",
@@ -228,7 +238,9 @@ describe("App self-update removal", () => {
       await vi.advanceTimersByTimeAsync(250);
     });
 
-    expect(screen.getByRole("button", { name: "Settings" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "More repository actions" }),
+    ).toBeVisible();
     expect(screen.queryByText(/Update available/)).toBeNull();
     expect(
       screen.queryByRole("button", { name: /Install.*restart/ }),
@@ -251,7 +263,7 @@ describe("signed fork stable updates in App", () => {
       screen.queryByRole("button", { name: /Check.*for updates/ }),
     ).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await openSettingsFromRepositories(user);
     const sections = await screen.findByRole("navigation", {
       name: "Settings sections",
     });

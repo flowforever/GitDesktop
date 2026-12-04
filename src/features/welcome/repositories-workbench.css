@@ -1,0 +1,308 @@
+.repositories-workbench {
+  --repo-surface: var(--card);
+  --repo-base: var(--workbench-base, var(--muted));
+  --repo-soft: color-mix(in oklch, var(--muted) 62%, var(--repo-surface));
+  background: var(--repo-base);
+  font-family: var(--font-sans);
+}
+
+.repositories-frame {
+  width: 100%;
+  max-width: 1480px;
+  margin-inline: auto;
+  padding: 28px 30px 32px;
+}
+
+.repositories-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-block-end: 19px;
+}
+
+.repositories-header h1 {
+  margin: 0 0 6px;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+}
+
+.repositories-header p {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+.repositories-actions,
+.repositories-list-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.repositories-action {
+  height: 33px;
+  border-radius: 7px;
+  padding-inline: 12px;
+  font-family: var(--font-sans);
+  white-space: nowrap;
+}
+
+.repositories-guide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: var(--repo-surface);
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.repositories-guide > span {
+  flex: 1;
+}
+
+.repositories-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  align-items: start;
+  gap: 16px;
+}
+
+.repositories-card {
+  min-width: 0;
+  overflow: clip;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--repo-surface);
+}
+
+.repositories-list-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-block-end: 1px solid var(--border);
+  padding: 13px 14px;
+}
+
+.repositories-section-title {
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.repositories-count {
+  border-radius: 5px;
+  padding: 2px 6px;
+  background: var(--repo-soft);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.repositories-search {
+  display: flex;
+  min-width: 0;
+  width: min(268px, 100%);
+  height: 33px;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding-inline: 9px;
+  color: var(--muted-foreground);
+}
+
+.repositories-search:focus-within {
+  border-color: var(--primary);
+}
+
+.repositories-search .repositories-search-input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 12px;
+}
+
+.repositories-search kbd {
+  flex: none;
+  border-radius: 4px;
+  padding: 2px 4px;
+  background: var(--repo-soft);
+  font-size: 10px;
+  font-family: var(--font-mono);
+}
+
+.repositories-group {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+  border-block-end: 1px solid var(--border);
+  padding: 8px 14px;
+  background: var(--repo-soft);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 650;
+  text-align: start;
+}
+
+.repositories-group > svg {
+  width: 13px;
+  height: 13px;
+}
+
+.repositories-group > span {
+  font-weight: 400;
+}
+
+.repositories-row {
+  min-height: 57px;
+}
+
+.repositories-row:not(:last-child),
+.repositories-worktrees li:not(:last-child) {
+  border-block-end: 1px solid var(--border);
+}
+
+.repositories-row-current {
+  box-shadow: inset 2px 0 var(--primary);
+  background: color-mix(in oklch, var(--accent) 58%, var(--repo-surface));
+}
+
+.repositories-entry {
+  gap: 10px;
+  padding: 10px 12px 10px 14px;
+}
+
+.repositories-provider,
+.repositories-worktree-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 8px;
+}
+
+.repositories-provider {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  background: var(--repo-soft);
+  color: var(--muted-foreground);
+}
+
+.repositories-provider[data-provider="gitlab"] {
+  background: color-mix(in oklch, #df822e 13%, var(--repo-surface));
+  color: color-mix(in oklch, #b45d20 70%, var(--foreground));
+}
+
+.repositories-repo-title {
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.repositories-current {
+  margin-inline-start: 8px;
+  border-radius: 5px;
+  padding: 2px 5px;
+  background: var(--accent);
+  color: var(--primary);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.repositories-repo-meta,
+.repositories-branch {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-foreground);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.repositories-repo-meta {
+  margin-block-start: 3px;
+}
+
+.repositories-branch {
+  flex: 0 1 auto;
+  max-width: min(29%, 180px);
+}
+
+.repositories-worktrees-heading {
+  border-block-end: 1px solid var(--border);
+  padding: 14px 13px 11px;
+}
+
+.repositories-worktrees-heading p {
+  margin-block-start: 5px;
+}
+
+.repositories-worktree-icon {
+  width: 27px;
+  height: 27px;
+  background: var(--accent);
+  color: var(--primary);
+}
+
+.repositories-worktrees-scroll [data-slot="scroll-area-viewport"] {
+  max-height: min(58dvh, 460px);
+}
+
+.repositories-drop-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 3px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+@media (width < 990px) {
+  .repositories-frame {
+    padding-inline: 20px;
+  }
+
+  .repositories-layout {
+    grid-template-columns: minmax(0, 1fr) 242px;
+  }
+}
+
+@media (width < 760px) {
+  .repositories-frame {
+    padding: 19px 13px;
+  }
+
+  .repositories-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .repositories-actions {
+    flex-wrap: wrap;
+  }
+
+  .repositories-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .repositories-branch {
+    display: none;
+  }
+}

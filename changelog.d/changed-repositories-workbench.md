@@ -1,0 +1,1 @@
+- Make Repositories easier to scan with grouped local checkouts, a top action bar, and a branch-first Recent worktrees panel.

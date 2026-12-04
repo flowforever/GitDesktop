@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WelcomeScreen } from "@/features/welcome/WelcomeScreen";
@@ -35,13 +35,7 @@ const RECENTS = ["alpha", "bravo"].map<RecentRepo>((name) => ({
   isFork: false,
   lastOpenedAt: "2026-11-17T01:00:00Z",
 }));
-const ACTION_NAMES = [
-  /^Open repository/,
-  /^Clone repository/,
-  /^Create repository/,
-  /^My works/,
-  /^Explore repositories/,
-];
+const ACTION_NAMES = [/^Open repository/, /^Clone$/, /^Create$/];
 
 beforeEach(() => {
   useUiStore.setState(useUiStore.getInitialState(), true);
@@ -77,74 +71,70 @@ function show(recents: RecentRepo[] = RECENTS) {
   return userEvent.setup();
 }
 
-describe("Repositories chooser layout", () => {
-  it("puts the repository list before the named action panel in reading order", () => {
-    show();
-    const filter = screen.getByRole("combobox", {
-      name: "Filter repositories",
-    });
-    const open = screen.getByRole("button", { name: /^Open repository/ });
-
+describe("Repositories workbench", () => {
+  it("puts primary actions in the header, with the repository list before recent worktrees", async () => {
+    const user = show();
     expect(
-      filter.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(
-      within(screen.getByRole("region", { name: "Repositories" })).getByRole(
-        "listbox",
-        { name: "Repositories" },
-      ),
+      screen.getByRole("heading", { level: 1, name: "Repositories" }),
     ).toBeVisible();
-    const actions = screen.getByRole("complementary", {
-      name: "Repository actions",
-    });
+    const actions = screen.getByRole("group", { name: "Repository actions" });
     for (const name of ACTION_NAMES) {
       expect(within(actions).getByRole("button", { name })).toBeVisible();
     }
-    const recentWorktrees = within(actions).getByRole("region", {
-      name: "Recent worktrees",
-    });
+    const library = screen.getByRole("region", { name: "Local repositories" });
+    const worktrees = screen.getByRole("region", { name: "Recent worktrees" });
     expect(
-      open.compareDocumentPosition(recentWorktrees) &
+      actions.compareDocumentPosition(library) &
         Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    ).toBeTruthy();
+    expect(
+      library.compareDocumentPosition(worktrees) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await user.click(
+      within(actions).getByRole("button", { name: "More repository actions" }),
+    );
+    for (const name of ["Explore repositories", "Settings", "User guide"]) {
+      expect(await screen.findByRole("menuitem", { name })).toBeVisible();
+    }
   });
 
-  it("keeps the empty repository state first and every launcher reachable", async () => {
-    const user = show([]);
-    const empty = screen.getByText("No repositories yet");
-    const open = screen.getByRole("button", { name: /^Open repository/ });
-
-    expect(
-      empty.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(empty).toBeVisible();
-    const actions = screen.getByRole("complementary", {
-      name: "Repository actions",
-    });
+  it("preserves the empty state and leaves the primary actions usable", () => {
+    show([]);
+    expect(screen.getByText(/No repositories yet/)).toBeVisible();
+    const actions = screen.getByRole("group", { name: "Repository actions" });
     for (const name of ACTION_NAMES) {
       expect(within(actions).getByRole("button", { name })).toBeEnabled();
     }
-    await user.tab();
-    await user.tab();
-    await user.tab();
-    expect(open).toHaveFocus();
   });
 
-  it("keeps the filter and action panel usable when no repositories match", async () => {
+  it("lets a search find a repo even when its recent group is collapsed", async () => {
     const user = show();
+    const recent = screen.getByRole("button", { name: /Recently opened/ });
+    expect(recent).toHaveAttribute("aria-expanded", "true");
+    await user.click(recent);
+    expect(recent).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("option")).toBeNull();
     const filter = screen.getByRole("combobox", {
       name: "Filter repositories",
     });
-
+    await user.type(filter, "bravo");
+    expect(screen.getByRole("option", { name: /bravo/ })).toBeVisible();
+    await user.clear(filter);
+    expect(screen.queryByRole("option")).toBeNull();
     await user.type(filter, "no such repository");
-
     expect(screen.getByText("No repositories match.")).toBeVisible();
     expect(filter).toHaveFocus();
-    expect(screen.queryByRole("option")).toBeNull();
+  });
+
+  it("shows the current repo and keeps alias and worktree actions in the row menu", async () => {
+    const user = show();
+    act(() => useUiStore.setState({ repoPath: RECENTS[0].path }));
+    expect(screen.getByText("Current")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Actions for alpha" }));
     expect(
-      within(
-        screen.getByRole("complementary", { name: "Repository actions" }),
-      ).getByRole("button", { name: /^Open repository/ }),
+      await screen.findByRole("menuitem", { name: "Create alias…" }),
     ).toBeVisible();
+    expect(screen.getByText("Open worktree")).toBeVisible();
   });
 });
