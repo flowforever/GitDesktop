@@ -398,10 +398,9 @@ function App() {
       }
       forkStable={import.meta.env.VITE_GITDESKTOP_FORK_STABLE === "1"}
     >
-      {/* `overflow-clip`, not hidden: a leaking panel never grows a window
-          scrollbar, and the root never becomes a scroll container that a focus
-          or scrollIntoView could shift with no scrollbar to undo it. */}
-      <div className="flex h-screen flex-col overflow-clip">
+      {/* The window chrome is outside the page's scrollable panels. Clip the
+          page frame without making it a scroll container that focus can shift. */}
+      <div className="fixed inset-0 flex min-w-0 flex-col overflow-clip">
         {(workTabsVisible || titleBar) && (
           <WorkDocumentBar
             titleBar={titleBar}
@@ -411,64 +410,66 @@ function App() {
             dockDragActive={dragActive}
           />
         )}
-        {view === "welcome" && (
-          <div
-            id="work-repositories-panel"
-            role="tabpanel"
-            aria-labelledby="work-tab-repositories"
-            className="flex min-h-0 flex-1 flex-col"
-          >
-            <WelcomeScreen />
-          </div>
-        )}
-        {view === "repo" && (
-          <div
-            id={
-              focusedDocument
-                ? "work-mr-panel"
-                : focusedRepository
-                  ? "work-repository-panel"
-                  : "work-repositories-panel"
-            }
-            role="tabpanel"
-            aria-labelledby={
-              focusedTab
-                ? `work-tab-${encodeURIComponent(focusedTab)}`
-                : "work-tab-repositories"
-            }
-            className="flex min-h-0 flex-1 flex-col"
-          >
-            <ReviewScrollScope
-              key={focusedDocument ?? "repository"}
-              id={focusedDocument}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip">
+          {view === "welcome" && (
+            <div
+              id="work-repositories-panel"
+              role="tabpanel"
+              aria-labelledby="work-tab-repositories"
+              className="flex min-h-0 flex-1 flex-col"
             >
-              <div
-                className="flex min-h-0 flex-1 flex-col"
-                inert={moving !== null && moving === focusedDocument}
+              <WelcomeScreen />
+            </div>
+          )}
+          {view === "repo" && (
+            <div
+              id={
+                focusedDocument
+                  ? "work-mr-panel"
+                  : focusedRepository
+                    ? "work-repository-panel"
+                    : "work-repositories-panel"
+              }
+              role="tabpanel"
+              aria-labelledby={
+                focusedTab
+                  ? `work-tab-${encodeURIComponent(focusedTab)}`
+                  : "work-tab-repositories"
+              }
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <ReviewScrollScope
+                key={focusedDocument ?? "repository"}
+                id={focusedDocument}
               >
-                <MrDocumentDraftScope id={focusedDocument}>
-                  <RepositoryView
-                    key={focusedTab ?? "repository"}
-                    detailOnly={focusedDocument !== null}
-                  />
-                </MrDocumentDraftScope>
-              </div>
-            </ReviewScrollScope>
-          </div>
-        )}
-        {view === "settings" && <SettingsScreen />}
-        {view === "help" && <HelpScreen />}
-        {view === "explore" && <ExploreScreen />}
-        <TabPanel active={view === "mywork"}>
-          <div
-            id="work-home-panel"
-            role="tabpanel"
-            aria-labelledby="work-tab-home"
-            className="flex min-h-0 flex-1 flex-col"
-          >
-            <MyWorkScreen active={view === "mywork"} />
-          </div>
-        </TabPanel>
+                <div
+                  className="flex min-h-0 flex-1 flex-col"
+                  inert={moving !== null && moving === focusedDocument}
+                >
+                  <MrDocumentDraftScope id={focusedDocument}>
+                    <RepositoryView
+                      key={focusedTab ?? "repository"}
+                      detailOnly={focusedDocument !== null}
+                    />
+                  </MrDocumentDraftScope>
+                </div>
+              </ReviewScrollScope>
+            </div>
+          )}
+          {view === "settings" && <SettingsScreen />}
+          {view === "help" && <HelpScreen />}
+          {view === "explore" && <ExploreScreen />}
+          <TabPanel active={view === "mywork"}>
+            <div
+              id="work-home-panel"
+              role="tabpanel"
+              aria-labelledby="work-tab-home"
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <MyWorkScreen active={view === "mywork"} />
+            </div>
+          </TabPanel>
+        </div>
         {/* A thin activity strip for the headerless screens (the repo view uses
             its in-header dock instead); only present while a review runs. */}
         <ActivityStrip />

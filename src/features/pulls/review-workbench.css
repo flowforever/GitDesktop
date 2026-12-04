@@ -232,10 +232,6 @@
   color: var(--primary);
 }
 
-.review-workbench-files-label {
-  margin-inline-end: auto;
-}
-
 .review-workbench-file-controls {
   min-height: 2.625rem;
   background: var(--review-base);
@@ -330,11 +326,5 @@
   .review-workbench-files-toolbar
     :where([data-slot="button"]):not(.review-workbench-scope) {
     width: 1.125rem;
-  }
-}
-
-@container review-files (width < 11.75rem) {
-  .review-workbench-files-toolbar .review-workbench-files-label {
-    display: none;
   }
 }

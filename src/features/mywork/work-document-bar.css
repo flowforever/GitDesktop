@@ -2,11 +2,10 @@
    macOS traffic lights never scroll with review documents. */
 .work-titlebar-tabs {
   position: relative;
-  min-height: 44px;
+  min-height: 38px;
 }
 
 .work-titlebar-tabs[data-titlebar] {
-  min-height: 50px;
   user-select: none;
 }
 
@@ -29,7 +28,7 @@
   min-width: 0;
   flex: 1 1 0;
   gap: 4px;
-  padding-block: 4px;
+  padding-block: 2px;
   overflow: auto hidden;
   scrollbar-width: none;
 }
