@@ -6,6 +6,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useSettings } from "@/lib/settings/queries";
+import { useUiStore } from "@/lib/stores/ui";
 import {
   consumeRequiresDispatch,
   eventToBinding,
@@ -25,6 +26,7 @@ import {
   subscribe,
   unregisterHandler,
 } from "./handler-registry";
+import { focusInOpenModal } from "./open-modal";
 import type { ActionId } from "./registry";
 
 export { dispatchAction };
@@ -57,6 +59,32 @@ export function useEffectiveBindings(): Map<ActionId, string | null> {
 export function useAvailableActions(): Set<ActionId> {
   return useSyncExternalStore(subscribe, getAvailableSnapshot);
 }
+
+const guardedNavigation = new Set<ActionId>([
+  "open-my-work",
+  "open-repositories",
+  "show-repositories",
+  "work-next-document",
+  "work-previous-document",
+  "work-refresh",
+  "work-mine",
+  "work-team",
+  "work-mentioned",
+  "work-todos",
+  "work-issues",
+  "work-watch-mr",
+  "work-filter-author",
+  "work-filter-label",
+  "review-section-conversation",
+  "review-section-commits",
+  "review-section-files",
+  "review-section-review",
+  "diff-previous-change",
+  "diff-next-change",
+  "toggle-diff-file-list",
+  "mr-chat-focus",
+  "focus-comment",
+]);
 
 /**
  * The app-wide keydown listener. Mounted once in App. Local handlers and
@@ -103,7 +131,32 @@ export function useHotkeysListener() {
       if (id === "work-close-review" && hasLiveHandler(id)) e.preventDefault();
       return;
     }
-    if (isEditableTarget(e.target) && !firesInEditable(binding)) return;
+    const editing = isEditableTarget(e.target);
+    const modalFocused = focusInOpenModal();
+    const target = e.target instanceof HTMLElement ? e.target : null;
+    // F5 is Fetch in repositories. On My Works it refreshes the queue, even
+    // from its search box, without adding a conflicting registry default.
+    if (
+      id === "fetch" &&
+      useUiStore.getState().view === "mywork" &&
+      hasLiveHandler("work-refresh")
+    ) {
+      e.preventDefault();
+      if (
+        !modalFocused &&
+        (!editing || target?.hasAttribute("data-work-filter")) &&
+        !Object.hasOwn(overrides ?? {}, "work-refresh")
+      )
+        dispatchAction("work-refresh");
+      return;
+    }
+    if (editing && !firesInEditable(binding)) return;
+    if (
+      id &&
+      guardedNavigation.has(id) &&
+      (editing || modalFocused || isTypeaheadTarget(e.target))
+    )
+      return;
     // Typeahead surfaces only ever swallow modifier-less bindings, and only
     // character keys and Space, which is all typeahead consumes: a mod/alt
     // chord and a named key alike keep firing everywhere.
@@ -115,6 +168,14 @@ export function useHotkeysListener() {
       return;
     // These chords search the visible diff/MR before falling back to their
     // repository actions. An explicit search override (including Unbound) wins.
+    if (
+      (id === "focus-filter" || id === "find-in-diff") &&
+      target?.closest("[data-review-keyboard]") &&
+      (modalFocused ||
+        (editing &&
+          !(target instanceof HTMLInputElement && target.type === "search")))
+    )
+      return;
     const search =
       id === "focus-filter"
         ? "find-in-diff"
@@ -124,7 +185,12 @@ export function useHotkeysListener() {
     if (
       search &&
       !Object.hasOwn(overrides ?? {}, search) &&
-      dispatchAction(search)
+      (dispatchAction(search) ||
+        (search === "find-in-diff" &&
+          !modalFocused &&
+          !editing &&
+          !Object.hasOwn(overrides ?? {}, "search-pr-changes") &&
+          dispatchAction("search-pr-changes")))
     ) {
       e.preventDefault();
       return;

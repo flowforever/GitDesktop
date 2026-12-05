@@ -12,6 +12,8 @@ import { usePanelActive } from "@/components/panel-portal";
 import { ResizeSeparator } from "@/components/resize-separator";
 import { Button } from "@/components/ui/button";
 import { TabPanel } from "@/features/repository/TabPanel";
+import { shortcutAria, shortcutTitle } from "@/lib/hotkeys/hint";
+import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
 import { useDiffLayoutStore } from "@/lib/stores/diff-layout";
 import { useContainerWidth } from "@/lib/use-container-width";
 import { cn } from "@/lib/utils";
@@ -20,20 +22,30 @@ import { cn } from "@/lib/utils";
 export function MrChatPane({
   children,
   expandHost,
+  focusShortcut,
 }: {
   children: (controls: { onCollapse: () => void }) => ReactNode;
   /** The review navigation owns this slot in a real review page. */
   expandHost?: HTMLElement | null;
+  focusShortcut?: string | null;
 }) {
   const preferredWidth = useDiffLayoutStore((s) => s.mrChatWidth);
   const collapsed = useDiffLayoutStore((s) => s.mrChatCollapsed);
   const setWidth = useDiffLayoutStore((s) => s.setMrChatWidth);
   const setCollapsed = useDiffLayoutStore((s) => s.setMrChatCollapsed);
   const panelActive = usePanelActive();
+  useHotkeyAction(
+    "mr-chat-focus",
+    () => {
+      focusTarget.current = "composer";
+      setCollapsed(false);
+    },
+    panelActive && collapsed,
+  );
   const [measureParent, parentWidth] = useContainerWidth<HTMLElement>();
   const paneRef = useRef<HTMLDivElement | null>(null);
   const expandRef = useRef<HTMLButtonElement>(null);
-  const focusTarget = useRef<"strip" | "chat" | null>(null);
+  const focusTarget = useRef<"strip" | "chat" | "composer" | null>(null);
   const bodyId = useId();
   const attach = useCallback(
     (node: HTMLDivElement | null) => {
@@ -68,12 +80,16 @@ export function MrChatPane({
     focusTarget.current = null;
     if (target === "strip" && collapsed) {
       expandRef.current?.focus({ preventScroll: true });
-    } else if (target === "chat" && !collapsed) {
+    } else if ((target === "chat" || target === "composer") && !collapsed) {
       const pane = paneRef.current;
+      const composer = pane?.querySelector<HTMLTextAreaElement>(
+        "textarea:not(:disabled)",
+      );
+      const toggle = pane?.querySelector<HTMLElement>(
+        'button[aria-label="Collapse MR chat"]',
+      );
       const control =
-        pane?.querySelector<HTMLElement>(
-          'button[aria-label="Collapse MR chat"]',
-        ) ?? pane?.querySelector<HTMLTextAreaElement>("textarea");
+        target === "composer" ? (composer ?? toggle) : (toggle ?? composer);
       (control ?? pane)?.focus({ preventScroll: true });
     }
   }, [collapsed]);
@@ -87,7 +103,8 @@ export function MrChatPane({
       aria-label="Expand MR chat"
       aria-expanded={false}
       aria-controls={bodyId}
-      title="Expand MR chat"
+      title={shortcutTitle("Expand MR chat", focusShortcut)}
+      aria-keyshortcuts={shortcutAria(focusShortcut)}
       onClick={() => {
         focusTarget.current = "chat";
         setCollapsed(false);

@@ -9,6 +9,8 @@ import {
 import { formatBinding } from "@/lib/hotkeys/binding";
 import { useEffectiveBindings } from "@/lib/hotkeys/hotkeys";
 import { ACTIONS, BUILT_IN_KEYS, CATEGORY_ORDER } from "@/lib/hotkeys/registry";
+import { useT } from "@/lib/i18n/runtime";
+import { useSettings } from "@/lib/settings/queries";
 import { cn } from "@/lib/utils";
 
 function Kbd({ children }: { children: React.ReactNode }) {
@@ -30,14 +32,22 @@ export function ShortcutsDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useT();
+  const settings = useSettings();
   const bindings = useEffectiveBindings();
+  const refreshBinding = Object.hasOwn(
+    settings.data?.hotkeys ?? {},
+    "work-refresh",
+  )
+    ? bindings.get("work-refresh")
+    : bindings.get("fetch");
   const paletteBinding = bindings.get("command-palette");
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Keyboard shortcuts</DialogTitle>
+          <DialogTitle className="pr-8">{t("Keyboard shortcuts")}</DialogTitle>
           <DialogDescription>
             Every action is rebindable in Settings → Keyboard. Unbound actions (
             — ) are still reachable from the command palette
@@ -50,13 +60,44 @@ export function ShortcutsDialog({
             "grid max-h-[65vh] items-start gap-x-10 sm:grid-cols-2",
           )}
         >
+          <section className="mb-2 rounded-md border bg-muted/30 p-2.5 sm:col-span-2">
+            <h3 className="mb-1.5 text-xs font-semibold">
+              {t("Quick navigation")}
+            </h3>
+            <ul className="grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2">
+              {(
+                [
+                  ["Previous work tab", bindings.get("work-previous-document")],
+                  ["Next work tab", bindings.get("work-next-document")],
+                  ["My works", bindings.get("open-my-work")],
+                  ["Repositories", bindings.get("show-repositories")],
+                  ["Close Review tab", bindings.get("work-close-review")],
+                  ["Focus the filter", bindings.get("focus-filter")],
+                  ["Refresh My Works", refreshBinding],
+                  ["Review: Files", bindings.get("review-section-files")],
+                ] as const
+              ).map(([label, binding]) => (
+                <li key={label} className="flex justify-between gap-2">
+                  <span>{t(label)}</span>
+                  {binding ? (
+                    <Kbd>{formatBinding(binding)}</Kbd>
+                  ) : (
+                    <span aria-label="Unbound">—</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
           {CATEGORY_ORDER.map((category) => (
             <section key={category} className="mb-5">
               <h3 className="mb-1.5 text-xs font-semibold">{category}</h3>
               <ul className="space-y-1">
                 {ACTIONS.filter((a) => a.category === category).map(
                   (action) => {
-                    const binding = bindings.get(action.id);
+                    const binding =
+                      action.id === "work-refresh"
+                        ? refreshBinding
+                        : bindings.get(action.id);
                     return (
                       <li
                         key={action.id}

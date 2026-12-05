@@ -92,7 +92,12 @@ import {
 } from "@/lib/git/types";
 import type { MrListStatus, WorkCategory } from "@/lib/git/types/gitlab-work";
 import { listUserWorktrees, type UserWorktree } from "@/lib/git/worktree";
-import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import {
+  bindingToAriaKeyshortcuts,
+  formatBinding,
+  hasChordModifier,
+} from "@/lib/hotkeys/binding";
+import { useEffectiveBindings, useHotkeyAction } from "@/lib/hotkeys/hotkeys";
 import { useT } from "@/lib/i18n/runtime";
 import { listKeyboardNav } from "@/lib/list-keyboard-nav";
 import { applyRepoLens } from "@/lib/repo-lens/queries";
@@ -488,6 +493,11 @@ function openRowContextMenu(url: string): void {
  */
 export function MyWorkScreen({ active = true }: { active?: boolean }) {
   const t = useT();
+  const filterRef = useRef<HTMLInputElement>(null);
+  const bindings = useEffectiveBindings();
+  const filterKey = bindings.get("focus-filter");
+  const refreshKey = bindings.get("work-refresh");
+  const inheritedRefreshKey = bindings.get("fetch");
   const closeMyWork = useUiStore((s) => s.closeMyWork);
   const openSettings = useUiStore((s) => s.openSettings);
   const openHelp = useUiStore((s) => s.openHelp);
@@ -505,8 +515,21 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
   const openPr = useUiStore((s) => s.openPr);
   const openIssue = useUiStore((s) => s.openIssue);
   const [filter, setFilter] = useState("");
+  useHotkeyAction("focus-filter", () => filterRef.current?.focus(), active);
   const [author, setAuthor] = useState<string | null>(null);
   const [label, setLabel] = useState<string | null>(null);
+  const authorRef = useRef<HTMLButtonElement>(null);
+  const labelRef = useRef<HTMLButtonElement>(null);
+  useHotkeyAction(
+    "work-filter-author",
+    () => authorRef.current?.click(),
+    active && category !== "todos",
+  );
+  useHotkeyAction(
+    "work-filter-label",
+    () => labelRef.current?.click(),
+    active && category !== "todos",
+  );
   const [collapsedRepos, setCollapsedRepos] = useState<Set<string>>(
     () => new Set(),
   );
@@ -660,7 +683,7 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
       const item = interactive[activeIndex];
       if (item) void openItem(item);
     },
-    category !== "todos" && activeIndex >= 0,
+    active && category !== "todos" && activeIndex >= 0,
   );
   // Only a total failure earns the error screen — one failed leg among several
   // is a quiet toolbar notice alongside the rows the rest supplied.
@@ -692,6 +715,14 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
     if (gitlabOn) void accounts.refetch();
     void queryClient.invalidateQueries({ queryKey: ["gitlab-work"] });
   }
+
+  useHotkeyAction("work-refresh", refresh, active && !refreshing);
+  const refreshShortcut = Object.hasOwn(
+    settings.data?.hotkeys ?? {},
+    "work-refresh",
+  )
+    ? refreshKey
+    : inheritedRefreshKey;
 
   // Esc closes the inbox. Guarded so Base UI popups (which mark the event
   // consumed) get first claim; an effect event reads the latest closeMyWork.
@@ -992,8 +1023,9 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
     onActivate: (item) => setActiveUrl(item.url),
   });
   function onInputKeyDown(e: ReactKeyboardEvent<HTMLInputElement>) {
-    if (category === "todos") return;
-    if (e.key === "Enter") {
+    if (category === "todos" || e.nativeEvent.isComposing || e.keyCode === 229)
+      return;
+    if (e.key === "Enter" && !hasChordModifier(e)) {
       const item = interactive[activeIndex];
       if (!item) return;
       e.preventDefault();
@@ -1114,9 +1146,22 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
                 aria-hidden
               />
               <Input
+                ref={filterRef}
+                data-work-filter=""
+                aria-describedby={
+                  category === "todos" ? undefined : "my-work-keyboard-hint"
+                }
+                aria-keyshortcuts={
+                  filterKey ? bindingToAriaKeyshortcuts(filterKey) : undefined
+                }
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
                 onKeyDown={onInputKeyDown}
+                title={
+                  category === "todos"
+                    ? undefined
+                    : t("Use ↑/↓ to select and Enter to open.")
+                }
                 placeholder="Filter by title, repository, or number"
                 aria-label={t("Filter your work")}
                 role={category === "todos" ? undefined : "combobox"}
@@ -1136,13 +1181,29 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
                 aria-activedescendant={
                   category === "todos" ? undefined : activeId
                 }
-                className="work-search h-[34px] rounded-[6px] pl-8"
+                className={cn(
+                  "work-search h-[34px] rounded-[6px] pl-8",
+                  filterKey && "lg:pr-20",
+                )}
               />
+              {filterKey && (
+                <kbd
+                  aria-hidden
+                  className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 rounded border bg-background px-1 text-[10px] text-muted-foreground lg:block"
+                >
+                  {formatBinding(filterKey)}
+                </kbd>
+              )}
+              <span id="my-work-keyboard-hint" className="sr-only">
+                {t("Use ↑/↓ to select and Enter to open.")}
+              </span>
             </div>
             {category !== "todos" && (
               <div className="flex shrink-0 items-center gap-1.5">
                 <MyWorkFacet
                   name="Author"
+                  triggerRef={authorRef}
+                  shortcut={bindings.get("work-filter-author")}
                   selection={author}
                   values={items.flatMap((item) =>
                     item.authorLogin ? [item.authorLogin] : [],
@@ -1151,6 +1212,8 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
                 />
                 <MyWorkFacet
                   name="Label"
+                  triggerRef={labelRef}
+                  shortcut={bindings.get("work-filter-label")}
                   selection={label}
                   values={items.flatMap((item) => item.labels ?? [])}
                   onChange={setLabel}
@@ -1195,6 +1258,11 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
               size="sm"
               className="h-8 rounded-sm border-primary/25 bg-accent text-primary dark:border-primary/25 dark:bg-accent"
               onClick={() => setWatchOpen(true)}
+              title={
+                bindings.get("work-watch-mr")
+                  ? `${t("Watch MR")} (${formatBinding(bindings.get("work-watch-mr") ?? "")})`
+                  : t("Watch MR")
+              }
             >
               <EyeIcon aria-hidden />
               {t("Watch MR")}
@@ -1210,7 +1278,16 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
               size="icon-sm"
               className="size-8 rounded-sm"
               aria-label={t("Refresh")}
-              title={t("Refresh")}
+              title={
+                refreshShortcut
+                  ? `${t("Refresh")} (${formatBinding(refreshShortcut)})`
+                  : t("Refresh")
+              }
+              aria-keyshortcuts={
+                refreshShortcut
+                  ? bindingToAriaKeyshortcuts(refreshShortcut)
+                  : undefined
+              }
               disabled={refreshing}
               onClick={refresh}
             >
@@ -1641,8 +1718,12 @@ function MyWorkFacet({
   selection,
   values,
   onChange,
+  triggerRef,
+  shortcut,
 }: {
   name: "Author" | "Label";
+  triggerRef?: React.Ref<HTMLButtonElement>;
+  shortcut?: string | null;
   selection: string | null;
   values: string[];
   onChange: (next: string | null) => void;
@@ -1651,6 +1732,7 @@ function MyWorkFacet({
     ...new Set(selection === null ? values : [...values, selection]),
   ].sort((a, b) => a.localeCompare(b));
   const display = (value: string) => (name === "Author" ? `@${value}` : value);
+  const title = selection === null ? name : `${name}: ${display(selection)}`;
   return (
     <Select
       value={selection === null ? "all" : `value:${selection}`}
@@ -1659,12 +1741,16 @@ function MyWorkFacet({
       }
     >
       <SelectTrigger
+        ref={triggerRef}
+        aria-keyshortcuts={
+          shortcut ? bindingToAriaKeyshortcuts(shortcut) : undefined
+        }
         aria-label={`Filter by ${name.toLowerCase()}`}
         className={cn(
           "h-[34px] max-w-36 shrink-0 rounded-[6px]",
           selection !== null && "border-primary/40 bg-accent",
         )}
-        title={selection === null ? name : `${name}: ${display(selection)}`}
+        title={shortcut ? `${title} (${formatBinding(shortcut)})` : title}
       >
         <SelectValue>
           {selection === null ? name : display(selection)}

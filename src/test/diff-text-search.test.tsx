@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DiffColumns } from "@/components/diff-columns";
 import { DiffPaneHold } from "@/features/diff/diff-pane-hold";
+import { findDiffText } from "@/features/diff/text-search";
 import { isMac } from "@/lib/hotkeys/binding";
 import { useHotkeyAction, useHotkeysListener } from "@/lib/hotkeys/hotkeys";
 import { loadSettings } from "@/lib/settings/api";
@@ -216,4 +217,28 @@ describe("find in the shared diff", () => {
     expect(filter).toHaveBeenCalledOnce();
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
   });
+});
+
+it("searches visible review prose once per leaf without matching hidden or editable sections", () => {
+  const { container } = render(
+    <div>
+      <blockquote>
+        <p>
+          Need<span>le</span>
+        </p>
+      </blockquote>
+      <div hidden>
+        <p>Needle hidden</p>
+      </div>
+      <div contentEditable="true">
+        <p>Needle in draft</p>
+      </div>
+      <div role="dialog">
+        <p>Needle in modal</p>
+      </div>
+    </div>,
+  );
+  const { matches } = findDiffText(container, "needle", false, "review");
+  expect(matches).toHaveLength(1);
+  expect(matches[0]?.range.toString()).toBe("Needle");
 });

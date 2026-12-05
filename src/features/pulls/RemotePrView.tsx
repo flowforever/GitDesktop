@@ -15,6 +15,7 @@ import {
   GitBranchIcon,
   GitCommitIcon,
   GitMergeIcon,
+  MagnifyingGlassIcon,
   PencilSimpleIcon,
   RobotIcon,
   SparkleIcon,
@@ -103,6 +104,7 @@ import { useMentionCandidates } from "@/features/conversations/useMentionCandida
 import { useThreadJumpHotkeys } from "@/features/conversations/useThreadJumpHotkeys";
 import { DiffPlaceholder } from "@/features/diff/DiffPlaceholder";
 import type { LineWidget } from "@/features/diff/DiffSurface";
+import { DiffTextSearch } from "@/features/diff/DiffTextSearch";
 import { AssigneesPopover } from "@/features/issues/IssueMetaPickers";
 import { JiraRefRow } from "@/features/issues/JiraRefRow";
 import { PROMOTION_BLOCKS_CHECKOUT } from "@/features/repository/checkout-copy";
@@ -266,7 +268,12 @@ import {
   shownProviderLabel,
   UNKNOWN_HOST,
 } from "@/lib/git/types";
-import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { shortcutAria, shortcutTitle } from "@/lib/hotkeys/hint";
+import {
+  dispatchAction,
+  useEffectiveBindings,
+  useHotkeyAction,
+} from "@/lib/hotkeys/hotkeys";
 import { useGenerateChordHint } from "@/lib/hotkeys/useGenerateChord";
 import { useT } from "@/lib/i18n/runtime";
 import { useJiraLink } from "@/lib/jira/queries";
@@ -1214,6 +1221,33 @@ export function RemotePrView({
   // query counts — `writeAccess` feeds `writeBlocked`, not availability, and it
   // stays pending forever on a repo with no provider (it's a disabled query).
   const capabilitiesSettled = !forge.isPending;
+  const reviewBindings = useEffectiveBindings();
+  const reviewKeyboardActive =
+    isSelectedPr &&
+    hold.interactive &&
+    capabilitiesSettled &&
+    !detailsPlaceholder;
+  useHotkeyAction(
+    "review-section-conversation",
+    () => pickSection("conversation"),
+    reviewKeyboardActive,
+  );
+  useHotkeyAction(
+    "review-section-commits",
+    () => pickSection("commits"),
+    reviewKeyboardActive,
+  );
+  useHotkeyAction(
+    "review-section-files",
+    () => pickSection("files"),
+    reviewKeyboardActive,
+  );
+  useHotkeyAction(
+    "review-section-review",
+    () => pickSection("review"),
+    reviewKeyboardActive && availableSections.includes("review"),
+  );
+
   // A notification's click-through lands here via a pending hint; switch to the
   // hinted sub-tab once if it's available, then clear the hint either way so
   // an unusable hint can't fire against a later PR. (Until capabilities settle
@@ -3403,6 +3437,7 @@ export function RemotePrView({
   // Every arm renders inside the same host and frame, so the frame's focus sink
   // survives an arm swap and the hold dims whichever arm the held PR showed.
   const chatCodeHostRef = useRef<HTMLDivElement>(null);
+  const reviewSearchRef = useRef<HTMLDivElement>(null);
   const [chatExpandHost, setChatExpandHost] = useState<HTMLDivElement | null>(
     null,
   );
@@ -3414,6 +3449,7 @@ export function RemotePrView({
     <div
       ref={setHostNode}
       tabIndex={-1}
+      data-review-keyboard=""
       className="review-workbench flex h-full min-h-0 flex-col outline-none"
       {...heldParentProps(hold.holding)}
     >
@@ -3427,7 +3463,18 @@ export function RemotePrView({
             className="relative flex min-h-0 min-w-0 flex-1 flex-col"
           >
             {chrome}
-            {content}
+            {reviewKeyboardActive &&
+              section !== "files" &&
+              (section !== "commits" || !selectedCommitOid) && (
+                <DiffTextSearch
+                  key={section}
+                  scope="review"
+                  contentRef={reviewSearchRef}
+                />
+              )}
+            <div ref={reviewSearchRef} className="contents">
+              {content}
+            </div>
             <MrChatSelectionAction
               hostRef={chatCodeHostRef}
               context={chatScope}
@@ -4376,6 +4423,7 @@ export function RemotePrView({
     const Icon = REVIEW_SECTION_ICON[s];
     const name = REVIEW_SECTION_NAME[s];
     const label = t(name) + SECTION_LABEL[s](pr).slice(name.length);
+    const shortcut = reviewBindings.get(`review-section-${s}`);
     return (
       <Button
         key={s}
@@ -4383,7 +4431,13 @@ export function RemotePrView({
         size="xs"
         className="review-workbench-tab"
         aria-label={label}
-        title={label}
+        title={shortcutTitle(
+          label,
+          availableSections.includes(s) ? shortcut : undefined,
+        )}
+        aria-keyshortcuts={
+          availableSections.includes(s) ? shortcutAria(shortcut) : undefined
+        }
         aria-pressed={section === s}
         disabled={!availableSections.includes(s)}
         onClick={() => pickSection(s)}
@@ -4393,6 +4447,26 @@ export function RemotePrView({
       </Button>
     );
   });
+
+  if (section !== "files") {
+    const findLabel = t("Find in review section");
+    const shortcut = Object.hasOwn(settings.data?.hotkeys ?? {}, "find-in-diff")
+      ? reviewBindings.get("find-in-diff")
+      : reviewBindings.get("focus-filter");
+    sectionTabs.push(
+      <Button
+        key="review-find"
+        variant="ghost"
+        size="icon-xs"
+        aria-label={findLabel}
+        aria-keyshortcuts={shortcutAria(shortcut)}
+        title={shortcutTitle(findLabel, shortcut)}
+        onClick={() => dispatchAction("find-in-diff")}
+      >
+        <MagnifyingGlassIcon aria-hidden />
+      </Button>,
+    );
+  }
 
   const repositoryLabel =
     chatIdentity?.repoFullName.replaceAll("/", " / ") ?? null;
@@ -6107,7 +6181,10 @@ export function RemotePrView({
       />
     </>,
     aiEnabled && isSelectedPr && !detailsStale && chatIdentity ? (
-      <MrChatPane expandHost={chatExpandHost}>
+      <MrChatPane
+        expandHost={chatExpandHost}
+        focusShortcut={reviewBindings.get("mr-chat-focus")}
+      >
         {({ onCollapse }) => (
           <Suspense
             fallback={

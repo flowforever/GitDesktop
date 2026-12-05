@@ -493,3 +493,27 @@ describe("macOS pinned title-bar tabs", () => {
     },
   );
 });
+
+it("shows remapped keys in tab and keyboard-control hints without changing accessible names", () => {
+  render(
+    <WorkDocumentBar
+      titleBar
+      bindings={
+        new Map([
+          ["open-my-work", "mod+alt+m"],
+          ["show-repositories", null],
+          ["show-shortcuts", "mod+alt+k"],
+          ["work-next-document", "mod+alt+right"],
+        ])
+      }
+    />,
+  );
+  expect(tab("My works")).toHaveAttribute(
+    "aria-keyshortcuts",
+    expect.stringContaining("+Alt+M"),
+  );
+  expect(tab("Repositories")).not.toHaveAttribute("aria-keyshortcuts");
+  expect(
+    screen.getByRole("button", { name: "Keyboard shortcuts" }),
+  ).toHaveAttribute("title", expect.stringContaining("Switch tabs"));
+});

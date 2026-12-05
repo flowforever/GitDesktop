@@ -26,7 +26,8 @@ const { check, getIdentifier, invoke, isTauri, platform, showInfo } =
   }));
 vi.mock("@tauri-apps/api/app", () => ({ getIdentifier }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke, isTauri }));
-vi.mock("@/lib/hotkeys/binding", () => ({
+vi.mock("@/lib/hotkeys/binding", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/hotkeys/binding")>()),
   get isMac() {
     return platform.isMac;
   },

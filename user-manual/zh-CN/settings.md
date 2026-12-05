@@ -23,3 +23,8 @@
 在 **Settings → Keyboard** 看当前绑定；默认键在不同平台可能不同，也允许重绑定。macOS 用 **⌘W**、Windows/Linux 用 **Ctrl+W** 关闭当前 Review Tab。打开命令面板搜索可用操作时，优先看应用展示的绑定。
 
 **About** 显示应用版本和工具链安装/登录状态。CLI 未登录会影响对应远端操作，但 GitEverything 正式版检查更新不依赖 `gh` 登录。见[常见问题](troubleshooting.md)。
+
+## 顶栏标签页导航
+
+点击顶栏键盘图标，或按 Mac 的 **⌘/**、Windows/Linux 的 **Ctrl+/**，打开快捷键速查。悬停标签或关闭按钮可查看当前键位。用 **⌘/Ctrl+Shift+[ / ]** 切换标签，选中的标签会滚到可见；当焦点在标签上时也可用 **← / →**。**⌘/Ctrl+Shift+M** 打开 **My Works**，**⌘/Ctrl+T** 打开 **Repositories**。仓库内原有的 **⌘/Ctrl+数字** 不变。
+

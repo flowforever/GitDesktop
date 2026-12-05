@@ -41,7 +41,11 @@ import { useBackgroundPrSync } from "@/lib/automations/useBackgroundPrSync";
 import { refreshRepoOnFocus, useGitInstalled } from "@/lib/git/queries";
 import { useGitLabWorkBackground } from "@/lib/git/queries/gitlab-work";
 import { useCloseReviewTabAction } from "@/lib/hotkeys/close-review-tab";
-import { useHotkeyAction, useHotkeysListener } from "@/lib/hotkeys/hotkeys";
+import {
+  useEffectiveBindings,
+  useHotkeyAction,
+  useHotkeysListener,
+} from "@/lib/hotkeys/hotkeys";
 import { useModalGateOpen } from "@/lib/hotkeys/modal-gate";
 import { useNavHistoryActions } from "@/lib/hotkeys/nav-history-actions";
 import { useSideButtonNavigation } from "@/lib/hotkeys/side-buttons";
@@ -232,6 +236,7 @@ function App() {
 
   // The app-wide hotkey dispatcher plus the always-available actions.
   useHotkeysListener();
+  const workTabBindings = useEffectiveBindings();
   useNavHistoryActions(dialogOpen);
   useSideButtonNavigation();
   // The same read as RepositoryView's gate on the Agent panel; empty while
@@ -313,6 +318,11 @@ function App() {
     useUiStore.getState().setWorkCategory(category);
     openMyWork();
   };
+  useHotkeyAction(
+    "show-repositories",
+    () => useUiStore.getState().openRepositories(),
+    !dialogOpen && (view === "mywork" || focusedDocument !== null),
+  );
   useHotkeyAction("work-mine", () => openWorkCategory("mine"), !dialogOpen);
   useHotkeyAction("work-team", () => openWorkCategory("team"), !dialogOpen);
   useHotkeyAction(
@@ -403,6 +413,7 @@ function App() {
       <div className="fixed inset-0 flex min-w-0 flex-col overflow-clip">
         {(workTabsVisible || titleBar) && (
           <WorkDocumentBar
+            bindings={workTabBindings}
             titleBar={titleBar}
             onDetachMr={
               dialogOpen || shortcutsOpen || paletteOpen ? undefined : detach

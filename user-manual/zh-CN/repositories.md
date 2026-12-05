@@ -13,3 +13,8 @@
 ![Explore 中的托管平台和仓库详情](../assets/screenshots/core-explore.webp)
 
 从 **Repositories → Explore repositories** 选择已连接的托管平台。GitHub 可搜索其仓库，GitLab 可搜索公开项目，Bitbucket 只搜索你所在的工作区。选结果看 README，按需要克隆或使用平台提供的 Fork、Star。远端发现和本地仓库搜索是两回事。
+
+### 用键盘打开仓库
+
+**⌘/Ctrl+F** 聚焦仓库筛选框，**↑ / ↓** 选中一行后按 **Enter** 打开；按 **Shift+Enter** 打开主工作区。列表选中后会显示这两种打开方式的提示。
+

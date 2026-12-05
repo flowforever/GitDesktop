@@ -68,6 +68,25 @@ export const ACTIONS = [
     defaultBinding: "mod+shift+m",
   },
   {
+    id: "work-refresh",
+    label: "Refresh My Works",
+    category: "Navigation",
+    // Inherits Fetch's default F5 on the My Works page; may be rebound.
+    defaultBinding: null,
+  },
+  {
+    id: "work-filter-author",
+    label: "Filter My Works by author",
+    category: "Navigation",
+    defaultBinding: null,
+  },
+  {
+    id: "work-filter-label",
+    label: "Filter My Works by label",
+    category: "Navigation",
+    defaultBinding: null,
+  },
+  {
     id: "work-mine",
     label: "My Merge Requests",
     category: "Navigation",
@@ -113,13 +132,13 @@ export const ACTIONS = [
     id: "work-next-document",
     label: "Next work tab",
     category: "Navigation",
-    defaultBinding: null,
+    defaultBinding: "mod+shift+]",
   },
   {
     id: "work-previous-document",
     label: "Previous work tab",
     category: "Navigation",
-    defaultBinding: null,
+    defaultBinding: "mod+shift+[",
   },
   {
     id: "work-close-document",
@@ -373,9 +392,7 @@ export const ACTIONS = [
     id: "toggle-diff-file-list",
     label: "Collapse or expand the diff file list",
     category: "Navigation",
-    // Palette-only by default: it applies on the diff detail surfaces alone, so
-    // it ships without spending a chord. Users can bind a key.
-    defaultBinding: null,
+    defaultBinding: "mod+shift+l",
   },
 
   // Repository
@@ -1443,16 +1460,40 @@ export const ACTIONS = [
     defaultBinding: null,
   },
   {
+    id: "review-section-conversation",
+    label: "Review: Conversation",
+    category: "Pull requests",
+    defaultBinding: "alt+1",
+  },
+  {
+    id: "review-section-commits",
+    label: "Review: Commits",
+    category: "Pull requests",
+    defaultBinding: "alt+2",
+  },
+  {
+    id: "review-section-files",
+    label: "Review: Files",
+    category: "Pull requests",
+    defaultBinding: "alt+3",
+  },
+  {
+    id: "review-section-review",
+    label: "Review: Review",
+    category: "Pull requests",
+    defaultBinding: "alt+4",
+  },
+  {
     id: "diff-previous-change",
     label: "Previous change in diff",
     category: "Changes",
-    defaultBinding: null,
+    defaultBinding: "alt+up",
   },
   {
     id: "diff-next-change",
     label: "Next change in diff",
     category: "Changes",
-    defaultBinding: null,
+    defaultBinding: "alt+down",
   },
 
   // Actions

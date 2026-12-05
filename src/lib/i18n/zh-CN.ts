@@ -242,4 +242,18 @@ export const zhCN = {
   "Delete worktree": "删除工作树",
   "Try again": "重试",
   "Restart to update": "重启以完成更新",
+  "Keyboard shortcuts": "键盘快捷键",
+  "Switch tabs": "切换标签页",
+  "Enter opens the selected checkout. Shift+Enter opens the main workspace.":
+    "按回车打开选中的检出目录，按 Shift+回车打开主工作区。",
+  "Use ↑/↓ to select and Enter to open.": "按 ↑/↓ 选择，按回车打开。",
+  "Find in review section": "在当前评审页面查找",
+  "Close review search": "关闭评审搜索",
+  "Quick navigation": "常用导航",
+  "Previous work tab": "上一个工作标签页",
+  "Next work tab": "下一个工作标签页",
+  "Close Review tab": "关闭评审标签页",
+  "Focus the filter": "聚焦筛选框",
+  "Refresh My Works": "刷新我的工作",
+  "Review: Files": "评审：文件",
 } as const;

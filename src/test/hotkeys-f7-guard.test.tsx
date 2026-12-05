@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import {
@@ -11,6 +11,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { isMac } from "@/lib/hotkeys/binding";
 import {
   useEffectiveBindings,
   useHotkeyAction,
@@ -18,6 +19,7 @@ import {
 } from "@/lib/hotkeys/hotkeys";
 import { loadSettings } from "@/lib/settings/api";
 import { DEFAULT_SETTINGS } from "@/lib/settings/heal";
+import { useUiStore } from "@/lib/stores/ui";
 import { unmockedCommands } from "./setup";
 
 // The settings read is the seam: with no hotkey overrides every action keeps
@@ -205,5 +207,91 @@ describe("app-wide bare-F7 guard", () => {
     const event = pressF7(document.body);
     expect(event.defaultPrevented).toBe(true);
     expect(later).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("scoped work and review navigation", () => {
+  const nextTab = vi.fn();
+  const showFiles = vi.fn();
+  const refresh = vi.fn();
+  const fetch = vi.fn();
+  function KeyboardHost({ modal = false }: { modal?: boolean }) {
+    useHotkeysListener();
+    useHotkeyAction("work-next-document", nextTab);
+    useHotkeyAction("review-section-files", showFiles);
+    useHotkeyAction("work-refresh", refresh);
+    useHotkeyAction("fetch", fetch);
+    return (
+      <>
+        <button type="button">Review navigation</button>
+        <input aria-label="Search work" data-work-filter="" />
+        <textarea aria-label="Draft comment" />
+        {modal && (
+          <div data-slot="dialog-content" data-open="">
+            <button type="button">In dialog</button>
+          </div>
+        )}
+      </>
+    );
+  }
+  function press(target: EventTarget, init: KeyboardEventInit) {
+    const event = new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    });
+    act(() => target.dispatchEvent(event));
+    return event;
+  }
+
+  it("uses a shifted bracket and macOS Option digits without stealing from composing, editable or modal targets", async () => {
+    renderHost(<KeyboardHost modal />);
+    const button = screen.getByText("Review navigation");
+    button.focus();
+    await userEvent
+      .setup()
+      .keyboard(
+        isMac
+          ? "{Meta>}{Shift>}[BracketRight]{/Shift}{/Meta}"
+          : "{Control>}{Shift>}[BracketRight]{/Shift}{/Control}",
+      );
+    expect(nextTab).toHaveBeenCalledTimes(1);
+    press(button, { key: "£", code: "Digit3", altKey: true });
+    expect(showFiles).toHaveBeenCalledTimes(1);
+    press(button, {
+      key: "3",
+      code: "Digit3",
+      altKey: true,
+      isComposing: true,
+    });
+    const editor = screen.getByLabelText("Draft comment");
+    editor.focus();
+    press(editor, { key: "3", code: "Digit3", altKey: true });
+    const dialog = screen.getByText("In dialog");
+    dialog.focus();
+    press(dialog, { key: "3", code: "Digit3", altKey: true });
+    expect(showFiles).toHaveBeenCalledTimes(1);
+  });
+
+  it("routes F5 in My Works to refresh, then restores Fetch when leaving", () => {
+    const before = useUiStore.getState().view;
+    try {
+      useUiStore.setState({ view: "mywork" });
+      renderHost(<KeyboardHost />);
+      expect(
+        press(screen.getByLabelText("Search work"), { key: "F5" })
+          .defaultPrevented,
+      ).toBe(true);
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(fetch).not.toHaveBeenCalled();
+      useUiStore.setState({ view: "repo" });
+      expect(
+        press(screen.getByText("Review navigation"), { key: "F5" })
+          .defaultPrevented,
+      ).toBe(true);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      useUiStore.setState({ view: before });
+    }
   });
 });

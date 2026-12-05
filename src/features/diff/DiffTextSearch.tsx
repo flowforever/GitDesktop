@@ -17,6 +17,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatBinding } from "@/lib/hotkeys/binding";
 import { useEffectiveBindings, useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { useT } from "@/lib/i18n/runtime";
+import { useSettings } from "@/lib/settings/queries";
 import { useSeedOnOpen } from "@/lib/use-seed-on-open";
 import { useDiffPaneHold } from "./diff-pane-hold";
 import {
@@ -29,9 +31,16 @@ import "./text-search.css";
 /** One find bar for the staging renderer and every read-only diff layout. */
 export function DiffTextSearch({
   contentRef,
+  scope = "diff",
 }: {
   contentRef: RefObject<HTMLDivElement | null>;
+  scope?: "diff" | "review";
 }) {
+  const t = useT();
+  const searchLabel =
+    scope === "review" ? t("Find in review section") : "Find in diff";
+  const closeLabel =
+    scope === "review" ? t("Close review search") : "Close diff search";
   const { interactive } = useDiffPaneHold();
   const panelActive = usePanelActive();
   const enabled = interactive && panelActive;
@@ -49,7 +58,10 @@ export function DiffTextSearch({
   const previousFocus = useRef<HTMLElement | null>(null);
   const owner = useId();
   const bindings = useEffectiveBindings();
-  const shortcut = bindings.get("find-in-diff") ?? bindings.get("focus-filter");
+  const settings = useSettings();
+  const shortcut = Object.hasOwn(settings.data?.hotkeys ?? {}, "find-in-diff")
+    ? bindings.get("find-in-diff")
+    : bindings.get("focus-filter");
   const hint = shortcut ? formatBinding(shortcut) : undefined;
   if (!enabled && open) setOpen(false);
 
@@ -85,7 +97,7 @@ export function DiffTextSearch({
     const read = () =>
       setFound({
         query: deferredQuery,
-        ...findDiffText(host, deferredQuery, matchCase),
+        ...findDiffText(host, deferredQuery, matchCase, scope),
       });
     read();
     const observer = new MutationObserver(read);
@@ -97,7 +109,7 @@ export function DiffTextSearch({
       attributeFilter: ["hidden", "inert", "aria-hidden"],
     });
     return () => observer.disconnect();
-  }, [contentRef, open, enabled, deferredQuery, matchCase]);
+  }, [contentRef, open, enabled, deferredQuery, matchCase, scope]);
   const matches = found.query === deferredQuery ? found.matches : [];
   const active = Math.min(cursor, Math.max(0, matches.length - 1));
   const highlighting =
@@ -121,7 +133,7 @@ export function DiffTextSearch({
     <div className="pointer-events-none sticky top-0 z-30 flex h-0 items-start justify-end">
       <div
         role="search"
-        aria-label="Diff text search"
+        aria-label={scope === "review" ? searchLabel : "Diff text search"}
         className="ph-no-capture pointer-events-auto mr-2 mt-1 flex w-full max-w-96 min-w-0 items-center gap-1 border bg-popover p-1 text-popover-foreground shadow-md"
         onKeyDown={(event) => {
           if (event.key === "Escape" && !event.nativeEvent.isComposing) {
@@ -138,8 +150,8 @@ export function DiffTextSearch({
         <Input
           ref={inputRef}
           type="search"
-          aria-label="Find in diff"
-          placeholder="Find in diff"
+          aria-label={searchLabel}
+          placeholder={searchLabel}
           className="h-7 flex-1 border-0 px-1"
           value={query}
           onChange={(event) => {
@@ -203,11 +215,9 @@ export function DiffTextSearch({
         <Button
           variant="ghost"
           size="icon-xs"
-          aria-label="Close diff search"
+          aria-label={closeLabel}
           title={
-            hint
-              ? `Close diff search (Esc) · Find: ${hint}`
-              : "Close diff search (Esc)"
+            hint ? `${closeLabel} (Esc) · Find: ${hint}` : `${closeLabel} (Esc)`
           }
           onClick={close}
         >
