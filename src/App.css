@@ -253,6 +253,19 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* The desktop document is a viewport, not a scrolling surface. Prevent
+     WebKit's viewport bounce from moving the web title bar under the native
+     traffic lights; individual panes still own their scroll position. */
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    overflow: clip;
+  }
+  html {
+    overscroll-behavior: none;
+  }
   body {
     @apply bg-background text-foreground;
   }

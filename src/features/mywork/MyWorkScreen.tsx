@@ -1021,7 +1021,7 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
     <div className="my-work-design flex min-h-0 flex-1 font-sans">
       <aside
         aria-label="Work queues"
-        className="my-work-queues w-32 shrink-0 overflow-y-auto border-r px-2 py-5 sm:w-[12rem] sm:px-3 lg:w-[15.625rem] lg:py-6"
+        className="my-work-queues w-32 shrink-0 overflow-y-auto overscroll-y-contain border-r px-2 py-5 sm:w-[12rem] sm:px-3 lg:w-[15.625rem] lg:py-6"
       >
         <p className="px-2.5 pb-3 font-mono text-[10px] font-semibold tracking-wide text-muted-foreground uppercase sm:pb-4">
           Work queues
@@ -1536,7 +1536,10 @@ function MyWorkList({
             />
           }
         >
-          <div ref={parentRef} className="min-h-0 flex-1 overflow-y-auto">
+          <div
+            ref={parentRef}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
+          >
             <div
               className="relative w-full"
               style={{ height: `${virtualizer.getTotalSize()}px` }}
