@@ -804,19 +804,19 @@ export function SettingsScreen() {
           {/* overflow-hidden contains the panel's natural height (vendored Root is
               `relative`-only) so a tall settings panel can't leak a window scrollbar. */}
           <ScrollArea className="min-h-0 min-w-0 flex-1 overflow-hidden">
+            <div className="mx-auto flex w-full max-w-5xl items-center gap-2 px-4 pt-6 text-xs text-muted-foreground sm:px-7 lg:px-11">
+              {t("Settings")}
+              <span aria-hidden="true">›</span>
+              <span className="font-semibold text-primary">
+                {current?.label}
+              </span>
+            </div>
             <main className="mx-auto w-full max-w-5xl min-w-0 space-y-6 px-4 py-6 sm:px-7 lg:px-11">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                {t("Settings")}
-                <span aria-hidden="true">›</span>
-                <span className="font-semibold text-primary">
-                  {current?.label}
-                </span>
-              </div>
               {/* Stays mounted, hidden, while its draft is unsaved or writing, so
                   a panel switch keeps the draft and its registered handles; while
                   hidden it renders nothing and dismisses its own open prompt. Not
                   <Activity>: its hide runs effect cleanups, nulling the handles.
-                  First, since space-y-8 spaces every child but the last: a
+                  First, since space-y-6 spaces every child but the last: a
                   hidden trailing wrapper would leave a gap under the panel. */}
               {(activePanel === "automations" ||
                 automationsDirty ||
