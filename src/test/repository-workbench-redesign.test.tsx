@@ -67,12 +67,12 @@ describe("repository workbench", () => {
     expect(
       mergeWorktreeFiles(
         [
-          { path: "odd�.txt", undecodable: true },
-          { path: "odd�.txt", undecodable: false },
+          { path: "odd\uFFFD.txt", undecodable: true },
+          { path: "odd\uFFFD.txt", undecodable: false },
         ],
         [],
       ),
-    ).toEqual([{ path: "odd�.txt", undecodable: true }]);
+    ).toEqual([{ path: "odd\uFFFD.txt", undecodable: true }]);
   });
 
   it("sanitizes pin order without letting core or unknown tabs appear again", () => {

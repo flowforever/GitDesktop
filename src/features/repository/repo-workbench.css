@@ -49,6 +49,7 @@
 }
 .repo-pr-toolbar .repo-pr-scope {
   order: -1;
+  margin-top: 0;
 }
 .repo-pr-toolbar [data-slot="button"] {
   border-radius: 0.4rem;

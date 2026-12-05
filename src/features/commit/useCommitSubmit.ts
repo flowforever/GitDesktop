@@ -149,7 +149,8 @@ export function useCommitSubmit(
     // disallows "@{" in a ref name, so this bucket cannot shadow a branch.
     const activeKey = useUiStore.getState().activeDraftKey;
     const owner = activeKey?.slice(0, activeKey.lastIndexOf(":"));
-    if (owner !== repoPath) loadCommitDraft(commitDraftKey(repoPath, "@{detached}"));
+    if (owner !== repoPath)
+      loadCommitDraft(commitDraftKey(repoPath, "@{detached}"));
   }, [repoPath, branchName, detached, loadCommitDraft]);
   // A "require pull request" rule locks the branch against direct commits.
   const locked = branchName

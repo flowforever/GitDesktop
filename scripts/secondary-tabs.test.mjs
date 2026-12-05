@@ -128,35 +128,35 @@ test("negative control: a module without the sort fails the order", async () => 
   assert.notDeepEqual(labelsOf(mutant, true), ORDER);
 });
 
-const VIEW = readFileSync(
-  new URL("../src/features/repository/RepositoryView.tsx", import.meta.url),
+const TOOLS = readFileSync(
+  new URL("../src/features/repository/RepoWorkbenchTabs.tsx", import.meta.url),
   "utf8",
 ).replace(/\r\n/g, "\n");
 
-/** Every `secondaryTabs.map(` callback body, as masked code. */
+/** Every Tools `rows.map(` callback body, as masked code. */
 function rowMaps(masked) {
   const maps = [];
-  const re = /\bsecondaryTabs\.map\(/g;
+  const re = /\brows\.map\(/g;
   for (let m = re.exec(masked); m !== null; m = re.exec(masked)) {
     const open = m.index + m[0].length - 1;
     const close = matchBrace(masked, open);
-    if (close === -1) throw new Error("unclosed secondaryTabs.map(");
+    if (close === -1) throw new Error("unclosed rows.map(");
     maps.push(masked.slice(open, close + 1));
   }
   return maps;
 }
 
-/** Ways the More menu renders drift from the binding contract. */
+/** Ways Tools renders drift from the binding contract. */
 function renderFailures(source) {
   const masked = maskNonCode(source, true);
   const maps = rowMaps(masked);
   const failures = [];
-  if (maps.length !== 2) failures.push(`${maps.length} row maps, want 2`);
+  if (maps.length !== 1) failures.push(`${maps.length} row maps, want 1`);
   for (const [i, body] of maps.entries()) {
     const flat = body.replace(/\s+/g, " ");
     if (!flat.includes("<DropdownMenuItem "))
       failures.push(`map ${i}: no DropdownMenuItem`);
-    if (!flat.includes("({ tab, label, binding })"))
+    if (!flat.includes("({ tab: target, label, binding })"))
       failures.push(`map ${i}: the row's binding is not read`);
     if (
       !flat.includes(
@@ -174,36 +174,34 @@ function renderFailures(source) {
   return failures;
 }
 
-test("both More menus show each row's binding under a null guard", () => {
-  assert.deepEqual(renderFailures(VIEW), []);
+test("the Tools menu shows each row's binding under a null guard", () => {
+  assert.deepEqual(renderFailures(TOOLS), []);
 });
 
 test("negative controls: a dropped guard or a dropped shortcut fails", () => {
   const guard =
-    "binding === null\n                  ? undefined\n                  : bindingToAriaKeyshortcuts(binding)";
-  assert.equal(VIEW.split(guard).length, 2, "guard anchor once");
+    /binding === null\s*\? undefined\s*:\s*bindingToAriaKeyshortcuts\(binding\)/g;
+  assert.equal([...TOOLS.matchAll(guard)].length, 1, "guard anchor once");
   assert.notDeepEqual(
     renderFailures(
-      VIEW.replace(guard, () => 'bindingToAriaKeyshortcuts(binding ?? "")'),
+      TOOLS.replace(guard, () => 'bindingToAriaKeyshortcuts(binding ?? "")'),
     ),
     [],
   );
-  const slot =
-    "              {binding !== null && (\n                <DropdownMenuShortcut aria-hidden>\n                  {formatBinding(binding)}\n                </DropdownMenuShortcut>\n              )}\n";
-  assert.equal(VIEW.split(slot).length, 2, "slot anchor once");
-  assert.notDeepEqual(renderFailures(VIEW.replace(slot, () => "")), []);
+  const slot = /\{binding !== null && \(\s*<DropdownMenuShortcut aria-hidden>\s*\{formatBinding\(binding\)\}\s*<\/DropdownMenuShortcut>\s*\)\}/g;
+  assert.equal([...TOOLS.matchAll(slot)].length, 1, "slot anchor once");
+  assert.notDeepEqual(renderFailures(TOOLS.replace(slot, () => "")), []);
   // A comment spelling the shortcut can't stand in for it.
   assert.notDeepEqual(
-    renderFailures(
-      VIEW.replace(
-        slot,
-        () =>
-          "              {/* {binding !== null && ( <DropdownMenuShortcut aria-hidden> {formatBinding(binding)} </DropdownMenuShortcut> )} */}\n",
-      ),
-    ),
+    renderFailures(TOOLS.replace(slot, (match) => "{/* " + match + " */}")),
     [],
   );
 });
+
+const VIEW = readFileSync(
+  new URL("../src/features/repository/RepositoryView.tsx", import.meta.url),
+  "utf8",
+).replace(/\r\n/g, "\n");
 
 /** Ways the rows' `bindings` drift from the user's effective (rebound) map. */
 function bindingSourceFailures(source) {
@@ -222,7 +220,7 @@ function bindingSourceFailures(source) {
   return failures;
 }
 
-test("the More menu rows take the effective bindings", () => {
+test("the Tools menu rows take the effective bindings", () => {
   assert.deepEqual(bindingSourceFailures(VIEW), []);
 });
 

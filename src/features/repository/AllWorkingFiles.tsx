@@ -251,7 +251,10 @@ export function WorktreeFilePreview({
   repoPath: string;
   path: string;
 }) {
-  const { data, isPending, isError } = useFileAtRev(repoPath, null, path, true);
+  const file = useFileAtRev(repoPath, null, path, true);
+  const data = file.data;
+  const firstRead = file.isPending && file.errorUpdateCount === 0;
+  const readFailed = file.errorUpdateCount > 0 || file.isError;
   let text: string | null = null;
   if (data?.base64 != null && !data.tooLarge && !data.mime) {
     try {
@@ -274,9 +277,9 @@ export function WorktreeFilePreview({
         </pre>
       ) : (
         <p role="status" className="p-4 text-xs text-muted-foreground">
-          {isPending
+          {firstRead
             ? "Loading file…"
-            : isError
+            : readFailed
               ? "Couldn’t read this file."
               : data?.tooLarge
                 ? "This file is too large to preview."

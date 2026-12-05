@@ -208,11 +208,13 @@ export function RepoWorkbenchTabs({
                       key={target}
                       onClick={() => onSelect(target)}
                       aria-keyshortcuts={
-                        binding ? bindingToAriaKeyshortcuts(binding) : undefined
+                        binding === null
+                          ? undefined
+                          : bindingToAriaKeyshortcuts(binding)
                       }
                     >
                       {label}
-                      {binding && (
+                      {binding !== null && (
                         <DropdownMenuShortcut aria-hidden>
                           {formatBinding(binding)}
                         </DropdownMenuShortcut>

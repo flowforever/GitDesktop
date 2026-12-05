@@ -858,12 +858,7 @@ export function ConversationListPanel<
             load and rounding) the switchers' compact arm drops them to px-1 and
             shows Needs review as Review, 246px at the 271px floor. CSS-only,
             keyed on `group/scope` here and the lens switch's data-slot. */}
-          <div
-            className={cn(
-              "group/scope flex flex-wrap items-center gap-1 empty:hidden",
-              fullWidth ? "repo-pr-scope" : "mt-1",
-            )}
-          >
+          <div className="group/scope repo-pr-scope mt-1 flex flex-wrap items-center gap-1 empty:hidden">
             {presetControl}
             {lensControl}
           </div>
