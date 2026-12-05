@@ -113,8 +113,9 @@ its own release signatures. See [build from source](#development) for developmen
 
 ## Features
 
-GitEverything stable checks for updates at launch and every four hours while
-running. If a new version is found, use **Update available** in the title bar.
+GitEverything stable checks for updates at launch and about every four hours.
+If a check is overdue after sleep, the running app checks when you return to it.
+If a new version is found, use **Update available** in the title bar.
 
 The full catalog, area by area. The deepest provider sections fold away;
 expand them when you want the detail.
@@ -1648,7 +1649,9 @@ review via its subscription login. The full list is under
 
 ## Updates
 
-The fork's stable build checks on launch and every four hours while running.
+The stable app checks at launch and again four hours after its last successful
+check. It catches up after sleep or when you return to the app if a check is
+overdue. It does not wake the computer just to check.
 Use **Settings → About** to check manually. You can also download from
 [GitEverything Releases](https://github.com/flowforever/GitDesktop/releases/latest).
 See the [installation and upgrade guide](user-manual/zh-CN/quick-start.md).

@@ -15,17 +15,29 @@ import {
   PreviewUpdateNotice,
 } from "@/features/updates/PreviewUpdateNotice";
 
-const { check, getIdentifier, invoke, isTauri, platform, showInfo } =
-  vi.hoisted(() => ({
-    check: vi.fn(),
-    getIdentifier: vi.fn(),
-    isTauri: vi.fn(),
-    invoke: vi.fn(),
-    platform: { isMac: false },
-    showInfo: vi.fn(),
-  }));
+const {
+  check,
+  getIdentifier,
+  invoke,
+  isTauri,
+  platform,
+  showInfo,
+  focusChanged,
+} = vi.hoisted(() => ({
+  check: vi.fn(),
+  getIdentifier: vi.fn(),
+  isTauri: vi.fn(),
+  invoke: vi.fn(),
+  platform: { isMac: false },
+  showInfo: vi.fn(),
+  focusChanged: vi.fn(),
+}));
 vi.mock("@tauri-apps/api/app", () => ({ getIdentifier }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke, isTauri }));
+vi.mock("@tauri-apps/api/window", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tauri-apps/api/window")>()),
+  getCurrentWindow: () => ({ onFocusChanged: focusChanged }),
+}));
 vi.mock("@/lib/hotkeys/binding", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/hotkeys/binding")>()),
   get isMac() {
@@ -52,6 +64,7 @@ function AboutUpdateHarness({ about }: { about: boolean }) {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  window.localStorage.removeItem("giteverything.updater.stable.lastSuccessAt");
   vi.resetAllMocks();
   platform.isMac = false;
   getIdentifier.mockResolvedValue("com.thebguy.gitdesktop.preview");
@@ -345,6 +358,7 @@ describe("GitEverything stable title-bar updates", () => {
   function enableStable() {
     isTauri.mockReturnValue(true);
     getIdentifier.mockResolvedValue("io.github.flowforever.gitdesktop");
+    focusChanged.mockResolvedValue(vi.fn());
   }
 
   it("reveals a passive reminder at four hours, handles offline checks, and clears its timer", async () => {
@@ -383,7 +397,10 @@ describe("GitEverything stable title-bar updates", () => {
     await advance(interval);
     expect(check).toHaveBeenCalledTimes(3);
     expect(badge(first.version)).toBeVisible();
-    await advance(interval);
+    const retryInterval = 5 * 60 * 1000;
+    await advance(retryInterval - 1);
+    expect(check).toHaveBeenCalledTimes(3);
+    await advance(1);
     expect(check).toHaveBeenCalledTimes(4);
     expect(first.close).toHaveBeenCalledOnce();
     expect(badge(first.version)).toBeNull();
@@ -396,6 +413,83 @@ describe("GitEverything stable title-bar updates", () => {
     unmount();
     await advance(interval);
     expect(check).toHaveBeenCalledTimes(5);
+  });
+
+  it("checks once on overdue focus after sleep and resets the interval on success", async () => {
+    enableStable();
+    vi.useFakeTimers();
+    const start = new Date("2026-12-05T08:00:00Z").getTime();
+    const interval = 4 * 60 * 60 * 1000;
+    const saved = "giteverything.updater.stable.lastSuccessAt";
+    vi.setSystemTime(start);
+    check.mockResolvedValue(null);
+    render(<StableUpdateHarness />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(check).toHaveBeenCalledOnce();
+    expect(window.localStorage.getItem(saved)).toBe(String(start));
+
+    // Jump wall time without running timer callbacks, like a suspended process.
+    vi.setSystemTime(start + interval - 1);
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    expect(check).toHaveBeenCalledOnce();
+    const wake = start + interval + 60_000;
+    vi.setSystemTime(wake);
+    check.mockResolvedValueOnce(stableCandidate("0.15.17"));
+    const notifyFocus = focusChanged.mock.calls[0]?.[0];
+    await act(async () => {
+      notifyFocus({ payload: false });
+    });
+    expect(check).toHaveBeenCalledOnce();
+    await act(async () => {
+      notifyFocus({ payload: true });
+      window.dispatchEvent(new Event("focus"));
+      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(window.localStorage.getItem(saved)).toBe(String(wake));
+    expect(
+      screen.getByRole("button", { name: "Update available: 0.15.17" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    expect(check).toHaveBeenCalledTimes(2);
+  });
+
+  it("recovers on the next clock poll without focus and keeps the saved success on failure", async () => {
+    enableStable();
+    vi.useFakeTimers();
+    const start = new Date("2026-12-05T08:00:00Z").getTime();
+    const saved = "giteverything.updater.stable.lastSuccessAt";
+    vi.setSystemTime(start);
+    window.localStorage.setItem(saved, String(start - 60_000));
+    check.mockRejectedValueOnce(new Error("offline")).mockResolvedValue(null);
+    const { unmount } = render(<StableUpdateHarness />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(check).toHaveBeenCalledOnce();
+    expect(window.localStorage.getItem(saved)).toBe(String(start - 60_000));
+
+    vi.setSystemTime(start + 8 * 60 * 60 * 1000);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(window.localStorage.getItem(saved)).toBe(String(Date.now()));
+
+    unmount();
+    vi.setSystemTime(Date.now() + 8 * 60 * 60 * 1000);
+    await act(async () => {
+      focusChanged.mock.calls[0]?.[0]({ payload: true });
+      window.dispatchEvent(new Event("focus"));
+      window.dispatchEvent(new Event("online"));
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(check).toHaveBeenCalledTimes(2);
   });
 
   it("keeps the reminder after Later and hands off the signed Mac installer only on Download", async () => {

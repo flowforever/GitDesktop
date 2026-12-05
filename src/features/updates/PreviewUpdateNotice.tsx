@@ -1,6 +1,7 @@
 import { UploadSimpleIcon } from "@phosphor-icons/react";
 import { getIdentifier } from "@tauri-apps/api/app";
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import {
   createContext,
@@ -33,6 +34,33 @@ import { isMac } from "@/lib/hotkeys/binding";
 import { useT } from "@/lib/i18n/runtime";
 
 const STABLE_CHECK_INTERVAL = 4 * 60 * 60 * 1000;
+const STABLE_CLOCK_POLL_INTERVAL = 60 * 1000;
+const STABLE_RETRY_INTERVAL = 5 * 60 * 1000;
+const STABLE_LAST_SUCCESS_KEY = "giteverything.updater.stable.lastSuccessAt";
+
+function readStableLastSuccess(): number | null {
+  try {
+    const stored = window.localStorage.getItem(STABLE_LAST_SUCCESS_KEY);
+    const time = Number(stored);
+    return stored !== null && Number.isSafeInteger(time) && time >= 0
+      ? time
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function recordStableLastSuccess(time: number) {
+  try {
+    window.localStorage.setItem(STABLE_LAST_SUCCESS_KEY, String(time));
+  } catch {
+    // The in-memory timestamp still works when storage is unavailable.
+  }
+}
+
+function isRecent(time: number | null, now: number, interval: number) {
+  return time !== null && now >= time && now - time < interval;
+}
 
 type InstallState = "available" | "installing" | "installed" | "failed";
 
@@ -186,6 +214,8 @@ export function PreviewUpdateNotice({
   const [message, setMessage] = useState("");
   const mounted = useRef(false);
   const pending = useRef(false);
+  const lastSuccess = useRef<number | null>(null);
+  const lastAttempt = useRef<number | null>(null);
   const resource = useRef<Update | null>(null);
   const installing = useRef(false);
   const installed = useRef(false);
@@ -203,6 +233,7 @@ export function PreviewUpdateNotice({
       )
         return;
       pending.current = true;
+      if (forkStable) lastAttempt.current = Date.now();
       setChecking(true);
       setMessage("");
       try {
@@ -210,6 +241,10 @@ export function PreviewUpdateNotice({
         if (!mounted.current || installing.current || installed.current) {
           if (candidate) closeUpdate(candidate);
           return;
+        }
+        if (forkStable) {
+          lastSuccess.current = Date.now();
+          recordStableLastSuccess(lastSuccess.current);
         }
         if (!candidate) {
           if (forkStable && resource.current) {
@@ -259,6 +294,20 @@ export function PreviewUpdateNotice({
     if (!enabled || !isTauri()) return;
     let active = true;
     let timer: number | undefined;
+    let nativeFocus: Promise<() => void> | undefined;
+    const checkIfDue = () => {
+      const now = Date.now();
+      if (
+        active &&
+        !isRecent(lastSuccess.current, now, STABLE_CHECK_INTERVAL) &&
+        !isRecent(lastAttempt.current, now, STABLE_RETRY_INTERVAL)
+      ) {
+        void checkForUpdate(false);
+      }
+    };
+    const checkIfVisible = () => {
+      if (!document.hidden) checkIfDue();
+    };
     mounted.current = true;
     void getIdentifier()
       .then((identifier) => {
@@ -270,19 +319,33 @@ export function PreviewUpdateNotice({
               identifier === "com.thebguy.gitdesktop.preview.staging")
         ) {
           setEligible(true);
-          void checkForUpdate(false);
           if (forkStable) {
-            timer = window.setInterval(
-              () => void checkForUpdate(false),
-              STABLE_CHECK_INTERVAL,
+            lastSuccess.current = readStableLastSuccess();
+            // Focus/visibility cover reopening a window; the short clock poll
+            // also catches wake when the app was already the active window.
+            window.addEventListener("focus", checkIfDue);
+            window.addEventListener("online", checkIfDue);
+            document.addEventListener("visibilitychange", checkIfVisible);
+            timer = window.setInterval(checkIfDue, STABLE_CLOCK_POLL_INTERVAL);
+            nativeFocus = Promise.resolve().then(() =>
+              getCurrentWindow().onFocusChanged(({ payload }) => {
+                if (payload) checkIfDue();
+              }),
             );
+            void nativeFocus.catch(() => undefined);
           }
+          // Keep the startup check so a fresh process can restore its reminder.
+          void checkForUpdate(false);
         }
       })
       .catch(() => undefined);
     return () => {
       active = false;
       window.clearInterval(timer);
+      void nativeFocus?.then((unlisten) => unlisten()).catch(() => undefined);
+      window.removeEventListener("focus", checkIfDue);
+      window.removeEventListener("online", checkIfDue);
+      document.removeEventListener("visibilitychange", checkIfVisible);
       mounted.current = false;
       if (resource.current) closeUpdate(resource.current);
       resource.current = null;
