@@ -15,6 +15,7 @@ import { RepositoryView } from "@/features/repository/RepositoryView";
 import { useCloseReviewTabAction } from "@/lib/hotkeys/close-review-tab";
 import { useHotkeysListener } from "@/lib/hotkeys/hotkeys";
 import { useModalGateOpen } from "@/lib/hotkeys/modal-gate";
+import { useT } from "@/lib/i18n/runtime";
 import { hasParkedWrites } from "@/lib/parked-writes";
 import {
   hasMrTextDraft,
@@ -37,6 +38,7 @@ const pushParked = serializedMirror((parked: boolean) =>
 );
 
 export function DetachedReviewWindow() {
+  const t = useT();
   const [initial, setInitial] = useState<ReviewSnapshot | null>(null);
   const [bootError, setBootError] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
@@ -240,7 +242,8 @@ export function DetachedReviewWindow() {
           disabled={!doc || moving}
           onClick={() => exitRef.current(true)}
         >
-          <ArrowLineLeftIcon aria-hidden /> Move to Main Window
+          <ArrowLineLeftIcon aria-hidden />
+          {t("Move to Main Window")}
         </button>
       </header>
       {bootError ? (

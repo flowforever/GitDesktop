@@ -30,6 +30,7 @@ import { AutomationsSection } from "@/features/automations/AutomationsSection";
 import { repoOpenWatermark } from "@/features/repository/useOpenRepoByPath";
 import { presentError } from "@/lib/error-summary";
 import { useAppForm } from "@/lib/form";
+import { useT } from "@/lib/i18n/runtime";
 import {
   notificationsSignature,
   useNotificationsDraft,
@@ -141,6 +142,7 @@ function focusRailItem(root: HTMLElement | null, panel: string) {
 }
 
 export function SettingsScreen() {
+  const t = useT();
   const closeSettings = useUiStore((s) => s.closeSettings);
   const setSettingsLeaveGuard = useUiStore((s) => s.setSettingsLeaveGuard);
   const settingsTarget = useUiStore((s) => s.settingsTarget);
@@ -259,8 +261,10 @@ export function SettingsScreen() {
     ? panel
     : "general";
   const railGroups = useMemo(
-    () => [{ items: visiblePanels.map((p) => ({ id: p.id, label: p.label })) }],
-    [visiblePanels],
+    () => [
+      { items: visiblePanels.map((p) => ({ id: p.id, label: t(p.label) })) },
+    ],
+    [visiblePanels, t],
   );
   // Read late (a deep link can move the panel while a prompt is open).
   const activePanelRef = useLatestRef(activePanel);
@@ -739,12 +743,12 @@ export function SettingsScreen() {
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Back"
+          aria-label={t("Back")}
           onClick={() => requestLeave(null)}
         >
           <ArrowLeftIcon />
         </Button>
-        <span className="text-sm font-medium">Settings</span>
+        <span className="text-sm font-medium">{t("Settings")}</span>
       </header>
 
       {settings.isPending ? (
@@ -851,11 +855,11 @@ export function SettingsScreen() {
           className="flex shrink-0 items-center justify-between gap-3 border-t px-4 py-2.5"
         >
           <span className="text-xs text-muted-foreground">
-            You have unsaved changes
+            {t("You have unsaved changes")}
           </span>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={requestDiscard}>
-              Discard
+              {t("Discard")}
             </Button>
             <DisabledReasonButton
               size="sm"
@@ -864,7 +868,7 @@ export function SettingsScreen() {
               reason="Saving…"
             >
               {saving && <Spinner data-icon="inline-start" />}
-              Save changes
+              {t("Save changes")}
             </DisabledReasonButton>
           </div>
         </footer>
@@ -883,17 +887,17 @@ export function SettingsScreen() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Unsaved changes</DialogTitle>
+            <DialogTitle className="pr-8">{t("Unsaved changes")}</DialogTitle>
             <DialogDescription>
-              You have changes that haven't been saved yet.
+              {t("You have changes that haven't been saved yet.")}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={keepEditing}>
-              Keep editing
+              {t("Keep editing")}
             </Button>
             <Button variant="outline" onClick={discardAndLeave}>
-              Discard and close
+              {t("Discard and close")}
             </Button>
             <DisabledReasonButton
               onClick={saveAndLeave}
@@ -901,7 +905,7 @@ export function SettingsScreen() {
               reason="Saving…"
             >
               {saving && <Spinner data-icon="inline-start" />}
-              Save and close
+              {t("Save and close")}
             </DisabledReasonButton>
           </DialogFooter>
         </DialogContent>

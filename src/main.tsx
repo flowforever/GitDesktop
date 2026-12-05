@@ -14,6 +14,7 @@ import { ErrorDialog } from "@/features/errors/ErrorDialog";
 import { REVIEW_WINDOW_PREFIX } from "@/features/review-windows/bridge";
 import { DetachedReviewWindow } from "@/features/review-windows/DetachedReviewWindow";
 import { initAnalytics } from "@/lib/analytics";
+import { applyLanguage, initLanguage } from "@/lib/i18n/runtime";
 import { calmTransition } from "@/lib/motion";
 import { queryClient } from "@/lib/query-client";
 import { loadSettings } from "@/lib/settings/api";
@@ -40,6 +41,7 @@ const detachedReview =
 const macTitlebar = native && /Mac/.test(navigator.platform);
 if (macTitlebar) document.documentElement.dataset.reviewMac = "";
 initTheme();
+initLanguage();
 // Same idiom for the GUI zoom: its mirror applies now, and it reconciles
 // against the settings store itself.
 initZoom();
@@ -50,6 +52,7 @@ loadSettings()
   .then((s) => {
     // Reconcile the flash-mirror against the authoritative persisted value.
     commitTheme(s.theme);
+    applyLanguage(s.uiLanguage);
     if (!detachedReview) initAnalytics(s.analyticsEnabled, s.recordReplay);
   })
   .catch(() => {

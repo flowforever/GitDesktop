@@ -12,6 +12,7 @@ import { claimRepoOpen } from "@/features/repository/useOpenRepoByPath";
 import { CloneRepoDialog } from "@/features/welcome/CloneRepoDialog";
 import { repoOriginPath, validateRepo } from "@/lib/git/api";
 import type { MyWorkItem, RepoInfo } from "@/lib/git/types";
+import { useT } from "@/lib/i18n/runtime";
 import type { RecentRepo } from "@/lib/settings/api";
 import { useAddRecentRepo } from "@/lib/settings/queries";
 import { toastError } from "@/lib/toast";
@@ -26,6 +27,7 @@ export function ConnectWorkRepoDialog({
   onClose: () => void;
   onConnected: (repo: RecentRepo, stillValid: () => boolean) => Promise<void>;
 }) {
+  const t = useT();
   const [cloning, setCloning] = useState(false);
   const [picking, setPicking] = useState(false);
   const connectionOwner = useRef<object | null>(null);
@@ -126,7 +128,7 @@ export function ConnectWorkRepoDialog({
             {picking ? "Opening…" : "Choose local repository"}
           </Button>
           <Button disabled={picking} onClick={() => setCloning(true)}>
-            Clone repository
+            {t("Clone repository")}
           </Button>
         </div>
       </DialogContent>

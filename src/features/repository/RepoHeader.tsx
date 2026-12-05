@@ -4,6 +4,7 @@ import { Separator } from "@/components/ui/separator";
 import { BranchCiBadge } from "@/features/actions/BranchCiBadge";
 import { BranchJiraBadge } from "@/features/actions/BranchJiraBadge";
 import { ActivityDock } from "@/features/activity/ActivityDock";
+import { useT } from "@/lib/i18n/runtime";
 import { repoNameFromPath } from "@/lib/stores/notifications";
 import { useUiStore } from "@/lib/stores/ui";
 import { BranchSwitcher } from "./BranchSwitcher";
@@ -14,6 +15,7 @@ import { SyncControls } from "./SyncControls";
 import { useOpenWorktree } from "./useOpenRepoByPath";
 
 export function RepoHeader({ repoPath }: { repoPath: string }) {
+  const t = useT();
   const openWorktree = useOpenWorktree();
   const openSettings = useUiStore((s) => s.openSettings);
   const openHelp = useUiStore((s) => s.openHelp);
@@ -45,8 +47,8 @@ export function RepoHeader({ repoPath }: { repoPath: string }) {
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label="User guide"
-        title="User guide (F1)"
+        aria-label={t("User guide")}
+        title={t("User guide (F1)")}
         onClick={openHelp}
       >
         <QuestionIcon />
@@ -54,8 +56,8 @@ export function RepoHeader({ repoPath }: { repoPath: string }) {
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label="Settings"
-        title="Settings"
+        aria-label={t("Settings")}
+        title={t("Settings")}
         onClick={() => openSettings()}
       >
         <GearIcon />

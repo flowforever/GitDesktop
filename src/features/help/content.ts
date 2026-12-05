@@ -4550,7 +4550,9 @@ Sections:
   with **Try again** and **Reload** available if a view crashes. If changes made offline
   are still waiting to send, quitting from the tray or closing the window with the tray
   option off asks before discarding them.
-- **Appearance** — pick a theme: **System** (follows your OS's light/dark setting),
+- **Appearance** — **Interface language** switches the desktop interface between
+  **System**, **English**, and **简体中文** without a restart. Untranslated app strings
+  stay in English; repository data, comments, and tool output are unchanged. Pick a theme: **System** (follows your OS's light/dark setting),
   **Light**, **Dark**, or **Slate** (a softer, blue-gray dark). Applies as you pick it,
   and *Cycle theme* in the command palette steps through them. **Interface zoom**
   scales the whole app, diffs included, from 80% up to 200% (capped to what your

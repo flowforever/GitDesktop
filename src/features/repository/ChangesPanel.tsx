@@ -75,6 +75,7 @@ import {
   isWindows,
 } from "@/lib/hotkeys/binding";
 import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { useT } from "@/lib/i18n/runtime";
 import { listKeyboardNav } from "@/lib/list-keyboard-nav";
 import { flattenPathTree, pathBasename } from "@/lib/path-tree";
 import { CHANGES_VIEW_MODES } from "@/lib/settings/api";
@@ -555,6 +556,7 @@ export function ChangesPanel({
    *  on mounting, as a backstop: a `<TabPanel>`-hidden panel holds no observers. */
   active: boolean;
 }) {
+  const t = useT();
   const status = useRepoStatus(repoPath);
   const stage = useStage(repoPath);
   const unstage = useUnstage(repoPath);
@@ -2997,7 +2999,7 @@ export function ChangesPanel({
               if (treeMode) toggleViewMode();
             }}
           >
-            Flat
+            {t("Flat")}
           </Button>
           <Button
             ref={viewToggleRef}
@@ -3009,7 +3011,7 @@ export function ChangesPanel({
               if (!treeMode) toggleViewMode();
             }}
           >
-            Tree
+            {t("Tree")}
           </Button>
           <Button
             size="xs"
@@ -3021,7 +3023,7 @@ export function ChangesPanel({
               setAllFilesRepo(allFiles ? null : repoPath);
             }}
           >
-            All files
+            {t("All files")}
           </Button>
         </div>
         {allFiles ? (
@@ -3118,7 +3120,7 @@ export function ChangesPanel({
                 ref={filterRef}
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
-                placeholder="Filter"
+                placeholder={t("Filter")}
                 className="h-7 flex-1"
                 autoComplete="off"
               />
@@ -3444,6 +3446,7 @@ function VirtualizedChangeList({
   onFocusTargetLost: (key: string) => void;
   renderRow: (row: FlatRow) => ReactNode;
 }) {
+  const t = useT();
   // State-backed (not a plain ref) so the virtualizer observes the scroll
   // element the instant it mounts — a plain ref would leave the first paint blank.
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
@@ -3617,7 +3620,7 @@ function VirtualizedChangeList({
           onBlurCapture={onListFocusOut}
           onContextMenuCapture={onContextMenuCapture}
           role="listbox"
-          aria-label="Changed files"
+          aria-label={t("Changed files")}
           aria-multiselectable="true"
         />
       }

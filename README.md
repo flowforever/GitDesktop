@@ -68,6 +68,9 @@ its own release signatures. See [build from source](#development) for developmen
 
 ## Highlights
 
+- **English and Simplified Chinese interface**: change the saved interface language in
+  Settings → Appearance. Untranslated surfaces fall back to English.
+
 - **The whole PR lifecycle, in-app**: review, comment, approve, and merge
   without the browser, plus offline [local PRs](#pull-requests) against any
   two branches, promotable to real ones in one click.

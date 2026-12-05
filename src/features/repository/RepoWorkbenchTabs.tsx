@@ -33,6 +33,7 @@ import {
   bindingToAriaKeyshortcuts,
   formatBinding,
 } from "@/lib/hotkeys/binding";
+import { useT } from "@/lib/i18n/runtime";
 import type { RepoTab } from "@/lib/stores/ui";
 import { cn } from "@/lib/utils";
 
@@ -92,6 +93,7 @@ export function RepoWorkbenchTabs({
   showAutomation: boolean;
   taskRunning: boolean;
 }) {
+  const t = useT();
   const [pins, setPins] = useState(readRepoWorkbenchPins);
   const [findTool, setFindTool] = useState("");
   const [customize, setCustomize] = useState(false);
@@ -100,8 +102,10 @@ export function RepoWorkbenchTabs({
   const pinned = pins.flatMap((p) => tools.filter((t) => t.tab === p));
   const toolActive = tools.some((t) => t.tab === tab) && !pins.includes(tab);
   const toolQuery = findTool.trim().toLowerCase();
-  const visibleTools = tools.filter((tool) =>
-    tool.label.toLowerCase().includes(toolQuery),
+  const visibleTools = tools.filter(
+    (tool) =>
+      tool.label.toLowerCase().includes(toolQuery) ||
+      t(tool.label).toLowerCase().includes(toolQuery),
   );
   const findsAutomation = "automations".includes(toolQuery);
   const findsHistory = "automation history".includes(toolQuery);
@@ -128,7 +132,7 @@ export function RepoWorkbenchTabs({
               className="shrink-0 gap-1.5 rounded-md px-2.5 py-1.5 data-active:bg-primary/10 data-active:text-primary"
             >
               <Icon className="size-4" aria-hidden />
-              {label}
+              {t(label)}
             </TabsTrigger>
           ))}
           {pinned.map(({ tab: value, label }) => (
@@ -137,7 +141,7 @@ export function RepoWorkbenchTabs({
               value={value}
               className="shrink-0 rounded-md bg-muted/40 px-2.5 py-1.5 data-active:bg-primary/10 data-active:text-primary"
             >
-              {label}
+              {t(label)}
             </TabsTrigger>
           ))}
         </TabsList>
@@ -153,17 +157,17 @@ export function RepoWorkbenchTabs({
               variant={toolActive ? "secondary" : "outline"}
               size="sm"
               className="shrink-0"
-              aria-label="Repository tools"
+              aria-label={t("Repository tools")}
             />
           }
         >
           <GridFourIcon data-icon="inline-start" />
-          Tools
+          {t("Tools")}
           <CaretDownIcon data-icon="inline-end" />
           {taskRunning && tab !== "tasks" && (
             <span
               className="size-1.5 rounded-full bg-primary"
-              aria-label="Task running"
+              aria-label={t("Task running")}
             />
           )}
         </DropdownMenuTrigger>
@@ -171,11 +175,13 @@ export function RepoWorkbenchTabs({
           align="start"
           className="w-[min(30rem,var(--available-width))] p-2"
         >
-          <p className="px-1 pb-1 text-xs font-semibold">Repository tools</p>
+          <p className="px-1 pb-1 text-xs font-semibold">
+            {t("Repository tools")}
+          </p>
           <Input
             className="mb-2 h-8 rounded-md"
-            aria-label="Find a tool"
-            placeholder="Find a tool…"
+            aria-label={t("Find a tool")}
+            placeholder={t("Find a tool…")}
             value={findTool}
             onChange={(event) => setFindTool(event.target.value)}
             onKeyDown={(event) => {
@@ -202,7 +208,7 @@ export function RepoWorkbenchTabs({
                   key={group.label}
                   className="min-w-0 rounded-md border p-1"
                 >
-                  <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
+                  <DropdownMenuLabel>{t(group.label)}</DropdownMenuLabel>
                   {rows.map(({ tab: target, label, binding }) => (
                     <DropdownMenuItem
                       key={target}
@@ -213,7 +219,7 @@ export function RepoWorkbenchTabs({
                           : bindingToAriaKeyshortcuts(binding)
                       }
                     >
-                      {label}
+                      {t(label)}
                       {binding !== null && (
                         <DropdownMenuShortcut aria-hidden>
                           {formatBinding(binding)}
@@ -242,7 +248,7 @@ export function RepoWorkbenchTabs({
           <DropdownMenuGroup className="mt-2 border-t pt-1">
             <DropdownMenuItem onClick={() => setCustomize(true)}>
               <SlidersHorizontalIcon />
-              Customize Tabs
+              {t("Customize Tabs")}
             </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>
@@ -264,7 +270,7 @@ export function RepoWorkbenchTabs({
                 key={item.tab}
                 className="flex items-center gap-2 rounded-md border px-2 py-1 text-xs"
               >
-                <span className="flex-1">{item.label}</span>
+                <span className="flex-1">{t(item.label)}</span>
                 {[-1, 1].map((step) => {
                   const peer = pinned[i + step];
                   return (
@@ -273,7 +279,7 @@ export function RepoWorkbenchTabs({
                       size="xs"
                       variant="ghost"
                       disabled={!peer}
-                      aria-label={`Move ${item.label} ${step < 0 ? "left" : "right"}`}
+                      aria-label={`Move ${t(item.label)} ${step < 0 ? "left" : "right"}`}
                       onClick={() => {
                         if (!peer) return;
                         const a = pins.indexOf(item.tab),
@@ -294,7 +300,7 @@ export function RepoWorkbenchTabs({
             {GROUPS.map((group) => (
               <fieldset key={group.label} className="rounded-md border p-2">
                 <legend className="px-1 text-xs text-muted-foreground">
-                  {group.label}
+                  {t(group.label)}
                 </legend>
                 {tools
                   .filter((t) =>
@@ -320,7 +326,7 @@ export function RepoWorkbenchTabs({
                           )
                         }
                       />
-                      {item.label}
+                      {t(item.label)}
                     </label>
                   ))}
               </fieldset>
@@ -330,7 +336,7 @@ export function RepoWorkbenchTabs({
             className="justify-self-end"
             onClick={() => setCustomize(false)}
           >
-            Done
+            {t("Done")}
           </Button>
         </DialogContent>
       </Dialog>

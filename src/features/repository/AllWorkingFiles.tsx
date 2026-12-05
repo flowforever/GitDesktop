@@ -8,6 +8,7 @@ import { gitListTracked, gitListUntracked } from "@/lib/git/api/workingtree";
 import { repoKeys } from "@/lib/git/queries";
 import { useFileAtRev } from "@/lib/git/queries/workingtree";
 import type { FileEntry } from "@/lib/git/types";
+import { useT } from "@/lib/i18n/runtime";
 import { listKeyboardNav } from "@/lib/list-keyboard-nav";
 import { cn } from "@/lib/utils";
 
@@ -86,6 +87,7 @@ export function AllWorkingFiles({
   onDiff: (entry: FileEntry, staged: boolean) => void;
   onToggle: (entry: FileEntry, staged: boolean) => void;
 }) {
+  const t = useT();
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: [...repoKeys.status(repoPath), "file-inventory"],
     queryFn: async () => {
@@ -170,7 +172,7 @@ export function AllWorkingFiles({
         <div className="flex items-center gap-2 p-2 text-xs">
           Couldn’t load the file list.
           <Button size="xs" variant="outline" onClick={() => void refetch()}>
-            Retry
+            {t("Retry")}
           </Button>
         </div>
       )}
@@ -251,6 +253,7 @@ export function WorktreeFilePreview({
   repoPath: string;
   path: string;
 }) {
+  const t = useT();
   const file = useFileAtRev(repoPath, null, path, true);
   const data = file.data;
   const firstRead = file.isPending && file.errorUpdateCount === 0;
@@ -269,7 +272,9 @@ export function WorktreeFilePreview({
     <section className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <header className="border-b px-4 py-3">
         <p className="break-all font-mono text-sm">{path}</p>
-        <p className="text-xs text-muted-foreground">Read-only file preview</p>
+        <p className="text-xs text-muted-foreground">
+          {t("Read-only file preview")}
+        </p>
       </header>
       {text !== null ? (
         <pre className="min-h-0 flex-1 overflow-auto px-4 py-3 text-xs">

@@ -7,6 +7,7 @@ import { PRIVACY_POLICY_URL, resetAnalyticsId } from "@/lib/analytics";
 import { useAutomations } from "@/lib/automations/queries";
 import { anyAutomationEnabled } from "@/lib/automations/types";
 import { withForm } from "@/lib/form";
+import { useT } from "@/lib/i18n/runtime";
 import type { AUTO_FETCH_INTERVALS } from "@/lib/settings/api";
 import { settingsFormOpts } from "./settings-form";
 
@@ -26,6 +27,7 @@ const FETCH_INTERVAL_OPTIONS: Record<
 export const GeneralSection = withForm({
   ...settingsFormOpts,
   render: function GeneralSectionRender({ form }) {
+    const t = useT();
     const autoFetchOn = useSelector(form.store, (s) => s.values.autoFetch);
     // Keyed off the DRAFT value so the consequence shows before Save commits it, and
     // stands as the standing explanation once hiding AI is saved on.
@@ -37,7 +39,7 @@ export const GeneralSection = withForm({
     return (
       <section className="space-y-4">
         <div>
-          <h2 className="text-sm font-medium">General</h2>
+          <h2 className="text-sm font-medium">{t("General")}</h2>
           <p className="text-xs text-muted-foreground">App-wide preferences.</p>
         </div>
         {/* Each toggle is grouped with its own description (tight spacing) so

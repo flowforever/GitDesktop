@@ -12,6 +12,10 @@
 
 ![In-app keyboard shortcut overlay](../assets/screenshots/core-shortcuts.webp)
 
+## Interface language
+
+In **Settings → Appearance → Interface language**, select **System**, **English**, or **简体中文**. The interface updates once the preference saves; no restart is needed. System selects Simplified Chinese where supported and otherwise uses English. Untranslated app strings stay in English, and the app does not translate native system dialogs, code, branch names, comments, or tool output.
+
 ## Keyboard shortcuts
 
 ![Keyboard settings for viewing and editing bindings](../assets/screenshots/core-settings-keyboard.webp)

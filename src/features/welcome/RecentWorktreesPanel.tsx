@@ -12,12 +12,14 @@ import {
   USER_WORKTREES_STALE_TIME,
   userWorktreesPeekOptions,
 } from "@/lib/git/queries";
+import { useT } from "@/lib/i18n/runtime";
 import { useRovingRows } from "@/lib/list-keyboard-nav";
 import { repoDisplayName } from "@/lib/settings/api";
 import { useSettings } from "@/lib/settings/queries";
 import { recentWorktrees } from "./recent-worktrees";
 
 export function RecentWorktreesPanel() {
+  const t = useT();
   const settings = useSettings();
   const openWorktree = useOpenWorktree();
   const headingId = useId();
@@ -59,7 +61,7 @@ export function RecentWorktreesPanel() {
       <div className="repositories-worktrees-heading">
         <div className="flex items-center justify-between gap-2">
           <h2 id={headingId} className="repositories-section-title">
-            Recent worktrees
+            {t("Recent worktrees")}
           </h2>
           {entries.length > 0 && (
             <span className="repositories-count">{entries.length}</span>
@@ -73,7 +75,7 @@ export function RecentWorktreesPanel() {
         <div className="flex shrink-0 items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
           <p>Couldn't load some worktrees. Showing available worktrees.</p>
           <Button size="xs" variant="ghost" onClick={retry}>
-            Retry
+            {t("Retry")}
           </Button>
         </div>
       )}
@@ -86,7 +88,7 @@ export function RecentWorktreesPanel() {
         {entries.length > 0 ? (
           <ul
             role="listbox"
-            aria-label="Recent worktrees"
+            aria-label={t("Recent worktrees")}
             onKeyDown={navigation.onRowKeyDown}
           >
             {entries.map((entry) => {

@@ -7,6 +7,7 @@ import { REVIEW_CONTEXT_SIZES } from "@/lib/ai/review-context-size";
 import { EFFORT_LEVELS, REVIEW_EFFORTS } from "@/lib/ai/review-effort";
 import { REVIEW_TIMEOUTS } from "@/lib/ai/review-timeout";
 import type { AiSettings } from "@/lib/ai/types";
+import type { LanguagePreference } from "@/lib/i18n/locale";
 import type { ThemeSetting } from "@/lib/theme";
 import { healZoom, ZOOM_DEFAULT } from "@/lib/zoom/steps";
 import type {
@@ -202,6 +203,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   mcpServers: [],
   recentRepos: [],
   theme: "system",
+  uiLanguage: "system",
   zoom: ZOOM_DEFAULT,
   diffViewMode: "unified",
   diffHideWhitespace: false,
@@ -225,6 +227,12 @@ const THEME_MEMBERS = {
   slate: true,
 } satisfies Record<ThemeSetting, true>;
 const THEMES = Object.keys(THEME_MEMBERS) as ThemeSetting[];
+const LANGUAGE_MEMBERS = {
+  system: true,
+  en: true,
+  "zh-CN": true,
+} satisfies Record<LanguagePreference, true>;
+const UI_LANGUAGES = Object.keys(LANGUAGE_MEMBERS) as LanguagePreference[];
 
 /** The stored value when it is one of `allowed`, else `fallback`. */
 const pick = <T extends string>(
@@ -455,6 +463,11 @@ function healEnumerated(settings: AppSettings): AppSettings {
       DEFAULT_SETTINGS.autoFetchInterval,
     ),
     theme: pick(settings.theme, THEMES, DEFAULT_SETTINGS.theme),
+    uiLanguage: pick(
+      settings.uiLanguage,
+      UI_LANGUAGES,
+      DEFAULT_SETTINGS.uiLanguage,
+    ),
     zoom: healZoom(settings.zoom),
     diffViewMode: pick(
       settings.diffViewMode,

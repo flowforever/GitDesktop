@@ -79,6 +79,7 @@ import {
   UNKNOWN_HOST,
 } from "@/lib/git/types";
 import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { useT } from "@/lib/i18n/runtime";
 import { listKeyboardNav } from "@/lib/list-keyboard-nav";
 import { reloadLocalPrs } from "@/lib/pulls/local";
 import {
@@ -196,6 +197,7 @@ export function PullRequestsPanel({
   repoPath: string;
   listOnly?: boolean;
 }) {
+  const t = useT();
   const gh = useForgeStatus(repoPath);
   const provider = gh.data?.provider;
   // Copy names the saved provider until the probe answers; gates keep the raw probe.
@@ -1298,7 +1300,7 @@ export function PullRequestsPanel({
                 className="cursor-pointer"
                 onClick={refreshPrList}
               >
-                Retry
+                {t("Retry")}
               </Button>
             )}
           </div>
