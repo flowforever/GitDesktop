@@ -688,7 +688,13 @@ function deletePinOf(
   return FULL_OID_RE.test(tip) ? { tip } : { held: "failed" };
 }
 
-export function BranchSwitcher({ repoPath }: { repoPath: string }) {
+export function BranchSwitcher({
+  repoPath,
+  canSwitchBranch = true,
+}: {
+  repoPath: string;
+  canSwitchBranch?: boolean;
+}) {
   const t = useT();
   const status = useRepoStatus(repoPath);
   const branches = useBranches(repoPath);
@@ -1670,7 +1676,7 @@ export function BranchSwitcher({ repoPath }: { repoPath: string }) {
   // Now async: the worktree answer decides whether a row checks out or
   // navigates, and it can still be in flight when the click lands.
   async function switchTo(name: string, remote: string | null = null) {
-    if (amending) return; // guarded by the disabled trigger; belt-and-suspenders
+    if (!canSwitchBranch || amending) return;
     // Claimed after the amending bail so a no-op click can't retire a real
     // attempt that is still resolving.
     const switchRequest = ++switchRequestRef.current;
@@ -2287,6 +2293,7 @@ export function BranchSwitcher({ repoPath }: { repoPath: string }) {
   }
 
   function openCreate() {
+    if (!canSwitchBranch) return;
     setOpen(false);
     // Mutually exclusive with the rename dialog — see `openRename`.
     setRenameTarget(null);
@@ -3279,7 +3286,7 @@ export function BranchSwitcher({ repoPath }: { repoPath: string }) {
       if (!open) snapshotOrder();
       setOpen(true);
     },
-    !amending,
+    canSwitchBranch && !amending,
   );
   // Push-to-origin: ONE open-aware handler drives both shapes, because the popup
   // is non-modal — a two-handler split lets a focus-outside press act on the
@@ -3506,7 +3513,7 @@ export function BranchSwitcher({ repoPath }: { repoPath: string }) {
       (open || !!currentBranch),
   );
 
-  useHotkeyAction("new-branch", openCreate);
+  useHotkeyAction("new-branch", openCreate, canSwitchBranch);
   // Palette-only. `allBranches` never lists a gd/session row, so that arm
   // refuses outright rather than waiting for the list.
   useHotkeyAction("toggle-keep-local", () => {
@@ -4744,9 +4751,29 @@ export function BranchSwitcher({ repoPath }: { repoPath: string }) {
 
   return (
     <>
+      {!canSwitchBranch && (
+        <span
+          className="inline-flex min-w-0 max-w-56 shrink items-center gap-1.5 px-2 text-xs"
+          title={head ? currentLabel : undefined}
+        >
+          {failedRead ? (
+            <WarningIcon aria-hidden className="size-3.5 shrink-0" />
+          ) : (
+            <GitBranchIcon aria-hidden className="size-3.5 shrink-0" />
+          )}
+          <span className="sr-only">{t("Current branch")}: </span>
+          <span className="truncate">
+            {head?.detached
+              ? `${t("Detached HEAD")} @ ${head.oid?.slice(0, 7) ?? "?"}`
+              : (currentName ??
+                (failedRead ? t("Branch unavailable") : t("Loading branch…")))}
+          </span>
+        </span>
+      )}
       <Popover.Root
-        open={open}
+        open={canSwitchBranch && open}
         onOpenChange={(o) => {
+          if (o && !canSwitchBranch) return;
           if (o && !open) snapshotOrder();
           setOpen(o);
           if (!o) {
@@ -4757,108 +4784,110 @@ export function BranchSwitcher({ repoPath }: { repoPath: string }) {
         }}
         onOpenChangeComplete={listClose.onOpenChangeComplete}
       >
-        <Popover.Trigger
-          render={
-            <DisabledReasonButton
-              variant="ghost"
-              size="sm"
-              // The wrapper is the header's flex item, so it owns the cascade
-              // weight; shrink is weighted by width. In a wide header the badges
-              // (shrink-20) shrink at five times this label's rate (shrink-4)
-              // until their icon-wide floor; in a compact one they are
-              // icon-only and this label shrinks at 20 times the repo name's
-              // rate down to an 8-character floor, in the text-xs `ch` the
-              // button renders. A label of 9 characters or fewer never shrinks,
-              // so the floor can't pad it wider than its text.
-              wrapperClassName={
-                currentLabel.length > 9
-                  ? "min-w-[calc(9ch+3.125rem)] shrink-20 text-xs @4xl/repo-header:shrink-4"
-                  : "shrink-0"
-              }
-              disabled={busy || amending}
-              reason={(() => {
-                switch (true) {
-                  case amending:
-                    return "Finish or stop amending to switch branches";
-                  case busy:
-                    return "Another git operation is running.";
-                  default:
-                    return undefined;
+        {canSwitchBranch && (
+          <Popover.Trigger
+            render={
+              <DisabledReasonButton
+                variant="ghost"
+                size="sm"
+                // The wrapper is the header's flex item, so it owns the cascade
+                // weight; shrink is weighted by width. In a wide header the badges
+                // (shrink-20) shrink at five times this label's rate (shrink-4)
+                // until their icon-wide floor; in a compact one they are
+                // icon-only and this label shrinks at 20 times the repo name's
+                // rate down to an 8-character floor, in the text-xs `ch` the
+                // button renders. A label of 9 characters or fewer never shrinks,
+                // so the floor can't pad it wider than its text.
+                wrapperClassName={
+                  currentLabel.length > 9
+                    ? "min-w-[calc(9ch+3.125rem)] shrink-20 text-xs @4xl/repo-header:shrink-4"
+                    : "shrink-0"
                 }
-              })()}
-              // Mouse-only by nature; the sr-only text and the popover's
-              // notice carry the same reason to keyboard, touch and AT.
-              title={failedRead ? STATUS_READ_FAILED_REASON : undefined}
-              // overflow-hidden clips the box the shrink cascade squeezes; the
-              // shrink undoes the vendored Button's own shrink-0, or nothing
-              // truncates — without either, the icons spill out both sides
-              // into the separator and the repository menu on a narrow header.
-              className="min-w-0 shrink overflow-hidden"
-            >
-              {/* A failed read swaps the glyph, so the dash below reads as a
+                disabled={busy || amending}
+                reason={(() => {
+                  switch (true) {
+                    case amending:
+                      return "Finish or stop amending to switch branches";
+                    case busy:
+                      return "Another git operation is running.";
+                    default:
+                      return undefined;
+                  }
+                })()}
+                // Mouse-only by nature; the sr-only text and the popover's
+                // notice carry the same reason to keyboard, touch and AT.
+                title={failedRead ? STATUS_READ_FAILED_REASON : undefined}
+                // overflow-hidden clips the box the shrink cascade squeezes; the
+                // shrink undoes the vendored Button's own shrink-0, or nothing
+                // truncates — without either, the icons spill out both sides
+                // into the separator and the repository menu on a narrow header.
+                className="min-w-0 shrink overflow-hidden"
+              >
+                {/* A failed read swaps the glyph, so the dash below reads as a
                   failure by shape and never as an empty value. */}
-              {failedRead ? (
-                <WarningIcon data-icon="inline-start" />
-              ) : (
-                <GitBranchIcon data-icon="inline-start" />
-              )}
-              {(() => {
-                if (status.data !== undefined)
-                  return (
-                    <span
-                      className="min-w-0 truncate"
-                      // Sits under the wrapper's conditional title — a static
-                      // or blanked title here would suppress that tooltip.
-                      onMouseEnter={clipTitle(currentLabel)}
-                    >
-                      {currentLabel}
-                    </span>
-                  );
-                // A failed read holds still until the poll heals it, in the
-                // skeleton's width so the caret doesn't move between them.
-                if (failedRead)
+                {failedRead ? (
+                  <WarningIcon data-icon="inline-start" />
+                ) : (
+                  <GitBranchIcon data-icon="inline-start" />
+                )}
+                {(() => {
+                  if (status.data !== undefined)
+                    return (
+                      <span
+                        className="min-w-0 truncate"
+                        // Sits under the wrapper's conditional title — a static
+                        // or blanked title here would suppress that tooltip.
+                        onMouseEnter={clipTitle(currentLabel)}
+                      >
+                        {currentLabel}
+                      </span>
+                    );
+                  // A failed read holds still until the poll heals it, in the
+                  // skeleton's width so the caret doesn't move between them.
+                  if (failedRead)
+                    return (
+                      <>
+                        <span
+                          aria-hidden
+                          className="inline-block w-[9ch] shrink-0 text-muted-foreground"
+                        >
+                          —
+                        </span>
+                        <span className="sr-only">
+                          {STATUS_READ_FAILED_REASON}
+                        </span>
+                      </>
+                    );
+                  // The bar holds the label floor's width, so the settled name
+                  // moves the header less. A span wearing the house Skeleton's
+                  // classes: the vendored Skeleton is a div, which a button's
+                  // phrasing content can't hold.
                   return (
                     <>
                       <span
                         aria-hidden
-                        className="inline-block w-[9ch] shrink-0 text-muted-foreground"
-                      >
-                        —
-                      </span>
-                      <span className="sr-only">
-                        {STATUS_READ_FAILED_REASON}
-                      </span>
+                        className="inline-block h-3 w-[9ch] shrink-0 animate-pulse rounded-none bg-muted"
+                      />
+                      <span className="sr-only">{STATUS_PENDING_REASON}</span>
                     </>
                   );
-                // The bar holds the label floor's width, so the settled name
-                // moves the header less. A span wearing the house Skeleton's
-                // classes: the vendored Skeleton is a div, which a button's
-                // phrasing content can't hold.
-                return (
-                  <>
-                    <span
-                      aria-hidden
-                      className="inline-block h-3 w-[9ch] shrink-0 animate-pulse rounded-none bg-muted"
-                    />
-                    <span className="sr-only">{STATUS_PENDING_REASON}</span>
-                  </>
-                );
-              })()}
-              {/* The compact header drops the badge rather than budget it in
+                })()}
+                {/* The compact header drops the badge rather than budget it in
                   the label floor: the label already reads "detached @", and
                   a shrink-0 badge there would squeeze the label to nothing. */}
-              {head?.detached && (
-                <Badge
-                  variant="secondary"
-                  className="ml-1 shrink-0 @max-4xl/repo-header:hidden"
-                >
-                  detached
-                </Badge>
-              )}
-              <CaretDownIcon data-icon="inline-end" />
-            </DisabledReasonButton>
-          }
-        />
+                {head?.detached && (
+                  <Badge
+                    variant="secondary"
+                    className="ml-1 shrink-0 @max-4xl/repo-header:hidden"
+                  >
+                    detached
+                  </Badge>
+                )}
+                <CaretDownIcon data-icon="inline-end" />
+              </DisabledReasonButton>
+            }
+          />
+        )}
         <Popover.Portal>
           <Popover.Positioner
             align="start"
@@ -5080,7 +5109,7 @@ export function BranchSwitcher({ repoPath }: { repoPath: string }) {
                     a second mount here would stack a duplicate dialog on top of
                     it, and a second registration would shadow the ⋮ menu's
                     handler (dispatch runs the newest enabled one). Direct call
-                    in the same tick, as RepoSwitcher's rows do — the palette's
+                    in the same tick, as repository list rows do — the palette's
                     setTimeout exists for closing a MODAL, which a popover
                     isn't. */}
                 <MenuRow
@@ -5273,7 +5302,7 @@ export function BranchSwitcher({ repoPath }: { repoPath: string }) {
 
       <CreateBranchDialog
         repoPath={repoPath}
-        open={createOpen}
+        open={canSwitchBranch && createOpen}
         onOpenChange={setCreateOpen}
         rulesConfig={rulesConfig}
         aiEnabled={aiEnabled}

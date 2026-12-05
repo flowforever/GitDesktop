@@ -440,8 +440,7 @@ export const capabilities: Capability[] = [
   },
   {
     group: "Forges & trackers",
-    label:
-      "Repo switcher — forge logo & visibility badge per row, grouped by owner",
+    label: "Repository tabs and a searchable Repositories page",
   },
   {
     group: "Forges & trackers",

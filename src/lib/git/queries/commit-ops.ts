@@ -1,8 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as api from "../api";
 import type { CommitDate, RewriteStep } from "../types";
 import { repoKeys } from "./core";
 import { useRepoMutation } from "./internal";
+import { assertWorkbenchCheckoutAllowed } from "./worktrees";
 
 /** Moves the CURRENT branch to `hash` and keeps the working tree (mixed). The
  *  backend refuses unless HEAD is still `expectedHead` on `expectedBranch`, the
@@ -49,9 +50,13 @@ export function useHardResetToCommit(repo: string) {
 }
 
 export function useCheckoutCommit(repo: string) {
+  const client = useQueryClient();
   return useRepoMutation(
     repo,
-    (hash: string) => api.gitCheckoutCommit(repo, hash),
+    async (hash: string) => {
+      assertWorkbenchCheckoutAllowed(client, repo);
+      return api.gitCheckoutCommit(repo, hash);
+    },
     {
       // Local history write — never park it offline.
       networkMode: "always",

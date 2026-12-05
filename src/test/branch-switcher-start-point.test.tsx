@@ -3,8 +3,16 @@ import {
   QueryClient,
   QueryClientProvider,
 } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 import {
   afterAll,
@@ -17,6 +25,7 @@ import {
   vi,
 } from "vitest";
 import { BranchSwitcher } from "@/features/repository/BranchSwitcher";
+import { RepoHeader } from "@/features/repository/RepoHeader";
 import {
   forgeDetectForkPrForBranch,
   forgeStatus,
@@ -24,6 +33,10 @@ import {
   gitBranchDivergence,
   gitBranches,
   gitBranchRewriteStatus,
+  gitCheckoutBranch,
+  gitCheckoutCommit,
+  gitCheckoutRemoteBranch,
+  gitCreateBranch,
   gitDefaultBranch,
   gitRemoteBranches,
   gitRemotePushUrl,
@@ -31,10 +44,19 @@ import {
   gitRemoteUrl,
   gitStashCount,
   gitStatus,
+  gitSwitchAutostash,
   readRepoBranchRules,
 } from "@/lib/git/api";
+import {
+  useCheckoutBranch,
+  useCheckoutCommit,
+  useCheckoutRemoteBranch,
+  useCreateBranch,
+  useSwitchAutostash,
+} from "@/lib/git/queries";
+import { userWorktreesPeekOptions } from "@/lib/git/queries/worktrees";
 import type { Branch, BranchHead, RemoteBranch } from "@/lib/git/types";
-import { listUserWorktrees } from "@/lib/git/worktree";
+import { listUserWorktrees, type UserWorktree } from "@/lib/git/worktree";
 import { dispatchAction } from "@/lib/hotkeys/hotkeys";
 import { loadSettings } from "@/lib/settings/api";
 import { DEFAULT_SETTINGS } from "@/lib/settings/heal";
@@ -53,6 +75,11 @@ vi.mock("@/lib/settings/api", async (importOriginal) => ({
 vi.mock("@/lib/git/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/git/api")>()),
   gitStatus: vi.fn(),
+  gitCheckoutBranch: vi.fn(),
+  gitCheckoutCommit: vi.fn(),
+  gitCheckoutRemoteBranch: vi.fn(),
+  gitCreateBranch: vi.fn(),
+  gitSwitchAutostash: vi.fn(),
   gitBranches: vi.fn(),
   gitBranchDivergence: vi.fn(),
   gitBranchRewriteStatus: vi.fn(),
@@ -77,6 +104,23 @@ vi.mock("@/lib/git/repo-identity", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/git/repo-identity")>()),
   peekRepoIdentity: (path: string) => `${path}/.git`,
   repoIdentityStrict: (path: string) => Promise.resolve(`${path}/.git`),
+}));
+
+// Keep the real header, worktree picker, branch menu and keyboard registry.
+vi.mock("@/features/actions/BranchCiBadge", () => ({
+  BranchCiBadge: () => null,
+}));
+vi.mock("@/features/actions/BranchJiraBadge", () => ({
+  BranchJiraBadge: () => null,
+}));
+vi.mock("@/features/activity/ActivityDock", () => ({
+  ActivityDock: () => null,
+}));
+vi.mock("@/features/repository/SyncControls", () => ({
+  SyncControls: () => null,
+}));
+vi.mock("@/features/repository/RepositoryMenu", () => ({
+  RepositoryMenu: () => null,
 }));
 
 const REPO = "C:/repos/start";
@@ -232,6 +276,151 @@ async function openRowMenu(user: User, name: string) {
   await user.pointer({ keys: "[MouseRight]", target: await rowButton(name) });
   return screen.findByRole("menu");
 }
+
+const LINKED = "C:/repos/linked";
+const worktreeRows = (detached = false): UserWorktree[] =>
+  [
+    { path: REPO, branch: "main", isMain: true, isDetached: false },
+    {
+      path: LINKED,
+      branch: detached ? "" : "feat/current",
+      isMain: false,
+      isDetached: detached,
+    },
+  ].map((row) => ({
+    ...row,
+    head: HEAD.oid ?? "",
+    isLocked: false,
+    lockReason: "",
+    lastActivityMs: null,
+  }));
+
+function makeClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+describe("repository header in main and linked workspaces", () => {
+  it("keeps the worktree menu, removes the project chooser and swaps the branch control by checkout", async () => {
+    vi.mocked(listUserWorktrees).mockResolvedValue(worktreeRows());
+    vi.mocked(gitStatus).mockImplementation(async (path) => ({
+      branch: path === LINKED ? { ...HEAD, name: "feat/current" } : HEAD,
+      entries: [],
+    }));
+    const client = makeClient();
+    const user = userEvent.setup();
+    const header = (path: string) => (
+      <QueryClientProvider client={client}>
+        <RepoHeader repoPath={path} />
+      </QueryClientProvider>
+    );
+    const view = render(header(REPO));
+    expect(await screen.findByRole("button", { name: /^main$/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^start$/ })).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: "Worktrees for start" }),
+    );
+    expect(
+      await screen.findByRole("menuitem", { name: /feat\/current/ }),
+    ).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await openList(user);
+
+    useUiStore.setState({ repoPath: LINKED });
+    view.rerender(header(LINKED));
+    expect(
+      await screen.findByText("feat/current", { selector: "span.truncate" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Worktrees for linked" }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: /^feat\/current$/ }),
+    ).toBeNull();
+    expect(screen.queryByPlaceholderText("Filter branches")).toBeNull();
+    expect(dispatchAction("show-branches")).toBe(false);
+    expect(dispatchAction("new-branch")).toBe(false);
+
+    useUiStore.setState({ repoPath: REPO });
+    view.rerender(header(REPO));
+    await openList(user);
+  });
+
+  it("shows detached HEAD as read-only and holds the branch menu until checkout identity is known", async () => {
+    let finish: (rows: UserWorktree[]) => void = () => undefined;
+    vi.mocked(listUserWorktrees).mockImplementation(
+      () =>
+        new Promise((done) => {
+          finish = done;
+        }),
+    );
+    vi.mocked(gitStatus).mockResolvedValue({
+      branch: { ...HEAD, name: null, detached: true },
+      entries: [],
+    });
+    useUiStore.setState({ repoPath: LINKED });
+    render(
+      <QueryClientProvider client={makeClient()}>
+        <RepoHeader repoPath={LINKED} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("Detached HEAD @ abcdef0")).toBeTruthy();
+    expect(dispatchAction("show-branches")).toBe(false);
+    await act(async () => finish(worktreeRows(true)));
+    expect(screen.queryByRole("button", { name: /detached/i })).toBeNull();
+    expect(dispatchAction("show-branches")).toBe(false);
+  });
+
+  it("refuses checkout from alternate actions without calling Git", async () => {
+    const client = makeClient();
+    client.setQueryData(
+      userWorktreesPeekOptions(LINKED).queryKey,
+      worktreeRows(),
+    );
+    const { result } = renderHook(
+      () => ({
+        local: useCheckoutBranch(LINKED),
+        remote: useCheckoutRemoteBranch(LINKED),
+        commit: useCheckoutCommit(LINKED),
+        create: useCreateBranch(LINKED),
+        stash: useSwitchAutostash(LINKED),
+      }),
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+    for (const attempt of [
+      () => result.current.local.mutateAsync("other"),
+      () =>
+        result.current.remote.mutateAsync({ remote: "origin", name: "other" }),
+      () => result.current.commit.mutateAsync(HEAD.oid ?? ""),
+      () =>
+        result.current.create.mutateAsync({ name: "other", checkout: true }),
+      () =>
+        result.current.stash.mutateAsync({
+          name: "other",
+          remote: null,
+          reapply: false,
+        }),
+    ]) {
+      await act(async () => {
+        await expect(attempt()).rejects.toThrow(
+          "Open the main workspace to change the checkout.",
+        );
+      });
+    }
+    for (const write of [
+      gitCheckoutBranch,
+      gitCheckoutRemoteBranch,
+      gitCheckoutCommit,
+      gitCreateBranch,
+      gitSwitchAutostash,
+    ]) {
+      expect(write).not.toHaveBeenCalled();
+    }
+  });
+});
 
 const START_MARKER =
   /^Not published\. Tracks origin\/main, where it started\. \S+ to publish\.$/;
