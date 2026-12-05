@@ -1,0 +1,1 @@
+- Use new shortcuts across the title bar, My Works, Repositories and Review Detail. Current bindings appear in control hints and in the title-bar keyboard reference.

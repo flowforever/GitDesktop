@@ -25,14 +25,28 @@ export function findDiffText(
   host: HTMLElement,
   query: string,
   matchCase: boolean,
+  scope: "diff" | "review" = "diff",
 ) {
   const pattern = literalSearchPattern(query, matchCase);
   const matches: DiffTextMatch[] = [];
   if (!pattern || host.closest(BLOCKED)) return { matches, capped: false };
   const columns = host.closest(".gd-diff-columns");
-  for (const code of host.querySelectorAll<HTMLElement>(
-    ".diff-line-content-raw, .diff-line-syntax-raw",
-  )) {
+  const reviewBlocks = "p,li,pre,td,h1,h2,h3,h4,blockquote";
+  const selector =
+    scope === "review"
+      ? reviewBlocks
+      : ".diff-line-content-raw, .diff-line-syntax-raw";
+  for (const code of host.querySelectorAll<HTMLElement>(selector)) {
+    // Search leaf prose blocks in a review, never edit controls or text from
+    // hidden sections or a portalled dialog. Nested Markdown counts only once.
+    if (
+      scope === "review" &&
+      (code.querySelector(reviewBlocks) ||
+        code.closest(
+          '[contenteditable="true"],[role="dialog"],[data-diff-line-widget]',
+        ))
+    )
+      continue;
     if (code.closest(BLOCKED)) continue;
     if (columns && code.closest(".gd-diff-columns") !== columns) continue;
     const nodes: { node: Text; start: number; end: number }[] = [];

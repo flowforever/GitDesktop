@@ -13,7 +13,7 @@ import {
 } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { type MouseEvent, useEffect, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useId, useRef, useState } from "react";
 import { MENU_HELD_ROW_CLASS } from "@/components/menu-held-row";
 import { PathText } from "@/components/path-text";
 import { ProviderIcon } from "@/components/provider-icon";
@@ -55,6 +55,7 @@ import {
   providerLabel,
 } from "@/lib/git/types";
 import { formatBinding, hasChordModifier } from "@/lib/hotkeys/binding";
+import { shortcutAria } from "@/lib/hotkeys/hint";
 import { useEffectiveBindings, useHotkeyAction } from "@/lib/hotkeys/hotkeys";
 import { useT } from "@/lib/i18n/runtime";
 import { useReopenHint } from "@/lib/last-checkout/hint";
@@ -219,6 +220,7 @@ export function RepoList({
   );
   const listRef = useRef<HTMLDivElement>(null);
   const filterInputRef = useRef<HTMLInputElement>(null);
+  const openHintId = useId();
 
   // On the welcome screen "show repositories" means "jump to the filter";
   // inside the switcher popover this list is only mounted while open, so
@@ -478,7 +480,8 @@ export function RepoList({
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
-    if (hasChordModifier(e)) return;
+    if (hasChordModifier(e) || e.nativeEvent.isComposing || e.keyCode === 229)
+      return;
     // The menu keys land here while focus is in the filter, where they would
     // open the input's edit menu, which stays reachable with no highlighted
     // row. A Tab-focused row gets the native contextmenu Base UI handles.
@@ -590,6 +593,8 @@ export function RepoList({
               workbench ? "Search name, owner, or path" : "Filter repositories"
             }
             aria-label={t("Filter repositories")}
+            aria-keyshortcuts={shortcutAria(filterBinding)}
+            aria-describedby={openHintId}
             role="combobox"
             // The listbox is always rendered (the empty state lives inside it), and
             // aria-expanded reflects popup visibility, not result count.
@@ -607,6 +612,18 @@ export function RepoList({
             <kbd>{formatBinding(filterBinding)}</kbd>
           )}
         </div>
+        <span
+          id={openHintId}
+          className={
+            workbench && highlightedPath
+              ? "text-[11px] text-muted-foreground"
+              : "sr-only"
+          }
+        >
+          {t(
+            "Enter opens the selected checkout. Shift+Enter opens the main workspace.",
+          )}
+        </span>
       </div>
       <ScrollArea
         className={cn(

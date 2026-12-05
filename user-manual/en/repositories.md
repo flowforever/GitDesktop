@@ -13,3 +13,8 @@ Check the path in **Repositories**, especially when several checkouts have the s
 ![Explore forges and selected repository details](../assets/screenshots/core-explore.webp)
 
 Open **Repositories → Explore repositories** and choose a connected forge. Search GitHub repositories, public GitLab projects, or your own Bitbucket workspaces. Select a result to preview its README or use Clone, Fork, or Star as the forge allows. This is separate from searching your local list.
+
+### Open from the keyboard
+
+**Cmd+F / Ctrl+F** focuses the repository filter. Use **↑ / ↓** to highlight a row and **Enter** to open it, or **Shift+Enter** to open its main workspace. The list shows this distinction once a row is highlighted.
+

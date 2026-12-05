@@ -3,6 +3,7 @@ import {
   DotsThreeIcon,
   FolderIcon,
   GitBranchIcon,
+  KeyboardIcon,
   LinkIcon,
   TrayIcon,
   XIcon,
@@ -30,8 +31,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { TitleBarUpdateReminder } from "@/features/updates/PreviewUpdateNotice";
 import { copyText } from "@/lib/clipboard";
-import { hasChordModifier, isMac } from "@/lib/hotkeys/binding";
-import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { formatBinding, hasChordModifier, isMac } from "@/lib/hotkeys/binding";
+import { effectiveBindings } from "@/lib/hotkeys/default-binding";
+import { shortcutAria, shortcutTitle } from "@/lib/hotkeys/hint";
+import { dispatchAction, useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import type { ActionId } from "@/lib/hotkeys/registry";
 import { useT } from "@/lib/i18n/runtime";
 import { hasMrTextDraft } from "@/lib/pulls/mr-document-drafts";
 import { queryClient } from "@/lib/query-client";
@@ -127,7 +131,9 @@ export function useWorkTabNavigation(enabled: boolean) {
 export const MR_WINDOW_DRAG_TYPE = "application/x-giteverything-mr-window";
 const DETACH_DRAG_THRESHOLD = 9;
 
+const defaultTabBindings = effectiveBindings(undefined);
 export interface WorkDocumentBarProps {
+  bindings?: ReadonlyMap<ActionId, string | null>;
   titleBar?: boolean;
   onDetachMr?: (id: string) => void;
   onDockMr?: (id: string, beforeId?: string) => void;
@@ -159,11 +165,18 @@ function revealTab(rail: HTMLDivElement, tab: HTMLElement) {
 
 export function WorkDocumentBar({
   titleBar = false,
+  bindings = defaultTabBindings,
   onDetachMr,
   onDockMr,
   dockDragActive = false,
 }: WorkDocumentBarProps = {}) {
   const t = useT();
+  const helpKey = bindings.get("show-shortcuts");
+  const cycleHint = (["work-previous-document", "work-next-document"] as const)
+    .map((id) => bindings.get(id))
+    .filter((binding): binding is string => Boolean(binding))
+    .map(formatBinding)
+    .join(" / ");
   const documents = useUiStore((state) => state.workDocuments);
   const selected = useUiStore(selectedWorkTab);
   const ids = workTabIds(documents);
@@ -326,7 +339,12 @@ export function WorkDocumentBar({
         if (id) onDockMr(id, dockTarget(event));
       }}
       onKeyDown={(event) => {
-        if (hasChordModifier(event)) return;
+        if (
+          hasChordModifier(event) ||
+          event.nativeEvent.isComposing ||
+          event.keyCode === 229
+        )
+          return;
         if (
           !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key) ||
           !(event.target instanceof HTMLElement) ||
@@ -370,6 +388,13 @@ export function WorkDocumentBar({
           id={`work-tab-${id}`}
           data-work-tab={id}
           aria-selected={selected === id}
+          title={shortcutTitle(
+            t(label),
+            bindings.get(id === "home" ? "open-my-work" : "show-repositories"),
+          )}
+          aria-keyshortcuts={shortcutAria(
+            bindings.get(id === "home" ? "open-my-work" : "show-repositories"),
+          )}
           aria-controls={id === "home" || selected === id ? panel : undefined}
           tabIndex={selected === id ? 0 : -1}
           onPointerDown={(event) => beginFixedDrag(event, id)}
@@ -480,6 +505,17 @@ export function WorkDocumentBar({
                 type="button"
                 data-close-document
                 aria-label={closeLabel}
+                title={shortcutTitle(
+                  closeLabel,
+                  tab.kind === "mr" && selected === id
+                    ? bindings.get("work-close-review")
+                    : undefined,
+                )}
+                aria-keyshortcuts={
+                  tab.kind === "mr" && selected === id
+                    ? shortcutAria(bindings.get("work-close-review"))
+                    : undefined
+                }
                 onClick={() => void closeDocumentTab(id)}
                 className="mr-1 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
               >
@@ -543,6 +579,16 @@ export function WorkDocumentBar({
         </div>
       )}
       <TitleBarUpdateReminder />
+      <button
+        type="button"
+        className="work-titlebar-more"
+        aria-label={t("Keyboard shortcuts")}
+        aria-keyshortcuts={shortcutAria(helpKey)}
+        title={`${shortcutTitle(t("Keyboard shortcuts"), helpKey)}${cycleHint ? ` · ${t("Switch tabs")}: ${cycleHint}` : ""}`}
+        onClick={() => dispatchAction("show-shortcuts")}
+      >
+        <KeyboardIcon className="size-4" aria-hidden />
+      </button>
       {tabs.length > 0 && (
         <DropdownMenu>
           <DropdownMenuTrigger

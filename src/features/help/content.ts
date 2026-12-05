@@ -4454,6 +4454,16 @@ bindings (formatted for your platform) — rebind any of them in **Settings → 
 - **Keyboard shortcuts — {{kbd:show-shortcuts}}.** A cheat sheet of every shortcut, always
   reflecting your customizations.
 
+The keyboard icon in the work title bar opens the same reference. Hover a tab,
+search, or navigation control to see the current binding. {{kbd:work-previous-document}}
+and {{kbd:work-next-document}} cycle the work tabs. Use {{kbd:focus-filter}} for the
+visible queue, repository list, or review section. In My Works, the Fetch chord
+refreshes the current queue unless Refresh My Works overrides it. In a remote
+review, {{kbd:review-section-conversation}}, {{kbd:review-section-commits}},
+{{kbd:review-section-files}}, and {{kbd:review-section-review}} select available
+sections. {{kbd:diff-previous-change}} and {{kbd:diff-next-change}} move between
+loaded changes in the selected file.
+
 ## Moving around
 
 - {{key:up}} / {{key:down}} navigate every list — files, commits, branches, PRs, stack

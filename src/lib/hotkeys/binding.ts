@@ -54,6 +54,9 @@ export function eventToBinding(
   // reports ctrlKey+altKey, which would otherwise masquerade as a `mod+alt+…`
   // binding and swallow the character being typed. Left-Ctrl+Alt still works —
   // only the AltGraph composition path is excluded.
+  const composing =
+    "nativeEvent" in e ? e.nativeEvent.isComposing : e.isComposing;
+  if (composing || e.key === "Process" || e.keyCode === 229) return null;
   if (e.getModifierState?.("AltGraph")) return null;
   const raw = e.key.toLowerCase();
   if (MODIFIER_KEYS.has(raw)) return null;
@@ -68,6 +71,12 @@ export function eventToBinding(
     const digit = /^Digit([0-9])$/.exec(e.code);
     if (letter) key = letter[1].toLowerCase();
     else if (digit) key = digit[1];
+  }
+  // Shift produces braces on US keyboards. Only normalize this exact
+  // chord family, preserving ordinary brace inputs and unrelated bindings.
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey) {
+    if (raw === "{" && e.code === "BracketLeft") key = "[";
+    if (raw === "}" && e.code === "BracketRight") key = "]";
   }
   const parts: string[] = [];
   if (e.ctrlKey || e.metaKey) parts.push("mod");

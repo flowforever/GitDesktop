@@ -11,3 +11,12 @@
 Keep multiple MRs open. To compare them side by side, use **Open in New Window** from a review tab's context menu; reopening the same MR should focus the existing view. Keep unsent comments and check the MR, pipelines, and project permissions before posting, approving, or merging.
 
 Use [MR AI Chat](ai-chat.md) for review prompts, attachments and saved conversation history.
+
+## Review keyboard controls
+
+**Option+1/2/3/4** on Mac or **Alt+1/2/3/4** on Windows/Linux selects **Conversation / Commits / Files / Review**. The Review key is inactive when the tab is unavailable. Hover a section button to see its current binding.
+
+**Cmd+F / Ctrl+F** searches loaded text in the current section; in Files it searches the displayed diff, or opens MR change search when there is no text diff. **Option/Alt+↑ / ↓** moves to the previous/next loaded change in the selected file. **Cmd/Ctrl+Shift+L** toggles the file list. Focus **MR chat** and **Comment box** actions can be found in the command palette and assigned keys. These commands do not submit comments or change review state.
+
+
+![Search matches inside the current Review section](../assets/screenshots/review-keyboard-search.webp)

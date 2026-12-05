@@ -333,8 +333,12 @@ export const KeyboardSection = withForm({
             <h3 className="mb-1 text-xs font-semibold">{category}</h3>
             <div className="divide-y border">
               {actions.map((action) => {
-                const binding = effective(action.id);
                 const overridden = overrides[action.id] !== undefined;
+                const inherited =
+                  action.id === "work-refresh" && !overridden
+                    ? effective("fetch")
+                    : null;
+                const binding = inherited ?? effective(action.id);
                 const recording = recordingId === action.id;
                 return (
                   <div
@@ -343,6 +347,11 @@ export const KeyboardSection = withForm({
                   >
                     <span className="min-w-0 flex-1 truncate text-xs">
                       {action.label}
+                      {inherited && (
+                        <span className="ml-1 text-muted-foreground">
+                          (from Fetch)
+                        </span>
+                      )}
                     </span>
                     <button
                       type="button"

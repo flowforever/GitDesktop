@@ -23,3 +23,8 @@ In **Settings → Appearance → Interface language**, select **System**, **Engl
 See **Settings → Keyboard** for current bindings. Defaults vary by platform and can be remapped. **⌘W** on macOS and **Ctrl+W** on Windows/Linux close the active Review tab by default. The command palette can find an available action and show its current binding.
 
 **About** shows your version and tooling status. A missing CLI login affects its forge features, but the GitEverything stable updater does not require a `gh` login. See [troubleshooting](troubleshooting.md).
+
+## Work tab navigation
+
+Click the keyboard icon in the title bar, or press **Cmd+/ / Ctrl+/**, to see current shortcuts. Hover a tab or its close button to see its assigned key. Use **Cmd+Shift+[ / ]** on Mac or **Ctrl+Shift+[ / ]** on Windows/Linux to switch work tabs. With focus on a tab, use **← / →**. The app scrolls the selected tab into view. **Cmd+Shift+M / Ctrl+Shift+M** opens **My Works**; **Cmd+T / Ctrl+T** opens **Repositories**. Repository-level **Cmd/Ctrl+number** shortcuts are unchanged.
+

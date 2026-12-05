@@ -18,3 +18,8 @@ Repo 中的 **Mine** 是分配给我或请求我评审，不等于「我发起�
 如果复制了来自已配置 GitLab 主机的 MR 链接，启动或切回应用时可自动打开，但**不会加入 Watch MR**。可在 **Settings → General** 关闭剪贴板自动打开。系统拒绝剪贴板访问时，可以从列表手动打开；只有需要持续关注时才用 **Watch MR**。
 
 下一步：[Review Page 与 AI Chat](review.md)
+
+### My Works 键盘操作
+
+**⌘/Ctrl+F** 聚焦搜索，**↑ / ↓** 选中一条记录，**Enter** 打开。**F5** 刷新当前队列。默认沿用 **Fetch** 的键位，可在键盘设置中单独设置 **Refresh My Works**。切换队列、Watch MR、打开 **Author** 和 **Label** 筛选器都可通过命令面板，也可自行绑定。
+

@@ -102,7 +102,7 @@ its own release signatures. See [build from source](#development) for developmen
   Raw / Preview toggle renders markdown and MDX changes anywhere the app
   can read the file locally, with the repository's own images read from
   the version you're viewing.
-- **Keyboard-first, privacy-first**: rebindable shortcuts, a command palette,
+- **Keyboard-first, privacy-first**: rebindable shortcuts, on-screen key hints, a command palette,
   keys in the OS keychain, and one switch that
   [hides every AI surface](#ai-configuration).
 

@@ -16,8 +16,8 @@ const read = (file) =>
 
 const VIEWS = {
   "src/features/pulls/RemotePrView.tsx": {
-    // The section buttons, tasks chip, feed commit and chat file links.
-    userCalls: 4,
+    // Section buttons, tasks chip, feed commit, chat file links and four hotkeys.
+    userCalls: 8,
     // The activity feed's "View thread" route.
     userProps: 1,
   },

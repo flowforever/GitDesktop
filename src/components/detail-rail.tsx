@@ -14,7 +14,8 @@ import {
 import { usePanelActive } from "@/components/panel-portal";
 import { ResizeSeparator } from "@/components/resize-separator";
 import { Button } from "@/components/ui/button";
-import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { shortcutAria, shortcutTitle } from "@/lib/hotkeys/hint";
+import { useEffectiveBindings, useHotkeyAction } from "@/lib/hotkeys/hotkeys";
 import type { AppSettings } from "@/lib/settings/api";
 import {
   settingsKeys,
@@ -163,6 +164,7 @@ export function DetailRail({
   // Only the visible tab's rail answers the action: <Activity> keeps hidden
   // panels mounted, and its effect teardown is deferred.
   useHotkeyAction("toggle-diff-file-list", toggle, panelActive);
+  const shortcut = useEffectiveBindings().get("toggle-diff-file-list");
 
   // Rides the commit that actually renders the new branch — a frame scheduled
   // from the handler could still beat react-query's notify-batched re-render.
@@ -197,7 +199,8 @@ export function DetailRail({
             size="icon-xs"
             aria-expanded="false"
             aria-label="Expand file list"
-            title="Expand file list"
+            title={shortcutTitle("Expand file list", shortcut)}
+            aria-keyshortcuts={shortcutAria(shortcut)}
             onClick={toggle}
           >
             <CaretRightIcon />
@@ -233,7 +236,8 @@ export function DetailRail({
           size="icon-xs"
           aria-expanded="true"
           aria-label="Collapse file list"
-          title="Collapse file list"
+          title={shortcutTitle("Collapse file list", shortcut)}
+          aria-keyshortcuts={shortcutAria(shortcut)}
           onClick={toggle}
         >
           <CaretLeftIcon />

@@ -1,7 +1,8 @@
 import { ArrowDownIcon, ArrowUpIcon } from "@phosphor-icons/react";
 import { type RefObject, useEffect, useState } from "react";
 import { DisabledReasonButton } from "@/components/disabled-reason-button";
-import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { shortcutAria, shortcutTitle } from "@/lib/hotkeys/hint";
+import { useEffectiveBindings, useHotkeyAction } from "@/lib/hotkeys/hotkeys";
 import { useUiStore } from "@/lib/stores/ui";
 
 type SourceAnchor = { side: "old" | "new"; line: number };
@@ -106,6 +107,7 @@ export function PrChangesNav({
   contentRef: RefObject<HTMLDivElement | null>;
   disabled: boolean;
 }) {
+  const bindings = useEffectiveBindings();
   const [changes, setChanges] = useState<Changes>({ runs: [], capped: false });
   const [cursor, setCursor] = useState<SourceAnchor | null>(null);
   useEffect(() => {
@@ -184,7 +186,11 @@ export function PrChangesNav({
         variant="ghost"
         size="icon-xs"
         aria-label="Previous change"
-        title="Previous change"
+        title={shortcutTitle(
+          "Previous change",
+          bindings.get("diff-previous-change"),
+        )}
+        aria-keyshortcuts={shortcutAria(bindings.get("diff-previous-change"))}
         disabled={disabled || previous === undefined}
         reason={disabled ? wait : "No previous change."}
         onClick={() => navigate(false)}
@@ -195,7 +201,8 @@ export function PrChangesNav({
         variant="ghost"
         size="icon-xs"
         aria-label="Next change"
-        title="Next change"
+        title={shortcutTitle("Next change", bindings.get("diff-next-change"))}
+        aria-keyshortcuts={shortcutAria(bindings.get("diff-next-change"))}
         disabled={disabled || next === undefined}
         reason={nextReason}
         onClick={() => navigate(true)}

@@ -13,3 +13,8 @@
 A GitLab MR row opens a separate **Review Page**, or focuses the existing one. Connect or clone the matching checkout when prompted. GitHub and Bitbucket PRs and local PRs use their respective in-repo details.
 
 Switching back to the app with a copied GitLab MR link can open its review if the host is configured and clipboard access is allowed. This does **not** add it to **Watch MR**. Configure this behavior under **Settings → General**.
+
+### My Works keyboard controls
+
+**Cmd+F / Ctrl+F** focuses search; use **↑ / ↓** to select and **Enter** to open. **F5** refreshes the current queue. By default, My Works uses the **Fetch** binding for this action; set **Refresh My Works** in Keyboard settings to override it. Use the command palette to switch queues, watch an MR, or open the **Author** and **Label** filters.
+

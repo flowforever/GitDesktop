@@ -13,3 +13,12 @@
 主窗口可保留多个 MR 标签。需要对照时，可以用 MR 标签的 **Open in New Window** 把它移到独立窗口；再次打开同一 MR 会聚焦已有视图。
 
 要配置评审 prompt、粘贴附件或从原 checkout 继续会话，见 [MR AI Chat](ai-chat.md)。
+
+## 评审页键盘操作
+
+Mac 上用 **Option+1/2/3/4**，Windows/Linux 上用 **Alt+1/2/3/4** 切换 **Conversation / Commits / Files / Review**。Review 不可用时不会响应对应键位。悬停各 Tab 可查看当前快捷键。
+
+**⌘/Ctrl+F** 查找当前区域已加载的文字。在 Files 中先查当前 diff；没有可搜索的文本 diff 时，打开 MR 改动搜索。**Option/Alt+↑ / ↓** 跳到当前文件上一处或下一处已加载的改动，**⌘/Ctrl+Shift+L** 折叠或展开文件列表。聚焦 AI Chat 和评论框可在命令面板找到，也可自行设键；不会提交评论或改变评审状态。
+
+
+![在当前评审区查看搜索匹配](../assets/screenshots/review-keyboard-search.webp)
