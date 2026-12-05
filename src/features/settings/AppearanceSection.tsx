@@ -88,8 +88,8 @@ export function AppearanceSection() {
           palette.
         </p>
       </div>
-      <LanguagePreferenceRow />
       <InterfaceZoomRow />
+      <LanguagePreferenceRow />
     </section>
   );
 }
