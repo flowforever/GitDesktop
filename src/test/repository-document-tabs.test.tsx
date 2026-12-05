@@ -79,6 +79,18 @@ describe("repository document tabs", () => {
     expect(store().repoPath).toBe("/repos/alpha");
   });
 
+  it("lands a deliberate Worktree switch in Changes even when the destination last showed History", () => {
+    store().openRepo(BRAVO);
+    store().setRepoTab("history");
+    store().selectCommit("bravo-previous-commit");
+    store().openRepo(ALPHA);
+    store().setRepoTab("changes");
+    store().openRepo(BRAVO, { tab: "changes" });
+    expect(store().repoPath).toBe(BRAVO.root);
+    expect(store().repoTab).toBe("changes");
+    expect(store().selectedCommitHash).toBe("bravo-previous-commit");
+  });
+
   it.each([
     ["drive", "C:\\repos\\alpha", "c:/repos/ALPHA"],
     ["UNC", "\\\\Server\\Share\\alpha", "//server/share/ALPHA"],

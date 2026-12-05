@@ -10,6 +10,7 @@ import {
 } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  type KeyboardEvent,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -68,6 +69,7 @@ import {
 import {
   type ForgeProvider,
   listPageRows,
+  type PrInfo,
   type ProviderName,
   type ReviewStateEntry,
   remoteListFilterKey,
@@ -103,6 +105,7 @@ import { cn } from "@/lib/utils";
 import { CreatePrDialog } from "./CreatePrDialog";
 import { LocalPrContextMenu } from "./LocalPrContextMenu";
 import { PendingPrRow } from "./PendingPrRow";
+import { repoReviewDocument } from "./repo-review-document";
 import { useReconcileLocalPrs } from "./useReconcileLocalPrs";
 
 /** The review-state subsections, in the order a triage pass wants them. */
@@ -172,7 +175,27 @@ function newPrLabel(
   return hostName ? `Pull request on ${hostName}…` : "Remote pull request…";
 }
 
-export function PullRequestsPanel({ repoPath }: { repoPath: string }) {
+// A Review document replaces this component while it is open. Save the list's
+// ephemeral filter choices only when leaving it through a repository MR row.
+const returnFilters = new Map<
+  string,
+  {
+    state: PrStateFilter;
+    limit: number;
+    text: string;
+    archived: boolean;
+    authors: string[];
+    labels: string[];
+  }
+>();
+
+export function PullRequestsPanel({
+  repoPath,
+  listOnly = false,
+}: {
+  repoPath: string;
+  listOnly?: boolean;
+}) {
   const gh = useForgeStatus(repoPath);
   const provider = gh.data?.provider;
   // Copy names the saved provider until the probe answers; gates keep the raw probe.
@@ -190,6 +213,8 @@ export function PullRequestsPanel({ repoPath }: { repoPath: string }) {
   // One call for both: each input behind the lens is async, so a fork's lens starts out
   // provisionally "origin", and the value and its settledness must come from one read.
   const { lens, settled: lensSettled } = useLensState(repoPath);
+  const filterScope = JSON.stringify([repoPath, lens]);
+  const restored = returnFilters.get(filterScope);
   // When browsing the parent, the section header names the parent slug (whose
   // data this is) — falling back to "Upstream" while the slug loads.
   const upstreamSlug = useRemoteSlug(repoPath, "upstream", lens === "upstream");
@@ -212,10 +237,12 @@ export function PullRequestsPanel({ repoPath }: { repoPath: string }) {
   const scopeProbeReason = useScopeProbeReason(repoPath);
   // One of PR_STATE_TABS: the Closed tab sends "unmerged" (closed without
   // merging); the legacy "closed" (not open) is never a tab here.
-  const [stateFilter, setStateFilter] = useState<PrStateFilter>("open");
+  const [stateFilter, setStateFilter] = useState<PrStateFilter>(
+    restored?.state ?? "open",
+  );
   // How many remote PRs to load; "Load more" bumps it. A tab switch resets to
   // the first page.
-  const [requestedLimit, setLimit] = useState(PAGE_SIZE);
+  const [requestedLimit, setLimit] = useState(restored?.limit ?? PAGE_SIZE);
   // Read once, high: three gates below key off it (team membership, mergeability,
   // review state) — every network read this panel owns beyond the list itself.
   const repoTab = useUiStore((s) => s.repoTab);
@@ -224,6 +251,7 @@ export function PullRequestsPanel({ repoPath }: { repoPath: string }) {
     repoPath,
     feature: "pulls",
     lens,
+    restored,
     canFilterMine,
     canFilterTeam,
     canFilterAuthor,
@@ -359,6 +387,40 @@ export function PullRequestsPanel({ repoPath }: { repoPath: string }) {
   const selectPr = useUiStore((s) => s.selectPr);
   const prefetchPr = usePrefetchPr(repoPath, lens);
   const hoverPrefetch = useHoverPrefetch();
+  function activateRemote(pr: PrInfo) {
+    const state = useUiStore.getState();
+    const document =
+      listOnly && provider === "gitlab"
+        ? repoReviewDocument(pr, repoPath, state.repoName ?? "")
+        : null;
+    if (document) {
+      returnFilters.delete(filterScope);
+      returnFilters.set(filterScope, {
+        state: stateFilter,
+        limit: requestedLimit,
+        text: filterText,
+        archived: showArchived,
+        authors: [...listFilter.authorFilter],
+        labels: [...listFilter.labelFilter],
+      });
+      if (returnFilters.size > 32) {
+        const first = returnFilters.keys().next().value;
+        if (first !== undefined) returnFilters.delete(first);
+      }
+      state.openPr({
+        kind: "remote",
+        ref: String(pr.number),
+        repoPath,
+        repoName: document.repoName,
+        section: null,
+        document,
+      });
+    } else {
+      // Existing detail navigation is also the safe fallback for malformed or
+      // unavailable remote URLs. Never fabricate a Review document identity.
+      state.selectPr({ kind: "remote", id: String(pr.number) });
+    }
+  }
   const [ghCreateOpen, setGhCreateOpen] = useState(false);
   const filterRef = useRef<HTMLInputElement>(null);
   const {
@@ -376,6 +438,7 @@ export function PullRequestsPanel({ repoPath }: { repoPath: string }) {
     authorCount,
     labelCount,
   } = useLocalRemoteFilter({
+    restored,
     locals: localPrs.data ?? [],
     remotes: prRows ?? [],
     stateFilter,
@@ -977,14 +1040,24 @@ export function PullRequestsPanel({ repoPath }: { repoPath: string }) {
   const isRemoteSelected = (number: number) =>
     selectedPr?.kind === "remote" && selectedPr.id === String(number);
 
-  const onListKeyDown = listKeyboardNav({
-    items: navTargets,
-    activeIndex: navTargets.findIndex(
-      (t) => t.kind === selectedPr?.kind && t.id === selectedPr.id,
-    ),
-    onActivate: (target) => selectPr(target),
-    rowKey: (target) => `${target.kind}:${target.id}`,
-  });
+  function onListKeyDown(event: KeyboardEvent) {
+    const focused =
+      event.target instanceof HTMLElement
+        ? event.target.closest("[data-row]")?.getAttribute("data-row")
+        : undefined;
+    listKeyboardNav({
+      items: navTargets,
+      activeIndex: navTargets.findIndex((t) =>
+        listOnly
+          ? `${t.kind}:${t.id}` === focused
+          : t.kind === selectedPr?.kind && t.id === selectedPr.id,
+      ),
+      onActivate: (target) => {
+        if (!listOnly) selectPr(target);
+      },
+      rowKey: (target) => `${target.kind}:${target.id}`,
+    })(event);
+  }
 
   // Held filter rows say which reason holds them: no status yet
   // (`forgeProbeReason`), the provider can't express the axis, or this repo isn't
@@ -1037,6 +1110,7 @@ export function PullRequestsPanel({ repoPath }: { repoPath: string }) {
       <SessionExpiryNotice repoPath={repoPath} />
       <ConversationListPanel
         repoPath={repoPath}
+        fullWidth={listOnly}
         feature={remoteNoun}
         remoteLabel={remoteLabel}
         stateFilter={stateFilter}
@@ -1279,118 +1353,167 @@ export function PullRequestsPanel({ repoPath }: { repoPath: string }) {
         }
         remoteKey={(pr) => String(pr.number)}
         isRemoteActive={(pr) => isRemoteSelected(pr.number)}
-        onSelectRemote={(pr) =>
-          selectPr({ kind: "remote", id: String(pr.number) })
-        }
+        onSelectRemote={activateRemote}
         onRemoteHover={(pr) => hoverPrefetch(() => prefetchPr(pr.number))}
-        renderRemoteRow={(pr) => (
-          <>
-            <p className="flex items-center gap-1.5 text-xs font-medium">
-              <GitPullRequestIcon className="size-3 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 truncate" title={pr.title}>
-                {pr.title}
-              </span>
-              {pr.isDraft && <Badge variant="secondary">Draft</Badge>}
-              {pr.state !== "OPEN" && (
-                <Badge variant="secondary" className="capitalize">
-                  {pr.state.toLowerCase()}
-                </Badge>
-              )}
-              {ciMap?.get(pr.number) === "passing" && (
-                <span
-                  className="ml-auto shrink-0 text-success"
-                  role="img"
-                  title="Checks passing"
-                  aria-label="Checks passing"
+        renderRemoteRow={(pr) =>
+          listOnly ? (
+            <div className="repo-pr-columns items-center py-1.5 text-xs">
+              <div className="min-w-0">
+                <p
+                  className="truncate font-semibold text-foreground"
+                  title={pr.title}
                 >
-                  <CheckCircleIcon className="size-3" />
+                  {pr.title}
+                </p>
+                <p className="truncate text-2xs text-muted-foreground">
+                  {isGitLab ? "!" : "#"}
+                  {pr.number}
+                  {pr.isDraft ? " · Draft" : ""}
+                  {mergeMap?.get(pr.number) === "conflicting"
+                    ? " · Conflicts"
+                    : ""}
+                  {pr.stack
+                    ? ` · Stack ${pr.stack.position}/${pr.stack.size}`
+                    : ""}
+                </p>
+              </div>
+              <div className="min-w-0 truncate">
+                {pr.author ? displayLogin(pr.author.login) : "—"}
+              </div>
+              <div
+                className="min-w-0 truncate font-mono text-muted-foreground"
+                title={`${pr.headRefName} → ${pr.baseRefName}`}
+              >
+                {pr.headRefName} → {pr.baseRefName}
+              </div>
+              <div
+                className="min-w-0 truncate text-muted-foreground"
+                title={pr.labels?.map(({ name }) => name).join(", ")}
+              >
+                {pr.labels?.slice(0, 2).map(({ name }) => (
+                  <Badge key={name} variant="secondary" className="mr-1">
+                    {name}
+                  </Badge>
+                ))}
+              </div>
+              <div className="min-w-0 truncate text-muted-foreground">
+                {ciMap?.get(pr.number) ?? "—"}
+              </div>
+              <div className="min-w-0 truncate text-muted-foreground">
+                {parseableDate(pr.createdAt) && (
+                  <RelativeTime date={pr.createdAt} />
+                )}
+              </div>
+            </div>
+          ) : (
+            <>
+              <p className="flex items-center gap-1.5 text-xs font-medium">
+                <GitPullRequestIcon className="size-3 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 truncate" title={pr.title}>
+                  {pr.title}
                 </span>
-              )}
-              {ciMap?.get(pr.number) === "failing" && (
-                <span
-                  className="ml-auto shrink-0 text-destructive"
-                  role="img"
-                  title="Checks failing"
-                  aria-label="Checks failing"
-                >
-                  <XCircleIcon className="size-3" />
-                </span>
-              )}
-              {ciMap?.get(pr.number) === "pending" && (
-                <span
-                  className="ml-auto shrink-0 text-warning"
-                  role="img"
-                  title="Checks pending"
-                  aria-label="Checks pending"
-                >
-                  <ClockIcon className="size-3" />
-                </span>
-              )}
-              {ciMap?.get(pr.number) === "neutral" && (
-                // Glyph + tone match `checkPresentation`'s CANCELLED so the row and
-                // the PR's checks panel read the same state.
-                <span
-                  className="ml-auto shrink-0 text-muted-foreground"
-                  role="img"
-                  title="Checks cancelled"
-                  aria-label="Checks cancelled"
-                >
-                  <ProhibitIcon className="size-3" />
-                </span>
-              )}
-            </p>
-            <p
-              className="mt-0.5 truncate pl-4 text-[11px] text-muted-foreground"
-              onMouseEnter={clipTitleFromText}
-            >
-              #{pr.number}
-              {/* Indicators lead this line: truncation eats the tail first, so
+                {pr.isDraft && <Badge variant="secondary">Draft</Badge>}
+                {pr.state !== "OPEN" && (
+                  <Badge variant="secondary" className="capitalize">
+                    {pr.state.toLowerCase()}
+                  </Badge>
+                )}
+                {ciMap?.get(pr.number) === "passing" && (
+                  <span
+                    className="ml-auto shrink-0 text-success"
+                    role="img"
+                    title="Checks passing"
+                    aria-label="Checks passing"
+                  >
+                    <CheckCircleIcon className="size-3" />
+                  </span>
+                )}
+                {ciMap?.get(pr.number) === "failing" && (
+                  <span
+                    className="ml-auto shrink-0 text-destructive"
+                    role="img"
+                    title="Checks failing"
+                    aria-label="Checks failing"
+                  >
+                    <XCircleIcon className="size-3" />
+                  </span>
+                )}
+                {ciMap?.get(pr.number) === "pending" && (
+                  <span
+                    className="ml-auto shrink-0 text-warning"
+                    role="img"
+                    title="Checks pending"
+                    aria-label="Checks pending"
+                  >
+                    <ClockIcon className="size-3" />
+                  </span>
+                )}
+                {ciMap?.get(pr.number) === "neutral" && (
+                  // Glyph + tone match `checkPresentation`'s CANCELLED so the row and
+                  // the PR's checks panel read the same state.
+                  <span
+                    className="ml-auto shrink-0 text-muted-foreground"
+                    role="img"
+                    title="Checks cancelled"
+                    aria-label="Checks cancelled"
+                  >
+                    <ProhibitIcon className="size-3" />
+                  </span>
+                )}
+              </p>
+              <p
+                className="mt-0.5 truncate pl-4 text-[11px] text-muted-foreground"
+                onMouseEnter={clipTitleFromText}
+              >
+                #{pr.number}
+                {/* Indicators lead this line: truncation eats the tail first, so
                   the age and author drop before the glyphs. Text carries the
                   meaning; the label is self-contained so the glyph reads alone. */}
-              {mergeMap?.get(pr.number) === "conflicting" && (
-                <>
-                  {" · "}
-                  <span
-                    role="img"
-                    title="Has conflicts with the base branch"
-                    aria-label="Has conflicts with the base branch"
-                    className="inline-flex items-center gap-1 align-middle text-warning"
-                  >
-                    <WarningIcon className="size-3 shrink-0" />
-                    Conflicts
-                  </span>
-                </>
-              )}
-              {pr.stack && (
-                <>
-                  {" · "}
-                  <span
-                    className="inline-flex items-center gap-1 align-middle"
-                    role="img"
-                    title={`Stack position ${pr.stack.position} of ${pr.stack.size}`}
-                    aria-label={`Stack position ${pr.stack.position} of ${pr.stack.size}`}
-                  >
-                    <StackSimpleIcon className="size-3 shrink-0 text-muted-foreground" />
-                    {pr.stack.position}/{pr.stack.size}
-                  </span>
-                </>
-              )}
-              {pr.author ? ` · ${displayLogin(pr.author.login)}` : ""}
-              {parseableDate(pr.createdAt) && (
-                <>
-                  {" · "}
-                  <RelativeTime date={pr.createdAt} />
-                </>
-              )}
-            </p>
-            <p
-              className="mt-0.5 truncate pl-4 text-[11px] text-muted-foreground"
-              onMouseEnter={clipTitleFromText}
-            >
-              {pr.headRefName} → {pr.baseRefName}
-            </p>
-          </>
-        )}
+                {mergeMap?.get(pr.number) === "conflicting" && (
+                  <>
+                    {" · "}
+                    <span
+                      role="img"
+                      title="Has conflicts with the base branch"
+                      aria-label="Has conflicts with the base branch"
+                      className="inline-flex items-center gap-1 align-middle text-warning"
+                    >
+                      <WarningIcon className="size-3 shrink-0" />
+                      Conflicts
+                    </span>
+                  </>
+                )}
+                {pr.stack && (
+                  <>
+                    {" · "}
+                    <span
+                      className="inline-flex items-center gap-1 align-middle"
+                      role="img"
+                      title={`Stack position ${pr.stack.position} of ${pr.stack.size}`}
+                      aria-label={`Stack position ${pr.stack.position} of ${pr.stack.size}`}
+                    >
+                      <StackSimpleIcon className="size-3 shrink-0 text-muted-foreground" />
+                      {pr.stack.position}/{pr.stack.size}
+                    </span>
+                  </>
+                )}
+                {pr.author ? ` · ${displayLogin(pr.author.login)}` : ""}
+                {parseableDate(pr.createdAt) && (
+                  <>
+                    {" · "}
+                    <RelativeTime date={pr.createdAt} />
+                  </>
+                )}
+              </p>
+              <p
+                className="mt-0.5 truncate pl-4 text-[11px] text-muted-foreground"
+                onMouseEnter={clipTitleFromText}
+              >
+                {pr.headRefName} → {pr.baseRefName}
+              </p>
+            </>
+          )
+        }
         remoteSkeletonRows={2}
         skeletonRowLines={3}
         localNoun="pull requests"

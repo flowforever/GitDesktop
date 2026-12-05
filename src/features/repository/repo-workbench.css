@@ -1,0 +1,75 @@
+/* Shared surface treatment. Review documents use their own standalone layout. */
+.repo-workbench :is([data-slot="input"], [data-slot="textarea"]) {
+  border-radius: 0.5rem;
+}
+
+.repo-workbench [data-slot="scroll-area-viewport"] {
+  scroll-padding-block: 0.25rem;
+}
+
+.repo-workbench [data-slot="tabs-list"] {
+  scrollbar-width: thin;
+}
+
+.repo-workbench-title {
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+  padding: 0.75rem 1rem;
+}
+
+.repo-workbench-split {
+  min-height: 0;
+  overflow: clip;
+}
+
+.repo-workbench {
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+.repo-workbench .repo-pr-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1rem;
+}
+.repo-pr-search {
+  order: -2;
+  width: min(21rem, 100%);
+}
+.repo-pr-toolbar .repo-pr-segments {
+  display: flex;
+  order: -1;
+  align-items: center;
+  gap: 0.125rem;
+  border-radius: 0.5rem;
+  background: var(--muted);
+  padding: 0.125rem;
+}
+.repo-pr-toolbar .repo-pr-scope {
+  order: -1;
+}
+.repo-pr-toolbar [data-slot="button"] {
+  border-radius: 0.4rem;
+}
+.repo-pr-list [data-slot="scroll-area-viewport"] {
+  padding: 0.375rem 0.75rem;
+}
+.repo-pr-columns {
+  display: grid;
+  grid-template-columns:
+    minmax(9rem, 2.4fr) minmax(4rem, 0.9fr)
+    minmax(6rem, 1.3fr) minmax(3rem, 0.75fr) minmax(3rem, 0.75fr)
+    minmax(3rem, 0.75fr);
+  gap: 0.65rem;
+}
+.repo-pr-heading {
+  padding: 0.5rem 0.75rem;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  border-radius: 0.375rem;
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}

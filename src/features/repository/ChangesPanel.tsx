@@ -4,7 +4,6 @@ import {
   CaretRightIcon,
   FunnelIcon,
   StackIcon,
-  TreeViewIcon,
 } from "@phosphor-icons/react";
 import {
   defaultRangeExtractor,
@@ -93,6 +92,7 @@ import { type SelectedFile, useUiStore } from "@/lib/stores/ui";
 import { ignoreToast, toastError } from "@/lib/toast";
 import { useRetained } from "@/lib/use-retained";
 import { cn } from "@/lib/utils";
+import { AllWorkingFiles } from "./AllWorkingFiles";
 import { mergePinnedIndexes } from "./BranchSwitcherRows";
 import {
   bulkRowTargets,
@@ -545,8 +545,12 @@ function buildChangeRows(
 export function ChangesPanel({
   repoPath,
   active,
+  onPreview,
+  previewPath,
 }: {
   repoPath: string;
+  previewPath?: string | null;
+  onPreview?: (path: string | null) => void;
   /** The Changes tab is the visible one. The line-count poll gates on this, not
    *  on mounting, as a backstop: a `<TabPanel>`-hidden panel holds no observers. */
   active: boolean;
@@ -622,6 +626,8 @@ export function ChangesPanel({
   // onto the shown file: that commit's cursor change must not scroll the list,
   // which would carry the row out from under a press still in progress.
   const [focusCursorMove, setFocusCursorMove] = useState<object>(() => ({}));
+  const [allFilesRepo, setAllFilesRepo] = useState<string | null>(null);
+  const allFiles = active && allFilesRepo === repoPath;
   const [filterText, setFilterText] = useState("");
   const [activeKinds, setActiveKinds] = useState<Set<FilterKind>>(new Set());
   const [stashesOpen, setStashesOpen] = useState(false);
@@ -2979,7 +2985,64 @@ export function ChangesPanel({
         />
         <span ref={markerLandingEl} tabIndex={-1} className="outline-none" />
 
-        {entries.length === 0 ? (
+        <div className="flex items-center gap-1.5 border-b px-2 py-1.5">
+          <span className="mr-auto pl-1 text-xs font-semibold">
+            Working changes
+          </span>
+          <Button
+            size="xs"
+            variant={!treeMode ? "secondary" : "ghost"}
+            aria-pressed={!treeMode}
+            onClick={() => {
+              if (treeMode) toggleViewMode();
+            }}
+          >
+            Flat
+          </Button>
+          <Button
+            ref={viewToggleRef}
+            size="xs"
+            aria-label="Directory tree view"
+            variant={treeMode ? "secondary" : "ghost"}
+            aria-pressed={treeMode}
+            onClick={() => {
+              if (!treeMode) toggleViewMode();
+            }}
+          >
+            Tree
+          </Button>
+          <Button
+            size="xs"
+            variant={allFiles ? "secondary" : "outline"}
+            role="switch"
+            aria-checked={allFiles}
+            onClick={() => {
+              if (allFiles) onPreview?.(null);
+              setAllFilesRepo(allFiles ? null : repoPath);
+            }}
+          >
+            All files
+          </Button>
+        </div>
+        {allFiles ? (
+          <AllWorkingFiles
+            key={repoPath}
+            repoPath={repoPath}
+            entries={entries}
+            tree={treeMode}
+            mayStage={!mutating && !statusRefreshFailed}
+            chosenPath={previewPath ?? selectedFile?.path ?? null}
+            onPreview={(path) => {
+              clearSelectedFile();
+              onPreview?.(path);
+            }}
+            onDiff={(entry, staged) => {
+              onPreview?.(null);
+              handleSelect(entry, staged, { ctrlOrMeta: false, shift: false });
+            }}
+            onToggle={handleToggle}
+          />
+        ) : entries.length === 0 ? (
           <ChangesEmptyState
             repoPath={repoPath}
             isUnborn={isUnborn}
@@ -3059,21 +3122,6 @@ export function ChangesPanel({
                 className="h-7 flex-1"
                 autoComplete="off"
               />
-              <Button
-                ref={viewToggleRef}
-                variant={treeMode ? "secondary" : "outline"}
-                size="icon-sm"
-                aria-pressed={treeMode}
-                aria-label="Directory tree view"
-                title={
-                  treeMode
-                    ? "Show changes as a flat list"
-                    : "Group changes by directory"
-                }
-                onClick={toggleViewMode}
-              >
-                <TreeViewIcon />
-              </Button>
             </div>
 
             {/* Gate on settings.data being loaded so "Don't show again" (which

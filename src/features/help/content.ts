@@ -83,19 +83,16 @@ an **Open Recent** list of your last ten repos, with **Settings…** in the
 
 ## Finding your way around
 
-Once a repo is open you land on the **Changes** tab. The header's tab rail holds the
-three primary views — **Changes**, **History**, and **Pull Requests** — and a
-**More ▾** menu holds the rest: **Actions**, {{ai}}**Agent**, {{/ai}}**Code TODOs**,
-**Compare**, **Discussions**, **Findings**, **Insights**, **Issues**, **Projects**,
-**Tags**, and **Tasks**, each showing its shortcut when it has one. The More button shows
-the active secondary tab's name, so the rail always says where you are.
+Once a repo is open, its toolbar keeps **Changes**, **History**, **Merge
+Requests**, and **Worktrees** above the content. **Tools** groups additional
+views and shows their shortcuts. Open **Customize Tabs** to pin and reorder
+the views you use most. Unpinned views stay in Tools.
 
-The lists those tabs open (changes, commits, pull requests) fill the **sidebar** down
-the left. It narrows as you narrow the window, and collapses to a strip of tab icons:
-use the button at the end of the tab row, {{kbd:toggle-sidebar}}, or the command
-palette. Collapsed, that same button sits at the top of the icon strip, the detail pane
-takes the full width, and the icons still switch tabs; your filters, selections, and
-scroll position are all where you left them when you expand it again.
+The sidebar can still be collapsed in list-and-detail views with the button
+at the end of the toolbar or {{kbd:toggle-sidebar}}. The tabs stay visible.
+In **Changes**, use **Flat** or **Tree** independently of **All files**.
+Turn All files on to browse tracked and unignored untracked files alongside
+the current Git status, and select unchanged files for a read-only preview.
 
 Switch tabs with the number keys ({{kbd:tab-changes}} through {{kbd:tab-insights}}; see
 *Keyboard & navigation*). Issues, Discussions, Actions, and Tags need \`gh\` and a
@@ -1294,6 +1291,11 @@ available. (For server-side enforcement, use **Rules** in *Repository settings*.
 
 ## Worktrees
 
+The **Worktrees** tab shows linked checkouts with their paths and working
+status. Use the worktree control beside the branch selector to change
+checkouts while staying in Changes. The Worktrees tab's **Remove** action
+keeps the branch and does not force-remove a checkout with local changes.
+
 **Worktrees…** manages linked worktrees — extra folders that each check out a different
 branch of the same repository, so you can build, test, or review several branches at once
 without stashing or switching. Open it from the ⋮ menu, the command palette, or the
@@ -1629,7 +1631,11 @@ model; resolve it with the whole-file accepts or your editor.{{/ai}}`,
     label: "Pull requests",
     body: `# Pull requests
 
-The **Pull Requests** tab ({{kbd:tab-pulls}}) manages GitHub PRs, GitLab merge requests,
+The **Merge Requests** tab ({{kbd:tab-pulls}}) retains the current state, search,
+author, label, and review filters. Opening a GitLab MR with a recognized project
+URL takes you to its Review tab. Local pull requests retain their own details.
+
+The tab manages GitHub PRs, GitLab merge requests,
 Bitbucket pull requests, and local PRs. (GitHub and GitLab need the matching CLI, \`gh\` or
 \`glab\`, installed and authenticated, and Bitbucket an Atlassian API token in
 **Settings → Accounts**; when you're not signed in the tab shows a **Sign in** button

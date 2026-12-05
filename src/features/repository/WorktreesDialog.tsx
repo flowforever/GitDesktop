@@ -98,16 +98,18 @@ export function WorktreesDialog({
   repoPath,
   open,
   onOpenChange,
+  initialMode = "list",
 }: {
   repoPath: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  initialMode?: "list" | "create";
 }) {
-  const [mode, setMode] = useState<"list" | "create">("list");
+  const [mode, setMode] = useState<"list" | "create">(initialMode);
 
   // Always reset to the list when the dialog reopens.
   function handleOpenChange(next: boolean) {
-    if (next) setMode("list");
+    if (next) setMode(initialMode);
     onOpenChange(next);
   }
 

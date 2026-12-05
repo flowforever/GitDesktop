@@ -1,0 +1,1 @@
+- Redesigned the repository workbench with fixed tabs, pinnable tools, a Worktrees view, and an All files mode for Changes. GitLab merge requests open in Review without losing the existing list filters. Updated the GitEverything app icon.

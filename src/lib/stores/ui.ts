@@ -64,6 +64,7 @@ export type RepoTab =
   | "history"
   | "compare"
   | "pulls"
+  | "worktrees"
   | "issues"
   | "projects"
   | "discussions"
@@ -80,6 +81,7 @@ const REPO_TAB_KEYS: Record<RepoTab, true> = {
   history: true,
   compare: true,
   pulls: true,
+  worktrees: true,
   issues: true,
   projects: true,
   discussions: true,
@@ -510,6 +512,7 @@ export interface UiState {
     info: RepoInfo,
     opts?: {
       bypassLeaveGuard?: boolean;
+      tab?: RepoTab;
       onApplied?: () => void;
       documentId?: string;
       closeDocumentId?: string;
@@ -1134,7 +1137,7 @@ export const useUiStore = create<UiState>()((set, get) => {
               repositoryDocumentId({ repoPath: info.root }),
           );
           const savedLocation = saved?.viewState;
-          const repoTab = savedLocation?.repoTab ?? "changes";
+          const repoTab = opts?.tab ?? savedLocation?.repoTab ?? "changes";
           const location = savedLocation && {
             ...savedLocation,
             repoTab,
