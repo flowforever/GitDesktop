@@ -256,6 +256,7 @@ export function ConversationListPanel<
   P = never,
 >(props: {
   repoPath: string;
+  fullWidth?: boolean;
   /** ForgeNotReady's `feature` (e.g. "pull requests"). */
   feature: string;
   // toolbar
@@ -487,6 +488,7 @@ export function ConversationListPanel<
     remoteNotReadySlot,
     listPending,
     repoPath,
+    fullWidth = false,
     feature,
     stateRemote,
     visibleRemote,
@@ -759,78 +761,96 @@ export function ConversationListPanel<
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* The named container sits on this box because a container can't query
+      {fullWidth && (
+        <header className="border-b px-4 py-3">
+          <p className="text-2xs tracking-wider text-muted-foreground uppercase">
+            Repository / {remoteLabel}
+          </p>
+          <h2 className="text-lg font-semibold capitalize">{feature}</h2>
+        </header>
+      )}
+      <div className={fullWidth ? "repo-pr-toolbar" : "contents"}>
+        {/* The named container sits on this box because a container can't query
           itself, so the row below can't be its own. */}
-      <div className={cn("border-b p-2", compactNew && "@container/gd-prhead")}>
-        <div className="flex flex-wrap items-center gap-1">
-          {/* Toolbar SEGMENTS run px-1.5 rather than the xs default px-2 — the
+        <div
+          className={cn(
+            fullWidth ? "contents" : "border-b p-2",
+            !fullWidth && compactNew && "@container/gd-prhead",
+          )}
+        >
+          <div
+            className={
+              fullWidth ? "contents" : "flex flex-wrap items-center gap-1"
+            }
+          >
+            {/* Toolbar SEGMENTS run px-1.5 rather than the xs default px-2 — the
               scope row's five segments (the three scopes plus the fork lens pair)
               overflow the sidebar's default width by a pixel otherwise. The two
               switchers match this. display:contents keeps each segment an item
               of the row's flex, so they wrap one by one as before. */}
-          <span
-            role="group"
-            aria-label={stateOptions.groupLabel}
-            className="contents"
-          >
-            {stateOptions.values.map((s) => (
-              <Button
-                key={s}
-                variant={stateFilter === s ? "secondary" : "ghost"}
-                size="xs"
-                className="px-1.5"
-                aria-pressed={stateFilter === s}
-                onClick={() => onStateFilter(s)}
-              >
-                {stateOptions.labels[s]}
-              </Button>
-            ))}
-          </span>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                compactNew ? (
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    aria-label="New"
-                    title="New"
-                    className={cn("ml-auto", NEW_ICON_ONLY)}
-                  >
-                    <PlusIcon data-icon="inline-start" />
-                    <span data-slot="new-label">New</span>
-                    <CaretDownIcon data-icon="inline-end" />
-                  </Button>
-                ) : (
-                  <Button variant="ghost" size="xs" className="ml-auto">
-                    <PlusIcon data-icon="inline-start" />
-                    New
-                    <CaretDownIcon data-icon="inline-end" />
-                  </Button>
-                )
-              }
-            />
-            <DropdownMenuContent align="end" className="min-w-56">
-              <DropdownMenuItem
-                disabled={newMenu.ghDisabled}
-                title={newMenu.ghReason}
-                onClick={newMenu.onGh}
-              >
-                {newMenu.ghLabel}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={newMenu.onLocal}>
-                {newMenu.localLabel}
-              </DropdownMenuItem>
-              {newMenu.jiraLabel && newMenu.onJira && (
-                <DropdownMenuItem onClick={newMenu.onJira}>
-                  {newMenu.jiraLabel}
+            <span
+              role="group"
+              aria-label={stateOptions.groupLabel}
+              className={fullWidth ? "repo-pr-segments" : "contents"}
+            >
+              {stateOptions.values.map((s) => (
+                <Button
+                  key={s}
+                  variant={stateFilter === s ? "secondary" : "ghost"}
+                  size="xs"
+                  className="px-1.5"
+                  aria-pressed={stateFilter === s}
+                  onClick={() => onStateFilter(s)}
+                >
+                  {stateOptions.labels[s]}
+                </Button>
+              ))}
+            </span>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  compactNew ? (
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      aria-label="New"
+                      title="New"
+                      className={cn("ml-auto", NEW_ICON_ONLY)}
+                    >
+                      <PlusIcon data-icon="inline-start" />
+                      <span data-slot="new-label">New</span>
+                      <CaretDownIcon data-icon="inline-end" />
+                    </Button>
+                  ) : (
+                    <Button variant="ghost" size="xs" className="ml-auto">
+                      <PlusIcon data-icon="inline-start" />
+                      New
+                      <CaretDownIcon data-icon="inline-end" />
+                    </Button>
+                  )
+                }
+              />
+              <DropdownMenuContent align="end" className="min-w-56">
+                <DropdownMenuItem
+                  disabled={newMenu.ghDisabled}
+                  title={newMenu.ghReason}
+                  onClick={newMenu.onGh}
+                >
+                  {newMenu.ghLabel}
                 </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          {filterSlot}
-        </div>
-        {/* Both scope controls render null on providers/repos that can't offer
+                <DropdownMenuItem onClick={newMenu.onLocal}>
+                  {newMenu.localLabel}
+                </DropdownMenuItem>
+                {newMenu.jiraLabel && newMenu.onJira && (
+                  <DropdownMenuItem onClick={newMenu.onJira}>
+                    {newMenu.jiraLabel}
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {filterSlot}
+          </div>
+          {/* Both scope controls render null on providers/repos that can't offer
             them, so this row must strip itself when empty — keep them BARE
             children: a wrapper element would defeat `empty:hidden`.
             With the Fork/Upstream pair, the five segments need 309.2px at
@@ -838,30 +858,42 @@ export function ConversationListPanel<
             load and rounding) the switchers' compact arm drops them to px-1 and
             shows Needs review as Review, 246px at the 271px floor. CSS-only,
             keyed on `group/scope` here and the lens switch's data-slot. */}
-        <div className="group/scope mt-1 flex flex-wrap items-center gap-1 empty:hidden">
-          {presetControl}
-          {lensControl}
+          <div className="group/scope repo-pr-scope mt-1 flex flex-wrap items-center gap-1 empty:hidden">
+            {presetControl}
+            {lensControl}
+          </div>
         </div>
-      </div>
-      {/* The search row hosts the extra controls: it always renders and its
+        {/* The search row hosts the extra controls: it always renders and its
           flexing input absorbs the width, whereas the scope row above is
           optional and hides itself when both controls render null. */}
-      <div className="flex items-center gap-1 border-b p-2">
-        <Input
-          ref={filterRef}
-          value={filterText}
-          onChange={(e) => onFilterText(e.target.value)}
-          placeholder="Search by title, #, author, or label"
-          className="h-7 min-w-0 flex-1"
-          autoComplete="off"
-        />
-        {toolbarActions}
+        <div
+          className={
+            fullWidth ? "contents" : "flex items-center gap-1 border-b p-2"
+          }
+        >
+          <Input
+            ref={filterRef}
+            value={filterText}
+            onChange={(e) => onFilterText(e.target.value)}
+            placeholder="Search by title, #, author, or label"
+            className={
+              fullWidth ? "repo-pr-search h-8 min-w-0" : "h-7 min-w-0 flex-1"
+            }
+            autoComplete="off"
+          />
+          {toolbarActions}
+        </div>
       </div>
       {/* overflow-hidden: the vendored ScrollArea Root is upstream-faithful
           (`relative` only), so without containment the list's natural height
           leaks into the document once it exceeds the viewport (a window
           scrollbar over a black void). The Viewport still scrolls internally. */}
-      <ScrollArea className="min-h-0 flex-1 overflow-hidden">
+      <ScrollArea
+        className={cn(
+          "min-h-0 flex-1 overflow-hidden",
+          fullWidth && "repo-pr-list",
+        )}
+      >
         <div
           // The host every remote arm swaps inside, so a Retry's focus lands
           // here, where the arrow keys still reach the list's nav.
@@ -954,6 +986,16 @@ export function ConversationListPanel<
             />
           )}
           {!remoteCollapsed && pinnedBody}
+          {fullWidth && !remoteCollapsed && visibleRemote.length > 0 && (
+            <div className="repo-pr-columns repo-pr-heading" aria-hidden>
+              <span>{feature}</span>
+              <span>Author</span>
+              <span>Source → target</span>
+              <span>Labels</span>
+              <span>Pipeline</span>
+              <span>Opened</span>
+            </div>
+          )}
           {!remoteCollapsed && remoteContent}
 
           {jira && (

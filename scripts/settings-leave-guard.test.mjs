@@ -1771,14 +1771,14 @@ test("the guard's escapes are used at exactly the two system landings", () => {
     [
       "src/features/repository/RepoHeader.tsx",
       once(
-        "onClick={closeRepo}",
+        "onClick={() => openSettings()}",
         "onClick={() => useUiStore.getState().closeRepoUnguarded()}",
       ),
     ],
     [
       "src/features/repository/RepoHeader.tsx",
       once(
-        "onClick={closeRepo}",
+        "onClick={() => openSettings()}",
         "onClick={useUiStore.getState().closeRepoUnguarded}",
       ),
     ],

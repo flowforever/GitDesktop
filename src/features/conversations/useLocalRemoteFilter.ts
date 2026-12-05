@@ -43,6 +43,7 @@ export function useLocalRemoteFilter<
   L extends LocalLike,
   R extends RemoteLike,
 >(opts: {
+  restored?: { text: string; archived: boolean };
   locals: L[];
   remotes: R[];
   stateFilter: LocalRemoteState;
@@ -76,8 +77,10 @@ export function useLocalRemoteFilter<
     labelsServerSide,
     optionSourcePrefix,
   } = opts;
-  const [filterText, setFilterText] = useState("");
-  const [showArchived, setShowArchived] = useState(false);
+  const [filterText, setFilterText] = useState(opts.restored?.text ?? "");
+  const [showArchived, setShowArchived] = useState(
+    opts.restored?.archived ?? false,
+  );
   const queryClient = useQueryClient();
 
   const stateLocal = locals.filter((l) =>

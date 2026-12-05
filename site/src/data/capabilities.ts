@@ -662,7 +662,7 @@ export const capabilities: Capability[] = [
   {
     group: "Repository & workspace",
     label:
-      "Worktree manager — create, switch, rename, lock, promote & remove, with a last-active time per worktree",
+      "Worktrees tab and quick switcher, with checkout paths, working status, safe removal, and a manager for rename, lock and promote",
     highlight: true,
   },
   {

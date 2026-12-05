@@ -432,7 +432,7 @@ export function useOpenWorktree() {
     async (
       path: string,
       stillWanted?: () => boolean,
-      opts?: { onApplied?: () => void },
+      opts?: { onApplied?: () => void; tab?: "changes" | "worktrees" },
     ) => {
       // `openRepo` writes GLOBAL navigation state, so it may only fire while the
       // app is still where this call started — the user can switch repositories,

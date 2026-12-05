@@ -49,7 +49,9 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -691,198 +693,213 @@ export function RepositoryMenu({ repoPath }: { repoPath: string }) {
     >
       <DropdownMenuTrigger
         render={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Repository actions"
-          />
+          <Button variant="outline" size="sm" aria-label="Repository actions" />
         }
       >
-        <DotsThreeVerticalIcon />
+        <DotsThreeVerticalIcon data-icon="inline-start" />
+        <span className="@max-[45rem]/repo-header:hidden">Repository</span>
       </DropdownMenuTrigger>
       {/* Sized for the held settings item's longest reason on one line, with
           room for a vertical scrollbar when the menu outgrows the window. */}
       <DropdownMenuContent className="w-96">
-        {canViewOnHost && (
-          <DropdownMenuItem onClick={() => openWeb()}>
-            <ArrowSquareOutIcon />
-            View on {viewLabel}
-          </DropdownMenuItem>
-        )}
-        {canGh && (
-          <>
-            {canStar &&
-              (starHeldReason === undefined ? (
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Remote repository</DropdownMenuLabel>
+          {canViewOnHost && (
+            <DropdownMenuItem onClick={() => openWeb()}>
+              <ArrowSquareOutIcon />
+              View on {viewLabel}
+            </DropdownMenuItem>
+          )}
+          {canGh && (
+            <>
+              {canStar &&
+                (starHeldReason === undefined ? (
+                  <DropdownMenuItem
+                    className={MENU_HELD_ROW_CLASS}
+                    disabled={setStar.isPending}
+                    onClick={doStar}
+                  >
+                    <StarIcon weight={starred ? "fill" : "regular"} />
+                    {starred ? "Unstar repository" : "Star repository"}
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem className={MENU_HELD_ROW_CLASS} disabled>
+                    <StarIcon weight="regular" />
+                    Star or unstar repository ({starHeldReason})
+                  </DropdownMenuItem>
+                ))}
+              {canCreateHostIssue && (
                 <DropdownMenuItem
-                  className={MENU_HELD_ROW_CLASS}
-                  disabled={setStar.isPending}
-                  onClick={doStar}
+                  onClick={() =>
+                    openWeb(isGitLab ? "/-/issues/new" : "/issues/new")
+                  }
                 >
-                  <StarIcon weight={starred ? "fill" : "regular"} />
-                  {starred ? "Unstar repository" : "Star repository"}
+                  <WarningCircleIcon />
+                  Create issue on {remoteLabel}
                 </DropdownMenuItem>
-              ) : (
-                <DropdownMenuItem className={MENU_HELD_ROW_CLASS} disabled>
-                  <StarIcon weight="regular" />
-                  Star or unstar repository ({starHeldReason})
-                </DropdownMenuItem>
-              ))}
-            {canCreateHostIssue && (
-              <DropdownMenuItem
-                onClick={() =>
-                  openWeb(isGitLab ? "/-/issues/new" : "/issues/new")
-                }
-              >
-                <WarningCircleIcon />
-                Create issue on {remoteLabel}
-              </DropdownMenuItem>
-            )}
-            {forkWhileOpen &&
-              (isGitLab || isBitbucket ? (
-                // The fork dialog's flow (fork + rewire remotes + set-default) is
-                // GitHub-only; GitLab/Bitbucket fork from their web page instead of
-                // hiding the affordance.
-                <DropdownMenuItem onClick={forkAction}>
-                  <GitForkIcon />
-                  Fork on {remoteLabel}…
-                </DropdownMenuItem>
-              ) : (
-                <DropdownMenuItem onClick={() => setForkOpen(true)}>
-                  <GitForkIcon />
-                  Fork repository…
-                </DropdownMenuItem>
-              ))}
-          </>
-        )}
-        {/* Closes the host group whenever it rendered anything — the view item's
+              )}
+              {forkWhileOpen &&
+                (isGitLab || isBitbucket ? (
+                  // The fork dialog's flow (fork + rewire remotes + set-default) is
+                  // GitHub-only; GitLab/Bitbucket fork from their web page instead of
+                  // hiding the affordance.
+                  <DropdownMenuItem onClick={forkAction}>
+                    <GitForkIcon />
+                    Fork on {remoteLabel}…
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem onClick={() => setForkOpen(true)}>
+                    <GitForkIcon />
+                    Fork repository…
+                  </DropdownMenuItem>
+                ))}
+            </>
+          )}
+          {/* Closes the host group whenever it rendered anything — the view item's
             gate subsumes `canGh`, so this can't outlive an empty group. */}
+        </DropdownMenuGroup>
         {canViewOnHost && <DropdownMenuSeparator />}
-        <DropdownMenuItem
-          onClick={() =>
-            openInTerminal(
-              repoPath,
-              settings.data?.terminal,
-              settings.data?.terminalPath,
-              settings.data?.terminalCommand,
-            ).catch(onError)
-          }
-        >
-          <TerminalIcon />
-          Open in terminal
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => openWithDefault(repoPath).catch(onError)}
-        >
-          <FolderOpenIcon />
-          Show in Explorer
-        </DropdownMenuItem>
-        {editor && (
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Open locally</DropdownMenuLabel>
           <DropdownMenuItem
-            onClick={() => openWithProgram(editor, repoPath).catch(onError)}
+            onClick={() =>
+              openInTerminal(
+                repoPath,
+                settings.data?.terminal,
+                settings.data?.terminalPath,
+                settings.data?.terminalCommand,
+              ).catch(onError)
+            }
           >
-            <PencilSimpleIcon />
-            Open in {editorName}
+            <TerminalIcon />
+            Open in terminal
           </DropdownMenuItem>
-        )}
+          <DropdownMenuItem
+            onClick={() => openWithDefault(repoPath).catch(onError)}
+          >
+            <FolderOpenIcon />
+            Show in Explorer
+          </DropdownMenuItem>
+          {editor && (
+            <DropdownMenuItem
+              onClick={() => openWithProgram(editor, repoPath).catch(onError)}
+            >
+              <PencilSimpleIcon />
+              Open in {editorName}
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => setRepoTab("insights")}>
-          <ChartBarIcon />
-          Insights…
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => openFiles("tracked")}>
-          <FilesIcon />
-          Manage files…
-        </DropdownMenuItem>
-        {aiEnabled && (
-          <DropdownMenuItem onClick={() => setAutomationsOpen(true)}>
-            <LightningIcon />
-            Automations…
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Tools & integrations</DropdownMenuLabel>
+          <DropdownMenuItem onClick={() => setRepoTab("insights")}>
+            <ChartBarIcon />
+            Insights…
           </DropdownMenuItem>
-        )}
-        {aiEnabled && (
-          <DropdownMenuItem onClick={() => openAutomationHistory(repoPath)}>
-            <ClockCounterClockwiseIcon />
-            Automation history…
+          <DropdownMenuItem onClick={() => openFiles("tracked")}>
+            <FilesIcon />
+            Manage files…
           </DropdownMenuItem>
-        )}
-        {/* Deliberately OUTSIDE the aiEnabled gate above: notifications are not
+          {aiEnabled && (
+            <DropdownMenuItem onClick={() => setAutomationsOpen(true)}>
+              <LightningIcon />
+              Automations…
+            </DropdownMenuItem>
+          )}
+          {aiEnabled && (
+            <DropdownMenuItem onClick={() => openAutomationHistory(repoPath)}>
+              <ClockCounterClockwiseIcon />
+              Automation history…
+            </DropdownMenuItem>
+          )}
+          {/* Deliberately OUTSIDE the aiEnabled gate above: notifications are not
             an AI feature, so this repo's overrides stay reachable while the AI
             surfaces are hidden. */}
-        <DropdownMenuItem onClick={() => openRepoNotifications(repoPath)}>
-          <BellIcon />
-          Notifications…
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setJiraOpen(true)}>
-          <KanbanIcon />
-          {jiraLink.data ? "Change Jira project…" : "Link Jira project…"}
-        </DropdownMenuItem>
-        {canOpenRepoSettings ? (
-          <DropdownMenuItem onClick={openRepoSettings}>
-            <GearSixIcon />
-            Repository settings…
+          <DropdownMenuItem onClick={() => openRepoNotifications(repoPath)}>
+            <BellIcon />
+            Notifications…
           </DropdownMenuItem>
-        ) : (
-          repoSettingsHeldReason !== undefined && (
-            <DropdownMenuItem disabled>
+          <DropdownMenuItem onClick={() => setJiraOpen(true)}>
+            <KanbanIcon />
+            {jiraLink.data ? "Change Jira project…" : "Link Jira project…"}
+          </DropdownMenuItem>
+          {canOpenRepoSettings ? (
+            <DropdownMenuItem onClick={openRepoSettings}>
               <GearSixIcon />
-              Repository settings… ({repoSettingsHeldReason})
+              Repository settings…
             </DropdownMenuItem>
-          )
-        )}
-        <DropdownMenuItem onClick={() => setBranchRulesOpen(true)}>
-          <ShieldCheckIcon />
-          Branch rules…
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setHooksOpen(true)}>
-          <CodeIcon />
-          Git hooks…
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setSubmodulesMode("list")}>
-          <CubeIcon />
-          Submodules…
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setWorktreesOpen(true)}>
-          <TreeStructureIcon />
-          Worktrees…
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setRemoteUrlOpen(true)}>
-          <LinkIcon />
-          Change remote URL…
-        </DropdownMenuItem>
-        {hasUpstream && (
-          <DropdownMenuItem onClick={() => void confirmRemoveUpstream()}>
-            <LinkBreakIcon />
-            Remove upstream remote…
+          ) : (
+            repoSettingsHeldReason !== undefined && (
+              <DropdownMenuItem disabled>
+                <GearSixIcon />
+                Repository settings… ({repoSettingsHeldReason})
+              </DropdownMenuItem>
+            )
+          )}
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Git configuration</DropdownMenuLabel>
+          <DropdownMenuItem onClick={() => setBranchRulesOpen(true)}>
+            <ShieldCheckIcon />
+            Branch rules…
           </DropdownMenuItem>
-        )}
-        <DropdownMenuItem onClick={() => setAliasTarget(repoEntry)}>
-          <TagSimpleIcon />
-          {repoEntry.alias ? "Change alias…" : "Create alias…"}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => copyText(repoPath, "Repository path copied")}
-        >
-          <CopyIcon />
-          Copy repository path
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          disabled={!branchName}
-          title={branchName ? undefined : "Detached HEAD — no branch to copy"}
-          onClick={() =>
-            branchName && copyText(branchName, "Branch name copied")
-          }
-        >
-          <CopyIcon />
-          Copy branch name
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          disabled={!headOid}
-          title={headOid ? undefined : "No commits yet — nothing to copy"}
-          onClick={() => headOid && copyText(headOid, "HEAD SHA copied")}
-        >
-          <CopyIcon />
-          Copy HEAD SHA
-        </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setHooksOpen(true)}>
+            <CodeIcon />
+            Git hooks…
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setSubmodulesMode("list")}>
+            <CubeIcon />
+            Submodules…
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setWorktreesOpen(true)}>
+            <TreeStructureIcon />
+            Worktrees…
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setRemoteUrlOpen(true)}>
+            <LinkIcon />
+            Change remote URL…
+          </DropdownMenuItem>
+          {hasUpstream && (
+            <DropdownMenuItem onClick={() => void confirmRemoveUpstream()}>
+              <LinkBreakIcon />
+              Remove upstream remote…
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Identity & references</DropdownMenuLabel>
+          <DropdownMenuItem onClick={() => setAliasTarget(repoEntry)}>
+            <TagSimpleIcon />
+            {repoEntry.alias ? "Change alias…" : "Create alias…"}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => copyText(repoPath, "Repository path copied")}
+          >
+            <CopyIcon />
+            Copy repository path
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={!branchName}
+            title={branchName ? undefined : "Detached HEAD — no branch to copy"}
+            onClick={() =>
+              branchName && copyText(branchName, "Branch name copied")
+            }
+          >
+            <CopyIcon />
+            Copy branch name
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={!headOid}
+            title={headOid ? undefined : "No commits yet — nothing to copy"}
+            onClick={() => headOid && copyText(headOid, "HEAD SHA copied")}
+          >
+            <CopyIcon />
+            Copy HEAD SHA
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"
           onClick={() => setRemoveTarget(repoEntry)}

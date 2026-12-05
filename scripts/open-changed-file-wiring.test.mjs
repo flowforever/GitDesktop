@@ -384,20 +384,20 @@ test("negative controls: DiffViewer drift fails", () => {
 });
 
 test("negative controls: a DiffViewer moved into the sidebar fails", () => {
-  const host =
-    "<Suspense fallback={<DiffRestingFallback repoPath={repoPath} />}>\n              <DiffViewer repoPath={repoPath} />\n            </Suspense>";
+  const host = "<DiffViewer repoPath={repoPath} />";
+  const sidebarPanel = "<TabPanel active={changesActive}>";
   const moved = mutate(
     mutate(VIEW, host, "null"),
-    "<ChangesPanel repoPath={repoPath} active={changesActive} />",
-    "<ChangesPanel repoPath={repoPath} active={changesActive} />\n              <DiffViewer repoPath={repoPath} />",
+    sidebarPanel,
+    sidebarPanel + host,
   );
   assert.notDeepEqual(placementFailures(moved), []);
   assert.notDeepEqual(
     placementFailures(
       mutate(
         VIEW,
-        '<main className="min-w-0 flex-1">\n          <TabPanel active={repoTab === "changes"}>',
-        '<main className="min-w-0 flex-1">\n          <TabPanel active={changesActive}>',
+        '<TabPanel active={repoTab === "changes"}>',
+        '<TabPanel active={changesActive}>',
       ),
     ),
     [],

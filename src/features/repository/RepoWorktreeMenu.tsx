@@ -14,10 +14,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { useUserWorktreesPeek } from "@/lib/git/queries/worktrees";
 import { isSessionBranchName } from "@/lib/git/ref-name";
 import type { UserWorktree } from "@/lib/git/worktree";
-import { isBareMainRow } from "@/lib/git/worktree-default-path";
+import { isBareMainRow, sameCheckout } from "@/lib/git/worktree-default-path";
 
 export function RepoWorktreeMenu({
   repoPath,
@@ -26,14 +27,17 @@ export function RepoWorktreeMenu({
   onShownChange,
   disabled = false,
   workbenchActions,
+  showLabel = false,
 }: {
   repoPath: string;
   repoName: string;
   onSelectPath: (path: string) => void;
-  onShownChange: (shown: boolean) => void;
+  onShownChange?: (shown: boolean) => void;
   disabled?: boolean;
   workbenchActions?: ReactNode;
+  showLabel?: boolean;
 }) {
+  const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<UserWorktree[] | null>(null);
   const worktrees = useUserWorktreesPeek(repoPath, open && !disabled);
@@ -56,20 +60,21 @@ export function RepoWorktreeMenu({
               (tree) => !isSessionBranchName(tree.branch),
             ) ?? null,
           );
-          onShownChange(true);
+          setSearch("");
+          onShownChange?.(true);
         }
       }}
       onOpenChangeComplete={(shown) => {
         if (!shown) {
           setSnapshot(null);
-          onShownChange(false);
+          onShownChange?.(false);
         }
       }}
     >
       <DropdownMenuTrigger
         render={
           <Button
-            variant="ghost"
+            variant={showLabel ? "outline" : "ghost"}
             size="sm"
             className="mr-1 h-7 gap-1 px-1.5"
             aria-label={`${workbenchActions ? "Actions" : "Worktrees"} for ${repoName}`}
@@ -83,6 +88,9 @@ export function RepoWorktreeMenu({
         ) : (
           <>
             <TreeStructureIcon aria-hidden className="size-3.5" />
+            {showLabel && (
+              <span className="max-w-28 truncate text-xs">{repoName}</span>
+            )}
             <CaretDownIcon aria-hidden className="size-3" />
           </>
         )}
@@ -100,6 +108,20 @@ export function RepoWorktreeMenu({
               Open worktree
             </p>
           </>
+        )}
+        {showLabel && (
+          <div className="p-1">
+            <Input
+              className="h-7 rounded-md"
+              value={search}
+              aria-label="Filter worktrees"
+              placeholder="Filter by branch or path"
+              onChange={(event) => setSearch(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Escape") event.stopPropagation();
+              }}
+            />
+          </div>
         )}
         {snapshot === null ? (
           worktrees.isError ? (
@@ -127,54 +149,64 @@ export function RepoWorktreeMenu({
             No worktrees found.
           </p>
         ) : (
-          snapshot.map((tree) => {
-            const bare = isBareMainRow(tree);
-            const label = bare
-              ? "Bare repository"
-              : tree.isMain
-                ? "Main workspace"
-                : tree.isDetached
-                  ? "Detached HEAD"
-                  : tree.branch || "Worktree";
-            return (
-              <DropdownMenuItem
-                key={tree.path}
-                disabled={disabled || bare}
-                title={
-                  bare
-                    ? "A bare repository has no workspace to open"
-                    : tree.path
-                }
-                onClick={() => {
-                  if (!disabled && !bare) onSelectPath(tree.path);
-                }}
-              >
-                {tree.isMain ? (
-                  <FolderIcon aria-hidden className="size-3.5 shrink-0" />
-                ) : (
-                  <TreeStructureIcon
-                    aria-hidden
-                    className="size-3.5 shrink-0"
-                  />
-                )}
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs">
-                    {label}
-                    {tree.isMain && tree.branch && (
-                      <span className="text-muted-foreground">
-                        {" "}
-                        · {tree.branch}
-                      </span>
-                    )}
+          snapshot
+            .filter(
+              (tree) =>
+                !showLabel ||
+                `${tree.branch ?? ""} ${tree.path}`
+                  .toLowerCase()
+                  .includes(search.trim().toLowerCase()),
+            )
+            .map((tree) => {
+              const current = showLabel && sameCheckout(repoPath, tree.path);
+              const bare = isBareMainRow(tree);
+              const label = bare
+                ? "Bare repository"
+                : tree.isMain
+                  ? "Main workspace"
+                  : tree.isDetached
+                    ? "Detached HEAD"
+                    : tree.branch || "Worktree";
+              return (
+                <DropdownMenuItem
+                  key={tree.path}
+                  disabled={disabled || bare || current}
+                  title={
+                    bare
+                      ? "A bare repository has no workspace to open"
+                      : tree.path
+                  }
+                  onClick={() => {
+                    if (!disabled && !bare) onSelectPath(tree.path);
+                  }}
+                >
+                  {tree.isMain ? (
+                    <FolderIcon aria-hidden className="size-3.5 shrink-0" />
+                  ) : (
+                    <TreeStructureIcon
+                      aria-hidden
+                      className="size-3.5 shrink-0"
+                    />
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-xs">
+                      {label}
+                      {current ? " · Current" : ""}
+                      {tree.isMain && tree.branch && (
+                        <span className="text-muted-foreground">
+                          {" "}
+                          · {tree.branch}
+                        </span>
+                      )}
+                    </span>
+                    <PathText
+                      path={tree.path}
+                      className="text-[11px] text-muted-foreground"
+                    />
                   </span>
-                  <PathText
-                    path={tree.path}
-                    className="text-[11px] text-muted-foreground"
-                  />
-                </span>
-              </DropdownMenuItem>
-            );
-          })
+                </DropdownMenuItem>
+              );
+            })
         )}
       </DropdownMenuContent>
     </DropdownMenu>

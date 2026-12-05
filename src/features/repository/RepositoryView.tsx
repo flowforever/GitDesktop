@@ -1,9 +1,6 @@
 import {
-  CaretDownIcon,
   ChatCircleIcon,
   CircleDashedIcon,
-  DotsThreeIcon,
-  FilesIcon,
   GitBranchIcon,
   GitCommitIcon,
   GitPullRequestIcon,
@@ -16,9 +13,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
-  type KeyboardEvent,
   lazy,
-  type ReactNode,
   Suspense,
   useDeferredValue,
   useEffect,
@@ -29,14 +24,6 @@ import {
   useTransition,
 } from "react";
 import { LazyPanelFallback } from "@/components/lazy-panel-fallback";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ActionsPanel } from "@/features/actions/ActionsPanel";
 import { RunDetailView } from "@/features/actions/RunDetailView";
 import { RunSlots } from "@/features/actions/run-slots";
@@ -87,7 +74,6 @@ import {
 } from "@/lib/hotkeys/binding";
 import { useEffectiveBindings, useHotkeyAction } from "@/lib/hotkeys/hotkeys";
 import { useJiraLink, useJiraPermissions } from "@/lib/jira/queries";
-import { listKeyboardNav } from "@/lib/list-keyboard-nav";
 import { useLensGate, useSetRepoLens } from "@/lib/repo-lens/queries";
 import { useScripts, useTaskRepoKeys } from "@/lib/scripts/queries";
 import { taskInScope } from "@/lib/scripts/scope";
@@ -106,12 +92,15 @@ import {
   useUiStore,
 } from "@/lib/stores/ui";
 import { cn } from "@/lib/utils";
+import { WorktreeFilePreview } from "./AllWorkingFiles";
 import { ChangesPanel } from "./ChangesPanel";
 import { InsightsPanel } from "./insights/InsightsPanel";
 import { OpRecoveryBanner } from "./OpRecoveryBanner";
 import { PrCreateBanner } from "./PrCreateBanner";
 import { PublishPendingBanner } from "./PublishPendingBanner";
 import { RepoHeader } from "./RepoHeader";
+import { RepoWorkbenchTabs } from "./RepoWorkbenchTabs";
+import { RepoWorktreesPage } from "./RepoWorktreesPage";
 import { secondaryTabRows } from "./secondary-tabs";
 import { TabPanel } from "./TabPanel";
 import { useNavLensSync } from "./use-nav-lens-sync";
@@ -119,16 +108,73 @@ import { usePrNotifications } from "./usePrNotifications";
 import { useRepoVisibilityProbe } from "./useRepoVisibilityProbe";
 import { WorktreeRemovalBanner } from "./WorktreeRemovalBanner";
 
+import "./repo-workbench.css";
+
+const REPO_SURFACES: Partial<Record<RepoTab, [string, string, string]>> = {
+  history: [
+    "Repository",
+    "History",
+    "Browse commits and inspect their changes.",
+  ],
+  compare: ["Code & history", "Compare", "Compare branches in this checkout."],
+  tags: [
+    "Code & history",
+    "Tags",
+    "Find tags, their target commits, and releases.",
+  ],
+  "code-todos": [
+    "Code & history",
+    "Code TODOs",
+    "Inspect source markers in the active worktree.",
+  ],
+  issues: [
+    "Collaboration",
+    "Issues",
+    "Read repository issues and their discussions.",
+  ],
+  discussions: [
+    "Collaboration",
+    "Discussions",
+    "Read and respond to repository conversations.",
+  ],
+  projects: [
+    "Collaboration",
+    "Projects",
+    "Browse the project board without leaving the repository.",
+  ],
+  tasks: [
+    "Collaboration",
+    "Tasks",
+    "Run repository scripts and inspect their output.",
+  ],
+  actions: [
+    "CI & operations",
+    "Actions",
+    "Inspect workflow and pipeline runs, jobs, and logs.",
+  ],
+  agent: [
+    "Analysis & agents",
+    "Agent",
+    "Work with the agent sessions for this checkout.",
+  ],
+  findings: [
+    "Analysis & agents",
+    "Findings",
+    "Inspect security and scan results for this repository.",
+  ],
+  insights: [
+    "Analysis & agents",
+    "Insights",
+    "Review repository composition and contributors.",
+  ],
+};
+
 // Base OS window title. In a `tauri dev` session (Vite serving) it gets a
 // "(Dev)" suffix so the dev instance is tellable apart in the taskbar / Alt-Tab
 // from an installed release — matching the tray tooltip set in `tray.rs`.
 const APP_TITLE = import.meta.env.DEV
   ? `${appDisplayName} (Dev)`
   : appDisplayName;
-
-// The vendored popup pins its width to the anchor and clips overflow-x, so a
-// long rebound shortcut label would clip; size to content within the viewport.
-const SECONDARY_MENU_CLASS = "w-auto max-w-(--available-width) min-w-44";
 
 // The Insights board pulls in Recharts; lazy-load it so that chunk stays off
 // the boot path and only loads once the user first opens the Insights tab.
@@ -184,183 +230,6 @@ function findingKey(f: SelectedFinding): string {
   return (FINDING_KEY[f.type] as (finding: SelectedFinding) => string)(f);
 }
 
-// The collapsed sidebar's icon rail. Icons follow the surfaces' house pairings:
-// the changes list is FilesIcon (ComparePanel's "All changes" row), a commit is
-// GitCommitIcon, a pull request GitPullRequestIcon — the same glyphs the detail
-// placeholders in this file use.
-const RAIL_TABS: {
-  id: "changes" | "history" | "pulls";
-  label: string;
-  icon: typeof FilesIcon;
-}[] = [
-  { id: "changes", label: "Changes", icon: FilesIcon },
-  { id: "history", label: "History", icon: GitCommitIcon },
-  { id: "pulls", label: "PRs", icon: GitPullRequestIcon },
-];
-
-type RailId = (typeof RAIL_TABS)[number]["id"] | "more";
-
-const RAIL_IDS: RailId[] = ["changes", "history", "pulls", "more"];
-
-const RAIL_BUTTON_CLASS =
-  "relative flex h-9 w-full shrink-0 items-center justify-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
-// Active carries a shape cue as well as the tokens — the edge bar is the
-// vendored tab trigger's `after:` underline turned onto the rail's right edge.
-const RAIL_ACTIVE_CLASS =
-  "bg-accent text-accent-foreground after:absolute after:inset-y-0 after:right-0 after:w-0.5 after:bg-foreground";
-const RAIL_IDLE_CLASS =
-  "text-muted-foreground hover:bg-muted/60 hover:text-foreground";
-
-/**
- * The four tab affordances of the collapsed sidebar: the three primary tabs plus
- * the same More overflow menu. Module scope (like TabPanel) so it isn't a fresh
- * component type each render. Selection stays in settings/ui state; the rail only
- * owns which of its buttons the roving tabindex sits on.
- */
-function SidebarRail({
-  repoTab,
-  onChangeTab,
-  onSelectSecondary,
-  secondaryTabs,
-  activeSecondaryLabel,
-  taskRunning,
-  toggle,
-}: {
-  repoTab: RepoTab;
-  onChangeTab: (tab: RepoTab) => void;
-  /** Picking a secondary tab also expands the sidebar — its list is the surface. */
-  onSelectSecondary: (tab: RepoTab) => void;
-  secondaryTabs: { tab: RepoTab; label: string; binding: string | null }[];
-  activeSecondaryLabel: string | null;
-  taskRunning: boolean;
-  /** The expand control, pinned to the rail's head above the tabs. An action,
-   *  not a tab: it stays out of the arrow-key order and is reached by Tab. */
-  toggle: ReactNode;
-}) {
-  const activeId: RailId =
-    RAIL_TABS.find((t) => t.id === repoTab)?.id ?? "more";
-  // The roving target follows the active surface until an arrow key moves it:
-  // More opens a menu rather than switching tabs, so focus there has no
-  // selection to derive itself from.
-  const [focusedId, setFocusedId] = useState<RailId | null>(null);
-  const currentId = focusedId ?? activeId;
-  const railNav = listKeyboardNav<RailId>({
-    items: RAIL_IDS,
-    activeIndex: RAIL_IDS.indexOf(currentId),
-    onActivate: (id) => {
-      setFocusedId(id);
-      if (id !== "more") onChangeTab(id);
-    },
-    rowKey: (id) => id,
-    rowAttr: "data-rail-tab",
-  });
-  // Capture phase: the More button is a Base UI menu trigger, which opens the
-  // menu on ArrowUp/ArrowDown and stops the event before it could bubble to the
-  // rail. Arrows rove the rail; Enter/Space/click still open the menu.
-  function onKeyDownCapture(e: KeyboardEvent) {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    if (!(e.target instanceof HTMLElement)) return;
-    // Only the tab buttons rove — the toggle shares the rail but is an action.
-    if (e.target.closest("[data-rail-tab]") === null) return;
-    // An open menu owns the arrows: a pointer-opened popup can leave focus on
-    // the trigger, and its own list navigation must win there.
-    if (e.target.closest("[data-popup-open]") !== null) return;
-    e.stopPropagation();
-    railNav(e);
-  }
-
-  const moreLabel = activeSecondaryLabel ?? "More tabs";
-  const moreRunning = taskRunning && repoTab !== "tasks";
-
-  return (
-    <nav
-      aria-label="Repository tabs"
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto"
-      onKeyDownCapture={onKeyDownCapture}
-    >
-      {toggle}
-      {/* Separates the action from the tab icons so it doesn't read as a
-          fourth tab; sitting at the head keeps it at the top in both modes. */}
-      <div aria-hidden className="mx-3 my-1 h-px shrink-0 bg-border" />
-      {RAIL_TABS.map(({ id, label, icon: Icon }) => (
-        <button
-          key={id}
-          type="button"
-          data-rail-tab={id}
-          tabIndex={id === currentId ? 0 : -1}
-          aria-current={id === activeId ? "page" : undefined}
-          aria-label={label}
-          title={label}
-          onClick={() => {
-            setFocusedId(id);
-            onChangeTab(id);
-          }}
-          className={cn(
-            RAIL_BUTTON_CLASS,
-            id === activeId ? RAIL_ACTIVE_CLASS : RAIL_IDLE_CLASS,
-          )}
-        >
-          <Icon className="size-4" />
-        </button>
-      ))}
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          title={moreRunning ? `${moreLabel} — a task is running` : moreLabel}
-          render={
-            <button
-              type="button"
-              data-rail-tab="more"
-              tabIndex={currentId === "more" ? 0 : -1}
-              aria-current={activeId === "more" ? "page" : undefined}
-              aria-label={moreLabel}
-              onClick={() => setFocusedId("more")}
-              className={cn(
-                RAIL_BUTTON_CLASS,
-                activeId === "more" ? RAIL_ACTIVE_CLASS : RAIL_IDLE_CLASS,
-              )}
-            />
-          }
-        >
-          <DotsThreeIcon className="size-4" weight="bold" />
-          {moreRunning && (
-            <span
-              className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary ring-2 ring-background"
-              aria-hidden
-            />
-          )}
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="start"
-          side="right"
-          className={SECONDARY_MENU_CLASS}
-        >
-          {secondaryTabs.map(({ tab, label, binding }) => (
-            <DropdownMenuItem
-              key={tab}
-              onClick={() => onSelectSecondary(tab)}
-              aria-keyshortcuts={
-                binding === null
-                  ? undefined
-                  : bindingToAriaKeyshortcuts(binding)
-              }
-              className={cn(
-                repoTab === tab && "bg-accent text-accent-foreground",
-              )}
-            >
-              {label}
-              {binding !== null && (
-                <DropdownMenuShortcut aria-hidden>
-                  {formatBinding(binding)}
-                </DropdownMenuShortcut>
-              )}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </nav>
-  );
-}
-
 export function RepositoryView({
   detailOnly = false,
 }: {
@@ -412,6 +281,11 @@ export function RepositoryView({
       : deferredRunRepo === repoPath
         ? deferredRunId
         : null;
+  const selectedFile = useUiStore((s) => s.selectedFile);
+  const [filePreview, setFilePreview] = useState<{
+    repo: string;
+    path: string;
+  } | null>(null);
   const status = useRepoStatus(repoPath ?? "");
   const alias = useRepoAlias(repoPath);
   // The write-capable agent is an AI feature — hide its tab when AI is hidden.
@@ -564,15 +438,6 @@ export function RepositoryView({
 
   function toggleSidebar() {
     setSidebarCollapsed(!sidebarCollapsed);
-  }
-
-  // A secondary tab's own list IS the sidebar, so picking one from the collapsed
-  // rail expands it — selecting into a hidden list would be a dead end. The menu
-  // returns focus to the rail trigger it is about to unmount, so the toggle
-  // claims it instead.
-  function selectSecondaryFromRail(tab: RepoTab) {
-    changeTab(tab);
-    if (setSidebarCollapsed(false)) refocusToggleRef.current = false;
   }
 
   // Tab switching mirrors GitHub Desktop's Ctrl+1–4 by default.
@@ -729,7 +594,6 @@ export function RepositoryView({
   if (!repoPath) return null;
 
   const secondaryTabs = secondaryTabRows(aiEnabled, bindings);
-  const activeSecondary = secondaryTabs.find((t) => t.tab === repoTab);
   // Tooltip = the action with its effective shortcut appended, e.g. "Collapse
   // sidebar (Ctrl+Shift+B)"; unbound leaves the bare label. `aria-keyshortcuts`
   // carries the chord on the ARIA channel so it stays out of the button's name.
@@ -776,10 +640,43 @@ export function RepositoryView({
   // One source for panel visibility: ChangesPanel gates its line-count poll on
   // the same flag that shows the panel, so the two can't drift apart.
   const changesActive = sidebarTabActive("changes");
+  const listOnly = !detailOnly && repoTab === "pulls" && selectedPr === null;
+  const fullPanel =
+    repoTab === "worktrees" || repoTab === "projects" || repoTab === "insights";
+  const surface = detailOnly ? undefined : REPO_SURFACES[repoTab];
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {!detailOnly && <RepoHeader repoPath={repoPath} />}
+    <div
+      className={cn(
+        "flex min-h-0 flex-1 flex-col",
+        !detailOnly && "repo-workbench",
+      )}
+    >
+      {!detailOnly && (
+        <>
+          <RepoHeader repoPath={repoPath} />
+          <RepoWorkbenchTabs
+            repoPath={repoPath}
+            tab={repoTab}
+            tools={secondaryTabs}
+            showAutomation={aiEnabled}
+            taskRunning={taskRunning}
+            onSelect={(tab) => {
+              changeTab(tab);
+              if (sidebarCollapsed && tab !== "worktrees" && tab !== "pulls") {
+                setSidebarCollapsed(false);
+              }
+            }}
+            sidebarToggle={
+              !fullPanel && !listOnly
+                ? sidebarToggleButton(
+                    "p-1.5 rounded-md text-muted-foreground hover:bg-accent",
+                  )
+                : undefined
+            }
+          />
+        </>
+      )}
       <OpRecoveryBanner repoPath={repoPath} />
       <WorktreeRemovalBanner repoPath={repoPath} />
       <PublishPendingBanner repoPath={repoPath} />
@@ -787,7 +684,16 @@ export function RepositoryView({
       {/* Outside every TabPanel: a hidden tab's <Activity> pauses effects, and
           the log must follow HEAD for readers on whichever tab is shown. */}
       <StatusLogSync key={repoPath} repoPath={repoPath} />
-      <div className="flex min-h-0 flex-1">
+      {surface && (
+        <header className="repo-workbench-title">
+          <p className="text-2xs tracking-wider text-muted-foreground uppercase">
+            {surface[0]}
+          </p>
+          <h2 className="text-lg font-semibold">{surface[1]}</h2>
+          <p className="text-xs text-muted-foreground">{surface[2]}</p>
+        </header>
+      )}
+      <div className="repo-workbench-split flex min-h-0 flex-1">
         {/* The sidebar shares the window's shrink with the content pane: it
             gives up width down to a 288px floor (the narrowest that still fits
             its toolbars) instead of the content pane absorbing every pixel. */}
@@ -795,23 +701,12 @@ export function RepositoryView({
           ref={sidebarRef}
           className={cn(
             "shrink-0 flex-col border-r",
-            detailOnly ? "hidden" : "flex",
-            sidebarCollapsed ? "w-12" : "w-[clamp(288px,32vw,384px)]",
+            detailOnly || fullPanel || (sidebarCollapsed && !listOnly)
+              ? "hidden"
+              : "flex",
+            listOnly ? "w-full" : "w-[clamp(288px,32vw,384px)]",
           )}
         >
-          {sidebarCollapsed && (
-            <SidebarRail
-              repoTab={repoTab}
-              onChangeTab={changeTab}
-              onSelectSecondary={selectSecondaryFromRail}
-              secondaryTabs={secondaryTabs}
-              activeSecondaryLabel={activeSecondary?.label ?? null}
-              taskRunning={taskRunning}
-              toggle={sidebarToggleButton(
-                cn(RAIL_BUTTON_CLASS, RAIL_IDLE_CLASS),
-              )}
-            />
-          )}
           {/* Hidden, never unmounted: the panels keep the state their Activity
               wrappers exist to preserve (filters, selections, scroll) across a
               collapse round-trip, and `hidden` also takes them out of the tab
@@ -820,91 +715,20 @@ export function RepositoryView({
             id={sidebarPanelsId}
             className={cn(
               "flex min-h-0 flex-1 flex-col",
-              sidebarCollapsed && "hidden",
+              sidebarCollapsed && !listOnly && "hidden",
             )}
           >
-            <Tabs
-              value={repoTab}
-              onValueChange={(value) => changeTab(value as RepoTab)}
-            >
-              <TabsList className="w-full">
-                <TabsTrigger value="changes" className="min-w-0 flex-1">
-                  <span className="min-w-0 truncate">Changes</span>
-                </TabsTrigger>
-                <TabsTrigger value="history" className="min-w-0 flex-1">
-                  <span className="min-w-0 truncate">History</span>
-                </TabsTrigger>
-                <TabsTrigger value="pulls" className="min-w-0 flex-1">
-                  <span className="min-w-0 truncate">PRs</span>
-                </TabsTrigger>
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    title={
-                      taskRunning && repoTab !== "tasks"
-                        ? "A task is running"
-                        : undefined
-                    }
-                    render={
-                      <button
-                        type="button"
-                        aria-label="More tabs"
-                        className={cn(
-                          "relative inline-flex h-[calc(100%-1px)] shrink-0 items-center justify-center gap-1 rounded-none border border-transparent px-2 text-xs font-medium whitespace-nowrap text-foreground/60 transition-all hover:text-foreground data-popup-open:text-foreground dark:text-muted-foreground dark:hover:text-foreground [&_svg]:size-4 [&_svg]:shrink-0",
-                          activeSecondary &&
-                            "bg-background text-foreground dark:border-input dark:bg-input/30 dark:text-foreground",
-                        )}
-                      />
-                    }
-                  >
-                    {taskRunning && repoTab !== "tasks" && (
-                      <span
-                        className="size-1.5 shrink-0 rounded-full bg-primary"
-                        aria-hidden
-                      />
-                    )}
-                    <span className="max-w-24 truncate">
-                      {activeSecondary?.label ?? "More"}
-                    </span>
-                    <CaretDownIcon data-icon="inline-end" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    align="end"
-                    className={SECONDARY_MENU_CLASS}
-                  >
-                    {secondaryTabs.map(({ tab, label, binding }) => (
-                      <DropdownMenuItem
-                        key={tab}
-                        onClick={() => changeTab(tab)}
-                        aria-keyshortcuts={
-                          binding === null
-                            ? undefined
-                            : bindingToAriaKeyshortcuts(binding)
-                        }
-                        className={cn(
-                          repoTab === tab && "bg-accent text-accent-foreground",
-                        )}
-                      >
-                        {label}
-                        {binding !== null && (
-                          <DropdownMenuShortcut aria-hidden>
-                            {formatBinding(binding)}
-                          </DropdownMenuShortcut>
-                        )}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                {/* Rides the tab row rather than a strip of its own: the three
-                    triggers are `flex-1 min-w-0` and truncate, so this and the
-                    More button (both `shrink-0`) come out of label width. */}
-                {!sidebarCollapsed &&
-                  sidebarToggleButton(
-                    "inline-flex h-[calc(100%-1px)] w-7 shrink-0 items-center justify-center rounded-none border border-transparent text-foreground/60 outline-none transition-all hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset dark:text-muted-foreground dark:hover:text-foreground [&_svg]:shrink-0",
-                  )}
-              </TabsList>
-            </Tabs>
             <TabPanel active={changesActive}>
-              <ChangesPanel repoPath={repoPath} active={changesActive} />
+              <ChangesPanel
+                repoPath={repoPath}
+                active={changesActive}
+                previewPath={
+                  filePreview?.repo === repoPath ? filePreview.path : null
+                }
+                onPreview={(path) =>
+                  setFilePreview(path ? { repo: repoPath, path } : null)
+                }
+              />
               <CommitBox repoPath={repoPath} />
             </TabPanel>
             <TabPanel active={sidebarTabActive("history")}>
@@ -913,13 +737,15 @@ export function RepositoryView({
             <TabPanel active={sidebarTabActive("compare")}>
               <ComparePanel repoPath={repoPath} />
             </TabPanel>
-            <TabPanel active={sidebarTabActive("pulls")}>
-              <PullRequestsPanel repoPath={repoPath} />
+            <TabPanel
+              active={!detailOnly && (listOnly || sidebarTabActive("pulls"))}
+            >
+              <PullRequestsPanel repoPath={repoPath} listOnly={listOnly} />
             </TabPanel>
             <TabPanel active={sidebarTabActive("issues")}>
               <IssuesPanel repoPath={repoPath} />
             </TabPanel>
-            <TabPanel active={sidebarTabActive("projects")}>
+            <TabPanel active={false}>
               {/* The board fills the content pane, so this tab has no list of
                   its own here — say so rather than leaving a blank column, and
                   name the control that hands the board this width. The toggle's
@@ -989,13 +815,23 @@ export function RepositoryView({
             )}
           </div>
         </aside>
-        <main className="min-w-0 flex-1">
+        <main className={cn("min-w-0 flex-1", listOnly && "hidden")}>
+          <TabPanel active={repoTab === "worktrees" && !detailOnly}>
+            <RepoWorktreesPage key={repoPath} repoPath={repoPath} />
+          </TabPanel>
           <TabPanel active={repoTab === "changes"}>
             {/* The reveal lands ~300 ms after the fallback commits (react-dom's
                 fallback throttle), so the fallback must equal DiffViewer's
                 settled empty state or first open lands in two steps. */}
             <Suspense fallback={<DiffRestingFallback repoPath={repoPath} />}>
-              <DiffViewer repoPath={repoPath} />
+              {filePreview?.repo === repoPath && !selectedFile ? (
+                <WorktreeFilePreview
+                  repoPath={repoPath}
+                  path={filePreview.path}
+                />
+              ) : (
+                <DiffViewer repoPath={repoPath} />
+              )}
             </Suspense>
           </TabPanel>
           <TabPanel active={repoTab === "history"}>

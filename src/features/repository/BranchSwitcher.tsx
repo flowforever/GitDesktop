@@ -5027,6 +5027,9 @@ export function BranchSwitcher({ repoPath }: { repoPath: string }) {
                 </ContextMenuContent>
               </ContextMenu>
               <div className="border-t py-1">
+                <p className="px-2 py-1 text-2xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  Manage branches
+                </p>
                 <MenuRow onClick={openCreate}>New branch…</MenuRow>
                 <MenuRow
                   disabled={
@@ -5090,6 +5093,9 @@ export function BranchSwitcher({ repoPath }: { repoPath: string }) {
                 </MenuRow>
               </div>
               <div className="border-t py-1">
+                <p className="px-2 py-1 text-2xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  Working changes
+                </p>
                 <MenuRow
                   disabled={!hasChanges}
                   reason={noChangesBlockedReason}
@@ -5133,6 +5139,9 @@ export function BranchSwitcher({ repoPath }: { repoPath: string }) {
                 </MenuRow>
                 {/* Not gated on stash count — orphaned work commonly exists
                     with zero live stashes. */}
+                <p className="px-2 py-1 text-2xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  Recovery
+                </p>
                 <MenuRow
                   onClick={() => {
                     setOpen(false);
@@ -5152,6 +5161,9 @@ export function BranchSwitcher({ repoPath }: { repoPath: string }) {
                 </MenuRow>
               </div>
               <div className="border-t py-1">
+                <p className="px-2 py-1 text-2xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  Integrate
+                </p>
                 <MenuRow
                   disabled={
                     !defaultName ||

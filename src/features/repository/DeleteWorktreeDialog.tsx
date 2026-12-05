@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PathText } from "@/components/path-text";
@@ -13,8 +14,11 @@ import {
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { useBranches, useDefaultBranch } from "@/lib/git/queries";
+import { repoStatusOptions } from "@/lib/git/queries/status";
 import type { UserWorktree } from "@/lib/git/worktree";
+import { sameCheckout } from "@/lib/git/worktree-default-path";
 import { repoNameFromPath } from "@/lib/stores/notifications";
+import { useUiStore } from "@/lib/stores/ui";
 import {
   registerRemovalListener,
   useIsRemovingWorktree,
@@ -38,13 +42,30 @@ export function DeleteWorktreeDialog({
   repoPath,
   worktree,
   onClose,
+  safeOnly = false,
 }: {
   repoPath: string;
   worktree: UserWorktree | null;
   onClose: () => void;
+  safeOnly?: boolean;
 }) {
   const startRemoval = useWorktreeRemovalStore((s) => s.startRemoval);
   const removing = useIsRemovingWorktree(repoPath, worktree?.path);
+  const safetyStatus = useQuery({
+    ...repoStatusOptions(worktree?.path ?? ""),
+    enabled: safeOnly && worktree !== null,
+  });
+  const activeRepo = useUiStore((state) => state.repoPath);
+  const unsafe =
+    safeOnly &&
+    worktree &&
+    (worktree.isMain ||
+      worktree.isLocked ||
+      (activeRepo !== null && sameCheckout(activeRepo, worktree.path)));
+  const dirty =
+    safeOnly && safetyStatus.data && safetyStatus.data.entries.length > 0;
+  const statusUnknown =
+    safeOnly && (safetyStatus.isPending || safetyStatus.isError);
   // Both reset per target only because every mount site keys this dialog by the
   // target's path (WorktreesDialog, BranchSwitcher); an unkeyed third mount
   // would carry one worktree's force escalation and archive intent to the next.
@@ -108,7 +129,8 @@ export function DeleteWorktreeDialog({
   }, [repoPath, worktree]);
 
   function doRemove(force: boolean) {
-    if (!worktree) return;
+    if (!worktree || (safeOnly && (force || unsafe || dirty || statusUnknown)))
+      return;
     const refused = startRemoval({
       repoPath,
       path: worktree.path,
@@ -148,7 +170,8 @@ export function DeleteWorktreeDialog({
             the checkbox even if the branch is archived from another surface
             meanwhile — the dialog's job is then to show what the running
             removal will do. */}
-        {archivableBranch &&
+        {!safeOnly &&
+          archivableBranch &&
           (alreadyArchived && (!removing || !inFlightArchive) ? (
             <p className="text-xs text-muted-foreground">
               <span className="font-mono break-all">{archivableBranch}</span> is
@@ -181,9 +204,24 @@ export function DeleteWorktreeDialog({
             it forces it.
           </p>
         )}
-        {forceNeeded && !worktree?.isLocked && (
+        {(forceNeeded || dirty) && !worktree?.isLocked && (
           <p className="text-xs text-warning">
-            This worktree has uncommitted changes. Force-removing discards them.
+            {safeOnly
+              ? "This checkout has uncommitted changes. Commit or stash them, then try again."
+              : "This worktree has uncommitted changes. Force-removing discards them."}
+          </p>
+        )}
+        {safeOnly && unsafe && (
+          <p className="text-xs text-warning">
+            Switch away or unlock this checkout before removing it. The primary
+            worktree cannot be removed.
+          </p>
+        )}
+        {safeOnly && statusUnknown && (
+          <p className="text-xs text-muted-foreground">
+            {safetyStatus.isError
+              ? "Couldn’t verify the checkout’s status. Close and retry."
+              : "Checking for uncommitted changes…"}
           </p>
         )}
         {removing && (
@@ -202,11 +240,20 @@ export function DeleteWorktreeDialog({
           </Button>
           <Button
             variant="destructive"
-            disabled={removing}
+            disabled={
+              removing ||
+              Boolean(
+                safeOnly && (forceNeeded || dirty || unsafe || statusUnknown),
+              )
+            }
             onClick={() => doRemove(forceNeeded)}
           >
             {removing && <Spinner data-icon="inline-start" />}
-            {forceNeeded ? "Force remove" : "Remove"}
+            {forceNeeded && !safeOnly
+              ? "Force remove"
+              : safeOnly
+                ? "Remove worktree"
+                : "Remove"}
           </Button>
         </DialogFooter>
       </DialogContent>

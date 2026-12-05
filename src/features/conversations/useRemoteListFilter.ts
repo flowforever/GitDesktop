@@ -68,6 +68,7 @@ export function gitlabAxisCap(providerName: string): AxisCap {
 export function useRemoteListFilter(opts: {
   repoPath: string;
   feature: ConversationFeature;
+  restored?: { authors: readonly string[]; labels: readonly string[] };
   lens: RemoteLens;
   /** `implemented.listFilterMine` — assigned / review-requested, server-side. */
   canFilterMine: boolean;
@@ -107,8 +108,12 @@ export function useRemoteListFilter(opts: {
   // Author/label choices are deliberately not persisted — they name people and
   // labels this page happened to load — and their session ENDS AT A REPO SWITCH:
   // they're server constraints now, and one repo's logins mean nothing in the next.
-  const [authorFilter, setAuthorFilter] = useState<Set<string>>(new Set());
-  const [labelFilter, setLabelFilter] = useState<Set<string>>(new Set());
+  const [authorFilter, setAuthorFilter] = useState<Set<string>>(
+    () => new Set(opts.restored?.authors),
+  );
+  const [labelFilter, setLabelFilter] = useState<Set<string>>(
+    () => new Set(opts.restored?.labels),
+  );
 
   // Reset DURING RENDER (React's adjust-state-on-prop-change pattern), not in an
   // effect: the panels take a new `repoPath` without remounting, and an effect runs

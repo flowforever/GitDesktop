@@ -24,6 +24,7 @@ export const NAV_SELECTION_FIELDS: Record<RepoTab, readonly NavSelectionKey[]> =
     history: ["selectedCommitHash"],
     compare: ["compareBranch", "compareCommitHash"],
     pulls: ["selectedPr"],
+    worktrees: [],
     issues: ["selectedIssue"],
     projects: [],
     discussions: ["selectedDiscussion"],

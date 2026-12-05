@@ -37,6 +37,12 @@ active account per host.
   <img src="site/src/assets/readme/loop.gif" width="960" alt="GitDesktop committing three staged files with an AI-written message, publishing the branch, opening a pull request with an AI-drafted title and description, watching its three checks pass, and squash-merging it with the remote branch deleted">
 </picture>
 
+> **GitEverything repository workbench:** the fixed repository toolbar has
+> Changes, History, Merge Requests, Worktrees, and a customizable Tools menu.
+> Browse all working files independently of Flat/Tree layout, switch checkouts
+> without stashing, and open GitLab MRs directly from the filtered repository list.
+
+
 ## Install
 
 **[Download the latest release →](https://github.com/theBGuy/GitDesktop/releases/latest)**

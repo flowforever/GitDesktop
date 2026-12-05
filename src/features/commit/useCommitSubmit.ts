@@ -137,9 +137,21 @@ export function useCommitSubmit(
   // message instead of clearing it. Idempotent (loadCommitDraft no-ops on the
   // active key), so the two surfaces running it together costs nothing — and the
   // dialog's copy keeps the key current while the box is Activity-hidden.
+  const detached = status.data?.branch?.detached === true;
   useEffect(() => {
-    if (branchName) loadCommitDraft(commitDraftKey(repoPath, branchName));
-  }, [repoPath, branchName, loadCommitDraft]);
+    if (branchName) {
+      loadCommitDraft(commitDraftKey(repoPath, branchName));
+      return;
+    }
+    if (!detached) return;
+    // Keep the same checkout's draft through a detached transition, but never
+    // carry it into a different checkout that opens already detached. Git
+    // disallows "@{" in a ref name, so this bucket cannot shadow a branch.
+    const activeKey = useUiStore.getState().activeDraftKey;
+    const owner = activeKey?.slice(0, activeKey.lastIndexOf(":"));
+    if (owner !== repoPath)
+      loadCommitDraft(commitDraftKey(repoPath, "@{detached}"));
+  }, [repoPath, branchName, detached, loadCommitDraft]);
   // A "require pull request" rule locks the branch against direct commits.
   const locked = branchName
     ? requiresPullRequest(rulesConfig, branchName)
