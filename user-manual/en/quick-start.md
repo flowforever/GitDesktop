@@ -23,6 +23,6 @@ The Mac app is ad hoc signed and not Apple-notarized. Windows installers are not
 
 ## Update the stable app
 
-The stable app checks at launch and every four hours while running. Look for **Update available** in the title bar, or use **Settings → About → Check for updates**.
+The stable app checks at launch. While it runs, the next check is due four hours after the last successful one. If the computer sleeps, the app catches up after it wakes or when you return to GitEverything, but it never wakes the computer just to check. A failed check does not reset the four-hour window. Look for **Update available** in the title bar, or use **Settings → About → Check for updates**.
 
 The updater verifies the signed download. On macOS, it opens the DMG and quits the current instance. Drag the new app to Applications and reopen it from there. Verify the version in **About**. Preview and stable use different update channels.

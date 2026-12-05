@@ -4678,9 +4678,10 @@ Sections:
 ## Staying up to date
 
 Install newer versions using your package manager or the installer from GitHub Releases.
-In GitEverything's stable build, the app checks at launch and every four hours
-while it is running. When a new version is available, choose **Update available**
-in the title bar to download it. **Later** closes the panel and leaves the
+GitEverything's stable build checks at launch and again four hours after its
+last successful check. If the computer was asleep or you switched away, the
+running app catches up when a check is overdue. When a new version is available,
+choose **Update available** in the title bar to download it. **Later** closes the panel and leaves the
 reminder in the title bar. **Settings → About** also offers a manual check.
 
 **Settings → About** shows the installed app and component versions. **What's new**
