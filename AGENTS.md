@@ -17,8 +17,10 @@ context: the standing brief and the repo playbook of conventions and gotchas.
 Every user-facing feature addition, behavior or UI change, fix that changes
 what users do, and feature removal must update the affected pages in
 `user-manual/` in the **same PR**. Reflect verified UI labels and real behavior,
-including platform/provider limits; update navigation, examples and any affected
-screenshots. Only use synthetic or scrubbed example data in public screenshots.
+including platform/provider limits. Update the Chinese and English pages together,
+and update any affected navigation, examples, and screenshots. For screenshots,
+render the current application UI with synthetic or scrubbed data; do not reuse
+upstream or concept images as if they depict the current fork.
 Run `node user-manual/build.mjs` to validate the manual and its links. Internal
 refactors without a user-visible change need no artificial docs diff. This rule
 is in addition to README, in-app help, and changelog obligations in CLAUDE.md.
