@@ -1,5 +1,7 @@
 # Repo 工作台
 
+![从 Tools 打开 Customize Tabs，自定义固定工具](../assets/screenshots/tools-customize.webp)
+
 从 **Repositories** 选中仓库后，顶部固定显示 **Changes、History、Merge Requests、Worktrees**。仓库、当前 worktree 和分支各有自己的入口。若目标只是换分支，不必切换到别的 worktree。
 
 ## Changes：平铺、树形与全部文件

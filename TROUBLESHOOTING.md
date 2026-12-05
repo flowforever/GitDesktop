@@ -1,115 +1,31 @@
-# Troubleshooting
+# GitEverything troubleshooting
 
-How to collect diagnostics when GitDesktop misbehaves, so a
-[bug report](https://github.com/theBGuy/GitDesktop/issues/new?template=bug_report.yml)
-has something to work from. Everything here applies to a normal installed release; none
-of it needs a development setup.
+Start with the [illustrated user manual](https://flowforever.github.io/GitDesktop/en/troubleshooting/) ([简体中文](https://flowforever.github.io/GitDesktop/zh-CN/troubleshooting/)). These instructions apply to the formal release of the flowforever fork, not to upstream GitDesktop builds.
 
-Redact tokens, secrets, and private repository paths before pasting anything.
+## An update check fails
 
-## The app closes by itself
+Open **Settings → About**, note the installed version, and run **Check for updates**. A failed request is different from a successful check that found no later version. The stable updater uses a public GitHub release asset and does not depend on a GitHub CLI login.
 
-When the window disappears with no error, the operating system recorded why. That record
-is usually enough to identify the fault.
-
-### Windows
-
-Run this in PowerShell (no admin needed):
-
-```powershell
-$ev = Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 50 -ErrorAction SilentlyContinue |
-      Where-Object { $_.Message -match 'gitdesktop' }
-if ($ev) {
-  $ev | Select-Object -First 3 TimeCreated, @{n='Details';e={ ($_.Message -split "`r?`n" | Select-Object -First 5) -join ' ' }} | Format-List
-} else {
-  Write-Output "No GitDesktop crash entries found in the Application log."
-}
-```
-
-It prints entries like:
-
-```
-TimeCreated : 9/10/2026 11:58:47 AM
-Details     : Faulting application name: gitdesktop.exe, version: 0.12.1.0 ...
-              Exception code: 0xc00000fd Fault offset: 0x00000000028e56e7
-```
-
-Paste the **exception code** and **fault offset** into the issue. Those two values often
-pin the fault on their own. The same entries are visible in Event Viewer
-(`eventvwr.msc`) under *Windows Logs → Application*, filtered to source
-*Application Error*.
-
-If a maintainer asks for a crash dump, Windows can write one to
-`%LOCALAPPDATA%\CrashDumps`, but **only after dump collection is switched on** — the
-folder is absent or empty on a default install. Microsoft documents the registry
-settings under
-[Collecting User-Mode Dumps](https://learn.microsoft.com/en-us/windows/win32/wer/collecting-user-mode-dumps).
-
-### macOS
-
-Crash reports land in `~/Library/Logs/DiagnosticReports/` as `GitDesktop-*.ips` files,
-newest last. Console.app shows the same reports under *Crash Reports*. Attach the
-newest file that matches the time of the crash.
-
-### Linux
-
-If the distribution uses systemd:
+You can time the request independently of the app, without updating anything:
 
 ```sh
-coredumpctl list gitdesktop
-coredumpctl info gitdesktop   # most recent crash, with a backtrace
+curl -fsSL --max-time 10 -o /dev/null \
+  -w 'HTTP %{http_code} · %{time_total}s\n' \
+  https://github.com/flowforever/GitDesktop/releases/latest/download/fork-stable.json
 ```
 
-Otherwise, launching the binary from a terminal captures anything it prints before
-dying:
+A successful curl request does not prove the app used the same networking settings. Older versions show a generic failure message and may not expose the underlying updater error. For immediate recovery, download the correct stable installer from [GitEverything Releases](https://github.com/flowforever/GitDesktop/releases/latest).
 
-```sh
-gitdesktop 2>&1 | tee gitdesktop.log
-```
+## The app exits unexpectedly
 
-## Inspecting the interface (Windows)
+- **macOS**: open **Console → Crash Reports** and look for the app or the `gitdesktop-flowforever` process around the failure time. Reports can also be in `~/Library/Logs/DiagnosticReports/`. You can try a live stream with `log stream --style compact --info --predicate 'process == "gitdesktop-flowforever"'`; the absence of entries does not rule out a failure.
+- **Windows**: in Event Viewer, open **Windows Logs → Application** and look for an **Application Error** from the GitEverything process. Check the faulting application name, exception code, and fault offset. The formal installer and Start menu may retain **GitDesktop Flowforever** for compatibility.
+- **Linux**: when using an AppImage, run the downloaded file from a terminal and inspect its standard error. On a systemd installation, inspect the most recent matching crash with `coredumpctl list`.
 
-Released builds ship without the built-in web inspector, so right-click → Inspect is not
-available. On Windows the underlying WebView2 runtime can still expose a debugging port,
-which works on the shipped binary with no special build:
+## A tool or provider is missing
 
-```powershell
-# 1. Close every GitDesktop window first (see the note below).
-$exe = @(
-  "$env:LOCALAPPDATA\Programs\gitdesktop\gitdesktop.exe",
-  "$env:ProgramFiles\gitdesktop\gitdesktop.exe"
-) | Where-Object { Test-Path $_ } | Select-Object -First 1
+**Settings → About** shows which tools are installed and signed in. GitHub review and Actions features can require `gh`, GitLab features can require `glab`, and AI surfaces have separate provider or CLI requirements. Confirm the host, account and checkout before changing any credentials.
 
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222"
-& $exe
-```
+## Share only the necessary details
 
-Then open `http://localhost:9222` in Edge or Chrome and pick the GitDesktop page. That
-gives the usual DevTools, including the Console and Network tabs. Reproduce the problem
-with DevTools open and copy anything red from the Console.
-
-> **Close every GitDesktop window before running this.** All GitDesktop instances share
-> one WebView2 profile, and the debugging flag only takes effect when that runtime
-> starts. Launching while another copy is already open silently gives you no port.
-
-The environment variable lasts for that PowerShell window only, so a normal launch from
-the Start menu is unaffected.
-
-Note that a fault in the Rust half of the app will not appear in the Console at all. If
-DevTools shows nothing and the app still exits, the crash log above is the useful
-artifact.
-
-## Something is missing or degraded rather than crashing
-
-Several features shell out to external tools, and they quietly reduce functionality when
-one is missing, outdated, or signed out. **Settings → About** lists every tool
-GitDesktop depends on with its version, path, and sign-in state, and links to a download
-for anything missing. Include that list when a GitHub, GitLab, or AI feature behaves
-unexpectedly.
-
-## Filing the report
-
-Open a [bug report](https://github.com/theBGuy/GitDesktop/issues/new?template=bug_report.yml)
-with the version from Settings → About, your operating system, the steps that trigger
-it, and whichever diagnostic above applied. Security vulnerabilities go through
-[SECURITY.md](SECURITY.md) instead.
+Record the app version, OS, failure time, and shortest reproduction. Before sharing logs or screenshots, remove tokens, private paths, and proprietary data. For a fork-specific issue, use the communication channel you already have with the fork maintainer. Do not submit a private vulnerability to a public issue; see [SECURITY.md](SECURITY.md).

@@ -1,5 +1,7 @@
 # Privacy Policy — GitDesktop
 
+> Upstream reference: the policy below describes GitDesktop and its maintainer’s website. It is not a GitEverything fork policy or a statement about this fork’s GitHub Pages manual.
+
 _Last updated: 2026-11-19_
 
 > The canonical, hosted version of this policy is at <https://gitdesktop.app/privacy>.

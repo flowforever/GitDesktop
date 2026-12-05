@@ -1,5 +1,7 @@
 # 安装、登录与升级
 
+![首次打开仓库：打开、克隆或创建本地仓库](../assets/screenshots/core-repositories.webp)
+
 ## 下载并打开
 
 从 [GitEverything 正式版](https://github.com/flowforever/GitDesktop/releases/latest) 的 Assets 下载和系统匹配的文件。不要把带 `.sig` 的文件当作安装包。
@@ -21,6 +23,8 @@
 5. **Bitbucket Cloud** 在 **Settings → Accounts** 添加对应凭据。不同平台可用的筛选、审查和 CI 操作不完全相同。
 
 不要把令牌、密钥或受限仓库的代码粘贴到公开 issue 或手册截图里。
+
+![About 中的版本和 Check for updates](../assets/screenshots/core-settings-about.webp)
 
 ## 升级正式版
 

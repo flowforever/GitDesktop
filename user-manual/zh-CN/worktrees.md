@@ -1,5 +1,7 @@
 # Worktrees：切换与删除
 
+![Worktrees 列表显示当前和关联检出目录](../assets/screenshots/core-worktrees.webp)
+
 Worktree 是同一 Git 仓库的另一个检出目录。它有独立的工作文件和暂存区，可以保留一个目录的未提交改动，同时到另一个目录上看别的分支。
 
 ## 切换检出目录
