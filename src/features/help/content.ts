@@ -67,8 +67,7 @@ A few things worth knowing up front:
 {{/ai}}
 ## Open your first repository
 
-Use the **Repositories** page's buttons, the repo switcher in the header, or the command
-palette — wherever you are in the app, these actions and their shortcuts are available:
+Use the **Repositories** page's buttons or the command palette — wherever you are in the app, these actions and their shortcuts are available:
 
 - **Open repository** ({{kbd:add-local-repository}}) — point at a folder that's already
   a Git repo.
@@ -125,13 +124,10 @@ worktree list. The list is read-only and does not prune worktrees.
 
 ## Switching repos
 
-The repository name in the header is a **switcher** ({{kbd:show-repositories}}). Click it
-to see every repo you've opened, grouped by GitHub owner, with a Recent section and a
-filter box — jump between repos without returning to the **Repositories** page. Each row shows
-its **forge** as a leading logo (GitHub, GitLab, or Bitbucket; a cloud for a remote on an
-unrecognized host, a folder for a local-only repo) and, once resolved, a trailing
-**visibility** icon — a lock (private), buildings (internal), or globe (public) — plus a
-**fork** glyph when the repo is a fork of another (hover it for the upstream repo).
+Select an open repository tab or open **Repositories** ({{kbd:show-repositories}})
+to find another project. In the project header, use the **worktree picker** to
+change the checkout directory. The branch control is read-only in a linked
+worktree. Switch back to the **main workspace** to check out another branch.
 
 If a repo's folder was moved or deleted, opening it offers to **Locate…** its new folder or
 **Remove** it from the list. After you confirm the folder, the entry keeps its alias and
@@ -140,7 +136,7 @@ location{{ai}}, as do its automations and MCP server settings{{/ai}}.
 
 ## The repository menu
 
-Click the **⋮** menu next to the repo name for repo-wide actions:
+Open the **Repository** menu in the header for repo-wide actions:
 
 - **View on GitHub / GitLab / Bitbucket** ({{kbd:view-on-github}}), open a **terminal**
   at the repo root ({{kbd:open-in-terminal}}), **show in your file manager**

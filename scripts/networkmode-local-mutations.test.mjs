@@ -230,6 +230,7 @@ const NETWORK_CALLEES = [
 const NEUTRAL_CALLEES = [
   // A cached-only route read: getQueryData, no fetch, no I/O.
   "resolveCheckoutRoute",
+  "assertWorkbenchCheckoutAllowed",
   // A local read beside the writes it gates.
   "gitMergePreview",
   "isDirtyTreeRefusal",

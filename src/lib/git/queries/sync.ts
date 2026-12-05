@@ -24,6 +24,7 @@ import {
   pushesBranch,
   recheckRunsAfterPush,
 } from "./push-writes";
+import { assertWorkbenchCheckoutAllowed } from "./worktrees";
 
 export {
   BRANCH_PUSH_ACTIVE_MESSAGE,
@@ -105,10 +106,13 @@ export function useRebaseOntoAutostash(repo: string) {
 }
 
 export function useSwitchAutostash(repo: string) {
+  const client = useQueryClient();
   return useRepoMutation(
     repo,
-    (args: { name: string; remote: string | null; reapply: boolean }) =>
-      api.gitSwitchAutostash(repo, args.name, args.remote, args.reapply),
+    async (args: { name: string; remote: string | null; reapply: boolean }) => {
+      assertWorkbenchCheckoutAllowed(client, repo);
+      return api.gitSwitchAutostash(repo, args.name, args.remote, args.reapply);
+    },
     {
       // Local git write — never park it offline.
       networkMode: "always",

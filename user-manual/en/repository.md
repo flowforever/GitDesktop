@@ -2,7 +2,7 @@
 
 ![Customize Tabs for pinning tools from the Tools menu](../assets/screenshots/tools-customize.webp)
 
-Open a repo from **Repositories**. The fixed repo bar exposes **Changes**, **History**, **Merge Requests** and **Worktrees**. The repo, worktree and branch pickers answer different questions: *which project*, *which checkout*, and *which branch*. Check all three before working with same-name checkouts.
+Open a repo from **Repositories**. The fixed repo bar exposes **Changes**, **History**, **Merge Requests** and **Worktrees**. Use the top-level **Repositories** tab or an open repository tab to change projects. Inside the project header, the worktree picker changes the checkout directory. A linked worktree shows the current branch as a label; the branch picker is available in the main workspace.
 
 ## Find and pin tools
 

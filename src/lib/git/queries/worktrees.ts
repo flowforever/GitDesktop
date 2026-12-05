@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { REPO_SHELL_GC_TIME } from "@/lib/query-cache-times";
 import {
   addUserWorktree,
@@ -6,8 +6,10 @@ import {
   lockWorktree,
   moveUserWorktree,
   repairWorktrees,
+  type UserWorktree,
   unlockWorktree,
 } from "../worktree";
+import { rowAtPath } from "../worktree-default-path";
 import { repoKeys } from "./core";
 import { useRepoMutation } from "./internal";
 
@@ -117,6 +119,25 @@ export function useUserWorktreesPeek(repo: string, enabled = true) {
     enabled: enabled && Boolean(repo),
     staleTime: USER_WORKTREES_STALE_TIME,
   });
+}
+
+/**
+ * Keep alternate checkout actions (for example, Create branch here in History)
+ * consistent with the repository header. The header always observes this
+ * passive query; an unresolved or unclassified workspace does not permit a
+ * checkout. Callers outside the repository workbench do not register this
+ * query, so their existing command contracts are unaffected.
+ */
+export function assertWorkbenchCheckoutAllowed(
+  client: QueryClient,
+  repo: string,
+): void {
+  const key = userWorktreesPeekOptions(repo).queryKey;
+  if (client.getQueryState(key) === undefined) return;
+  const rows = client.getQueryData<UserWorktree[]>(key);
+  if (rowAtPath(rows, repo)?.isMain !== true) {
+    throw new Error("Open the main workspace to change the checkout.");
+  }
 }
 
 /** Creates a user worktree. Invalidates the worktree list, branches and their
