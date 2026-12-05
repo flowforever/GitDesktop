@@ -136,11 +136,10 @@ publish to GitHub, GitLab, or Bitbucket, and fork.
 - **Pick the owner when you publish**: publishing a local repo to GitHub
   starts with an **Owner** select (your account or one of your organizations);
   Bitbucket picks a **workspace** the same way.
-- **Repo switcher**: every repo grouped by owner, with a Recent section and a
-  filter. Each row carries identity badges (the forge's logo, a cloud for an
-  unrecognized remote, a folder for local-only, and a lock / buildings /
-  globe visibility icon for private / internal / public), aliases, and
-  recycle-bin-safe removal. Star or unstar from the menu.
+- **Switch projects** in the top-level **Repositories** tab or select an open
+  repo tab. In a project, the worktree picker switches checkout directories.
+  Linked worktrees display their current branch; branch switching is available
+  from the main workspace.
 - **Locate a moved repository**: when a repo's folder moves on disk, point
   GitEverything at its new home from the "no longer a git repository" notice.
   The entry keeps its alias and badges, and its local PRs, issues, review

@@ -2,7 +2,7 @@
 
 ![分支选择器和分支操作](../assets/screenshots/core-branches.webp)
 
-使用顶部的 **Branch** 切换器查看本地和远端分支。要切换到远端分支，检查它对应的远端和本地检出状态。若分支已被其他 worktree 检出，打开那个 worktree，而不是重复检出。
+在**主工作区**使用顶部的分支选择器查看本地和远端分支。关联 worktree 顶部只显示当前分支，处于分离状态则显示 HEAD 和提交短哈希。要切换到远端分支，检查它对应的远端和本地检出状态。若分支已被其他 worktree 检出，打开那个 worktree，而不是重复检出。
 
 **Compare** 能在不切换工作目录的情况下比较两个分支。先核对 base 与 compare 的方向，再查看提交和文件差异。有需要时通过 **Tools → Customize Tabs** 把 Compare 固定在外层。
 

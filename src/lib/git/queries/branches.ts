@@ -19,6 +19,7 @@ import { useRepoMutation } from "./internal";
 import { localPrWriteKey } from "./pr-writes";
 import { recheckListsLater } from "./push-writes";
 import { repoStatusOptions } from "./status";
+import { assertWorkbenchCheckoutAllowed } from "./worktrees";
 
 /** Shared by the hook and the shell warm-up, so the branch menu's local list is
  *  cached before the menu first opens. */
@@ -68,9 +69,13 @@ export function useRemoteBranches(repo: string, enabled = true) {
 }
 
 export function useCheckoutBranch(repo: string) {
+  const client = useQueryClient();
   return useRepoMutation(
     repo,
-    (name: string) => api.gitCheckoutBranch(repo, name),
+    async (name: string) => {
+      assertWorkbenchCheckoutAllowed(client, repo);
+      return api.gitCheckoutBranch(repo, name);
+    },
     {
       // Local branch write — never park it offline.
       networkMode: "always",
@@ -80,10 +85,13 @@ export function useCheckoutBranch(repo: string) {
 }
 
 export function useCheckoutRemoteBranch(repo: string) {
+  const client = useQueryClient();
   return useRepoMutation(
     repo,
-    (args: { remote: string; name: string }) =>
-      api.gitCheckoutRemoteBranch(repo, args.remote, args.name),
+    async (args: { remote: string; name: string }) => {
+      assertWorkbenchCheckoutAllowed(client, repo);
+      return api.gitCheckoutRemoteBranch(repo, args.remote, args.name);
+    },
     {
       // Local branch write — never park it offline.
       networkMode: "always",
@@ -93,21 +101,24 @@ export function useCheckoutRemoteBranch(repo: string) {
 }
 
 export function useCreateBranch(repo: string) {
+  const client = useQueryClient();
   return useRepoMutation(
     repo,
-    (args: {
+    async (args: {
       name: string;
       checkout: boolean;
       startPoint?: string;
       noTrack?: boolean;
-    }) =>
-      api.gitCreateBranch(
+    }) => {
+      if (args.checkout) assertWorkbenchCheckoutAllowed(client, repo);
+      return api.gitCreateBranch(
         repo,
         args.name,
         args.checkout,
         args.startPoint,
         args.noTrack,
-      ),
+      );
+    },
     {
       // Pinned: the call and its invalidation close over `repo`, and the dialog
       // and panel hosts survive a repo switch — without the key the newly-live

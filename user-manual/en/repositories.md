@@ -6,7 +6,7 @@
 
 ## Switching, aliases and submodules
 
-Check the path in the repo switcher, especially when several checkouts have the same name. An alias changes the app display, not the folder or remote. You can open a submodule as a separate repository. Before committing or pushing, confirm whether you are in the parent or the submodule.
+Check the path in **Repositories**, especially when several checkouts have the same name. The toolbar inside a project no longer has a project switcher. An alias changes the app display, not the folder or remote. You can open a submodule as a separate repository. Before committing or pushing, confirm whether you are in the parent or the submodule.
 
 ## Explore
 
