@@ -1,4 +1,20 @@
-import { ArrowLeftIcon } from "@phosphor-icons/react";
+import {
+  ArrowLeftIcon,
+  BellIcon,
+  BracketsAngleIcon,
+  CodeIcon,
+  GitBranchIcon,
+  InfoIcon,
+  KeyboardIcon,
+  LightningIcon,
+  PaintBrushIcon,
+  PencilSimpleIcon,
+  PlugsIcon,
+  SlidersHorizontalIcon,
+  SparkleIcon,
+  TerminalWindowIcon,
+  UserCircleIcon,
+} from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSelector } from "@tanstack/react-store";
 import {
@@ -98,26 +114,38 @@ const SyntaxSection = lazy(() =>
   import("./SyntaxSection").then((m) => ({ default: m.SyntaxSection })),
 );
 
-const PANELS = [
-  { id: "general", label: "General" },
-  { id: "appearance", label: "Appearance" },
-  { id: "ai", label: "AI" },
-  { id: "commands", label: "Slash commands" },
-  { id: "mcp-servers", label: "MCP servers" },
-  { id: "automations", label: "Automations" },
-  { id: "notifications", label: "Notifications" },
-  { id: "keyboard", label: "Keyboard" },
-  { id: "accounts", label: "Accounts" },
-  { id: "git", label: "Git" },
-  { id: "syntax", label: "Syntax" },
-  { id: "editor", label: "External editor" },
-  { id: "terminal", label: "Terminal" },
-  { id: "about", label: "About" },
+const PANEL_GROUPS = [
+  {
+    label: "Application",
+    items: [
+      { id: "general", label: "General", icon: SlidersHorizontalIcon },
+      { id: "appearance", label: "Appearance", icon: PaintBrushIcon },
+      { id: "notifications", label: "Notifications", icon: BellIcon },
+      { id: "keyboard", label: "Keyboard", icon: KeyboardIcon },
+    ],
+  },
+  {
+    label: "Git & tools",
+    items: [
+      { id: "accounts", label: "Accounts", icon: UserCircleIcon },
+      { id: "git", label: "Git", icon: GitBranchIcon },
+      { id: "syntax", label: "Syntax", icon: BracketsAngleIcon },
+      { id: "editor", label: "External editor", icon: PencilSimpleIcon },
+      { id: "terminal", label: "Terminal", icon: TerminalWindowIcon },
+    ],
+  },
+  {
+    label: "AI & automation",
+    items: [
+      { id: "ai", label: "AI", icon: SparkleIcon },
+      { id: "commands", label: "Slash commands", icon: CodeIcon },
+      { id: "mcp-servers", label: "MCP servers", icon: PlugsIcon },
+      { id: "automations", label: "Automations", icon: LightningIcon },
+    ],
+  },
+  { label: "Help", items: [{ id: "about", label: "About", icon: InfoIcon }] },
 ] as const;
-
-type PanelId = (typeof PANELS)[number]["id"];
-
-/** Panels that only make sense when AI features are enabled. */
+type PanelId = (typeof PANEL_GROUPS)[number]["items"][number]["id"];
 const AI_PANELS = new Set<PanelId>([
   "ai",
   "commands",
@@ -252,20 +280,23 @@ export function SettingsScreen() {
   // Gating reflects SAVED settings (not the in-progress draft), so panels don't
   // vanish mid-edit while the user is still toggling "Hide AI features".
   const aiEnabled = !settings.data?.hideAi;
-  const visiblePanels = useMemo(
-    () => PANELS.filter((p) => aiEnabled || !AI_PANELS.has(p.id)),
-    [aiEnabled],
-  );
-  // Keep a sensible active panel if the current one got hidden.
-  const activePanel = visiblePanels.some((p) => p.id === panel)
-    ? panel
-    : "general";
   const railGroups = useMemo(
-    () => [
-      { items: visiblePanels.map((p) => ({ id: p.id, label: t(p.label) })) },
-    ],
-    [visiblePanels, t],
+    () =>
+      PANEL_GROUPS.map((group) => ({
+        label: t(group.label),
+        items: group.items
+          .filter((p) => aiEnabled || !AI_PANELS.has(p.id))
+          .map(({ id, label, icon: Icon }) => ({
+            id,
+            label: t(label),
+            icon: <Icon />,
+          })),
+      })).filter((group) => group.items.length > 0),
+    [aiEnabled, t],
   );
+  const navItems = railGroups.flatMap((group) => group.items);
+  const current = navItems.find((item) => item.id === panel) ?? navItems[0];
+  const activePanel = current?.id ?? "general";
   // Read late (a deep link can move the panel while a prompt is open).
   const activePanelRef = useLatestRef(activePanel);
 
@@ -738,17 +769,21 @@ export function SettingsScreen() {
   }
 
   return (
-    <div ref={rootRef} className="flex min-h-0 flex-1 flex-col">
-      <header className="flex items-center gap-2 border-b px-3 py-2">
+    <div ref={rootRef} className="flex min-h-0 flex-1 flex-col font-sans">
+      <header className="relative grid min-h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b bg-card px-4 py-2">
+        <span className="col-start-2 text-center text-sm font-semibold">
+          {t("Settings")}
+        </span>
         <Button
-          variant="ghost"
-          size="icon-sm"
+          variant="outline"
+          size="sm"
+          className="col-start-3 justify-self-end rounded-lg"
           aria-label={t("Back")}
           onClick={() => requestLeave(null)}
         >
           <ArrowLeftIcon />
+          <span>{t("Back")}</span>
         </Button>
-        <span className="text-sm font-medium">{t("Settings")}</span>
       </header>
 
       {settings.isPending ? (
@@ -757,18 +792,26 @@ export function SettingsScreen() {
           <Skeleton className="h-24 w-full" />
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1">
+        <div className="flex min-h-0 flex-1 overflow-hidden">
           <NavRail
-            ariaLabel="Settings sections"
+            ariaLabel={t("Settings sections")}
+            variant="settings"
             groups={railGroups}
             activeId={activePanel}
             onSelect={(id) => setPanel(id as PanelId)}
-            className="w-44 border-r p-2"
+            className="w-40 overflow-y-auto overscroll-contain border-r bg-muted/25 px-2 py-4 sm:w-52 sm:px-3 lg:w-[236px]"
           />
           {/* overflow-hidden contains the panel's natural height (vendored Root is
               `relative`-only) so a tall settings panel can't leak a window scrollbar. */}
-          <ScrollArea className="min-h-0 flex-1 overflow-hidden">
-            <main className="mx-auto w-full max-w-2xl space-y-8 p-6">
+          <ScrollArea className="min-h-0 min-w-0 flex-1 overflow-hidden">
+            <main className="mx-auto w-full max-w-5xl min-w-0 space-y-6 px-4 py-6 sm:px-7 lg:px-11">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                {t("Settings")}
+                <span aria-hidden="true">›</span>
+                <span className="font-semibold text-primary">
+                  {current?.label}
+                </span>
+              </div>
               {/* Stays mounted, hidden, while its draft is unsaved or writing, so
                   a panel switch keeps the draft and its registered handles; while
                   hidden it renders nothing and dismisses its own open prompt. Not
@@ -852,17 +895,27 @@ export function SettingsScreen() {
         <footer
           ref={footerRef}
           role="status"
-          className="flex shrink-0 items-center justify-between gap-3 border-t px-4 py-2.5"
+          className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-t bg-card px-4 py-2.5 sm:px-6"
         >
-          <span className="text-xs text-muted-foreground">
+          <span className="flex items-center gap-2 text-xs font-medium">
+            <span
+              aria-hidden="true"
+              className="size-2 shrink-0 rounded-full bg-primary"
+            />
             {t("You have unsaved changes")}
           </span>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={requestDiscard}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="rounded-lg"
+              onClick={requestDiscard}
+            >
               {t("Discard")}
             </Button>
             <DisabledReasonButton
               size="sm"
+              className="rounded-lg"
               onClick={() => save(null)}
               disabled={saving}
               reason="Saving…"

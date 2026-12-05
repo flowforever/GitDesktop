@@ -1,5 +1,7 @@
 # Settings, keyboard and navigation
 
+The fixed sidebar groups all sections under **Application**, **Git & tools**, **AI & automation**, and **Help**. If AI features are hidden, the AI group is hidden too. Appearance changes (theme, language, and zoom) apply immediately; staged changes such as keyboard bindings show a bottom **Save changes** / **Discard** bar.
+
 ![General settings and the settings sidebar](../assets/screenshots/core-settings-general.webp)
 
 | Module | Where to change it |
@@ -15,6 +17,8 @@
 ## Interface language
 
 In **Settings → Appearance → Interface language**, select **System**, **English**, or **简体中文**. The interface updates once the preference saves; no restart is needed. System selects Simplified Chinese where supported and otherwise uses English. Untranslated app strings stay in English, and the app does not translate native system dialogs, code, branch names, comments, or tool output.
+
+![Appearance settings with immediate-apply controls](../assets/screenshots/core-settings-appearance.webp)
 
 ## Keyboard shortcuts
 

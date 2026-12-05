@@ -146,20 +146,23 @@ describe("Settings → Appearance interface zoom", () => {
     { level: 1.25, max: 2 },
     { level: 1, max: 1 },
     { level: 0.8, max: 2 },
-  ])("tabs −, +, Reset after the theme select at %o", async (zoom) => {
-    const user = await renderSection(zoom);
-    screen.getByRole("combobox", { name: "Theme" }).focus();
-    await user.tab();
-    expect(zoomOut()).toHaveFocus();
-    await user.tab();
-    expect(zoomIn()).toHaveFocus();
-    await user.tab();
-    expect(reset()).toHaveFocus();
-    await user.tab();
-    expect(
-      screen.getByRole("combobox", { name: "Interface language" }),
-    ).toHaveFocus();
-  });
+  ])(
+    "tabs through theme, interface language and zoom controls at %o",
+    async (zoom) => {
+      const user = await renderSection(zoom);
+      screen.getByRole("combobox", { name: "Theme" }).focus();
+      await user.tab();
+      expect(
+        screen.getByRole("combobox", { name: "Interface language" }),
+      ).toHaveFocus();
+      await user.tab();
+      expect(zoomOut()).toHaveFocus();
+      await user.tab();
+      expect(zoomIn()).toHaveFocus();
+      await user.tab();
+      expect(reset()).toHaveFocus();
+    },
+  );
 
   it("hints the default chords, one Kbd per whole chord", async () => {
     await renderSection();

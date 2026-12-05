@@ -10,6 +10,8 @@ import { isLanguagePreference, LANGUAGE_PREFERENCES } from "@/lib/i18n/locale";
 import { applyLanguage, useT } from "@/lib/i18n/runtime";
 import { useSaveSettingsPatch, useSettings } from "@/lib/settings/queries";
 
+import { SettingsRow } from "./SettingsLayout";
+
 export function LanguagePreferenceRow() {
   const t = useT();
   const id = useId();
@@ -43,33 +45,36 @@ export function LanguagePreferenceRow() {
   }
 
   return (
-    <div className="space-y-1.5">
-      <span className="text-xs font-medium" id={id}>
+    <SettingsRow
+      control={
+        <div className="w-36">
+          <Select
+            disabled={!settings.data || save.isPending}
+            items={labels}
+            onValueChange={choose}
+            value={settings.data?.uiLanguage ?? "system"}
+          >
+            <SelectTrigger
+              className="w-full rounded-lg"
+              aria-labelledby={id}
+              aria-describedby={helpId}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {LANGUAGE_PREFERENCES.map((key) => (
+                <SelectItem key={key} value={key}>
+                  {labels[key]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      }
+    >
+      <span className="text-sm font-medium text-foreground" id={id}>
         {t("Interface language")}
       </span>
-      <div className="max-w-xs">
-        <Select
-          disabled={!settings.data || save.isPending}
-          items={labels}
-          onValueChange={choose}
-          value={settings.data?.uiLanguage ?? "system"}
-        >
-          <SelectTrigger
-            className="w-full"
-            aria-labelledby={id}
-            aria-describedby={helpId}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {LANGUAGE_PREFERENCES.map((key) => (
-              <SelectItem key={key} value={key}>
-                {labels[key]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
       <p className="text-xs text-muted-foreground" id={helpId}>
         {t("Applies immediately. Text without a translation stays in English.")}
       </p>
@@ -78,6 +83,6 @@ export function LanguagePreferenceRow() {
           {t("Could not save the interface language. Try again.")}
         </p>
       )}
-    </div>
+    </SettingsRow>
   );
 }

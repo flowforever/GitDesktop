@@ -1,5 +1,7 @@
 # Settings、键盘与导航
 
+左侧固定导航按「应用」「Git 与工具」「AI 与自动化」「帮助」分组。隐藏 AI 功能后，AI 分组也会隐藏。外观设置（主题、界面语言、缩放）立即生效；快捷键等需要保存的更改会在底部显示「保存更改 / 放弃」操作栏。
+
 ![General 设置及设置侧栏入口](../assets/screenshots/core-settings-general.webp)
 
 | 模块 | 在哪里调整 |
@@ -15,6 +17,8 @@
 ## 界面语言
 
 在 **Settings → Appearance → Interface language** 选择 **跟随系统 / English / 简体中文**。保存成功后立即更新界面，无需重启。跟随系统模式会为简体中文系统使用中文，其他未支持的系统语言回退到英文。菜单中未翻译的部分、原生系统对话框、代码、分支名、评论和工具输出不会被自动翻译。
+
+![Appearance 外观设置，修改立即生效](../assets/screenshots/core-settings-appearance.webp)
 
 ## 快捷键
 

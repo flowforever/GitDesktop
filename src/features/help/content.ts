@@ -4526,7 +4526,9 @@ where there's an equivalent.`,
     label: "Settings",
     body: `# Settings
 
-Open **Settings** from the header gear (or {{kbd:open-settings}}). Leaving Settings with
+Open **Settings** from the header gear (or {{kbd:open-settings}}). The sidebar groups
+sections into Application, Git & tools{{ai}}, AI & automation{{/ai}}, and Help. Appearance
+changes such as theme, language, and zoom apply immediately. Leaving Settings with
 unsaved changes asks to save or discard first, whether you leave through Back,
 {{key:escape}}, the command palette, a shortcut, a notification, or by opening a
 repository. A move made while a save is still writing waits for it and continues once it
