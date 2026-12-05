@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import { listKeyboardNav } from "@/lib/list-keyboard-nav";
 import { cn } from "@/lib/utils";
 
@@ -7,6 +7,7 @@ export interface NavRailItem {
   label: string;
   /** Render in the destructive palette (e.g. a Danger zone entry). */
   destructive?: boolean;
+  icon?: ReactNode;
 }
 
 export interface NavRailGroup {
@@ -31,12 +32,14 @@ export function NavRail({
   onSelect,
   ariaLabel,
   className,
+  variant = "default",
 }: {
   groups: NavRailGroup[];
   activeId: string;
   onSelect: (id: string) => void;
   ariaLabel: string;
   className?: string;
+  variant?: "default" | "settings";
 }) {
   const ids = useMemo(
     () => groups.flatMap((g) => g.items.map((i) => i.id)),
@@ -58,7 +61,7 @@ export function NavRail({
     >
       {groups.map((group, gi) => (
         <div
-          key={group.label ?? group.items[0]?.id ?? gi}
+          key={group.items[0]?.id ?? gi}
           className={cn("space-y-0.5", group.separated && "border-t pt-3")}
         >
           {group.label && (
@@ -80,16 +83,25 @@ export function NavRail({
                 onClick={() => onSelect(item.id)}
                 className={cn(
                   "block w-full px-2 py-1.5 text-left text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-                  active
-                    ? item.destructive
-                      ? "bg-destructive/10 font-medium text-destructive"
-                      : "bg-accent font-medium text-accent-foreground"
-                    : item.destructive
-                      ? "text-destructive/80 hover:bg-destructive/5 hover:text-destructive"
-                      : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                  variant === "settings" &&
+                    "flex min-h-8 items-center gap-2.5 rounded-lg border border-transparent px-2.5 text-[13px]",
+                  variant === "settings" && active
+                    ? "border-primary/25 bg-primary/12 font-semibold text-primary"
+                    : active
+                      ? item.destructive
+                        ? "bg-destructive/10 font-medium text-destructive"
+                        : "bg-accent font-medium text-accent-foreground"
+                      : item.destructive
+                        ? "text-destructive/80 hover:bg-destructive/5 hover:text-destructive"
+                        : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                 )}
               >
-                {item.label}
+                {item.icon && (
+                  <span aria-hidden="true" className="shrink-0 [&_svg]:size-4">
+                    {item.icon}
+                  </span>
+                )}
+                <span className="min-w-0">{item.label}</span>
               </button>
             );
           })}

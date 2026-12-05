@@ -24,6 +24,7 @@ import {
 import { useZoom } from "@/lib/zoom/use-zoom";
 import { resetZoom, stepZoom } from "@/lib/zoom/zoom";
 import { LanguagePreferenceRow } from "./LanguagePreferenceRow";
+import { SettingsGroup, SettingsHeading, SettingsRow } from "./SettingsLayout";
 
 // The buttons sit in plain wrapper spans, so ButtonGroup's data-slot border
 // collapse never engages: each child after the first overlaps its neighbour's
@@ -48,48 +49,59 @@ export function AppearanceSection() {
 
   return (
     <section className="space-y-4">
-      <div>
-        <h2 className="text-sm font-medium">{t("Appearance")}</h2>
-        <p className="text-xs text-muted-foreground">
-          {t("How GitDesktop looks. Changes apply immediately.")}
-        </p>
-      </div>
-      <div className="space-y-1.5">
-        <span id={labelId} className="text-xs font-medium">
-          {t("Theme")}
-        </span>
-        <div className="max-w-xs">
-          <Select
-            items={THEME_ORDER.map((value) => ({
-              value,
-              label: t(THEME_LABELS[value]),
-            }))}
-            value={theme}
-            onValueChange={(value) => selectTheme(value as ThemeSetting)}
-          >
-            <SelectTrigger aria-labelledby={labelId} className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {THEME_ORDER.map((id) => (
-                <SelectItem key={id} value={id}>
-                  {t(THEME_LABELS[id])}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">{t("System")}</span>{" "}
-          follows your operating system's light/dark setting.{" "}
-          <span className="font-medium text-foreground">{t("Slate")}</span> is a
-          softer dark theme — a lifted, cool blue-gray canvas that eases eye
-          strain on long sessions. You can also cycle themes from the command
-          palette.
-        </p>
-      </div>
-      <InterfaceZoomRow />
-      <LanguagePreferenceRow />
+      <SettingsHeading
+        title={t("Appearance")}
+        description={t(
+          "Set the theme, interface language, and zoom for the entire app.",
+        )}
+        badge={t("Applies immediately")}
+      />
+      <SettingsGroup title={t("Theme")}>
+        <SettingsRow
+          control={
+            <div className="w-36">
+              <Select
+                items={THEME_ORDER.map((value) => ({
+                  value,
+                  label: t(THEME_LABELS[value]),
+                }))}
+                value={theme}
+                onValueChange={(value) => selectTheme(value as ThemeSetting)}
+              >
+                <SelectTrigger
+                  aria-labelledby={labelId}
+                  className="w-full rounded-lg"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {THEME_ORDER.map((id) => (
+                    <SelectItem key={id} value={id}>
+                      {t(THEME_LABELS[id])}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          }
+        >
+          <span id={labelId} className="text-sm font-medium text-foreground">
+            {t("Theme")}
+          </span>
+          <p className="text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">{t("System")}</span>{" "}
+            follows your operating system's light/dark setting.{" "}
+            <span className="font-medium text-foreground">{t("Slate")}</span> is
+            a softer dark theme — a lifted, cool blue-gray canvas that eases eye
+            strain on long sessions. You can also cycle themes from the command
+            palette.
+          </p>
+        </SettingsRow>
+      </SettingsGroup>
+      <SettingsGroup title={t("Interface")}>
+        <LanguagePreferenceRow />
+        <InterfaceZoomRow />
+      </SettingsGroup>
     </section>
   );
 }
@@ -113,54 +125,57 @@ function InterfaceZoomRow() {
       : `Maximum zoom (${formatZoom(ZOOM_HARD_MAX)})`;
 
   return (
-    <div className="space-y-1.5">
-      <span id={labelId} className="text-xs font-medium">
+    <SettingsRow
+      control={
+        <div className="flex items-center gap-2">
+          <ButtonGroup aria-labelledby={labelId}>
+            <DisabledReasonButton
+              variant="outline"
+              size="icon"
+              aria-label={t("Zoom out")}
+              wrapperClassName="relative focus-within:z-10"
+              disabled={atMin}
+              reason={`Minimum zoom (${formatZoom(ZOOM_MIN)})`}
+              onClick={() => stepZoom(-1, "settings")}
+            >
+              <MinusIcon />
+            </DisabledReasonButton>
+            <ButtonGroupText
+              role="status"
+              className={`${GROUP_FOLLOWER} min-w-16 justify-center tabular-nums`}
+            >
+              <span className="sr-only">Zoom </span>
+              {formatZoom(level)}
+            </ButtonGroupText>
+            <DisabledReasonButton
+              variant="outline"
+              size="icon"
+              aria-label={t("Zoom in")}
+              wrapperClassName={GROUP_FOLLOWER}
+              disabled={atMax}
+              reason={maxReason}
+              onClick={() => stepZoom(1, "settings")}
+            >
+              <PlusIcon />
+            </DisabledReasonButton>
+          </ButtonGroup>
+          <DisabledReasonButton
+            variant="outline"
+            aria-label={t("Reset zoom")}
+            disabled={atDefault}
+            reason={`Already at ${formatZoom(ZOOM_DEFAULT)}`}
+            onClick={() => resetZoom("settings")}
+          >
+            {t("Reset")}
+          </DisabledReasonButton>
+        </div>
+      }
+    >
+      <span id={labelId} className="text-sm font-medium text-foreground">
         {t("Interface zoom")}
       </span>
-      <div className="flex items-center gap-2">
-        <ButtonGroup aria-labelledby={labelId}>
-          <DisabledReasonButton
-            variant="outline"
-            size="icon"
-            aria-label={t("Zoom out")}
-            wrapperClassName="relative focus-within:z-10"
-            disabled={atMin}
-            reason={`Minimum zoom (${formatZoom(ZOOM_MIN)})`}
-            onClick={() => stepZoom(-1, "settings")}
-          >
-            <MinusIcon />
-          </DisabledReasonButton>
-          <ButtonGroupText
-            role="status"
-            className={`${GROUP_FOLLOWER} min-w-16 justify-center tabular-nums`}
-          >
-            <span className="sr-only">Zoom </span>
-            {formatZoom(level)}
-          </ButtonGroupText>
-          <DisabledReasonButton
-            variant="outline"
-            size="icon"
-            aria-label={t("Zoom in")}
-            wrapperClassName={GROUP_FOLLOWER}
-            disabled={atMax}
-            reason={maxReason}
-            onClick={() => stepZoom(1, "settings")}
-          >
-            <PlusIcon />
-          </DisabledReasonButton>
-        </ButtonGroup>
-        <DisabledReasonButton
-          variant="outline"
-          aria-label={t("Reset zoom")}
-          disabled={atDefault}
-          reason={`Already at ${formatZoom(ZOOM_DEFAULT)}`}
-          onClick={() => resetZoom("settings")}
-        >
-          {t("Reset")}
-        </DisabledReasonButton>
-      </div>
       <ZoomHint />
-    </div>
+    </SettingsRow>
   );
 }
 

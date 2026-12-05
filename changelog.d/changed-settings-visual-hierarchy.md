@@ -1,0 +1,1 @@
+- Group Settings into a fixed navigation rail, with clearer setting rows, an immediate-apply hint for Appearance, and a distinct save bar for pending changes.

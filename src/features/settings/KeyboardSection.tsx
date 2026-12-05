@@ -26,6 +26,7 @@ import {
 import { matchesActionText, queryTokens } from "@/lib/hotkeys/search";
 import { useT } from "@/lib/i18n/runtime";
 import { cn } from "@/lib/utils";
+import { SettingsHeading } from "./SettingsLayout";
 import { settingsFormOpts } from "./settings-form";
 
 /** Keys refused without a modifier because they activate whatever has focus,
@@ -269,11 +270,16 @@ export const KeyboardSection = withForm({
     return (
       <section className="space-y-4">
         <div>
-          <h2 className="text-sm font-medium">{t("Keyboard")}</h2>
-          <p className="text-xs text-muted-foreground">
-            Click a shortcut to record a new one — Esc cancels, Backspace
-            unbinds. Unbound actions stay available in the command palette.
-            Changes apply when you save.
+          <SettingsHeading
+            title={t("Keyboard")}
+            description={t(
+              "Find a shortcut and click its keys to record a new binding.",
+            )}
+          />
+          <p className="mt-2 text-xs text-muted-foreground">
+            {t(
+              "Esc cancels recording. Backspace clears the binding. Changes apply after you save.",
+            )}
           </p>
           {visibleNote && (
             <p className="mt-1 text-xs text-warning">{visibleNote}</p>
@@ -287,7 +293,7 @@ export const KeyboardSection = withForm({
               : (visibleNote ?? "")}
           </span>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Input
             ref={filterRef}
             value={filter}
@@ -295,9 +301,9 @@ export const KeyboardSection = withForm({
             // Recording captures every keydown window-wide, so without this
             // the first thing typed here would be read as a binding attempt.
             onFocus={() => setRecordingId(null)}
-            placeholder="Filter shortcuts"
-            aria-label="Filter shortcuts"
-            className="h-7 flex-1"
+            placeholder={t("Filter shortcuts by action or key")}
+            aria-label={t("Filter shortcuts")}
+            className="h-9 min-w-40 flex-1 rounded-lg"
             autoComplete="off"
           />
           {/* Polite, so the filtered count queues behind the recording
@@ -310,9 +316,10 @@ export const KeyboardSection = withForm({
           <Button
             variant="outline"
             size="sm"
+            className="h-9 rounded-lg"
             onClick={() => dispatchAction("show-shortcuts")}
           >
-            View all shortcuts
+            {t("View all shortcuts")}
           </Button>
           <Button
             variant="outline"
@@ -320,7 +327,7 @@ export const KeyboardSection = withForm({
             disabled={overrideCount === 0}
             onClick={() => form.setFieldValue("hotkeys", {})}
           >
-            Reset all to defaults
+            {t("Reset all to defaults")}
           </Button>
         </div>
         {groups.length === 0 ? (
@@ -330,8 +337,8 @@ export const KeyboardSection = withForm({
         ) : null}
         {groups.map(({ category, actions }) => (
           <div key={category}>
-            <h3 className="mb-1 text-xs font-semibold">{category}</h3>
-            <div className="divide-y border">
+            <h2 className="mb-2 text-sm font-semibold">{category}</h2>
+            <div className="divide-y rounded-xl border bg-card">
               {actions.map((action) => {
                 const overridden = overrides[action.id] !== undefined;
                 const inherited =
@@ -343,9 +350,9 @@ export const KeyboardSection = withForm({
                 return (
                   <div
                     key={action.id}
-                    className="flex items-center gap-2 px-2.5 py-1.5"
+                    className="flex min-h-11 items-center gap-2 px-4 py-2"
                   >
-                    <span className="min-w-0 flex-1 truncate text-xs">
+                    <span className="min-w-0 flex-1 break-words text-sm font-medium">
                       {action.label}
                       {inherited && (
                         <span className="ml-1 text-muted-foreground">
@@ -366,7 +373,8 @@ export const KeyboardSection = withForm({
                         setRecordingId(recording ? null : action.id)
                       }
                       className={cn(
-                        "shrink-0 border px-2 py-0.5 font-mono text-[11px]",
+                        "min-h-7 shrink-0 rounded-md border border-b-2 px-2 font-mono text-xs focus-visible:ring-2 focus-visible:ring-ring",
+                        overridden && "border-primary/50",
                         recording
                           ? "border-ring bg-accent text-accent-foreground"
                           : binding
