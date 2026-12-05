@@ -22,6 +22,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { CheckForUpdates } from "@/features/updates/PreviewUpdateNotice";
 import type { AuthStatus } from "@/lib/ai/agent";
 import { appDisplayName } from "@/lib/app-display-name";
+import { useT } from "@/lib/i18n/runtime";
 import {
   cliFloorWarning,
   type ToolStatus,
@@ -251,6 +252,7 @@ function useWindowGeometry(): WindowGeo | null {
  * link for any that are missing or too old for a feature that needs them.
  */
 export function AboutSection() {
+  const t = useT();
   const health = useSystemHealth();
   const geo = useWindowGeometry();
   const appInfo = useQuery({
@@ -269,7 +271,7 @@ export function AboutSection() {
   return (
     <section className="space-y-6">
       <div>
-        <h2 className="text-sm font-semibold">About</h2>
+        <h2 className="text-sm font-semibold">{t("About")}</h2>
         <p className="mt-1 text-xs text-muted-foreground">
           Your environment and the tools {appDisplayName} depends on. Several
           features quietly degrade when a CLI is missing, outdated, or signed
@@ -281,9 +283,9 @@ export function AboutSection() {
       </div>
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">
-        <dt className="text-muted-foreground">App version</dt>
+        <dt className="text-muted-foreground">{t("App version")}</dt>
         <dd className="font-mono">{appInfo.data?.version ?? "…"}</dd>
-        <dt className="text-muted-foreground">Operating system</dt>
+        <dt className="text-muted-foreground">{t("Operating system")}</dt>
         <dd>{sys ? `${sys.os} ${sys.osVersion} (${sys.arch})` : "…"}</dd>
         <dt className="text-muted-foreground">Tauri runtime</dt>
         <dd className="font-mono">{appInfo.data?.tauri ?? "…"}</dd>
@@ -324,7 +326,7 @@ export function AboutSection() {
       <div>
         <div className="mb-1 flex items-center justify-between">
           <h3 className="text-xs font-medium text-muted-foreground">
-            Components
+            {t("Components")}
           </h3>
           <Button
             variant="ghost"
@@ -337,7 +339,7 @@ export function AboutSection() {
             ) : (
               <ArrowClockwiseIcon data-icon="inline-start" />
             )}
-            Re-check
+            {t("Re-check")}
           </Button>
         </div>
         {health.isPending ? (

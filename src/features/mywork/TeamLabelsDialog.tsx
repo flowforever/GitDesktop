@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { useT } from "@/lib/i18n/runtime";
 import { useSaveSettingsPatch } from "@/lib/settings/queries";
 import { toastError } from "@/lib/toast";
 
@@ -19,6 +20,7 @@ export function TeamLabelsDialog({
   labels: readonly string[];
   onClose: () => void;
 }) {
+  const t = useT();
   const [text, setText] = useState(labels.join("\n"));
   const save = useSaveSettingsPatch();
   const next = [
@@ -62,7 +64,7 @@ export function TeamLabelsDialog({
           className="space-y-4"
         >
           <label className="grid gap-2 text-xs">
-            Labels
+            {t("Labels")}
             <Textarea
               autoFocus
               value={text}
@@ -84,7 +86,7 @@ export function TeamLabelsDialog({
               onClick={onClose}
               disabled={save.isPending}
             >
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button type="submit" disabled={!!invalid || save.isPending}>
               {save.isPending ? "Saving…" : "Save labels"}

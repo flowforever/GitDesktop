@@ -12,6 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { useWatchGitLabMergeRequest } from "@/lib/git/queries/gitlab-work";
+import { useT } from "@/lib/i18n/runtime";
 import { useRovingRows } from "@/lib/list-keyboard-nav";
 import { isOfflineNow, useOfflineHold } from "@/lib/offline-writes";
 import type { AppSettings } from "@/lib/settings/api";
@@ -32,6 +33,7 @@ export function WatchMrDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useT();
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -167,7 +169,7 @@ export function WatchMrDialog({
           }}
         >
           <DialogHeader>
-            <DialogTitle>Watch MR</DialogTitle>
+            <DialogTitle className="pr-8">{t("Watch MR")}</DialogTitle>
             <DialogDescription>
               Add a GitLab merge request to My Merge Requests. Merged requests
               stay in the Merged list; closed requests leave the list.
@@ -252,7 +254,7 @@ export function WatchMrDialog({
                 onOpenChange(false);
               }}
             >
-              Cancel
+              {t("Cancel")}
             </DisabledReasonButton>
             <DisabledReasonButton
               type="submit"
@@ -261,7 +263,7 @@ export function WatchMrDialog({
               aria-busy={pending}
             >
               {pending && <Spinner data-icon="inline-start" />}
-              Watch MR
+              {t("Watch MR")}
             </DisabledReasonButton>
           </DialogFooter>
         </form>

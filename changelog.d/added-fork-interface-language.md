@@ -1,0 +1,1 @@
+- Add an interface language preference for English and Simplified Chinese, including translated navigation, Settings and key Git/review controls.

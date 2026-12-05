@@ -30,6 +30,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { isMac } from "@/lib/hotkeys/binding";
+import { useT } from "@/lib/i18n/runtime";
 
 const STABLE_CHECK_INTERVAL = 4 * 60 * 60 * 1000;
 
@@ -60,6 +61,7 @@ const UpdateCheckContext = createContext<{
 
 /** The manual entry point borrows the single application-wide update check. */
 export function CheckForUpdates() {
+  const t = useT();
   const update = useContext(UpdateCheckContext);
   if (!update) return null;
   return (
@@ -71,10 +73,10 @@ export function CheckForUpdates() {
         disabled={update.checking}
         onClick={update.check}
       >
-        {update.checking ? "Checking for updates…" : "Check for updates"}
+        {t(update.checking ? "Checking for updates…" : "Check for updates")}
       </Button>
       <span role="status" className="text-xs text-muted-foreground">
-        {update.message}
+        {t(update.message)}
       </span>
     </div>
   );
@@ -89,10 +91,11 @@ export function TitleBarUpdateReminder() {
 }
 
 function TitleBarUpdatePopover({ update }: { update: TitleBarUpdate }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const installing = update.state === "installing";
   const installed = update.state === "installed";
-  const label = installed ? "Restart to update" : "Update available";
+  const label = t(installed ? "Restart to update" : "Update available");
   return (
     <Popover
       open={open && !update.dialogOpen}
@@ -133,11 +136,11 @@ function TitleBarUpdatePopover({ update }: { update: TitleBarUpdate }) {
             disabled={installing}
             onClick={() => setOpen(false)}
           >
-            {installed ? "Close" : "Later"}
+            {t(installed ? "Close" : "Later")}
           </Button>
           {!installing && !installed && (
             <Button type="button" size="sm" onClick={update.install}>
-              {update.state === "failed" ? "Try again" : "Download update"}
+              {t(update.state === "failed" ? "Try again" : "Download update")}
             </Button>
           )}
         </div>
@@ -173,6 +176,7 @@ export function PreviewUpdateNotice({
   enabled?: boolean;
   forkStable?: boolean;
 }) {
+  const t = useT();
   const name = forkStable ? "GitEverything" : "GitDesktop Preview";
   const [eligible, setEligible] = useState(false);
   const [version, setVersion] = useState("");
@@ -391,13 +395,15 @@ export function PreviewUpdateNotice({
                 disabled={installState === "installing"}
                 onClick={() => dismiss()}
               >
-                {installState === "installed" ? "Close" : "Later"}
+                {t(installState === "installed" ? "Close" : "Later")}
               </Button>
               {(installState === "available" || installState === "failed") && (
                 <Button size="sm" onClick={() => void install()}>
-                  {installState === "available"
-                    ? "Download update"
-                    : "Try again"}
+                  {t(
+                    installState === "available"
+                      ? "Download update"
+                      : "Try again",
+                  )}
                 </Button>
               )}
             </DialogFooter>

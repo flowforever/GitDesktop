@@ -39,6 +39,7 @@ import {
   rateLimitResetTime,
   type SessionHealth,
 } from "@/lib/git/types";
+import { useT } from "@/lib/i18n/runtime";
 import { setBitbucketTokenExpiresAt } from "@/lib/settings/api";
 import { useSettings } from "@/lib/settings/queries";
 import { useUiStore } from "@/lib/stores/ui";
@@ -135,6 +136,7 @@ export function AccountsSection() {
  * every GitHub feature acts as — immediately, like API keys.
  */
 function GitHubAccounts() {
+  const t = useT();
   const accounts = useGhAccounts();
   const switchAccount = useSwitchAccount();
   const health = useAccountsHealth();
@@ -296,7 +298,7 @@ function GitHubAccounts() {
                               {switchAccount.isPending && (
                                 <Spinner data-icon="inline-start" />
                               )}
-                              Switch
+                              {t("Switch")}
                             </DisabledReasonButton>
                           )}
                         </div>
@@ -520,6 +522,7 @@ function GitLabSignInBlock() {
  * input clears on success.
  */
 function GitLabAccount() {
+  const t = useT();
   const status = useGitlabReviewBotStatus();
   const setToken = useSetGitlabReviewToken();
   const clearToken = useClearGitlabReviewToken();
@@ -685,7 +688,7 @@ function GitLabAccount() {
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmClear(false)}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button variant="destructive" onClick={disconnect}>
               Disconnect
@@ -704,6 +707,7 @@ function GitLabAccount() {
  * and flips open Bitbucket repos ready without a restart.
  */
 function BitbucketAccount() {
+  const t = useT();
   const account = useBbAccount();
   const settings = useSettings();
   const queryClient = useQueryClient();
@@ -944,7 +948,7 @@ function BitbucketAccount() {
                         setError(null);
                       }}
                     >
-                      Cancel
+                      {t("Cancel")}
                     </Button>
                   )}
                   {disabledReason && (
@@ -1002,7 +1006,7 @@ function BitbucketAccount() {
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmClear(false)}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button variant="destructive" onClick={clearAccount}>
               Disconnect

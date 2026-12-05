@@ -15,6 +15,7 @@ import { useUserWorktrees } from "@/lib/git/queries";
 import { repoStatusOptions } from "@/lib/git/queries/status";
 import type { UserWorktree } from "@/lib/git/worktree";
 import { isBareMainRow, sameCheckout } from "@/lib/git/worktree-default-path";
+import { useT } from "@/lib/i18n/runtime";
 import { listKeyboardNav } from "@/lib/list-keyboard-nav";
 import { repoNameFromPath } from "@/lib/stores/notifications";
 import {
@@ -71,6 +72,7 @@ function WorktreeEntry({
   onRemove: () => void;
   onOpen: () => void;
 }) {
+  const t = useT();
   const current = sameCheckout(repoPath, tree.path);
   const bare = isBareMainRow(tree);
   const removing = useIsRemovingWorktree(repoPath, tree.path);
@@ -116,7 +118,7 @@ function WorktreeEntry({
           disabled={busy || bare || current}
         >
           <FolderOpenIcon data-icon="inline-start" />
-          Open worktree
+          {t("Open worktree")}
         </Button>
         <DisabledReasonButton
           size="sm"
@@ -127,7 +129,7 @@ function WorktreeEntry({
           onClick={onRemove}
         >
           <TrashIcon data-icon="inline-start" />
-          Remove
+          {t("Remove")}
         </DisabledReasonButton>
       </div>
     </li>
@@ -135,6 +137,7 @@ function WorktreeEntry({
 }
 
 export function RepoWorktreesPage({ repoPath }: { repoPath: string }) {
+  const t = useT();
   const worktrees = useUserWorktrees(repoPath);
   const openWorktree = useOpenWorktree();
   const [search, setSearch] = useState("");
@@ -163,7 +166,7 @@ export function RepoWorktreesPage({ repoPath }: { repoPath: string }) {
             <div className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
               Repository worktrees
             </div>
-            <h2 className="text-lg font-semibold">Worktrees</h2>
+            <h2 className="text-lg font-semibold">{t("Worktrees")}</h2>
             <p className="text-xs text-muted-foreground">
               Switch checkouts without moving local changes between them.
             </p>
@@ -193,7 +196,7 @@ export function RepoWorktreesPage({ repoPath }: { repoPath: string }) {
             size="sm"
             onClick={() => void worktrees.refetch()}
           >
-            Refresh
+            {t("Refresh")}
           </Button>
         </div>
         <div className="overflow-x-auto rounded-lg border">

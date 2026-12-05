@@ -268,6 +268,7 @@ import {
 } from "@/lib/git/types";
 import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
 import { useGenerateChordHint } from "@/lib/hotkeys/useGenerateChord";
+import { useT } from "@/lib/i18n/runtime";
 import { useJiraLink } from "@/lib/jira/queries";
 import {
   ACT_PENDING_REASON,
@@ -519,12 +520,13 @@ function PrLoadingFrame({
   composer: ReactNode;
   titleInWindow?: boolean;
 }) {
+  const t = useT();
   return (
     <>
       <span role="status" className="sr-only">
         {PR_SWITCH_LOADING_REASON}
       </span>
-      <nav aria-label="Review sections" className="review-workbench-nav">
+      <nav aria-label={t("Review sections")} className="review-workbench-nav">
         <div className="review-workbench-nav-tabs">{tabs}</div>
       </nav>
       {showOverview && (
@@ -746,6 +748,7 @@ export function RemotePrView({
   number: number;
   windowTitleSuffix?: string;
 }) {
+  const t = useT();
   const titleInWindow = windowTitleSuffix !== undefined;
   const queryClient = useQueryClient();
   // The read view is provider-neutral; GitHub-only mutations (full reviews,
@@ -3509,7 +3512,7 @@ export function RemotePrView({
                 disabled
                 reason={PR_SWITCH_LOADING_REASON}
               >
-                Close
+                {t("Close")}
               </DisabledReasonButton>
             )}
             {rowOpen && canMerge && (
@@ -3519,7 +3522,7 @@ export function RemotePrView({
                 reason={PR_SWITCH_LOADING_REASON}
               >
                 <GitMergeIcon data-icon="inline-start" />
-                Merge
+                {t("Merge")}
                 <CaretDownIcon data-icon="inline-end" />
               </DisabledReasonButton>
             )}
@@ -3570,7 +3573,7 @@ export function RemotePrView({
                 reason={PR_SWITCH_LOADING_REASON}
               >
                 <PencilSimpleIcon data-icon="inline-start" />
-                Edit
+                {t("Edit")}
               </DisabledReasonButton>
             )}
             <DisabledReasonButton
@@ -3597,7 +3600,7 @@ export function RemotePrView({
         }
         tabs={REVIEW_SECTIONS.map((s) => {
           const Icon = REVIEW_SECTION_ICON[s];
-          const label = REVIEW_SECTION_NAME[s];
+          const label = t(REVIEW_SECTION_NAME[s]);
           return (
             <Button
               key={s}
@@ -3672,7 +3675,7 @@ export function RemotePrView({
                 className="cursor-pointer"
                 onClick={() => details.refetch()}
               >
-                Retry
+                {t("Retry")}
               </Button>
             </div>
           ) : undefined
@@ -4230,7 +4233,7 @@ export function RemotePrView({
   } else if (pr.labels.length > 0) {
     metaCells.push(
       <Fragment key="labels-static">
-        <MetaFieldLabel>Labels</MetaFieldLabel>
+        <MetaFieldLabel>{t("Labels")}</MetaFieldLabel>
         <MetaValueCell label="Labels">
           {pr.labels.map((label) => (
             <LabelChip key={label.name} label={label} />
@@ -4258,7 +4261,7 @@ export function RemotePrView({
   } else if (pr.assignees.length > 0) {
     metaCells.push(
       <Fragment key="assignees-static">
-        <MetaFieldLabel>Assignees</MetaFieldLabel>
+        <MetaFieldLabel>{t("Assignees")}</MetaFieldLabel>
         <MetaValueCell label="Assignees">
           {pr.assignees.map((user) => (
             <UserChip key={user.id} user={user} ghHost={ghHost} />
@@ -4338,7 +4341,7 @@ export function RemotePrView({
   } else if (pr.reviewers.length > 0 || completedReviewers.length > 0) {
     metaCells.push(
       <Fragment key="reviewers-static">
-        <MetaFieldLabel>Reviewers</MetaFieldLabel>
+        <MetaFieldLabel>{t("Reviewers")}</MetaFieldLabel>
         <MetaValueCell label="Reviewers">
           {humanReviewers
             .filter((h) => !completedLogins.has(h.id))
@@ -4371,7 +4374,8 @@ export function RemotePrView({
 
   const sectionTabs = REVIEW_SECTIONS.map((s) => {
     const Icon = REVIEW_SECTION_ICON[s];
-    const label = SECTION_LABEL[s](pr);
+    const name = REVIEW_SECTION_NAME[s];
+    const label = t(name) + SECTION_LABEL[s](pr).slice(name.length);
     return (
       <Button
         key={s}
@@ -4385,7 +4389,7 @@ export function RemotePrView({
         onClick={() => pickSection(s)}
       >
         <Icon aria-hidden data-icon="inline-start" />
-        <span>{REVIEW_SECTION_NAME[s]}</span>
+        <span>{t(REVIEW_SECTION_NAME[s])}</span>
       </Button>
     );
   });
@@ -4436,7 +4440,7 @@ export function RemotePrView({
         onRetry={detailFailed ? () => details.refetch() : undefined}
         className="shrink-0 border-b px-4 py-1.5"
       />
-      <nav aria-label="Review sections" className="review-workbench-nav">
+      <nav aria-label={t("Review sections")} className="review-workbench-nav">
         <div className="review-workbench-nav-tabs">{sectionTabs}</div>
         <span aria-hidden className="review-workbench-nav-divider" />
         {pr.author && (
@@ -4820,7 +4824,7 @@ export function RemotePrView({
                   aria-hidden
                   className="size-1.5 rounded-full bg-current"
                 />
-                {checkSummary.label}
+                {t(checkSummary.label)}
               </span>
             )}
             <div className="review-workbench-mergeability min-w-0 flex-1">
@@ -4901,7 +4905,7 @@ export function RemotePrView({
             )}
           </div>
           <div
-            aria-label={provider === "gitlab" ? "MR actions" : "PR actions"}
+            aria-label={t(provider === "gitlab" ? "MR actions" : "PR actions")}
             className="review-workbench-actions"
             role="group"
           >
@@ -5029,7 +5033,7 @@ export function RemotePrView({
                         }
                       >
                         <GitMergeIcon data-icon="inline-start" />
-                        Merge
+                        {t("Merge")}
                         <CaretDownIcon data-icon="inline-end" />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-56">
@@ -5227,7 +5231,7 @@ export function RemotePrView({
                   title="Edit the title and description"
                 >
                   <PencilSimpleIcon data-icon="inline-start" />
-                  Edit
+                  {t("Edit")}
                 </DisabledReasonButton>
               )}
             </div>
@@ -5342,7 +5346,9 @@ export function RemotePrView({
               <div className="group space-y-1.5 border-b pb-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1 space-y-1.5">
-                    <h3 className="text-base font-semibold">Description</h3>
+                    <h3 className="text-base font-semibold">
+                      {t("Description")}
+                    </h3>
                     {pr.body.trim() ? (
                       <Markdown
                         refs={mentions.refs}
@@ -5365,7 +5371,7 @@ export function RemotePrView({
                         <Button
                           variant="ghost"
                           size="icon-xs"
-                          aria-label="Description actions"
+                          aria-label={t("Description actions")}
                           className="shrink-0 text-muted-foreground hover:text-foreground data-popup-open:text-foreground"
                         />
                       }
@@ -5397,7 +5403,7 @@ export function RemotePrView({
                           reach the viewer to explain it. */}
                       {isOpen && canEdit && !detailsPlaceholder && (
                         <DropdownMenuItem onClick={openEditWithChips}>
-                          Edit
+                          {t("Edit")}
                         </DropdownMenuItem>
                       )}
                     </DropdownMenuContent>
@@ -6025,7 +6031,7 @@ export function RemotePrView({
               onClick={prGen.cancel}
             >
               <XIcon data-icon="inline-start" />
-              Cancel
+              {t("Cancel")}
             </Button>
           ) : (
             <DisabledReasonButton

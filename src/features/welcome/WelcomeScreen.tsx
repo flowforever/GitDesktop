@@ -18,6 +18,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { appDisplayName } from "@/lib/app-display-name";
 import { formatBinding } from "@/lib/hotkeys/binding";
 import { dispatchAction, useEffectiveBindings } from "@/lib/hotkeys/hotkeys";
+import { useT } from "@/lib/i18n/runtime";
 import { useSaveSettings, useSettings } from "@/lib/settings/queries";
 import { useUiStore } from "@/lib/stores/ui";
 import { RecentRepoList } from "./RecentRepoList";
@@ -46,6 +47,7 @@ const ACTIONS = [
 ] as const;
 
 export function WelcomeScreen() {
+  const t = useT();
   const openSettings = useUiStore((s) => s.openSettings);
   const openHelp = useUiStore((s) => s.openHelp);
   const openExplore = useUiStore((s) => s.openExplore);
@@ -65,7 +67,7 @@ export function WelcomeScreen() {
         <main className="repositories-frame">
           <header className="repositories-header">
             <div>
-              <h1>Repositories</h1>
+              <h1>{t("Repositories")}</h1>
               <p>Open a local repository or pick up where you left off.</p>
             </div>
             <div
@@ -105,13 +107,16 @@ export function WelcomeScreen() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onClick={openExplore}>
-                    <CompassIcon aria-hidden /> Explore repositories
+                    <CompassIcon aria-hidden />
+                    {t("Explore repositories")}
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => openSettings()}>
-                    <GearIcon aria-hidden /> Settings
+                    <GearIcon aria-hidden />
+                    {t("Settings")}
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={openHelp}>
-                    <BookOpenIcon aria-hidden /> User guide
+                    <BookOpenIcon aria-hidden />
+                    {t("User guide")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/select";
 import { formatBinding } from "@/lib/hotkeys/binding";
 import { useEffectiveBindings } from "@/lib/hotkeys/hotkeys";
+import { useT } from "@/lib/i18n/runtime";
 import { useApplyTheme, useSettings } from "@/lib/settings/queries";
 import { THEME_LABELS, THEME_ORDER, type ThemeSetting } from "@/lib/theme";
 import {
@@ -22,6 +23,7 @@ import {
 } from "@/lib/zoom/steps";
 import { useZoom } from "@/lib/zoom/use-zoom";
 import { resetZoom, stepZoom } from "@/lib/zoom/zoom";
+import { LanguagePreferenceRow } from "./LanguagePreferenceRow";
 
 // The buttons sit in plain wrapper spans, so ButtonGroup's data-slot border
 // collapse never engages: each child after the first overlaps its neighbour's
@@ -34,6 +36,7 @@ const GROUP_FOLLOWER = "relative -ml-px focus-within:z-10";
  * and applies the class immediately, so picking a theme previews it live.
  */
 export function AppearanceSection() {
+  const t = useT();
   const settings = useSettings();
   const applyTheme = useApplyTheme();
   const labelId = useId();
@@ -46,18 +49,21 @@ export function AppearanceSection() {
   return (
     <section className="space-y-4">
       <div>
-        <h2 className="text-sm font-medium">Appearance</h2>
+        <h2 className="text-sm font-medium">{t("Appearance")}</h2>
         <p className="text-xs text-muted-foreground">
-          How GitDesktop looks. Changes apply immediately.
+          {t("How GitDesktop looks. Changes apply immediately.")}
         </p>
       </div>
       <div className="space-y-1.5">
         <span id={labelId} className="text-xs font-medium">
-          Theme
+          {t("Theme")}
         </span>
         <div className="max-w-xs">
           <Select
-            items={THEME_LABELS}
+            items={THEME_ORDER.map((value) => ({
+              value,
+              label: t(THEME_LABELS[value]),
+            }))}
             value={theme}
             onValueChange={(value) => selectTheme(value as ThemeSetting)}
           >
@@ -67,20 +73,22 @@ export function AppearanceSection() {
             <SelectContent>
               {THEME_ORDER.map((id) => (
                 <SelectItem key={id} value={id}>
-                  {THEME_LABELS[id]}
+                  {t(THEME_LABELS[id])}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
         <p className="text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">System</span> follows
-          your operating system's light/dark setting.{" "}
-          <span className="font-medium text-foreground">Slate</span> is a softer
-          dark theme — a lifted, cool blue-gray canvas that eases eye strain on
-          long sessions. You can also cycle themes from the command palette.
+          <span className="font-medium text-foreground">{t("System")}</span>{" "}
+          follows your operating system's light/dark setting.{" "}
+          <span className="font-medium text-foreground">{t("Slate")}</span> is a
+          softer dark theme — a lifted, cool blue-gray canvas that eases eye
+          strain on long sessions. You can also cycle themes from the command
+          palette.
         </p>
       </div>
+      <LanguagePreferenceRow />
       <InterfaceZoomRow />
     </section>
   );
@@ -93,6 +101,7 @@ export function AppearanceSection() {
  * stays live while either level is off 100%, as Ctrl+0 does.
  */
 function InterfaceZoomRow() {
+  const t = useT();
   const { level, max, saved } = useZoom();
   const labelId = useId();
   const atMin = level <= ZOOM_MIN;
@@ -106,14 +115,14 @@ function InterfaceZoomRow() {
   return (
     <div className="space-y-1.5">
       <span id={labelId} className="text-xs font-medium">
-        Interface zoom
+        {t("Interface zoom")}
       </span>
       <div className="flex items-center gap-2">
         <ButtonGroup aria-labelledby={labelId}>
           <DisabledReasonButton
             variant="outline"
             size="icon"
-            aria-label="Zoom out"
+            aria-label={t("Zoom out")}
             wrapperClassName="relative focus-within:z-10"
             disabled={atMin}
             reason={`Minimum zoom (${formatZoom(ZOOM_MIN)})`}
@@ -131,7 +140,7 @@ function InterfaceZoomRow() {
           <DisabledReasonButton
             variant="outline"
             size="icon"
-            aria-label="Zoom in"
+            aria-label={t("Zoom in")}
             wrapperClassName={GROUP_FOLLOWER}
             disabled={atMax}
             reason={maxReason}
@@ -142,12 +151,12 @@ function InterfaceZoomRow() {
         </ButtonGroup>
         <DisabledReasonButton
           variant="outline"
-          aria-label="Reset zoom"
+          aria-label={t("Reset zoom")}
           disabled={atDefault}
           reason={`Already at ${formatZoom(ZOOM_DEFAULT)}`}
           onClick={() => resetZoom("settings")}
         >
-          Reset
+          {t("Reset")}
         </DisabledReasonButton>
       </div>
       <ZoomHint />
@@ -158,6 +167,7 @@ function InterfaceZoomRow() {
 /** One Kbd per whole chord, so a line can break only between chords; an
  *  unbound action's chord drops out of the sentence. */
 function ZoomHint() {
+  const t = useT();
   const bindings = useEffectiveBindings();
   const steps = (["app-zoom-in", "app-zoom-out"] as const).flatMap((id) => {
     const binding = bindings.get(id);
@@ -170,7 +180,7 @@ function ZoomHint() {
 
   return (
     <p className="text-xs text-muted-foreground">
-      Scales the whole app, diffs included.{" "}
+      {t("Scales the whole app, diffs included.")}{" "}
       {steps.length > 0 ? (
         <>
           {steps.map(({ id, binding }, i) => (

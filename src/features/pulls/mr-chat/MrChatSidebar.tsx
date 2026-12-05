@@ -62,6 +62,7 @@ import {
 } from "@/lib/git/queries/pr-snapshot";
 import type { RemoteLens } from "@/lib/git/types";
 import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { useT } from "@/lib/i18n/runtime";
 import { useMrTextDraft } from "@/lib/pulls/mr-document-drafts";
 import { useSettings } from "@/lib/settings/queries";
 import { errorMessage } from "@/lib/tauri/invoke";
@@ -156,6 +157,7 @@ function ScopedMrChat({
   onOpenFile,
   reviewRequest,
 }: MrChatSidebarProps) {
+  const t = useT();
   const panelActive = usePanelActive();
   const panelEnabled = interactive && panelActive;
   const queryClient = useQueryClient();
@@ -1059,7 +1061,9 @@ function ScopedMrChat({
       )}
       {session?.purpose === "review" && !session.running && (
         <div className="flex flex-wrap items-center gap-1">
-          <span className="mr-auto text-xs font-medium">Review prompt</span>
+          <span className="mr-auto text-xs font-medium">
+            {t("Review prompt")}
+          </span>
           <Button
             type="button"
             variant="ghost"

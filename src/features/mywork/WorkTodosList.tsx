@@ -7,6 +7,7 @@ import { presentError } from "@/lib/error-summary";
 import type { useGitLabWorkTodos } from "@/lib/git/queries/gitlab-work";
 import type { WorkTodo } from "@/lib/git/types/gitlab-work";
 import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { useT } from "@/lib/i18n/runtime";
 import { listKeyboardNav } from "@/lib/list-keyboard-nav";
 import { parseableDate } from "@/lib/time";
 import { WorkItemMetadata } from "./WorkItemMetadata";
@@ -36,6 +37,7 @@ export function WorkTodosList({
   onRetry: () => void;
   onOpen: (todo: WorkTodo) => void;
 }) {
+  const t = useT();
   const [active, setActive] = useState<string | null>(null);
   const q = filter.trim().toLowerCase();
   const rows = (query.data?.items ?? []).filter((todo) =>
@@ -80,7 +82,7 @@ export function WorkTodosList({
       <div className="grid justify-items-center gap-3 p-6 text-xs">
         <p>{presentError(query.error).summary}</p>
         <Button size="sm" onClick={onRetry}>
-          Retry
+          {t("Retry")}
         </Button>
       </div>
     );
@@ -147,7 +149,7 @@ export function WorkTodosList({
                 onClick={() => onComplete(todo)}
               >
                 <CheckIcon />
-                Done
+                {t("Done")}
               </Button>
             </div>
           ))}

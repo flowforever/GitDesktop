@@ -32,6 +32,7 @@ import { TitleBarUpdateReminder } from "@/features/updates/PreviewUpdateNotice";
 import { copyText } from "@/lib/clipboard";
 import { hasChordModifier, isMac } from "@/lib/hotkeys/binding";
 import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { useT } from "@/lib/i18n/runtime";
 import { hasMrTextDraft } from "@/lib/pulls/mr-document-drafts";
 import { queryClient } from "@/lib/query-client";
 import { useConfirm } from "@/lib/stores/confirm";
@@ -162,6 +163,7 @@ export function WorkDocumentBar({
   onDockMr,
   dockDragActive = false,
 }: WorkDocumentBarProps = {}) {
+  const t = useT();
   const documents = useUiStore((state) => state.workDocuments);
   const selected = useUiStore(selectedWorkTab);
   const ids = workTabIds(documents);
@@ -299,7 +301,7 @@ export function WorkDocumentBar({
     <div
       ref={stripRef}
       role="tablist"
-      aria-label="Work documents"
+      aria-label={t("Work documents")}
       data-titlebar={titleBar || undefined}
       data-dock-target={receiving || dockDragActive || undefined}
       className="work-document-strip work-titlebar-tabs flex min-w-0 shrink-0 items-center gap-1 border-b px-3"
@@ -392,7 +394,7 @@ export function WorkDocumentBar({
           ) : (
             <FolderIcon className="size-3.5" aria-hidden />
           )}
-          <span className="max-sm:sr-only">{label}</span>
+          <span className="max-sm:sr-only">{t(label)}</span>
         </button>
       ))}
       <div aria-hidden className="work-titlebar-divider" />
@@ -501,13 +503,15 @@ export function WorkDocumentBar({
                 className="min-w-48 rounded-lg p-1"
               >
                 <ContextMenuItem onClick={() => detach(id)}>
-                  <ArrowSquareOutIcon /> Open in New Window
+                  <ArrowSquareOutIcon />
+                  {t("Open in New Window")}
                 </ContextMenuItem>
                 {url && (
                   <ContextMenuItem
                     onClick={() => void copyText(url, "MR link copied")}
                   >
-                    <LinkIcon /> Copy MR Link
+                    <LinkIcon />
+                    {t("Copy MR Link")}
                   </ContextMenuItem>
                 )}
                 <ContextMenuSeparator />
@@ -543,8 +547,8 @@ export function WorkDocumentBar({
         <DropdownMenu>
           <DropdownMenuTrigger
             className="work-titlebar-more"
-            aria-label="More work tabs"
-            title="More work tabs"
+            aria-label={t("More work tabs")}
+            title={t("More work tabs")}
           >
             <DotsThreeIcon className="size-5" aria-hidden />
           </DropdownMenuTrigger>

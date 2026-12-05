@@ -88,6 +88,7 @@ import type {
   ReviewThreadOut,
 } from "@/lib/git/types";
 import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { useT } from "@/lib/i18n/runtime";
 import { ACT_PENDING_REASON } from "@/lib/offline-writes";
 import type { ReviewDraft } from "@/lib/pulls/review-drafts";
 import { useUiStore } from "@/lib/stores/ui";
@@ -301,6 +302,7 @@ export function PrFilesPane({
   navigationRequest?: MrChatFileNavigationRequest;
   onNavigationConsumed?: (id: string) => void;
 } & DiffThreadWiring) {
+  const t = useT();
   const diffEntity = `${lens ?? ""}#${number ?? ""}`;
   const scopeKey = JSON.stringify([repoPath, diffEntity, blameRev ?? null]);
   const ownHistory = usePrFileHistory(
@@ -712,7 +714,7 @@ export function PrFilesPane({
                     aria-label="Retry loading all files"
                     onClick={() => void snapshot.refetch()}
                   >
-                    Retry
+                    {t("Retry")}
                   </Button>
                 </>
               ) : snapshot.isPaused ? (
@@ -956,6 +958,7 @@ function PrFullFileSlot({
   reportRead: (read: SlotRead) => void;
   onRetry?: () => void;
 } & PrImportWiring) {
+  const t = useT();
   const snapshot = usePrSnapshotFiles(
     repoPath,
     view.number,
@@ -1003,7 +1006,7 @@ function PrFullFileSlot({
                 void snapshot.refetch();
               }}
             >
-              Retry
+              {t("Retry")}
             </Button>
           </div>
         }
@@ -1439,6 +1442,7 @@ export function MergePrDialog({
    *  PRs it lands. Absent = the strategy label, unchanged. */
   confirmLabel?: string;
 }) {
+  const t = useT();
   return (
     <Dialog
       open={open}
@@ -1506,7 +1510,7 @@ export function MergePrDialog({
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </Button>
           {/* The running write outranks the hold, and having its own reason keeps
               the button aria-disabled through either flip. */}
@@ -1552,6 +1556,7 @@ export function MrTimeTracking({
    *  refuse until the hold ends. */
   held?: boolean;
 }) {
+  const t = useT();
   const stats = useGlMrTimeStats(repoPath, number);
   const setEstimate = useSetMrTimeEstimate(repoPath);
   const addSpent = useAddMrSpentTime(repoPath);
@@ -1610,7 +1615,7 @@ export function MrTimeTracking({
           Time tracking
         </p>
         {stats.isPending ? (
-          <p className="text-[11px] text-muted-foreground">Loading…</p>
+          <p className="text-[11px] text-muted-foreground">{t("Loading…")}</p>
         ) : (
           <TimeTrackingControls
             stats={data}

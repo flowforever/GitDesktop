@@ -93,6 +93,7 @@ import {
 import type { MrListStatus, WorkCategory } from "@/lib/git/types/gitlab-work";
 import { listUserWorktrees, type UserWorktree } from "@/lib/git/worktree";
 import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { useT } from "@/lib/i18n/runtime";
 import { listKeyboardNav } from "@/lib/list-keyboard-nav";
 import { applyRepoLens } from "@/lib/repo-lens/queries";
 import type { RecentRepo } from "@/lib/settings/api";
@@ -486,6 +487,7 @@ function openRowContextMenu(url: string): void {
  * Welcome screen; Back / Esc return to the previous view.
  */
 export function MyWorkScreen({ active = true }: { active?: boolean }) {
+  const t = useT();
   const closeMyWork = useUiStore((s) => s.closeMyWork);
   const openSettings = useUiStore((s) => s.openSettings);
   const openHelp = useUiStore((s) => s.openHelp);
@@ -1020,7 +1022,7 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
   return (
     <div className="my-work-design flex min-h-0 flex-1 font-sans">
       <aside
-        aria-label="Work queues"
+        aria-label={t("Work queues")}
         className="my-work-queues w-32 shrink-0 overflow-y-auto border-r px-2 py-5 sm:w-[12rem] sm:px-3 lg:w-[15.625rem] lg:py-6"
       >
         <p className="px-2.5 pb-3 font-mono text-[10px] font-semibold tracking-wide text-muted-foreground uppercase sm:pb-4">
@@ -1033,7 +1035,7 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
           className="w-full"
         >
           <TabsList
-            aria-label="Work queues"
+            aria-label={t("Work queues")}
             aria-orientation="vertical"
             className="w-full gap-1 bg-transparent p-0"
           >
@@ -1046,7 +1048,7 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
                   className="work-queue-button min-h-9 flex-none rounded-sm border-0 px-2.5 text-left whitespace-normal lg:min-h-[38px] lg:text-[13px]"
                 >
                   <Icon className="size-3.5" aria-hidden />
-                  <span className="flex-1">{label}</span>
+                  <span className="flex-1">{t(label)}</span>
                   <Count n={gitlabOn ? categoryCounts[value] : null} />
                 </TabsTrigger>
               );
@@ -1071,18 +1073,18 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
       </aside>
       <section
         className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-3 pt-3 sm:px-5 sm:pt-4 lg:px-6"
-        aria-label="My Work"
+        aria-label={t("My Work")}
       >
         <h1 className="sr-only">My Work</h1>
         <header
           className="flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-2"
           role="group"
-          aria-label="My Work controls"
+          aria-label={t("My Work controls")}
         >
           <div className="flex min-w-52 flex-1 flex-wrap items-center gap-2.5">
             {category !== "todos" && category !== "issues" && (
               <ToggleGroup
-                aria-label="MR status"
+                aria-label={t("MR status")}
                 size="sm"
                 spacing={1}
                 className="work-status-switch h-[34px] rounded-[6px] border p-0.5 data-[size=sm]:rounded-[6px]"
@@ -1096,13 +1098,13 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
                   value="open"
                   className="h-7 rounded-[5px] px-2.5"
                 >
-                  Open
+                  {t("Open")}
                 </ToggleGroupItem>
                 <ToggleGroupItem
                   value="merged"
                   className="h-7 rounded-[5px] px-2.5"
                 >
-                  Merged
+                  {t("Merged")}
                 </ToggleGroupItem>
               </ToggleGroup>
             )}
@@ -1116,7 +1118,7 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
                 onChange={(e) => setFilter(e.target.value)}
                 onKeyDown={onInputKeyDown}
                 placeholder="Filter by title, repository, or number"
-                aria-label="Filter your work"
+                aria-label={t("Filter your work")}
                 role={category === "todos" ? undefined : "combobox"}
                 aria-expanded={
                   category === "todos" ? undefined : interactive.length > 0
@@ -1195,20 +1197,20 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
               onClick={() => setWatchOpen(true)}
             >
               <EyeIcon aria-hidden />
-              Watch MR
+              {t("Watch MR")}
             </Button>
             <Button variant="ghost" size="sm" onClick={openHelp}>
-              Help
+              {t("Help")}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => openSettings()}>
-              Settings
+              {t("Settings")}
             </Button>
             <Button
               variant="outline"
               size="icon-sm"
               className="size-8 rounded-sm"
-              aria-label="Refresh"
-              title="Refresh"
+              aria-label={t("Refresh")}
+              title={t("Refresh")}
               disabled={refreshing}
               onClick={refresh}
             >
@@ -1438,6 +1440,7 @@ function MyWorkList({
   onSelect: (url: string) => void;
   onOpen: OpenItem;
 }) {
+  const t = useT();
   const parentRef = useRef<HTMLDivElement>(null);
   const [menuItem, setMenuItem] = useState<MyWorkItem | null>(null);
   const rowIndex = new Map<string, number>();
@@ -1520,7 +1523,9 @@ function MyWorkList({
         <span className="pl-6">
           {items[0]?.isPullRequest ? "Merge request" : "Issue"}
         </span>
-        <span className="hidden @min-[40rem]/work-list:inline">Author</span>
+        <span className="hidden @min-[40rem]/work-list:inline">
+          {t("Author")}
+        </span>
         <span>Status</span>
         <span>Updated</span>
       </div>
@@ -1987,6 +1992,7 @@ function MyWorkError({
   errors: LegError[];
   onRetry: () => void;
 }) {
+  const t = useT();
   const soleProvider = errors.length === 1 ? errors[0].provider : null;
   const soleError = errors.length === 1 ? errors[0].error : null;
   const soleKind = isAppError(soleError) ? soleError.kind : "";
@@ -2014,7 +2020,7 @@ function MyWorkError({
       </div>
       <div className="flex items-center gap-2">
         <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-          Retry
+          {t("Retry")}
         </Button>
         <Button
           type="button"

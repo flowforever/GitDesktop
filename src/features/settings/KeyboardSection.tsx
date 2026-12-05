@@ -24,6 +24,7 @@ import {
   CATEGORY_ORDER,
 } from "@/lib/hotkeys/registry";
 import { matchesActionText, queryTokens } from "@/lib/hotkeys/search";
+import { useT } from "@/lib/i18n/runtime";
 import { cn } from "@/lib/utils";
 import { settingsFormOpts } from "./settings-form";
 
@@ -104,6 +105,7 @@ function yieldedNote(
 export const KeyboardSection = withForm({
   ...settingsFormOpts,
   render: function KeyboardSectionRender({ form }) {
+    const t = useT();
     const overrides = useSelector(form.store, (s) => s.values.hotkeys);
     const [recordingId, setRecordingId] = useState<string | null>(null);
     const [note, setNote] = useState<{
@@ -267,7 +269,7 @@ export const KeyboardSection = withForm({
     return (
       <section className="space-y-4">
         <div>
-          <h2 className="text-sm font-medium">Keyboard</h2>
+          <h2 className="text-sm font-medium">{t("Keyboard")}</h2>
           <p className="text-xs text-muted-foreground">
             Click a shortcut to record a new one — Esc cancels, Backspace
             unbinds. Unbound actions stay available in the command palette.

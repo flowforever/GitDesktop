@@ -83,6 +83,7 @@ import type { AiProviderId, AiSettings } from "@/lib/ai/types";
 import { presentError } from "@/lib/error-summary";
 import { required, useAppForm, withForm } from "@/lib/form";
 import { deleteSecret, setSecret } from "@/lib/git/api";
+import { useT } from "@/lib/i18n/runtime";
 import type { DEFAULT_AGENT_IDS } from "@/lib/settings/api";
 import { settingsKeys, useSecretPreview } from "@/lib/settings/queries";
 import { useUiStore } from "@/lib/stores/ui";
@@ -694,6 +695,7 @@ function AllowedHostsField({
 export const AiProviderSection = withForm({
   ...settingsFormOpts,
   render: function AiProviderSectionRender({ form }) {
+    const t = useT();
     const queryClient = useQueryClient();
     const ai = useSelector(form.store, (s) => s.values.ai);
     const reviewAi = useSelector(form.store, (s) => s.values.reviewAi);
@@ -980,7 +982,7 @@ export const AiProviderSection = withForm({
                   </keyForm.AppField>
                 </div>
                 <keyForm.AppForm>
-                  <keyForm.SubmitButton>Save</keyForm.SubmitButton>
+                  <keyForm.SubmitButton>{t("Save")}</keyForm.SubmitButton>
                 </keyForm.AppForm>
                 {keyPreview.data && (
                   <Button
@@ -1337,7 +1339,7 @@ export const AiProviderSection = withForm({
             </DialogHeader>
             <DialogFooter>
               <Button variant="outline" onClick={() => setConfirmClear(false)}>
-                Cancel
+                {t("Cancel")}
               </Button>
               <Button variant="destructive" onClick={clearKey}>
                 Remove key

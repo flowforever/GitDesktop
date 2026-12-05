@@ -17,6 +17,7 @@ import { clipTitleFromText } from "@/lib/clip-title";
 import { withForm } from "@/lib/form";
 import { useRepoIdentity } from "@/lib/git/queries";
 import { repoIdentityStrict } from "@/lib/git/repo-identity";
+import { useT } from "@/lib/i18n/runtime";
 import { listKeyboardNav } from "@/lib/list-keyboard-nav";
 import {
   CHANNELS,
@@ -65,6 +66,7 @@ const MIXED_CLASS =
 export const NotificationsSection = withForm({
   ...settingsFormOpts,
   render: function NotificationsSectionRender({ form }) {
+    const t = useT();
     const aiEnabled = useAiEnabled();
     const rows = notificationRows(aiEnabled);
     const sources = useSelector(
@@ -117,7 +119,7 @@ export const NotificationsSection = withForm({
     return (
       <section className="space-y-4">
         <div>
-          <h2 className="text-sm font-medium">Notifications</h2>
+          <h2 className="text-sm font-medium">{t("Notifications")}</h2>
           {/* The agent-tasks clause names a row that Hide AI removes, so it is
               gated exactly like the same sentence in the user guide. */}
           <p className="text-xs text-muted-foreground">

@@ -16,6 +16,7 @@ import {
 import { withForm } from "@/lib/form";
 import { detectEditors } from "@/lib/git/api";
 import { isWindows, type Platform, platform } from "@/lib/hotkeys/binding";
+import { useT } from "@/lib/i18n/runtime";
 import { settingsFormOpts } from "./settings-form";
 
 const CUSTOM = "__custom__";
@@ -31,6 +32,7 @@ const CUSTOM_PLACEHOLDER = CUSTOM_PLACEHOLDERS[platform];
 export const EditorSection = withForm({
   ...settingsFormOpts,
   render: function EditorSectionRender({ form }) {
+    const t = useT();
     const detected = useQuery({
       queryKey: ["detected-editors"],
       queryFn: detectEditors,
@@ -83,7 +85,7 @@ export const EditorSection = withForm({
     return (
       <section className="space-y-4">
         <div>
-          <h2 className="text-sm font-medium">External editor</h2>
+          <h2 className="text-sm font-medium">{t("External editor")}</h2>
           <p className="text-xs text-muted-foreground">
             Adds an "Open in …" entry to the file context menu. Installed
             editors are detected automatically.

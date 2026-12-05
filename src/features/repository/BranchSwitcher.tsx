@@ -158,6 +158,7 @@ import { listUserWorktrees, type UserWorktree } from "@/lib/git/worktree";
 import { secondaryClickLabel } from "@/lib/hotkeys/binding";
 import { dispatchAction, useHotkeyAction } from "@/lib/hotkeys/hotkeys";
 import { focusInOpenModal } from "@/lib/hotkeys/open-modal";
+import { useT } from "@/lib/i18n/runtime";
 import { listKeyboardNav } from "@/lib/list-keyboard-nav";
 import {
   OFFLINE_ITEM_REASON,
@@ -688,6 +689,7 @@ function deletePinOf(
 }
 
 export function BranchSwitcher({ repoPath }: { repoPath: string }) {
+  const t = useT();
   const status = useRepoStatus(repoPath);
   const branches = useBranches(repoPath);
   const defaultBranch = useDefaultBranch(repoPath);
@@ -5088,7 +5090,7 @@ export function BranchSwitcher({ repoPath }: { repoPath: string }) {
                       toast.error("Couldn't open the worktree manager.");
                   }}
                 >
-                  Worktrees
+                  {t("Worktrees")}
                   {linkedWorktreeCount > 0 ? ` (${linkedWorktreeCount})` : ""}…
                 </MenuRow>
               </div>

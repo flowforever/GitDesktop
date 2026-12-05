@@ -12,6 +12,10 @@
 
 ![应用内快捷键速查面板](../assets/screenshots/core-shortcuts.webp)
 
+## 界面语言
+
+在 **Settings → Appearance → Interface language** 选择 **跟随系统 / English / 简体中文**。保存成功后立即更新界面，无需重启。跟随系统模式会为简体中文系统使用中文，其他未支持的系统语言回退到英文。菜单中未翻译的部分、原生系统对话框、代码、分支名、评论和工具输出不会被自动翻译。
+
 ## 快捷键
 
 ![Keyboard 页面：查看和修改绑定](../assets/screenshots/core-settings-keyboard.webp)

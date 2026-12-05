@@ -45,6 +45,7 @@ import { useAppForm } from "@/lib/form";
 import { cloneRepo, forgeClone, pathIsDir, validateRepo } from "@/lib/git/api";
 import { useForgeRepos } from "@/lib/git/queries";
 import type { ForgeProvider, ForgeRepo, RepoInfo } from "@/lib/git/types";
+import { useT } from "@/lib/i18n/runtime";
 import { listKeyboardNav } from "@/lib/list-keyboard-nav";
 import { repoStateLabel } from "@/lib/repo-labels";
 import { useSettings } from "@/lib/settings/queries";
@@ -91,6 +92,7 @@ export function CloneRepoDialog({
   reuseFor?: WorkRepoIdentity;
   onCloned?: (info: RepoInfo, stillValid: () => boolean) => Promise<void>;
 }) {
+  const t = useT();
   const openRecorded = useOpenRecordedRepo();
   const settings = useSettings();
   const request = useRef(0);
@@ -358,7 +360,7 @@ export function CloneRepoDialog({
                   type="button"
                   variant="outline"
                   size="icon-sm"
-                  aria-label="Refresh"
+                  aria-label={t("Refresh")}
                   disabled={repos.isFetching}
                   onClick={() => repos.refetch()}
                 >
@@ -442,7 +444,7 @@ export function CloneRepoDialog({
               onClick={() => onOpenChange(false)}
               disabled={createHold.running}
             >
-              Cancel
+              {t("Cancel")}
             </Button>
             <form.AppForm>
               <span
@@ -459,7 +461,7 @@ export function CloneRepoDialog({
                   aria-describedby={describedBy}
                   className={ARIA_DISABLED_CLASS}
                 >
-                  Clone
+                  {t("Clone")}
                 </form.SubmitButton>
                 {blockedReason ? (
                   <span id={reasonId} className="sr-only">

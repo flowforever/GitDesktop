@@ -56,6 +56,7 @@ import {
 } from "@/lib/git/types";
 import { formatBinding, hasChordModifier } from "@/lib/hotkeys/binding";
 import { useEffectiveBindings, useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { useT } from "@/lib/i18n/runtime";
 import { useReopenHint } from "@/lib/last-checkout/hint";
 import {
   persistRepoVisibility,
@@ -179,6 +180,7 @@ export function RepoList({
   showWorktrees?: boolean;
   workbench?: boolean;
 }) {
+  const t = useT();
   const settings = useSettings();
   const filterBinding = useEffectiveBindings().get("focus-filter");
   const recents = settings.data?.recentRepos ?? [];
@@ -564,7 +566,7 @@ export function RepoList({
               className="repositories-section-title"
               id="repositories-local-heading"
             >
-              Local repositories
+              {t("Local repositories")}
             </h2>
             <span className="repositories-count">{filtered.length}</span>
           </div>
@@ -587,7 +589,7 @@ export function RepoList({
             placeholder={
               workbench ? "Search name, owner, or path" : "Filter repositories"
             }
-            aria-label="Filter repositories"
+            aria-label={t("Filter repositories")}
             role="combobox"
             // The listbox is always rendered (the empty state lives inside it), and
             // aria-expanded reflects popup visibility, not result count.
@@ -629,7 +631,7 @@ export function RepoList({
                 onContextMenuCapture={handleContextMenu}
                 role="listbox"
                 id={REPO_LISTBOX_ID}
-                aria-label="Repositories"
+                aria-label={t("Repositories")}
               />
             }
           >
@@ -789,6 +791,7 @@ function RepoRow({
   hostOf,
   showWorktrees,
 }: RepoRowsProps & { repo: RecentRepo }) {
+  const t = useT();
   const highlighted = repo.path === highlightedPath;
   // Normalized: the recents write can respell the row's path (case refresh) while
   // the open is still in flight, and the spinner must stay on it.
@@ -876,7 +879,7 @@ function RepoRow({
           >
             {repoDisplayName(repo)}
             {workbench && current && (
-              <span className="repositories-current">Current</span>
+              <span className="repositories-current">{t("Current")}</span>
             )}
           </span>
           {workbench ? (

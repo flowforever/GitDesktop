@@ -73,6 +73,7 @@ import {
   formatBinding,
 } from "@/lib/hotkeys/binding";
 import { useEffectiveBindings, useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { useT } from "@/lib/i18n/runtime";
 import {
   ACT_PENDING_REASON,
   OFFLINE_ITEM_REASON,
@@ -162,6 +163,7 @@ const UNCONFIRMED_NOTICE = (upstream: string, branch: string) =>
   `Couldn't confirm that ${upstream} still has every commit on ${branch}, so nothing was reset. Reopen the Pull menu to check again.`;
 
 export function SyncControls({ repoPath }: { repoPath: string }) {
+  const t = useT();
   const status = useRepoStatus(repoPath);
   const remotes = useRemotes(repoPath);
   const settings = useSettings();
@@ -1459,7 +1461,7 @@ export function SyncControls({ repoPath }: { repoPath: string }) {
           disabled={sync.fetch.disabled}
           reason={sync.fetch.reason}
           title={fetchHintTitle}
-          aria-label="Fetch"
+          aria-label={t("Fetch")}
           aria-keyshortcuts={fetchKeyshortcuts}
           // max-md:pr-1.5 re-centers the glyph once the label is hidden: the
           // sm size is px-2.5 and the leading-icon rule already pulls the left
@@ -1476,7 +1478,7 @@ export function SyncControls({ repoPath }: { repoPath: string }) {
           )}
           {/* Labels drop below `md` so the header fits a 640px window; every
               icon, count, and accessible name stays put at every width. */}
-          <span className="hidden md:inline">Fetch</span>
+          <span className="hidden md:inline">{t("Fetch")}</span>
         </DisabledReasonButton>
         <DisabledReasonButton
           variant="outline"
@@ -1499,7 +1501,7 @@ export function SyncControls({ repoPath }: { repoPath: string }) {
           ) : (
             <ArrowDownIcon data-icon="inline-start" />
           )}
-          <span className="hidden md:inline">Pull</span>
+          <span className="hidden md:inline">{t("Pull")}</span>
           {behindCount > 0 && (
             <span
               aria-hidden="true"
@@ -1737,7 +1739,7 @@ export function SyncControls({ repoPath }: { repoPath: string }) {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={closeForceConfirm}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <DisabledReasonButton
               variant="destructive"

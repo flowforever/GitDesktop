@@ -4,6 +4,7 @@ import type { ReviewTimeout } from "@/lib/ai/review-timeout";
 import type { AiSettings, ReviewMode } from "@/lib/ai/types";
 import { withAppStoreLock } from "@/lib/app-store-lock";
 import { repoIdentity } from "@/lib/git/repo-identity";
+import type { LanguagePreference } from "@/lib/i18n/locale";
 import {
   memoizedStoreLoader,
   reloadToleratingEmptyStore,
@@ -392,6 +393,8 @@ export interface AppSettings {
    *  softer dark variant that lifts surfaces off pure black to reduce eye strain. Applied
    *  outside the bulk settings form (apply-on-change), like diffViewMode. */
   theme: ThemeSetting;
+  /** Interface language, applied independently from the bulk settings draft. */
+  uiLanguage: LanguagePreference;
   /** GUI zoom level, one of ZOOM_STEPS (Settings → Appearance, the zoom actions,
    *  Ctrl/Cmd+wheel). Applied outside the bulk settings form (apply-on-change),
    *  like theme; the window may apply a lower level when the monitor cannot fit it. */
@@ -881,6 +884,7 @@ export function saveSettingsMerged(
       recentRepos: fresh.recentRepos,
       bitbucketTokenExpiresAt: fresh.bitbucketTokenExpiresAt,
       diffHideWhitespace: fresh.diffHideWhitespace,
+      uiLanguage: fresh.uiLanguage,
       myWorkWatchedMergeRequests: fresh.myWorkWatchedMergeRequests,
     };
     await saveSettings(committed);

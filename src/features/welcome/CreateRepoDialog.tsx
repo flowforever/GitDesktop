@@ -14,6 +14,7 @@ import { useOpenRecordedRepo } from "@/features/repository/useOpenRepoByPath";
 import { required, useAppForm } from "@/lib/form";
 import { createRepo, validateRepo } from "@/lib/git/api";
 import { useGlobalDefaultBranch } from "@/lib/git/queries";
+import { useT } from "@/lib/i18n/runtime";
 import { toastError } from "@/lib/toast";
 import { useSeedOnOpen } from "@/lib/use-seed-on-open";
 
@@ -41,6 +42,7 @@ export function CreateRepoDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useT();
   const openRecorded = useOpenRecordedRepo();
   const globalDefaultBranch = useGlobalDefaultBranch();
 
@@ -161,10 +163,10 @@ export function CreateRepoDialog({
               variant="outline"
               onClick={() => onOpenChange(false)}
             >
-              Cancel
+              {t("Cancel")}
             </Button>
             <form.AppForm>
-              <form.SubmitButton>Create repository</form.SubmitButton>
+              <form.SubmitButton>{t("Create repository")}</form.SubmitButton>
             </form.AppForm>
           </DialogFooter>
         </form>
