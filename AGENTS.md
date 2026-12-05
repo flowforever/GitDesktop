@@ -12,6 +12,17 @@ boundaries only.
 context: the standing brief and the repo playbook of conventions and gotchas.
 `CONTRIBUTING.md` holds the human conventions, `PRODUCT.md` the product intent.
 
+## Keep the public user manual in sync
+
+Every user-facing feature addition, behavior or UI change, fix that changes
+what users do, and feature removal must update the affected pages in
+`user-manual/` in the **same PR**. Reflect verified UI labels and real behavior,
+including platform/provider limits; update navigation, examples and any affected
+screenshots. Only use synthetic or scrubbed example data in public screenshots.
+Run `node user-manual/build.mjs` to validate the manual and its links. Internal
+refactors without a user-visible change need no artificial docs diff. This rule
+is in addition to README, in-app help, and changelog obligations in CLAUDE.md.
+
 ## Hard boundaries
 
 `.claude/skills/gd-conventions/SKILL.md` is the canonical playbook, and

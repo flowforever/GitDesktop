@@ -1,0 +1,65 @@
+name: Deploy User Manual
+
+on:
+  pull_request:
+    paths:
+      - "user-manual/**"
+      - ".github/workflows/deploy-user-manual.yml"
+      - "README.md"
+      - "AGENTS.md"
+      - "CLAUDE.md"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".node-version"
+  push:
+    branches: [master]
+    paths:
+      - "user-manual/**"
+      - ".github/workflows/deploy-user-manual.yml"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".node-version"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: user-manual-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: user manual build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node user-manual/build.mjs
+      - name: Upload manual for GitHub Pages
+        if: github.repository == 'flowforever/GitDesktop' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: user-manual/dist
+
+  deploy:
+    name: publish user manual
+    needs: build
+    if: github.repository == 'flowforever/GitDesktop' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-24.04
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

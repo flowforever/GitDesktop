@@ -1,19 +1,20 @@
 <p align="center">
-  <img src="src-tauri/icons/128x128@2x.png" alt="GitDesktop logo" width="88" height="88">
+  <img src="src-tauri/icons/128x128@2x.png" alt="GitEverything logo" width="88" height="88">
 </p>
 
-<h1 align="center">GitDesktop</h1>
+<h1 align="center">GitEverything</h1>
 
 <p align="center"><strong>An AI-native, keyboard-first Git desktop client</strong></p>
 
 <p align="center">
-  <a href="https://github.com/theBGuy/GitDesktop/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/badge/Download-latest_release-4FE0C4?style=flat-square"></a>
+  <a href="https://github.com/flowforever/GitDesktop/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/badge/Download-latest_release-C23850?style=flat-square"></a>
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache_2.0-555?style=flat-square"></a>
   <img alt="Platforms: Windows, macOS, Linux" src="https://img.shields.io/badge/platforms-Windows_%7C_macOS_%7C_Linux-555?style=flat-square">
 </p>
 
-GitDesktop is a free, open-source (Apache-2.0) Git client for Windows, macOS,
-and Linux, built with Tauri 2 and React 19. It keeps GitHub
+GitEverything is an open-source (Apache-2.0), GitLab-first workbench for
+Windows, macOS, and Linux. It is a fork of [GitDesktop](https://github.com/theBGuy/GitDesktop),
+built with Tauri 2 and React 19. It keeps GitHub
 Desktop's approachable model and goes further: staging, diffs, branches, and
 history for any remote, plus the whole pull-request loop (code review and
 CI) on GitHub, GitLab, and Bitbucket, with issues in-app on GitHub and
@@ -43,14 +44,24 @@ active account per host.
 > without stashing, and open GitLab MRs directly from the filtered repository list.
 
 
+## User manual
+
+**[在线用户手册（简体中文）](https://flowforever.github.io/GitDesktop/)** ·
+[Markdown 手册](user-manual/index.md)
+
+Start with installation and account setup, or jump to Changes, Worktrees,
+My Works, Merge Requests, and AI-assisted review.
+
 ## Install
 
-**[Download the latest release →](https://github.com/theBGuy/GitDesktop/releases/latest)**
+**[Download the latest release →](https://github.com/flowforever/GitDesktop/releases/latest)**
 
-Pick the installer for your OS under **Assets**. On macOS you can also install
-with Homebrew: `brew install --cask thebguy/tap/gitdesktop`. Builds are signed.
-Install newer versions using your package manager or the latest installer. To build from source
-instead, see [Development](#development).
+Pick the installer under **Assets**: a universal DMG for macOS (Apple Silicon
+and Intel), an EXE for Windows x64, or an AppImage for Linux x86_64. The
+macOS package is ad hoc signed, not Apple-notarized; the Windows installer
+is not Authenticode-signed. The fork's automatic updater separately verifies
+its own release signatures. See [build from source](#development) for development.
+
 
 ## Highlights
 
@@ -1121,7 +1132,8 @@ Watched requests remain in Merged after merging and disappear when closed.
 The watch dialog can also remove saved watches. Watched lists refresh every
 minute while the app is active; **Refresh** checks them immediately.
 
-Filter loaded items by title, project or number. Arrow keys navigate the MR list,
+Filter loaded items by title, project or number, and narrow by Author or Label.
+Arrow keys navigate the MR list,
 and Enter opens the selection. Refresh reloads the background work lists. Results
 are bounded; a note appears when items may be missing. Mentioned Me reflects the
 mention history GitLab retains. Team labels persist across restarts; open MR tabs
@@ -1639,10 +1651,10 @@ review via its subscription login. The full list is under
 
 ## Updates
 
-Install newer versions using your package manager or download the installer
-from [GitHub Releases](https://github.com/theBGuy/GitDesktop/releases/latest).
-Settings → **About** shows the installed app version, and **What's new** contains
-its changelog.
+The fork's stable build checks on launch and every four hours while running.
+Use **Settings → About** to check manually. You can also download from
+[GitEverything Releases](https://github.com/flowforever/GitDesktop/releases/latest).
+See the [installation and upgrade guide](user-manual/zh-CN/quick-start.md).
 
 ## Requirements
 

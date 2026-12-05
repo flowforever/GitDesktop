@@ -35,6 +35,11 @@ don't wait to be asked:**
    fires on any `src/` or `src-tauri/` change; one that needs no fragment takes
    the `no-changelog` label or `skip-changelog` in the PR title.
 
+5. **Public user manual** — follow the
+   [same-PR rule in AGENTS.md](AGENTS.md#keep-the-public-user-manual-in-sync).
+   Update the affected pages under `user-manual/` and run
+   `node user-manual/build.mjs`.
+
 When a change alters **existing** behavior, grep README / site / help for the old
 wording (e.g. the feature's old phrase) rather than updating spots from memory — stale
 copies of the same claim hide across all three surfaces.
