@@ -7,6 +7,7 @@ import DOMPurify from "dompurify";
 import hljs from "highlight.js/lib/common";
 import { Marked } from "marked";
 import {
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -111,6 +112,7 @@ import {
   type MarkdownRefs,
   setActiveMarkdownRefs,
 } from "./markdown-refs";
+import { ReviewMrLinkContext } from "./review-link-context";
 import "./markdown-highlight.css";
 
 export type { MarkdownHostedImages } from "./markdown-images";
@@ -1074,6 +1076,7 @@ export function Markdown({
   hostedImages?: MarkdownHostedImages;
 }) {
   const queryClient = useQueryClient();
+  const followReviewMrLink = useContext(ReviewMrLinkContext);
   const hostedRepo = hostedImages?.repoPath;
   const hostedHost = hostedImages?.host;
   // Only a render with the source watches the cache; its snapshot changes only
@@ -1707,6 +1710,7 @@ export function Markdown({
     // GitLab's two kinds skip the lens check below: the origin/upstream lens is
     // GitHub-fork-only, so a mismatch can't arise here.
     if (kind === "mr") {
+      if (followReviewMrLink?.(number, () => mountedRef.current)) return;
       openPr();
       return;
     }
@@ -1847,6 +1851,11 @@ export function Markdown({
     // webview can never navigate while one is in flight.
     if (anchor.getAttribute("href") === null) return;
     e.preventDefault();
+    const href = anchor.getAttribute("href");
+    if (!aux && href && followReviewMrLink?.(href, () => mountedRef.current)) {
+      closeCardNow();
+      return;
+    }
     const link = linkTarget(anchor, hasRefs);
     if (!link) return;
     // A fragment that resolves in this body scrolls to its section; one that

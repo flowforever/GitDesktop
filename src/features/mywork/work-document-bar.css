@@ -43,8 +43,16 @@
   min-width: 0;
 }
 
+/* MR numbers and the close target consume a fixed share of the pill.
+   Let the rail scroll instead of squeezing the title to a few characters.
+   The active MR has three normal tab widths, up to the available rail. */
+.work-titlebar-document[data-document-kind="mr"] {
+  --review-tab-width: 208px;
+  flex-basis: min(var(--review-tab-width), 100cqw);
+}
+
 .work-titlebar-document.is-current[data-document-kind="mr"] {
-  flex-basis: min(396px, 100cqw);
+  flex-basis: min(calc(3 * var(--review-tab-width)), 100cqw);
 }
 
 .work-titlebar-empty {
