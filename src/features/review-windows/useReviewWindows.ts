@@ -1,16 +1,18 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState } from "react";
 import { hasParkedWrites } from "@/lib/parked-writes";
 import { queryClient } from "@/lib/query-client";
 import { useUiStore } from "@/lib/stores/ui";
-import { documentId } from "@/lib/stores/work-documents";
+import { documentId, type MrDocument } from "@/lib/stores/work-documents";
 import { toastError } from "@/lib/toast";
 import {
   captureReview,
   focusDetachedReview,
   forgetDetachedWindow,
   hydrateReview,
+  REVIEW_LINK_DOCUMENT,
   type ReviewSnapshot,
   rememberDetachedReview,
   useDetachedReviews,
@@ -155,6 +157,11 @@ export function useReviewWindows() {
     if (!isTauri()) return;
     let live = true;
     const registrations = [
+      listen<MrDocument>(REVIEW_LINK_DOCUMENT, ({ payload }) => {
+        if (!live || focusDetachedReview(documentId(payload))) return;
+        void getCurrentWindow().setFocus().catch(toastError);
+        void useUiStore.getState().activateWorkDocument(payload);
+      }),
       listen<string>("review-window-ready", ({ payload }) => {
         readyLabels.current.add(payload);
       }),

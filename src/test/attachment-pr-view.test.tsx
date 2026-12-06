@@ -258,6 +258,57 @@ function mount(options: { windowTitleSuffix?: string } = {}) {
   return client;
 }
 
+it("opens a link clicked in an actual MR description in its own Review tab", async () => {
+  const before = useUiStore.getState();
+  const next = {
+    ...pr(),
+    id: "PR_8",
+    number: 8,
+    title: "Linked merge request",
+    url: "https://gitlab.com/owner/repo/-/merge_requests/8",
+  };
+  vi.mocked(forgePrView).mockImplementation(async (_repo, number) =>
+    number === 8 ? next : { ...pr(), body: "Related review: !8" },
+  );
+  try {
+    act(() =>
+      before.openPr({
+        kind: "remote",
+        ref: "7",
+        repoPath: REPO,
+        repoName: "repo",
+        section: "conversation",
+        document: {
+          host: "gitlab.com",
+          repoFullName: "owner/repo",
+          number: 7,
+          title: pr().title,
+          repoPath: REPO,
+          repoName: "repo",
+          url: pr().url,
+        },
+      }),
+    );
+    mount();
+    render(<WorkDocumentBar />);
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("link", { name: "!8" }));
+    const targetTab = await screen.findByRole("tab", {
+      name: /Linked merge request/,
+    });
+    expect(targetTab).toHaveAttribute("aria-selected", "true");
+    expect(
+      screen.getByRole("tab", { name: /Merge request seven/ }),
+    ).toBeVisible();
+    expect(useUiStore.getState().workDocuments.repositories ?? []).toHaveLength(
+      0,
+    );
+  } finally {
+    act(() => useUiStore.setState(before, true));
+  }
+});
+
 const box = () =>
   screen.getByRole("textbox", {
     name: "Leave a comment",

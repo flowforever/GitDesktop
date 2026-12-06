@@ -8,7 +8,9 @@
 - **Commits**: inspect changes commit by commit. **Files**: use the file list and diff, switch changed/all files, and open relevant file context without checking out a different branch.
 - **LGTM** adds a line to a nonempty comment draft, or posts a comment directly if the draft is empty. It is not GitLab **Approve**.
 
-Keep multiple MRs open. To compare them side by side, use **Open in New Window** from a review tab's context menu; reopening the same MR should focus the existing view. Keep unsent comments and check the MR, pipelines, and project permissions before posting, approving, or merging.
+Keep multiple MRs open. To compare them side by side, use **Open in New Window** from a review tab's context menu; reopening the same MR should focus the existing view. The selected Review tab grows to show more of its title and scrolls into view. The available rail width caps how far it can grow. Keep unsent comments and check the MR, pipelines, and project permissions before posting, approving, or merging.
+
+In a GitLab review, click a same-project `!42` reference or a direct MR link to open that request in its own Review tab. For another project on the same GitLab instance, the app uses its default Review clone when available; without a matching local clone it opens the link in your browser. The **MR Link** button still opens the current request in your browser.
 
 Use [MR AI Chat](ai-chat.md) for review prompts, attachments and saved conversation history.
 

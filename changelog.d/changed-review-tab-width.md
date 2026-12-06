@@ -1,0 +1,1 @@
+- Widen inactive and active Review tabs to show more of each MR title without shrinking the pinned title-bar controls.
