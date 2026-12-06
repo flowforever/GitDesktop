@@ -54,6 +54,10 @@ import { LazyPanelFallback } from "@/components/lazy-panel-fallback";
 import { ListRowSkeletons } from "@/components/list-row-skeleton";
 import { Markdown } from "@/components/markdown/markdown";
 import { hostedImagesFor } from "@/components/markdown/markdown-images";
+import {
+  type FollowReviewMrLink,
+  ReviewMrLinkContext,
+} from "@/components/markdown/review-link-context";
 import type { MarkdownEditorHandle } from "@/components/markdown-editor";
 import {
   MetaFieldLabel,
@@ -356,6 +360,8 @@ import {
 import { ReviewComposer } from "./ReviewComposer";
 import { ReviewersPopover, userRefHint } from "./ReviewersPopover";
 import { ReviewThreadsBlock, type SuggestionApply } from "./ReviewThreads";
+import { repoReviewDocument } from "./repo-review-document";
+import { followReviewMrLink } from "./review-mr-links";
 import "./review-workbench.css";
 import {
   StackOffer,
@@ -995,6 +1001,26 @@ export function RemotePrView({
   // are login-derived, GitLab/Bitbucket carry a real avatarUrl on the ref.
   const ghHost = useForgeGhHost(repoPath);
   const mentions = useMentionCandidates({ repoPath, lens, provider });
+  const routeReviewLink: FollowReviewMrLink | null =
+    provider === "gitlab"
+      ? (target, mounted) => {
+          const pr = details.data;
+          if (!pr || detailsStale) return typeof target === "number";
+          const current = repoReviewDocument(
+            pr,
+            repoPath,
+            useUiStore.getState().repoName ?? repoPath,
+          );
+          return current
+            ? followReviewMrLink(target, {
+                current,
+                queryClient,
+                recents: settings.data?.recentRepos ?? [],
+                mounted,
+              })
+            : typeof target === "number";
+        }
+      : null;
   const comment = useCommentPr(repoPath, lens);
   const checkout = useCheckoutPr(repoPath);
   const repoStatus = useRepoStatus(repoPath);
@@ -3471,7 +3497,9 @@ export function RemotePrView({
                 />
               )}
             <div ref={reviewSearchRef} className="contents">
-              {content}
+              <ReviewMrLinkContext value={routeReviewLink}>
+                {content}
+              </ReviewMrLinkContext>
             </div>
             <MrChatSelectionAction
               hostRef={chatCodeHostRef}

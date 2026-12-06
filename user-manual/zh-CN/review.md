@@ -12,7 +12,9 @@ Review Page 顶部的分组标签可直接切换。**Changes（更改）**原名
 - **Commits**：按提交核对改动。**Changes**：把空间留给文件树和 diff；用文件列表的开关切换改动文件与全部文件。
 - **LGTM**：输入框已有正文时，在最后追加一行；为空时直接发出一条 LGTM 评论。它不等同于 GitLab 的 **Approve**。审批或合并前仍需按项目要求核对 CI 和权限。
 
-主窗口可保留多个 MR 标签。需要对照时，可以用 MR 标签的 **Open in New Window** 把它移到独立窗口；再次打开同一 MR 会聚焦已有视图。
+主窗口可保留多个 MR 标签。需要对照时，可以用 MR 标签的 **Open in New Window** 把它移到独立窗口；再次打开同一 MR 会聚焦已有视图。选中的 Review 标签会加宽、显示更多标题，并自动滚动到可见位置。窄窗口下，标签宽度最多占满可滚动区域。
+
+在 GitLab 评审页面，点击同项目的 `!42` 引用或直接 MR 链接，会在独立的 Review 标签打开目标 MR。同一 GitLab 实例下的其他项目会优先使用其默认 Review clone；没有匹配的本地 clone 时则在浏览器打开。工具栏的 **MR Link** 按钮仍用于在浏览器打开当前 MR。
 
 要配置评审 prompt、粘贴附件或从原 checkout 继续会话，见 [MR AI Chat](ai-chat.md)。
 

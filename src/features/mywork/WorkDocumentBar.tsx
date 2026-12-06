@@ -517,7 +517,7 @@ export function WorkDocumentBar({
                     : undefined
                 }
                 onClick={() => void closeDocumentTab(id)}
-                className="mr-1 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                className="mr-1 shrink-0 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <XIcon className="size-3" />
               </button>

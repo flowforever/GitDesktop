@@ -1656,6 +1656,12 @@ and **Review**. **Changes** shows the changed-file count when known. The detaile
 assignees and labels. Open it to show the full details and checks. Draft, Close, Merge, Search changes, Checkout and Edit
 appear in the action strip when available. **AI Review** opens a chat session;
 **Review…** opens the form to submit a human review.
+In a GitLab review, direct MR links and same-project \`!42\` references open
+separate Review tabs, or focus the existing view. Other projects on the same
+host use their default Review clone; without a matching clone, the link opens
+in your browser. The selected Review tab widens and scrolls into the visible rail.
+The **MR Link** toolbar button still opens the current MR in your browser.
+
 In **Changes**, files are grouped into a **folder tree**. Expand or collapse folders,
 use the arrow keys to navigate, and scroll horizontally to read complete file names.
 The leftmost icon above the file tree switches between the request's changed

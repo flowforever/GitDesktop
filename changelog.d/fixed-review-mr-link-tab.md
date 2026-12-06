@@ -1,0 +1,1 @@
+- GitLab MR links in a review open or focus a dedicated Review tab rather than switching to the repository’s MR page.
