@@ -742,17 +742,26 @@ test("a first-ever write over an empty cache seeds", async (t) => {
   await assert.rejects(emptyCacheCase(t, seedless), assert.AssertionError);
 });
 
-/** What queries.ts must hold: every `useMutation(` spreads the seed factory over
- *  the settings key, and no literal settings invalidate survives outside it. */
+const MIN_SETTINGS_MUTATIONS = 8;
+
+function countSites(src, needle) {
+  return src.split(needle).length - 1;
+}
+
+/** Every settings mutation spreads the seed factory over the settings key,
+ *  and no literal settings invalidate survives outside it. */
 function queriesPinFailures(src) {
   const failures = [];
-  const mutations = src.split("useMutation(").length - 1;
-  const seeds =
-    src.split("...settingsSeedCallbacks(queryClient, settingsKeys.settings)")
-      .length - 1;
-  if (mutations < 7) failures.push(`only ${mutations} useMutation( sites`);
-  if (src.split("settingsSeedCallbacks(").length - 1 < 7)
-    failures.push("fewer than seven settingsSeedCallbacks( calls");
+  const mutations = countSites(src, "useMutation(");
+  const calls = countSites(src, "settingsSeedCallbacks(");
+  const seeds = countSites(
+    src,
+    "...settingsSeedCallbacks(queryClient, settingsKeys.settings)",
+  );
+  if (mutations < MIN_SETTINGS_MUTATIONS)
+    failures.push(`only ${mutations} useMutation( sites`);
+  if (calls < MIN_SETTINGS_MUTATIONS)
+    failures.push(`only ${calls} settingsSeedCallbacks( calls`);
   if (seeds !== mutations)
     failures.push(`${seeds} seed spreads for ${mutations} mutations`);
   if (/invalidateQueries\(\s*\{\s*queryKey:\s*settingsKeys\.settings/.test(src))
@@ -760,7 +769,7 @@ function queriesPinFailures(src) {
   return failures;
 }
 
-test("queries.ts wires all seven settings mutations through the seed", () => {
+test("queries.ts wires every settings mutation through the seed", () => {
   const src = readFileSync(QUERIES_SOURCE, "utf8");
   assert.deepEqual(queriesPinFailures(src), []);
 });
@@ -770,17 +779,19 @@ test("the queries.ts pin fails on a dropped spread or a literal invalidate", () 
   const spread =
     "    ...settingsSeedCallbacks(queryClient, settingsKeys.settings),";
   assert.ok(src.includes(spread));
-  // NEGATIVE CONTROLS: one hook back on the bare invalidate, and an extra
-  // literal invalidate beside the spreads.
-  const reverted = src.replace(
-    spread,
-    "    onSuccess: () =>\n      queryClient.invalidateQueries({ queryKey: settingsKeys.settings }),",
-  );
-  assert.deepEqual(queriesPinFailures(reverted), [
-    "fewer than seven settingsSeedCallbacks( calls",
-    "6 seed spreads for 7 mutations",
-    "a literal settings invalidate remains",
+  const mutations = countSites(src, "useMutation(");
+  const calls = countSites(src, "settingsSeedCallbacks(");
+
+  // A lost spread must fail even as more settings hooks are added.
+  const withoutSeed = src.replace(spread, "");
+  assert.deepEqual(queriesPinFailures(withoutSeed), [
+    ...(calls - 1 < MIN_SETTINGS_MUTATIONS
+      ? [`only ${calls - 1} settingsSeedCallbacks( calls`]
+      : []),
+    `${mutations - 1} seed spreads for ${mutations} mutations`,
   ]);
+
+  // An extra literal invalidate must fail even if every spread is intact.
   const literal = `${src}\nqueryClient.invalidateQueries({ queryKey: settingsKeys.settings });\n`;
   assert.deepEqual(queriesPinFailures(literal), [
     "a literal settings invalidate remains",
