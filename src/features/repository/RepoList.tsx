@@ -6,6 +6,7 @@ import {
   FolderIcon,
   GitBranchIcon,
   GitForkIcon,
+  GitPullRequestIcon,
   GlobeSimpleIcon,
   LockSimpleIcon,
   MagnifyingGlassIcon,
@@ -14,6 +15,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { type MouseEvent, useEffect, useId, useRef, useState } from "react";
+import { toast } from "sonner";
 import { MENU_HELD_ROW_CLASS } from "@/components/menu-held-row";
 import { PathText } from "@/components/path-text";
 import { ProviderIcon } from "@/components/provider-icon";
@@ -44,6 +46,7 @@ import {
   openInTerminal,
   openWithDefault,
   openWithProgram,
+  repoOriginPath,
 } from "@/lib/git/api";
 import { useRepoOwners } from "@/lib/git/queries";
 import { useUserWorktreesPeek } from "@/lib/git/queries/worktrees";
@@ -67,8 +70,14 @@ import {
 import {
   settingsKeys,
   usePersistRepoOwners,
+  useSetDefaultReviewCheckout,
   useSettings,
 } from "@/lib/settings/queries";
+import {
+  compareGroupedRepos,
+  reviewDefaults,
+  reviewOriginKey,
+} from "@/lib/settings/review-checkouts";
 import { toastError } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { RepoWorktreeMenu } from "./RepoWorktreeMenu";
@@ -187,6 +196,7 @@ export function RepoList({
   const recents = settings.data?.recentRepos ?? [];
   const owners = useRepoOwners(recents.map((r) => r.path));
   const persistOwners = usePersistRepoOwners();
+  const defaultReview = useSetDefaultReviewCheckout();
   const queryClient = useQueryClient();
   const open = useOpenRepoByPath();
   const openWorktree = useOpenWorktree();
@@ -247,6 +257,46 @@ export function RepoList({
   // record. `undefined` when the repo has no remote.
   const hostByPath = new Map((owners.data ?? []).map((o) => [o.path, o.host]));
   const hostOf = (r: RecentRepo) => resolveHost(r, hostByPath);
+  const origins = new Map(
+    (owners.data ?? [])
+      .filter((owner) => owner.originAuthority !== undefined)
+      .map((owner) => [
+        owner.path,
+        reviewOriginKey(owner.originAuthority, owner.originPath),
+      ]),
+  );
+  const originOf = (repo: RecentRepo) =>
+    origins.has(repo.path) ? origins.get(repo.path) : repo.reviewOrigin;
+  const defaults = reviewDefaults(recents, originOf);
+  const isReviewDefault = (repo: RecentRepo) => {
+    const origin = originOf(repo);
+    return !!origin && defaults.get(origin)?.path === repo.path;
+  };
+  const reviewAction = (repo: RecentRepo) => {
+    const origin = originOf(repo);
+    if (!workbench || !origin) return null;
+    const explicit = repo.reviewDefaultFor === origin;
+    return {
+      explicit,
+      apply: async () => {
+        try {
+          const live = await repoOriginPath(repo.path);
+          if (reviewOriginKey(live.authority, live.path) !== origin) {
+            await queryClient.invalidateQueries({ queryKey: ["repo-owners"] });
+            toast.error(t("Repository remote changed. Try again."));
+            return;
+          }
+          await defaultReview.mutateAsync({
+            path: repo.path,
+            origin,
+            selected: !explicit,
+          });
+        } catch (error) {
+          toastError(error);
+        }
+      },
+    };
+  };
 
   // The resolved forge provider for a repo — used by the row's leading glyph,
   // the context menu's "View on …" label, AND the visibility backfill, all via
@@ -270,7 +320,9 @@ export function RepoList({
         (o.owner || undefined) !== r?.owner ||
         (o.host || undefined) !== r?.host ||
         (o.provider || undefined) !== r?.provider ||
-        (o.repoName || undefined) !== r?.repoName
+        (o.repoName || undefined) !== r?.repoName ||
+        (o.originAuthority !== undefined &&
+          reviewOriginKey(o.originAuthority, o.originPath) !== r?.reviewOrigin)
       );
     });
     if (stale) void persistOwners.mutateAsync(resolved).catch(() => undefined);
@@ -350,7 +402,7 @@ export function RepoList({
 
   // Recent shortcut (only when not filtering). Excluded from the owner groups
   // below so a repo is never listed twice.
-  const recent = q ? [] : filtered.slice(0, workbench ? 3 : RECENT_COUNT);
+  const recent = q ? [] : filtered.slice(0, RECENT_COUNT);
   const recentPaths = new Set(recent.map((r) => r.path));
 
   // Group the remaining repos by owner; "Other" (no remote) sorts last.
@@ -361,6 +413,9 @@ export function RepoList({
     const list = groups.get(owner);
     if (list) list.push(r);
     else groups.set(owner, [r]);
+  }
+  if (workbench) {
+    for (const list of groups.values()) list.sort(compareGroupedRepos);
   }
   const groupNames = [...groups.keys()].sort((a, b) => {
     if (a === OTHER_GROUP) return 1;
@@ -544,6 +599,7 @@ export function RepoList({
     terminalCommand: settings.data?.terminalCommand,
     onAlias: onAliasRepo,
     onRemove: onRemoveRepo,
+    reviewAction,
   };
   const sectionProps = {
     workbench,
@@ -552,6 +608,7 @@ export function RepoList({
     currentPath: currentPath ?? null,
     highlightedPath,
     openingPath,
+    isReviewDefault,
     onOpen: handleOpen,
     providerOf,
     hostOf,
@@ -720,6 +777,7 @@ interface RepoRowsProps {
   currentPath: string | null;
   highlightedPath: string | null;
   openingPath: string | null;
+  isReviewDefault: (repo: RecentRepo) => boolean;
   onOpen: (
     path: string,
     opts?: { preferMain?: boolean; worktreePath?: string },
@@ -803,6 +861,7 @@ function RepoRow({
   currentPath,
   highlightedPath,
   openingPath,
+  isReviewDefault,
   onOpen,
   providerOf,
   hostOf,
@@ -897,6 +956,12 @@ function RepoRow({
             {repoDisplayName(repo)}
             {workbench && current && (
               <span className="repositories-current">{t("Current")}</span>
+            )}
+            {workbench && isReviewDefault(repo) && (
+              <span className="repositories-current repositories-review-default">
+                <GitPullRequestIcon aria-hidden className="size-3 shrink-0" />
+                {t("Review default")}
+              </span>
             )}
           </span>
           {workbench ? (
@@ -1060,6 +1125,7 @@ function RepoMenuItems({
   terminalCommand,
   onAlias,
   onRemove,
+  reviewAction,
   openMainWorkspace,
   busy,
   dropdown = false,
@@ -1075,6 +1141,9 @@ function RepoMenuItems({
   terminalCommand?: string;
   onAlias: (repo: RecentRepo) => void;
   onRemove: (repo: RecentRepo) => void;
+  reviewAction: (
+    repo: RecentRepo,
+  ) => { explicit: boolean; apply: () => Promise<void> } | null;
   /** The main-workspace escape for a hinted row; null renders no item. */
   openMainWorkspace: (() => void) | null;
   /** An open is in flight while the menu is open; the escape item holds with
@@ -1082,6 +1151,8 @@ function RepoMenuItems({
   busy: boolean;
   dropdown?: boolean;
 }) {
+  const t = useT();
+  const review = reviewAction(repo);
   const Item = dropdown ? DropdownMenuItem : ContextMenuItem;
   const Separator = dropdown ? DropdownMenuSeparator : ContextMenuSeparator;
   return (
@@ -1099,6 +1170,16 @@ function RepoMenuItems({
           </Item>
           <Separator />
         </>
+      )}
+      {review && (
+        <Item onClick={() => void review.apply()}>
+          <GitPullRequestIcon />
+          {t(
+            review.explicit
+              ? "Reset Review clone to automatic"
+              : "Use as default Review clone",
+          )}
+        </Item>
       )}
       <Item onClick={() => onAlias(repo)}>
         {repo.alias ? "Change alias…" : "Create alias…"}

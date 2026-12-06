@@ -17,9 +17,11 @@ import {
   type AppSettings,
   loadSettings,
   type RecentRepo,
+  setDefaultReviewCheckout,
 } from "@/lib/settings/api";
 import { DEFAULT_SETTINGS } from "@/lib/settings/heal";
 import { settingsKeys } from "@/lib/settings/queries";
+import { reviewOriginKey } from "@/lib/settings/review-checkouts";
 import { unmockedCommands } from "./setup";
 
 type OpenFn = (
@@ -38,9 +40,24 @@ vi.mock("@/features/repository/useOpenRepoByPath", () => ({
   useOpenRepoByPath: () => openMock,
   useOpenWorktree: () => async () => false,
 }));
+vi.mock("@/lib/git/queries/worktrees", async (original) => ({
+  ...(await original<typeof import("@/lib/git/queries/worktrees")>()),
+  useUserWorktreesPeek: () => ({ data: [] }),
+}));
 vi.mock("@/lib/settings/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/settings/api")>()),
   loadSettings: vi.fn(),
+  setDefaultReviewCheckout: vi.fn(),
+}));
+
+vi.mock("@/lib/git/api", async (original) => ({
+  ...(await original<typeof import("@/lib/git/api")>()),
+  repoOriginPath: vi.fn(async () => ({
+    authority: "github.com",
+    host: "github.com",
+    path: "octo/project",
+    provider: "github",
+  })),
 }));
 
 const ALPHA = "C:\\repos\\alpha";
@@ -113,10 +130,14 @@ afterAll(() => {
   expect(unmockedCommands).toEqual([]);
 });
 
-function renderList(currentPath: string | null = null) {
+function renderList(
+  currentPath: string | null = null,
+  workbench = false,
+  recents = RECENTS,
+) {
   const stored: AppSettings = {
     ...structuredClone(DEFAULT_SETTINGS),
-    recentRepos: RECENTS,
+    recentRepos: recents,
   };
   vi.mocked(loadSettings).mockImplementation(async () =>
     structuredClone(stored),
@@ -125,12 +146,13 @@ function renderList(currentPath: string | null = null) {
     defaultOptions: { queries: { retry: false } },
   });
   client.setQueryData(settingsKeys.settings, stored);
-  seedOwners(client, RECENTS);
+  seedOwners(client, recents);
   const user = userEvent.setup();
   // Fresh callback props, so a rerender re-renders the list itself.
   const ui = () => (
     <QueryClientProvider client={client}>
       <RepoList
+        workbench={workbench}
         currentPath={currentPath}
         onAliasRepo={vi.fn()}
         onRemoveRepo={vi.fn()}
@@ -815,5 +837,79 @@ describe("filter and navigation", () => {
     // The hostile path's id still resolves to its own row.
     const idOld = optionOf(OLD).getAttribute("aria-describedby") as string;
     expect(rowOf(OLD).contains(document.getElementById(idOld))).toBe(true);
+  });
+});
+
+describe("Repositories workbench review defaults", () => {
+  it("keeps five recents in open order and sorts the rest by repo name and path", () => {
+    const extra = [
+      { ...record("C:/z/second", "octo"), repoName: "beta" },
+      { ...record("C:/z/first", "octo"), repoName: "Alpha" },
+      { ...record("C:/A/first", "octo"), repoName: "alpha" },
+    ];
+    renderList(null, true, [...RECENTS.slice(0, 5), ...extra]);
+    const recent = screen.getByRole("button", { name: "Recently opened 5" });
+    expect(
+      [
+        ...(recent.parentElement?.querySelectorAll("[data-repo-path]") ?? []),
+      ].map((row) => row.getAttribute("data-repo-path")),
+    ).toEqual(RECENTS.slice(0, 5).map((repo) => repo.path));
+    const group = screen.getByRole("button", { name: "octo 3" });
+    expect(
+      [
+        ...(group.parentElement?.querySelectorAll("[data-repo-path]") ?? []),
+      ].map((row) => row.getAttribute("data-repo-path")),
+    ).toEqual(["C:/A/first", "C:/z/first", "C:/z/second"]);
+  });
+
+  it("marks the implicit default and moves the badge when choosing another clone", async () => {
+    const origin = reviewOriginKey("github.com", "octo/project");
+    if (!origin) throw new Error("missing origin");
+    const recents = [
+      { ...RECENTS[0], reviewOrigin: origin },
+      { ...RECENTS[1], reviewOrigin: origin },
+    ];
+    vi.mocked(setDefaultReviewCheckout).mockImplementation(
+      async (_path, _origin, selected) => {
+        const committed = {
+          ...DEFAULT_SETTINGS,
+          recentRepos: [
+            recents[0],
+            { ...recents[1], reviewDefaultFor: selected ? origin : undefined },
+          ],
+        };
+        vi.mocked(loadSettings).mockResolvedValue(committed);
+        return committed;
+      },
+    );
+    const { user } = renderList(null, true, recents);
+    expect(within(rowOf(ALPHA)).getByText("Review default")).toBeVisible();
+    expect(within(rowOf(BRAVO)).queryByText("Review default")).toBeNull();
+    fireEvent.contextMenu(optionOf(BRAVO), { clientX: 25, clientY: 25 });
+    await user.click(
+      await screen.findByRole("menuitem", {
+        name: "Use as default Review clone",
+      }),
+    );
+    expect(setDefaultReviewCheckout).toHaveBeenCalledWith(BRAVO, origin, true);
+    await waitFor(() => {
+      expect(within(rowOf(ALPHA)).queryByText("Review default")).toBeNull();
+      expect(within(rowOf(BRAVO)).getByText("Review default")).toBeVisible();
+    });
+    fireEvent.contextMenu(optionOf(BRAVO), { clientX: 25, clientY: 25 });
+    await user.click(
+      await screen.findByRole("menuitem", {
+        name: "Reset Review clone to automatic",
+      }),
+    );
+    expect(setDefaultReviewCheckout).toHaveBeenLastCalledWith(
+      BRAVO,
+      origin,
+      false,
+    );
+    await waitFor(() => {
+      expect(within(rowOf(ALPHA)).getByText("Review default")).toBeVisible();
+      expect(within(rowOf(BRAVO)).queryByText("Review default")).toBeNull();
+    });
   });
 });

@@ -4,6 +4,12 @@
 
 **Repositories** is the entry point for local repositories and does not close open review pages. Open a directory, clone a remote, or create a repo from the top of the list. Search by name, owner, or path. Removing an entry from the recent list does not delete it from disk.
 
+**Recently opened** shows up to five repositories, newest first. The remaining rows in each group sort alphabetically by repository name, then local path, ignoring case.
+
+## Default checkout for code review
+
+When the same remote has more than one local clone, open the row menu and choose **Use as default Review clone**. The **Review default** badge marks the clone used when opening a new review from **My Works** or from a GitLab MR link on the clipboard. If you haven't chosen one, the first matching clone in recent-open order is used. Choose **Reset Review clone to automatic** to clear your choice. Existing review tabs keep their checkout. Opening a review from inside a particular repository instead uses that repository.
+
 ## Switching, aliases and submodules
 
 Check the path in **Repositories**, especially when several checkouts have the same name. The toolbar inside a project no longer has a project switcher. An alias changes the app display, not the folder or remote. You can open a submodule as a separate repository. Before committing or pushing, confirm whether you are in the parent or the submodule.

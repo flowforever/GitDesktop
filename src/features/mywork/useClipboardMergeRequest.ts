@@ -15,7 +15,7 @@ import { clipboardMrActivation } from "./clipboard-mr-activation";
 import { matchLocalRepos } from "./mywork-utils";
 import {
   proveWorkRepoCheckout,
-  workRepoCandidates,
+  reviewRepoCandidates,
 } from "./work-repo-checkout";
 
 export function useClipboardMergeRequest(
@@ -59,7 +59,7 @@ export function useClipboardMergeRequest(
         }
 
         const recents = context.current.recents ?? [];
-        const candidates = workRepoCandidates(
+        const candidates = reviewRepoCandidates(
           item,
           recents,
           matchLocalRepos(item, recents),

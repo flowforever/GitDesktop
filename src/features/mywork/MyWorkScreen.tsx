@@ -126,7 +126,7 @@ import { WorkTodosList } from "./WorkTodosList";
 import { WORK_CATEGORIES } from "./work-categories";
 import {
   proveWorkRepoCheckout,
-  workRepoCandidates,
+  reviewRepoCandidates,
   workRepoRecent,
 } from "./work-repo-checkout";
 
@@ -364,7 +364,7 @@ function openableMatches(
     providerAgrees(r, item),
   );
   return item.isPullRequest
-    ? workRepoCandidates(item, recents, matched)
+    ? reviewRepoCandidates(item, recents, matched)
     : matched;
 }
 

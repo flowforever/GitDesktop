@@ -2,6 +2,7 @@ import { parentDir } from "@/features/welcome/clone-utils";
 import { repoOriginPath, validateRepo } from "@/lib/git/api";
 import type { MyWorkItem, RepoInfo, RepoOrigin } from "@/lib/git/types";
 import type { RecentRepo } from "@/lib/settings/api";
+import { reviewOriginKey } from "@/lib/settings/review-checkouts";
 import { repositoryDocumentId } from "@/lib/stores/work-documents";
 
 export type WorkRepoIdentity = Pick<
@@ -70,6 +71,31 @@ export function workRepoCandidates(
       add(recent);
   for (const recent of recents) add(recent);
   return candidates;
+}
+
+/**
+ * Prefer the explicitly selected clone, followed by proven-origin hints in
+ * recents order. The opener still checks each candidate's live origin.
+ */
+export function reviewRepoCandidates(
+  item: WorkRepoIdentity & Pick<MyWorkItem, "repoName">,
+  recents: readonly RecentRepo[],
+  matched: readonly RecentRepo[],
+): RecentRepo[] {
+  let origin: string | undefined;
+  try {
+    const url = new URL(item.url);
+    if (url.protocol === "https:" || url.protocol === "http:")
+      origin = reviewOriginKey(url.host, item.repoFullName);
+  } catch {
+    // Non-web rows cannot identify a remote preference.
+  }
+  if (!origin) return workRepoCandidates(item, recents, matched);
+  return workRepoCandidates(item, recents, [
+    ...recents.filter((repo) => repo.reviewDefaultFor === origin),
+    ...recents.filter((repo) => repo.reviewOrigin === origin),
+    ...matched,
+  ]);
 }
 
 /** Read-only proof of a checkout root, with ownership re-checked between reads. */

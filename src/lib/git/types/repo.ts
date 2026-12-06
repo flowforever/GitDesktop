@@ -28,6 +28,8 @@ export interface RepoOwner {
   /** Repo name as the origin URL spells it, which a renamed clone's folder
    *  basename doesn't. Null when no remote resolves. */
   repoName: string | null;
+  originAuthority?: string | null;
+  originPath?: string | null;
 }
 
 /** A checkout's origin remote, split into the axes a work-inbox row has to match

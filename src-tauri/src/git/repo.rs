@@ -29,6 +29,8 @@ pub struct RepoOwner {
     /// basename and can differ (a renamed clone, a worktree directory). `None`
     /// when there's no origin remote or its URL doesn't parse.
     pub repo_name: Option<String>,
+    pub origin_authority: Option<String>,
+    pub origin_path: Option<String>,
 }
 
 /// Owner segment + host + repo name of a git remote URL — handles
@@ -95,16 +97,20 @@ pub async fn git_repo_owners(repo_paths: Vec<String>) -> AppResult<Vec<RepoOwner
     let glab_hosts = crate::forge::glab::known_hosts().await;
     let mut out = Vec::with_capacity(repo_paths.len());
     for path in repo_paths {
-        let (owner, host, repo_name) = match run_git_raw(
+        let remote = match run_git_raw(
             Some(&path),
             &["remote", "get-url", "origin"],
             DEFAULT_TIMEOUT,
         )
         .await
         {
-            Ok(res) if res.code == 0 => parse_owner_host(res.stdout_lossy().trim()),
-            _ => (None, None, None),
+            Ok(res) if res.code == 0 => Some(res.stdout_lossy().trim().to_owned()),
+            _ => None,
         };
+        let (owner, host, repo_name) = remote
+            .as_deref()
+            .map(parse_owner_host)
+            .unwrap_or_default();
         let provider = host
             .as_deref()
             .and_then(|h| crate::forge::provider_tag_for_host(h, &glab_hosts))
@@ -115,6 +121,8 @@ pub async fn git_repo_owners(repo_paths: Vec<String>) -> AppResult<Vec<RepoOwner
             host,
             provider,
             repo_name,
+            origin_authority: remote.as_deref().and_then(crate::forge::web_authority),
+            origin_path: remote.as_deref().and_then(crate::forge::remote_path),
         });
     }
     Ok(out)
@@ -1236,6 +1244,8 @@ mod owner_tests {
             host: Some("github.com".into()),
             provider: Some("github".into()),
             repo_name: Some("GitDesktop".into()),
+            origin_authority: Some("github.com".into()),
+            origin_path: Some("theBGuy/GitDesktop".into()),
         })
         .unwrap();
         let mut keys: Vec<&str> = wire
@@ -1245,7 +1255,19 @@ mod owner_tests {
             .map(String::as_str)
             .collect();
         keys.sort_unstable();
-        assert_eq!(keys, ["host", "owner", "path", "provider", "repoName"]);
+        assert_eq!(
+            keys,
+            [
+                "host",
+                "originAuthority",
+                "originPath",
+                "owner",
+                "path",
+                "provider",
+                "repoName",
+            ]
+        );
+        assert_eq!(wire["originPath"], "theBGuy/GitDesktop");
         assert_eq!(wire.get("repoName").and_then(|v| v.as_str()), Some("GitDesktop"));
     }
 

@@ -224,6 +224,13 @@
   font-weight: 500;
 }
 
+.repositories-review-default {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  vertical-align: middle;
+}
+
 .repositories-repo-meta,
 .repositories-branch {
   display: flex;
