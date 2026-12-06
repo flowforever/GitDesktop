@@ -1,11 +1,13 @@
 # Review Page
 
-![The Files diff and docked chat](../assets/screenshots/core-review-files-chat.webp)
+![The Changes diff and docked chat](../assets/screenshots/core-review-files-chat.webp)
 
 ![Conversation timeline, context, and LGTM in Review Page](../assets/screenshots/core-conversation.webp)
 
+The grouped tabs are always at the top of the Review Page. **Changes** (previously **Files**) shows the changed-file count when the full list is known.
+
 - **Conversation**: read the description and metadata, then the discussion timeline below it. Collapse metadata to make room. Hide non-discussion events if needed. Inline threads include a diff excerpt when the referenced revision can be verified.
-- **Commits**: inspect changes commit by commit. **Files**: use the file list and diff, switch changed/all files, and open relevant file context without checking out a different branch.
+- **Commits**: inspect changes commit by commit. **Changes**: use the file list and diff, switch changed/all files, and open relevant file context without checking out a different branch.
 - **LGTM** adds a line to a nonempty comment draft, or posts a comment directly if the draft is empty. It is not GitLab **Approve**.
 
 Keep multiple MRs open. To compare them side by side, use **Open in New Window** from a review tab's context menu; reopening the same MR should focus the existing view. Keep unsent comments and check the MR, pipelines, and project permissions before posting, approving, or merging.
@@ -14,9 +16,9 @@ Use [MR AI Chat](ai-chat.md) for review prompts, attachments and saved conversat
 
 ## Review keyboard controls
 
-**Option+1/2/3/4** on Mac or **Alt+1/2/3/4** on Windows/Linux selects **Conversation / Commits / Files / Review**. The Review key is inactive when the tab is unavailable. Hover a section button to see its current binding.
+**Option+1/2/3/4** on Mac or **Alt+1/2/3/4** on Windows/Linux selects **Conversation / Commits / Changes / Review**. The Review key is inactive when the tab is unavailable. Hover a section button to see its current binding.
 
-**Cmd+F / Ctrl+F** searches loaded text in the current section; in Files it searches the displayed diff, or opens MR change search when there is no text diff. **Option/Alt+↑ / ↓** moves to the previous/next loaded change in the selected file. **Cmd/Ctrl+Shift+L** toggles the file list. Focus **MR chat** and **Comment box** actions can be found in the command palette and assigned keys. These commands do not submit comments or change review state.
+**Cmd+F / Ctrl+F** searches loaded text in the current section; in Changes it searches the displayed diff, or opens MR change search when there is no text diff. **Option/Alt+↑ / ↓** moves to the previous/next loaded change in the selected file. **Cmd/Ctrl+Shift+L** toggles the file list. Focus **MR chat** and **Comment box** actions can be found in the command palette and assigned keys. These commands do not submit comments or change review state.
 
 
 ![Search matches inside the current Review section](../assets/screenshots/review-keyboard-search.webp)

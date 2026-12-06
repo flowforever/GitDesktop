@@ -74,7 +74,7 @@ export function ShortcutsDialog({
                   ["Close Review tab", bindings.get("work-close-review")],
                   ["Focus the filter", bindings.get("focus-filter")],
                   ["Refresh My Works", refreshBinding],
-                  ["Review: Files", bindings.get("review-section-files")],
+                  ["Review: Changes", bindings.get("review-section-files")],
                 ] as const
               ).map(([label, binding]) => (
                 <li key={label} className="flex justify-between gap-2">

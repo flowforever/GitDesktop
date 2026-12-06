@@ -296,5 +296,5 @@ export const zhCN = {
   "Close Review tab": "关闭评审标签页",
   "Focus the filter": "聚焦筛选框",
   "Refresh My Works": "刷新我的工作",
-  "Review: Files": "评审：文件",
+  "Review: Changes": "评审：更改",
 } as const;

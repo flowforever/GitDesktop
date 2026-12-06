@@ -320,9 +320,9 @@ items missing. Existing rows remain available if a refresh fails.
 
 ## MR detail tabs
 
-The compact, labelled toolbar switches between **Conversation**, **Commits**,
-**Files** and **Review**. It also shows the author, branches and the link to the forge.
-**Files** keeps the code visible without the request header. Switch to
+The grouped tabs switch between **Conversation**, **Commits**, **Changes** and
+**Review**. **Changes** shows the changed-file count when the full list is known.
+The toolbar also shows the author, branches and link to the forge. **Changes** keeps the code visible without the request header. Switch to
 **Conversation** for request details and actions. They scroll together with
 the discussion while the toolbar stays visible. When open, the AI chat stays
 docked at the right. Collapsing it frees the full width; use the chat icon at
@@ -685,7 +685,7 @@ the last list up, with a line above it saying it couldn't refresh.
   **Raw** stays the default for every file. The toggle appears on the working tree,
   commit details, stashes, an agent session's worktree changes, a file's history, and
   branch compare — on those a deleted file previews its last version instead. A pull
-  request's **Files** tab (and a commit drilled into from its **Commits** tab) offers it
+  request's **Changes** tab (and a commit drilled into from its **Commits** tab) offers it
   once the PR's commits are available locally, after **Checkout** or a fetch that brought
   them in; those read the new version alone, so a file the PR deletes shows
   **Nothing to preview**. *Toggle Markdown preview* in the command palette
@@ -726,7 +726,7 @@ the last list up, with a line above it saying it couldn't refresh.
   pane. Use the caret above the list, or *Collapse or expand the diff file list*
   (palette-only by default — bind a key in Settings); a pane too narrow to hold both
   collapses it for you. You'll find that list on a commit's files, in **Compare**, on a
-  pull request's **Files** and **Commits** tabs, and anywhere else a file list
+  pull request's **Changes** and **Commits** tabs, and anywhere else a file list
   sits beside a diff.
 
 ## Committing
@@ -935,7 +935,7 @@ check whether the commit is on the remote, it says so and offers **Retry**.
   Enter to jump straight to that commit in **History**.
 
 {{Secondaryclick}} any file row to reach both: in the **Changes** list, in a commit's file
-list (in **History**, or a PR's **Commits** tab), in a PR's **Files** tab, or in a
+list (in **History**, or a PR's **Commits** tab), in a PR's **Changes** tab, or in a
 **Compare** / local-PR file list. On those historical surfaces **Blame** is pinned at
 that commit or branch — you see the file *as of* that revision, not your working copy.
 The **Blame file…** command (from the command palette) opens a fuzzy picker of every
@@ -1650,13 +1650,13 @@ until it lifts, and most actions that need one say so. When a token is within a 
 expiring, a quiet **dismissible notice** at the top of this tab (and the Issues tab)
 reminds you to reconnect before it lapses.
 
-The compact icon bar switches between **Conversation**, **Commits**, **Files**
-and **Review**. The detailed request header and action strip are in
+The grouped tabs switch between **Conversation**, **Commits**, **Changes**
+and **Review**. **Changes** shows the changed-file count when known. The detailed request header and action strip are in
 **Conversation**. The **MR details** (or **PR details**) strip previews reviewers,
 assignees and labels. Open it to show the full details and checks. Draft, Close, Merge, Search changes, Checkout and Edit
 appear in the action strip when available. **AI Review** opens a chat session;
 **Review…** opens the form to submit a human review.
-In **Files**, changes are grouped into a **folder tree**. Expand or collapse folders,
+In **Changes**, files are grouped into a **folder tree**. Expand or collapse folders,
 use the arrow keys to navigate, and scroll horizontally to read complete file names.
 The leftmost icon above the file tree switches between the request's changed
 files and **All files**; hover it to see the current scope. The adjacent up/down
@@ -1664,7 +1664,7 @@ arrows move between changed files, skipping unchanged source files. The tree
 expands the selected file's parents and scrolls it into view. Left/right arrows
 beside those controls move back and forward through visited files, restoring the
 file-list scope and revealing the selected file. Each MR tab keeps its own
-history when you leave Files and return. Selecting another file after going back
+history when you leave Changes and return. Selecting another file after going back
 starts a new history branch.
 Drag the boundary beside the file list to resize it. In split diff view, drag
 the divider between the old and new panes to change their relative widths.
@@ -1685,11 +1685,11 @@ highlights even when both versions are identical. In Diff view, click the contex
 arrows above, between or below change blocks to reveal nearby code. These controls
 share the Local Changes diff renderer and use the selected MR file's pinned
 before-and-after versions; other files stay unloaded. The active request prepares
-its selected file before Files mounts, and a visible loading message tracks
+its selected file before Changes mounts, and a visible loading message tracks
 preparation while the partial diff stays available. Retry a failed nearby-code
 read from that message. Finish or cancel an open line-comment draft before switching to
 Full file. Both file-scope and file-view toggles are also available from the
-command palette while Files is active. **Before / After** labels share the top
+command palette while Changes is active. **Before / After** labels share the top
 toolbar with the view toggle. Its up/down arrows jump between change blocks in
 the file, including in Full file view. File and change navigation are also
 available from the command palette.
@@ -1710,7 +1710,7 @@ incomplete file list or missing diffs are called out. Results show the first
 more. **Find in diff** and **Search MR changes** also appear in the command
 palette, and can have separate bindings under **Settings → Keyboard**.
 
-{{ai}}The right-hand chat sidebar stays available across Conversation, Files and
+{{ai}}The right-hand chat sidebar stays available across Conversation, Changes and
 Review. Choose the **Harness CLI** in its header, then choose a model and thinking
 effort beside the composer. A new CLI session receives the **MR link**. Every
 message carries the viewed file's paths and exact commits: **Before** and **After**
@@ -2206,7 +2206,7 @@ things follow from that (**GitHub** only — the fork model here is GitHub's):
 ## Review comments
 
 Line-anchored review comments — left by humans or bots like **Copilot** and
-**CodeRabbit** — surface in the **Conversation** tab and the **Files** tab. On
+**CodeRabbit** — surface in the **Conversation** tab and the **Changes** tab. On
 **GitHub**, each review's comments render **inline under that review** in the
 Conversation timeline, grouped by file — so you read them in context, right where
 the review lands. Everything left outside a review — standalone GitHub line
@@ -2230,7 +2230,7 @@ the reviewer saw (it refuses honestly if the file has drifted) and preserving th
 line endings and BOM. It **stages** the file only when it had no other local changes;
 otherwise it applies unstaged and tells you why. Apply is disabled with an explanation when
 the thread is **outdated** or a branch other than the PR's head is checked out. In the
-**Files** tab, the same threads are anchored **under their exact line** in the diff (both
+**Changes** tab, the same threads are anchored **under their exact line** in the diff (both
 unified and split), so you read each comment next to the code it's about; outdated or
 unanchored threads stay in the Conversation tab instead. From either place you can
 **reply** in-thread, **resolve / unresolve** (where the provider allows it), **edit or
@@ -2240,7 +2240,7 @@ diff excerpt, and every reply — as Markdown.
 
 ## Compose your own review
 
-In the **Files** tab, **click a line number** — or **drag across a range** of them — to
+In the **Changes** tab, **click a line number** — or **drag across a range** of them — to
 open an inline composer right under the diff. A dragged range lands as a **real multi-line
 anchor** on **GitHub and GitLab**; **Bitbucket** anchors at the last line, and the composer
 says so. Clicking the **+** on **any line** of a drag (not just its last) reopens the same
@@ -2386,7 +2386,7 @@ between **draft** and **ready for review** in either direction — a header **Re
 merge menu also offers **auto-merge** (merge when the pipeline succeeds) — GitLab merges it for
 you once the pipeline passes, and an **Auto-merge enabled** indicator in the header lets you cancel
 it in place. Its **line-anchored review comments** render too — grouped by file in the
-Conversation tab and anchored in the Files diff (see *Review comments* above) — with
+Conversation tab and anchored in the Changes diff (see *Review comments* above) — with
 reply-in-thread, resolve/unresolve, and edit/delete of your own thread comments. The MR's
 Conversation is the same **date-sorted activity feed** as GitHub's: pushed commits, label
 add/removed, close/reopen/merge, and approval events (approved / changes-requested /
@@ -3744,7 +3744,7 @@ Once connected:
   type, and a list that stops at its first 500 people says so), and flip **draft ↔ ready**
   in either direction. Its
   **line-anchored review comments** render too — grouped by file in the conversation
-  column and anchored in the Files diff (see *Review comments* under *Pull requests*) —
+  column and anchored in the Changes diff (see *Review comments* under *Pull requests*) —
   with reply-in-thread and edit/delete of your own thread comments (Bitbucket has no
   thread resolve/unresolve). Use
   **Create** to open a new PR (drafts included) — the create dialog also lets you pick
