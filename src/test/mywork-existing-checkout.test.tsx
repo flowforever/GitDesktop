@@ -20,6 +20,7 @@ import {
   DEFAULT_SETTINGS,
   type RecentRepo,
 } from "@/lib/settings/api";
+import { reviewOriginKey } from "@/lib/settings/review-checkouts";
 import { useUiStore } from "@/lib/stores/ui";
 import { toastError } from "@/lib/toast";
 import { getTransport, installTransport } from "@/lib/transport";
@@ -420,6 +421,43 @@ describe("My works existing checkout discovery", () => {
       ]);
       expect(calls.some((call) => call.command === "forge_clone")).toBe(false);
       expect(screen.queryByText("Connect a local repository")).toBeNull();
+    },
+  );
+
+  it.each(["automatic", "explicit", "stale"] as const)(
+    "opens the matching clone with a %s code-review preference",
+    async (mode) => {
+      const preferred = "/other/renamed-clone";
+      const origin = reviewOriginKey(ORIGIN.authority, ORIGIN.path);
+      settings.recentRepos = [
+        {
+          ...OTHER,
+          path: ROOT,
+          name: ITEM.repoName,
+          owner: ITEM.repoOwner,
+          repoName: ITEM.repoName,
+          reviewOrigin: origin,
+        },
+        {
+          ...OTHER,
+          path: preferred,
+          name: "renamed-clone",
+          reviewOrigin: origin,
+          reviewDefaultFor: mode === "automatic" ? undefined : origin,
+        },
+      ];
+      checkouts.set(
+        preferred,
+        mode === "stale" ? { ...ORIGIN, path: "other/jorm-lib" } : ORIGIN,
+      );
+      show(<MyWorkScreen />);
+      fireEvent.click(await screen.findByText(ITEM.title));
+      await waitFor(() =>
+        expect(useUiStore.getState().selectedPr?.id).toBe(String(ITEM.number)),
+      );
+      expect(useUiStore.getState().repoPath).toBe(
+        mode === "explicit" ? preferred : ROOT,
+      );
     },
   );
 

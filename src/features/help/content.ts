@@ -346,6 +346,12 @@ opened repositories sit above the owner groups, and the row's action menu
 also opens its worktrees. **Recent worktrees** reopens a linked checkout
 without switching the main checkout's branch.
 
+The first section shows up to five recently opened repositories. The rest are
+sorted within each group by name, then path, ignoring case. From a row menu,
+use **Use as default Review clone** to pick which checkout new inbox reviews
+use for that remote. **Review default** marks that row; without a choice, the
+first matching checkout in recent-open order is used.
+
 On macOS, work tabs share the title bar with the window controls. My Works and
 Repositories stay fixed while the page scrolls; the selected MR widens and
 scrolls into view without moving those entries. Click a pinned tab to switch pages, or drag it to move

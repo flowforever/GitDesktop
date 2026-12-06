@@ -29,6 +29,7 @@ import {
   type OUTCOME_FILTERS,
   type PR_CHECK_SCOPE_FILTERS,
 } from "./heal";
+import { reviewOriginKey } from "./review-checkouts";
 
 // The heal's manifests and defaults live in ./heal, which stays runtime-import-free
 // for its installless test; every importer keeps reading them from here.
@@ -71,6 +72,10 @@ export interface RecentRepo {
    *  Backfilled by the owner probe like `owner`/`host`, so it is absent until a
    *  probe has touched the row, and an empty remote clears it. */
   repoName?: string;
+  /** Last known full origin key; chooser still proves the origin at open time. */
+  reviewOrigin?: string;
+  /** Explicit preference is scoped to an origin, not permanently to this path. */
+  reviewDefaultFor?: string;
   /** The provider that host routes to ("github"/"gitlab"/"bitbucket") — resolved
    *  backend-side (it knows glab's self-managed hosts) and stored so labels are right from
    *  the first frame. Absent until first resolved. */
@@ -619,6 +624,8 @@ export async function persistRepoOwners(
     host: string | null;
     provider: string | null;
     repoName: string | null;
+    originAuthority?: string | null;
+    originPath?: string | null;
   }[],
 ): Promise<AppSettings | null> {
   if (owners.length === 0) return null;
@@ -639,6 +646,11 @@ export async function persistRepoOwners(
       const host = resolved.host || undefined;
       const provider = resolved.provider || undefined;
       const repoName = resolved.repoName || undefined;
+      const reviewOrigin =
+        resolved.originAuthority === undefined &&
+        resolved.originPath === undefined
+          ? r.reviewOrigin
+          : reviewOriginKey(resolved.originAuthority, resolved.originPath);
       // Visibility and fork provenance come from the provider; when the provider is being
       // cleared (remote removed) they can't outlive it — drop them so no stale badge
       // lingers on a now-local-only repo.
@@ -650,6 +662,7 @@ export async function persistRepoOwners(
         host === r.host &&
         provider === r.provider &&
         repoName === r.repoName &&
+        reviewOrigin === r.reviewOrigin &&
         visibility === r.visibility &&
         isFork === r.isFork &&
         forkParent === r.forkParent
@@ -662,6 +675,7 @@ export async function persistRepoOwners(
         host,
         provider,
         repoName,
+        reviewOrigin,
         visibility,
         isFork,
         forkParent,
@@ -745,6 +759,29 @@ export function setRepoAlias(
   });
 }
 
+/** Atomically select one registered clone for this remote or reset to automatic. */
+export function setDefaultReviewCheckout(
+  path: string,
+  origin: string,
+  selected: boolean,
+): Promise<AppSettings> {
+  return serializedRecentRepoWrite(async () => {
+    const settings = await loadSettings();
+    if (!settings.recentRepos.some((repo) => repo.path === path))
+      return settings;
+    const recentRepos = settings.recentRepos.map((repo) => {
+      if (repo.path === path && selected)
+        return { ...repo, reviewOrigin: origin, reviewDefaultFor: origin };
+      if (repo.reviewDefaultFor === origin && (selected || repo.path === path))
+        return { ...repo, reviewDefaultFor: undefined };
+      return repo;
+    });
+    const committed = { ...settings, recentRepos };
+    await saveSettings(committed);
+    return healLoadedSettings(committed);
+  });
+}
+
 export function removeRecentRepo(path: string): Promise<AppSettings> {
   return serializedRecentRepoWrite(async () => {
     const settings = await loadSettings();
@@ -805,7 +842,12 @@ export async function relocateRecentRepo(
             .filter((r) => !samePath(r.path, oldPath))
             .map((r) =>
               samePath(r.path, newPath)
-                ? { ...r, alias: existing.alias ?? old.alias }
+                ? {
+                    ...r,
+                    alias: existing.alias ?? old.alias,
+                    reviewDefaultFor:
+                      existing.reviewDefaultFor ?? old.reviewDefaultFor,
+                  }
                 : r,
             )
         : // Rewrite the old row in place — everything but `path` stays put.

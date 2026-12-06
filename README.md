@@ -129,7 +129,9 @@ its own application tab; reopening the same checkout selects the existing tab.
 Help and Settings sit beside the action panel's heading. A **Recent worktrees**
 panel below the actions lists the latest 20 linked worktrees by Git activity.
 Each repository row also has a worktree menu. Both entries open the selected
-worktree in its own tab, reusing an existing tab for the same checkout.
+worktree in its own tab, reusing an existing tab for the same checkout. The five
+most recently opened repositories stay at the top. Mark a local clone as the
+default for code review when a remote has several checkouts.
 
 Clone, add local, create (with README / .gitignore / license scaffolding),
 publish to GitHub, GitLab, or Bitbucket, and fork.

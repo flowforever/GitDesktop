@@ -4,11 +4,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type AppSettings,
+  addRecentRepo,
+  loadSettings,
   saveSettingsMerged,
   setBitbucketTokenExpiresAt,
+  setDefaultReviewCheckout,
   subscribeSettingsWritten,
 } from "@/lib/settings/api";
 import { DEFAULT_SETTINGS } from "@/lib/settings/heal";
+import { reviewOriginKey } from "@/lib/settings/review-checkouts";
 
 // One in-memory settings.json behind the settings chain's seams: the lock and
 // the rollback just run, and the next forced save can be made to fail.
@@ -107,5 +111,46 @@ describe("saveSettingsMerged", () => {
     ]);
     expect(committed.myWorkWatchedMergeRequests).toEqual([watched]);
     expect(committed.editHistoryOrder).toBe("oldest-first");
+  });
+});
+
+describe("default Review checkout persistence", () => {
+  it("keeps only one explicit clone per origin and preserves it across reopening", async () => {
+    const origin = reviewOriginKey("git.example.test", "first/sub/repo");
+    const other = reviewOriginKey("git.example.test", "second/sub/repo");
+    if (!origin || !other) throw new Error("missing fixture identity");
+    const record = (path: string, reviewOrigin: string) => ({
+      path,
+      name: "repo",
+      lastOpenedAt: "",
+      reviewOrigin,
+      reviewDefaultFor: reviewOrigin,
+    });
+    disk.settings = {
+      ...base(),
+      recentRepos: [
+        record("/old", origin),
+        record("/new", origin),
+        record("/other", other),
+      ],
+    };
+    await setDefaultReviewCheckout("/new", origin, true);
+    await addRecentRepo({ path: "/new", name: "repo" });
+    const read = async () =>
+      (await loadSettings()).recentRepos.map((r) => [
+        r.path,
+        r.reviewDefaultFor,
+      ]);
+    expect(await read()).toEqual([
+      ["/new", origin],
+      ["/old", undefined],
+      ["/other", other],
+    ]);
+    await setDefaultReviewCheckout("/new", origin, false);
+    expect(await read()).toEqual([
+      ["/new", undefined],
+      ["/old", undefined],
+      ["/other", other],
+    ]);
   });
 });

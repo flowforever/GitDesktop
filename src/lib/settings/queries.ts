@@ -16,6 +16,7 @@ import {
   type SettingsPatch,
   saveSettingsMerged,
   saveSettingsPatch,
+  setDefaultReviewCheckout,
   setRepoAlias,
 } from "./api";
 import { settingsSeedCallbacks } from "./heal";
@@ -197,8 +198,21 @@ export function usePersistRepoOwners() {
         host: string | null;
         provider: string | null;
         repoName: string | null;
+        originAuthority?: string | null;
+        originPath?: string | null;
       }[],
     ) => persistRepoOwners(owners),
+    // Local settings write — never park it offline.
+    networkMode: "always",
+    ...settingsSeedCallbacks(queryClient, settingsKeys.settings),
+  });
+}
+
+export function useSetDefaultReviewCheckout() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (args: { path: string; origin: string; selected: boolean }) =>
+      setDefaultReviewCheckout(args.path, args.origin, args.selected),
     // Local settings write — never park it offline.
     networkMode: "always",
     ...settingsSeedCallbacks(queryClient, settingsKeys.settings),
