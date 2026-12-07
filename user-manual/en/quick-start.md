@@ -12,6 +12,8 @@ Download your platform's package under **Assets** on the [official GitEverything
 
 The Mac app is ad hoc signed and not Apple-notarized. Windows installers are not Authenticode-signed. Follow your device's security policy rather than disabling system checks. Updater signature verification is separate from operating-system trust.
 
+On macOS, drag the blank space in the title bar to move the main window, even when no repository or review tabs are open.
+
 ## Open a repo and connect a forge
 
 1. Verify system Git with `git --version`, then open or clone a checkout from **Repositories**.

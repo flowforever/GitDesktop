@@ -33,6 +33,12 @@
   scrollbar-width: none;
 }
 
+/* Without any open document tabs, the rail otherwise shrinks to its padding
+   height, making the stretched drag region in the center have zero height. */
+.work-titlebar-tabs[data-titlebar] .work-titlebar-rail {
+  align-self: stretch;
+}
+
 .work-titlebar-rail::-webkit-scrollbar {
   display: none;
 }
