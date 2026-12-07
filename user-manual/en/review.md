@@ -4,6 +4,12 @@
 
 ![Conversation timeline, context, and LGTM in Review Page](../assets/screenshots/core-conversation.webp)
 
+![Merge, split Checkout and Conversation actions](../assets/screenshots/review-action-buttons.webp)
+
+![Provider/model pickers and AI review actions](../assets/screenshots/review-ai-pickers.webp)
+
+Review actions use the same rounded controls as the repository toolbar. **Checkout** and its menu are joined but remain two separate keyboard targets. The **Review** tab's provider and model pickers share the same style; you can type a custom model without picking a predefined entry.
+
 The grouped tabs are always at the top of the Review Page. **Changes** (previously **Files**) shows the changed-file count when the full list is known.
 
 - **Conversation**: read the description and metadata, then the discussion timeline below it. Collapse metadata to make room. Hide non-discussion events if needed. Inline threads include a diff excerpt when the referenced revision can be verified.

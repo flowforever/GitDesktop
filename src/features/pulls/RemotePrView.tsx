@@ -3617,7 +3617,10 @@ export function RemotePrView({
                     may claim the chip here; the loaded header decides forks. */}
                 {row?.crossRepository === false &&
                 repoStatus.data?.branch?.name === row.headRefName ? (
-                  <span className="inline-flex h-6 shrink-0 items-center gap-1 border border-border bg-background pr-2 pl-1.5 text-xs font-medium whitespace-nowrap text-muted-foreground">
+                  <span
+                    data-checkout-status
+                    className="inline-flex h-6 shrink-0 items-center gap-1 border border-border bg-background pr-2 pl-1.5 text-xs font-medium whitespace-nowrap text-muted-foreground"
+                  >
                     <CheckCircleIcon className="size-3" aria-hidden />
                     Checked out
                   </span>
@@ -3679,6 +3682,7 @@ export function RemotePrView({
               key={s}
               variant="ghost"
               size="xs"
+              data-app-control-shape="segment"
               className="review-workbench-tab"
               data-review-section={s}
               aria-label={label}
@@ -4457,6 +4461,7 @@ export function RemotePrView({
         key={s}
         variant="ghost"
         size="xs"
+        data-app-control-shape="segment"
         className="review-workbench-tab"
         data-review-section={s}
         aria-label={label}
@@ -5298,6 +5303,7 @@ export function RemotePrView({
                     // role="img" prunes the icon AND the wording, so the label
                     // states the whole thing on its own. The caret stays beside it.
                     <span
+                      data-checkout-status
                       role="img"
                       aria-label={`Checked out — ${repoStatus.data?.branch?.name} is the current branch`}
                       title={`${repoStatus.data?.branch?.name} is the current branch`}

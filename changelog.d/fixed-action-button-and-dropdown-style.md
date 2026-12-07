@@ -1,0 +1,1 @@
+- Use consistent rounded action buttons and dropdowns across GitEverything, including Review, Changes, and Worktrees, while keeping split controls joined.

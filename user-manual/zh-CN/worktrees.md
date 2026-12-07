@@ -2,6 +2,10 @@
 
 ![Worktrees 列表显示当前和关联检出目录](../assets/screenshots/core-worktrees.webp)
 
+![Worktrees 工具栏与列表行操作](../assets/screenshots/worktrees-action-buttons.webp)
+
+**Refresh**、**Manage**、**New worktree** 和列表行操作使用同一套圆角按钮样式。
+
 Worktree 是同一 Git 仓库的另一个检出目录。它有独立的工作文件和暂存区，可以保留一个目录的未提交改动，同时到另一个目录上看别的分支。
 
 ## 切换检出目录

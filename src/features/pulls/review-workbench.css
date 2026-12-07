@@ -21,12 +21,6 @@
   min-height: 2.25rem;
 }
 
-.review-workbench-header
-  [data-slot="detail-title-actions"]
-  [data-slot="button"] {
-  border-radius: 6px;
-}
-
 .review-workbench-title {
   overflow-wrap: anywhere;
 }
@@ -238,10 +232,6 @@
   justify-content: flex-end;
   gap: 0.375rem;
   margin-inline-start: auto;
-}
-
-.review-workbench-actions-controls [data-slot="button"] {
-  border-radius: 6px;
 }
 
 .review-workbench-status {

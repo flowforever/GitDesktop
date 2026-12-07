@@ -4,7 +4,13 @@
 
 ![Review Page 的 Conversation 时间线、上下文和 LGTM](../assets/screenshots/core-conversation.webp)
 
+![合并、检出组合按钮与讨论操作](../assets/screenshots/review-action-buttons.webp)
+
+![提供方、模型选择器与 AI 评审操作](../assets/screenshots/review-ai-pickers.webp)
+
 ## 浏览和评审 MR
+
+评审操作使用与仓库工具栏一致的圆角控件。**Checkout** 和旁边的下拉菜单外观相连，键盘仍可分别聚焦。**Review** 标签中的提供方和模型选择器也采用相同样式，仍可直接输入自定义模型。
 
 Review Page 顶部的分组标签可直接切换。**Changes（更改）**原名 **Files**；完整文件列表可用时，标签会显示改动文件数。
 

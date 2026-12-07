@@ -2,6 +2,10 @@
 
 ![Current and linked checkouts in Worktrees](../assets/screenshots/core-worktrees.webp)
 
+![Worktrees toolbar and row actions](../assets/screenshots/worktrees-action-buttons.webp)
+
+**Refresh**, **Manage**, **New worktree**, and row actions share the repository’s rounded action-button style.
+
 A Git worktree is an additional checkout directory, with its own working files and index. You can keep local edits in one checkout while working on a branch in another.
 
 1. In **Worktrees**, confirm the target path and branch.

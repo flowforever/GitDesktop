@@ -95,7 +95,8 @@ import { useLatestRef } from "@/lib/use-latest-ref";
 import { useSeedOnOpen } from "@/lib/use-seed-on-open";
 
 /** The plain checkout half and its caret, joined into one split control. */
-export const CHECKOUT_SPLIT_CLASS = "inline-flex shrink-0 items-stretch";
+export const CHECKOUT_SPLIT_CLASS =
+  "app-checkout-split inline-flex shrink-0 items-stretch";
 
 /** The caret's accessible name: it is its own tab stop beside the plain half. */
 export const checkoutOptionsLabel = (n: number) => `Checkout options for #${n}`;
