@@ -12,7 +12,7 @@ The fixed sidebar groups all sections under **Application**, **Git & tools**, **
 | Git and tools | **Accounts**, **Git**, **Syntax**, **External editor**, **Terminal** |
 | Notifications, version and diagnostics | **Notifications**, **About**; About checks for updates when opened |
 
-![In-app keyboard shortcut overlay](../assets/screenshots/core-shortcuts.webp)
+![In-app keyboard shortcut overlay](../assets/screenshots/shortcuts-readable.webp)
 
 ## Interface language
 
@@ -21,6 +21,8 @@ In **Settings → Appearance → Interface language**, select **System**, **Engl
 ![Appearance settings with immediate-apply controls](../assets/screenshots/core-settings-appearance.webp)
 
 ## Keyboard shortcuts
+
+The shortcuts reference uses a dimmed backdrop and keeps shortcut keys visually distinct from action names.
 
 ![Keyboard settings for viewing and editing bindings](../assets/screenshots/core-settings-keyboard.webp)
 
