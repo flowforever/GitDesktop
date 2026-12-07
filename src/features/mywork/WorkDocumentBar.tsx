@@ -34,6 +34,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { TitleBarUpdateReminder } from "@/features/updates/PreviewUpdateNotice";
 import { copyText } from "@/lib/clipboard";
 import { formatBinding, hasChordModifier, isMac } from "@/lib/hotkeys/binding";
@@ -741,7 +746,7 @@ export function WorkDocumentBar({
             const tooltip =
               tab.kind === "repository"
                 ? tab.document.repoPath
-                : `${tab.document.host}/${tab.document.repoFullName} !${tab.document.number}: ${tab.document.title}`;
+                : `${tab.document.host}/${tab.document.repoFullName} · !${tab.document.number}`;
             const closeLabel =
               tab.kind === "repository"
                 ? `Close repository ${tab.document.repoName}`
@@ -756,88 +761,114 @@ export function WorkDocumentBar({
                   selected === id ? "is-current" : "hover:bg-muted/60",
                 )}
               >
-                <button
-                  type="button"
-                  role="tab"
-                  id={`work-tab-${encodeURIComponent(id)}`}
-                  data-work-tab={id}
-                  aria-selected={selected === id}
-                  aria-controls={
-                    selected === id
-                      ? tab.kind === "repository"
-                        ? "work-repository-panel"
-                        : "work-mr-panel"
-                      : undefined
-                  }
-                  tabIndex={
-                    selected === id ||
-                    (vertical &&
-                      index === 0 &&
-                      !tabs.some((doc) => doc.id === selected))
-                      ? 0
-                      : -1
-                  }
-                  onClick={(event) => {
-                    if (suppressClick.current === id && event.detail > 0) {
-                      suppressClick.current = null;
-                      return;
-                    }
-                    activateWorkTab(id);
-                  }}
-                  onPointerDown={
-                    detach ? (event) => startMrDrag(event, id) : undefined
-                  }
-                  onPointerUp={
-                    detach ? (event) => endMrDrag(event, id) : undefined
-                  }
-                  onLostPointerCapture={() => {
-                    if (drag.current?.id === id) drag.current = null;
-                  }}
-                  onPointerCancel={() => {
-                    if (drag.current?.id === id) drag.current = null;
-                  }}
-                  title={tooltip}
-                  aria-label={
-                    vertical
-                      ? tab.kind === "mr"
-                        ? `!${tab.document.number} ${title}`
-                        : title
-                      : undefined
-                  }
-                  className={cn(
-                    "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-sm px-2 text-left text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                    selected === id
-                      ? "font-semibold"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  <span className="flex shrink-0 items-center gap-1.5 font-mono text-muted-foreground">
-                    {tab.kind === "repository" ? (
-                      <FolderIcon aria-hidden className="inline-block size-3" />
-                    ) : (
-                      <>
-                        <GitBranchIcon
-                          aria-hidden
-                          className={
-                            vertical && collapsed ? "hidden" : "size-3.5"
+                <Tooltip>
+                  <TooltipTrigger
+                    delay={150}
+                    render={
+                      <button
+                        type="button"
+                        role="tab"
+                        id={`work-tab-${encodeURIComponent(id)}`}
+                        data-work-tab={id}
+                        aria-selected={selected === id}
+                        aria-controls={
+                          selected === id
+                            ? tab.kind === "repository"
+                              ? "work-repository-panel"
+                              : "work-mr-panel"
+                            : undefined
+                        }
+                        tabIndex={
+                          selected === id ||
+                          (vertical &&
+                            index === 0 &&
+                            !tabs.some((doc) => doc.id === selected))
+                            ? 0
+                            : -1
+                        }
+                        onClick={(event) => {
+                          if (
+                            suppressClick.current === id &&
+                            event.detail > 0
+                          ) {
+                            suppressClick.current = null;
+                            return;
                           }
-                        />
-                        !{tab.document.number}
-                      </>
-                    )}
-                  </span>
-                  <span
-                    className={cn(
-                      vertical && collapsed
-                        ? "sr-only"
-                        : vertical && selected === id
-                          ? "line-clamp-2"
-                          : "min-w-0 truncate",
-                    )}
+                          activateWorkTab(id);
+                        }}
+                        onPointerDown={
+                          detach ? (event) => startMrDrag(event, id) : undefined
+                        }
+                        onPointerUp={
+                          detach ? (event) => endMrDrag(event, id) : undefined
+                        }
+                        onLostPointerCapture={() => {
+                          if (drag.current?.id === id) drag.current = null;
+                        }}
+                        onPointerCancel={() => {
+                          if (drag.current?.id === id) drag.current = null;
+                        }}
+                        aria-label={
+                          vertical
+                            ? tab.kind === "mr"
+                              ? `!${tab.document.number} ${title}`
+                              : title
+                            : undefined
+                        }
+                        className={cn(
+                          "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-sm px-2 text-left text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                          selected === id
+                            ? "font-semibold"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        <span className="flex shrink-0 items-center gap-1.5 font-mono text-muted-foreground">
+                          {tab.kind === "repository" ? (
+                            <FolderIcon
+                              aria-hidden
+                              className="inline-block size-3"
+                            />
+                          ) : (
+                            <>
+                              <GitBranchIcon
+                                aria-hidden
+                                className={
+                                  vertical && collapsed ? "hidden" : "size-3.5"
+                                }
+                              />
+                              !{tab.document.number}
+                            </>
+                          )}
+                        </span>
+                        <span
+                          className={cn(
+                            vertical && collapsed
+                              ? "sr-only"
+                              : vertical && selected === id
+                                ? "line-clamp-2"
+                                : "min-w-0 truncate",
+                          )}
+                        >
+                          {title}
+                        </span>
+                      </button>
+                    }
+                  />
+                  <TooltipContent
+                    role="tooltip"
+                    side={vertical ? "right" : "bottom"}
+                    sideOffset={7}
+                    align="start"
+                    className="max-w-[min(360px,calc(100vw-24px))] flex-col items-start gap-1 rounded-lg py-2.5 font-sans shadow-lg"
                   >
-                    {title}
-                  </span>
-                </button>
+                    <span className="min-w-0 max-w-full break-words font-semibold">
+                      {title}
+                    </span>
+                    <span className="min-w-0 max-w-full wrap-anywhere font-mono text-[10px] opacity-80">
+                      {tooltip}
+                    </span>
+                  </TooltipContent>
+                </Tooltip>
                 <button
                   type="button"
                   data-close-document

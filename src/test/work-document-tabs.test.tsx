@@ -543,6 +543,23 @@ it("shows remapped keys in tab and keyboard-control hints without changing acces
   ).toHaveAttribute("title", expect.stringContaining("Switch tabs"));
 });
 
+it.each([false, true])(
+  "opens a document tooltip without native title (vertical=%s)",
+  async (vertical) => {
+    const user = userEvent.setup();
+    openDocuments();
+    render(<WorkDocumentBar vertical={vertical} />);
+    const mr = tab(/Second merge request/);
+    expect(mr).not.toHaveAttribute("title");
+    await act(async () => mr.focus());
+    const tip = await screen.findByRole("tooltip");
+    expect(tip).toHaveTextContent("Second merge request");
+    expect(tip).toHaveTextContent("git.test/team/repo · !8");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+  },
+);
+
 describe("vertical work tabs", () => {
   it("separates work and document navigation and moves through tabs with up/down", async () => {
     const user = userEvent.setup();
