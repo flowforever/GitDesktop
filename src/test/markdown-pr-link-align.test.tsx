@@ -6,7 +6,7 @@ import { Markdown } from "@/components/markdown/markdown";
 import type { MarkdownRefs } from "@/components/markdown/markdown-refs";
 import { forgeIssueView } from "@/lib/git/api";
 import { prDetailsOptions, remotesOptions, repoKeys } from "@/lib/git/queries";
-import type { RemoteLens } from "@/lib/git/types";
+import type { PrDetails, RemoteLens } from "@/lib/git/types";
 import { lensKey } from "@/lib/repo-lens/queries";
 import { useUiStore } from "@/lib/stores/ui";
 
@@ -109,7 +109,7 @@ describe("a PR link in a markdown body", () => {
             number: 42,
             title: "Linked MR",
             url: "https://git.test/team/demo/-/merge_requests/42",
-          }),
+          } as PrDetails),
       );
       expect(activate).toHaveBeenCalledWith(
         expect.objectContaining({
