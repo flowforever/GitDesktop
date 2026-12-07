@@ -656,7 +656,18 @@ describe("vertical work tabs", () => {
       );
     }
     const view = render(<Harness />);
-    await user.click(screen.getByRole("button", { name: "Use vertical tabs" }));
+    const horizontal = screen.getByRole("button", {
+      name: "Use vertical tabs",
+    });
+    expect(horizontal).toHaveAttribute("data-layout", "horizontal");
+    expect(horizontal).toHaveAttribute(
+      "title",
+      "Horizontal tabs · Use vertical tabs",
+    );
+    await user.click(horizontal);
+    expect(
+      screen.getByRole("button", { name: "Use compact vertical tabs" }),
+    ).toHaveAttribute("data-layout", "vertical");
     const separator = screen.getByRole("separator", { name: "Resize sidebar" });
     expect(separator).toHaveAttribute("aria-valuenow", "256");
     separator.focus();
@@ -670,6 +681,9 @@ describe("vertical work tabs", () => {
     render(<Harness />);
     expect(screen.queryByRole("separator")).toBeNull();
     expect(screen.queryByRole("button", { name: "Expand sidebar" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Use horizontal tabs" }),
+    ).toHaveAttribute("data-layout", "compact");
     await user.click(
       screen.getByRole("button", { name: "Use horizontal tabs" }),
     );

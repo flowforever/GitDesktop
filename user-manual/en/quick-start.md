@@ -27,7 +27,7 @@ The title bar defaults to horizontal tabs. Use **Use vertical tabs** next to the
 Each click of the layout button cycles horizontal → expanded vertical → collapsed vertical → horizontal. Work queues are directly below My Works, before Repositories. The arrow beside My Works collapses or expands **Work queues** without collapsing the entire sidebar. When queues are hidden, switch queues from the dropdown on the list toolbar. Expanded work queues only appear on My Works; the collapsed flyout is available from any workspace page. Switching layout does not close tabs or reset the current queue or filters. The app remembers the layout and both collapse preferences.
 
 The layout button stays next to the window controls in both layouts. Its icon
-shows the layout it will switch to. Drag the right edge of an expanded vertical
+shows the current layout. Drag the right edge of an expanded vertical
 sidebar to resize it. The app remembers the width. With the sidebar collapsed, hover or focus **My
 Works** to reveal its queues. Select a queue to open My Works without expanding
 the sidebar; use the arrow keys and Enter to select, or Escape to dismiss.

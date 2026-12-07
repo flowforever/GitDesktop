@@ -6,7 +6,6 @@ import {
   GitBranchIcon,
   KeyboardIcon,
   LinkIcon,
-  SidebarSimpleIcon,
   TrayIcon,
   XIcon,
 } from "@phosphor-icons/react";
@@ -1139,51 +1138,53 @@ export function WorkDocumentBar({
 }
 
 function WorkLayoutButton({
-  next = "vertical",
+  current = "horizontal",
   onClick,
 }: {
-  next?: "horizontal" | "vertical" | "compact";
+  current?: "horizontal" | "vertical" | "compact";
   onClick: () => void;
 }) {
   const t = useT();
-  const label = t(
-    next === "horizontal"
-      ? "Use horizontal tabs"
-      : next === "compact"
+  const currentLabel = t(
+    current === "horizontal"
+      ? "Horizontal tabs"
+      : current === "vertical"
+        ? "Expanded vertical tabs"
+        : "Compact vertical tabs",
+  );
+  const actionLabel = t(
+    current === "horizontal"
+      ? "Use vertical tabs"
+      : current === "vertical"
         ? "Use compact vertical tabs"
-        : "Use vertical tabs",
+        : "Use horizontal tabs",
   );
   return (
     <button
       type="button"
       className="work-titlebar-more work-layout-toggle"
-      aria-label={label}
-      title={label}
+      data-layout={current}
+      aria-label={actionLabel}
+      title={`${currentLabel} · ${actionLabel}`}
       onClick={onClick}
     >
-      {next !== "vertical" ? (
-        <svg
-          className="size-4"
-          aria-hidden
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.15"
-        >
-          <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
-          {next === "horizontal" ? (
-            <path d="M2 6h12" />
-          ) : (
-            <path
-              d="M5.5 3v10m5-7-2 2 2 2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          )}
-        </svg>
-      ) : (
-        <SidebarSimpleIcon className="size-4" aria-hidden />
-      )}
+      <svg
+        className="size-4"
+        aria-hidden
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.15"
+      >
+        <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
+        {current === "horizontal" ? (
+          <path d="M2 6h12" />
+        ) : current === "vertical" ? (
+          <path d="M7.5 3v10M3.5 6h2m-2 2h2m-2 2h2" strokeLinecap="round" />
+        ) : (
+          <path d="M5 3v10M3.25 6h.1m-.1 2h.1m-.1 2h.1" strokeLinecap="round" />
+        )}
+      </svg>
     </button>
   );
 }
@@ -1220,7 +1221,7 @@ export function VerticalWorkTitleBar({
         />
       )}
       <WorkLayoutButton
-        next={collapsed ? "horizontal" : "compact"}
+        current={collapsed ? "compact" : "vertical"}
         onClick={onSwitchLayout}
       />
       <div
