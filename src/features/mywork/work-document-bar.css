@@ -3,6 +3,24 @@
 .work-titlebar-tabs {
   position: relative;
   min-height: 38px;
+  zoom: var(--gd-chrome-zoom, 1);
+}
+
+.work-document-strip:not([data-vertical]) {
+  container: work-titlebar / inline-size;
+}
+
+@container work-titlebar (max-width: 640px) {
+  .work-tab-fixed-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 .work-titlebar-tabs[data-titlebar] {
@@ -99,4 +117,171 @@
   background: var(--accent);
   color: var(--primary);
   font-size: 12px;
+}
+
+.work-vertical-chrome {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--workbench-base, var(--background));
+}
+
+.work-vertical-chrome-title {
+  min-width: 0;
+  max-width: min(64%, 48rem);
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.work-vertical-chrome-spacer {
+  flex: 1 1 0;
+  align-self: stretch;
+}
+
+.work-layout-toggle[aria-pressed="true"] {
+  color: var(--primary);
+  background: var(--accent);
+}
+
+.work-vertical-tabs {
+  display: flex;
+  flex: 0 0 256px;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  border-inline-end: 1px solid var(--border);
+  background: color-mix(in oklab, var(--muted) 48%, var(--background));
+}
+
+.work-vertical-tabs[data-collapsed] {
+  flex-basis: 48px;
+}
+
+.work-vertical-tabs .work-titlebar-divider {
+  display: none;
+}
+
+.work-vertical-fixed {
+  display: grid;
+  flex: none;
+  min-width: 0;
+  gap: 3px;
+  padding: 10px 7px 6px;
+}
+
+.work-vertical-fixed-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 2px;
+}
+
+.work-vertical-fixed-row > [role="tab"] {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+}
+
+.work-queue-caret[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+
+.work-sidebar-heading {
+  padding: 4px 8px;
+  color: var(--muted-foreground);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.work-vertical-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 0 7px 5px;
+}
+
+.work-sidebar-queues {
+  background: transparent;
+  margin: 4px 0 8px;
+  padding: 8px 0 6px;
+  border-block: 1px solid var(--border);
+}
+
+.work-sidebar-queues .work-queue-button {
+  min-height: 28px;
+  font-size: 0.75rem;
+}
+
+.work-vertical-tabs .work-titlebar-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  overflow: visible;
+  container-type: normal;
+  padding-block: 2px;
+}
+
+.work-vertical-tabs .work-titlebar-document[data-document-kind] {
+  flex: none;
+  height: 32px;
+}
+
+.work-vertical-tabs .work-titlebar-document.is-current {
+  height: auto;
+  min-height: 38px;
+}
+
+.work-vertical-tabs .work-titlebar-document.is-current [role="tab"] {
+  min-height: 36px;
+  padding-block: 4px;
+}
+
+.work-vertical-tabs[data-collapsed]
+  :is(.work-titlebar-document, .work-titlebar-document.is-current) {
+  height: 32px;
+  min-height: 32px;
+}
+
+.work-vertical-tabs[data-collapsed] [role="tab"] {
+  min-height: 0;
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.work-vertical-tabs[data-collapsed] .work-titlebar-document [role="tab"] {
+  font-size: 0.625rem;
+}
+
+.work-vertical-collapse {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+
+.work-vertical-collapse:hover {
+  color: var(--foreground);
+  background: var(--muted);
+}
+
+.work-vertical-tabs[data-collapsed] .work-vertical-collapse {
+  justify-content: center;
+  padding: 0;
 }

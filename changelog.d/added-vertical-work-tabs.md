@@ -1,0 +1,1 @@
+- Switch to vertical work tabs from the title bar. Collapse the sidebar or only the My Works queues, and see the current repository or merge request title at the top of the window.

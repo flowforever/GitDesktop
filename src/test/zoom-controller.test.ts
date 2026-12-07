@@ -273,6 +273,24 @@ describe("zoom actions", () => {
     expect(hasLiveHandler("app-zoom-in")).toBe(false);
   });
 
+  it("counter-scales only window chrome after native zoom is applied", async () => {
+    await start();
+    const factor = () =>
+      Number(
+        document.documentElement.style.getPropertyValue("--gd-chrome-zoom"),
+      );
+    setZoomLevel(1.25, "action");
+    await flush();
+    expect(tauri.setZoom).toHaveBeenLastCalledWith(1.25);
+    expect(factor()).toBeCloseTo(0.8);
+    setZoomLevel(0.8, "settings");
+    await flush();
+    expect(factor()).toBeCloseTo(1.25);
+    resetZoom("action");
+    await flush();
+    expect(factor()).toBe(1);
+  });
+
   it("starts without a focus listener API", async () => {
     const onFocusChanged = tauri.onFocusChanged;
     Reflect.deleteProperty(tauri, "onFocusChanged");

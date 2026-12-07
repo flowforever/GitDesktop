@@ -541,3 +541,62 @@ it("shows remapped keys in tab and keyboard-control hints without changing acces
     screen.getByRole("button", { name: "Keyboard shortcuts" }),
   ).toHaveAttribute("title", expect.stringContaining("Switch tabs"));
 });
+
+describe("vertical work tabs", () => {
+  it("separates work and document navigation and moves through tabs with up/down", async () => {
+    const user = userEvent.setup();
+    openDocuments();
+    render(<WorkDocumentBar vertical />);
+    expect(screen.getByRole("tablist", { name: "Workspace" })).toHaveAttribute(
+      "aria-orientation",
+      "vertical",
+    );
+    expect(screen.getByRole("tablist", { name: "Open tabs" })).toContainElement(
+      tab(/Second merge request/),
+    );
+    tab(/Second merge request/).focus();
+    await user.keyboard("{ArrowUp}");
+    await waitFor(() =>
+      expect(tab(/First merge request/)).toHaveAttribute(
+        "aria-selected",
+        "true",
+      ),
+    );
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() =>
+      expect(tab(/Second merge request/)).toHaveAttribute(
+        "aria-selected",
+        "true",
+      ),
+    );
+  });
+
+  it("keeps the queue disclosure separate from switching to My Works", async () => {
+    const user = userEvent.setup();
+    const onToggleQueues = vi.fn();
+    const onToggleCollapsed = vi.fn();
+    const { rerender } = render(
+      <WorkDocumentBar
+        vertical
+        showWorkQueues
+        onToggleQueues={onToggleQueues}
+        onToggleCollapsed={onToggleCollapsed}
+      />,
+    );
+    await user.click(tab("My works"));
+    expect(onToggleQueues).not.toHaveBeenCalled();
+    await user.click(
+      screen.getByRole("button", { name: "Collapse work queues" }),
+    );
+    expect(onToggleQueues).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    expect(onToggleCollapsed).toHaveBeenCalledOnce();
+    rerender(<WorkDocumentBar vertical showWorkQueues queuesCollapsed />);
+    expect(
+      screen.getByRole("button", { name: "Expand work queues" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    rerender(<WorkDocumentBar vertical showWorkQueues collapsed />);
+    expect(screen.queryByRole("button", { name: /work queues/i })).toBeNull();
+    expect(tab("Repositories")).toBeVisible();
+  });
+});

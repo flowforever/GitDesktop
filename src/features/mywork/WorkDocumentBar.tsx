@@ -1,10 +1,12 @@
 import {
   ArrowSquareOutIcon,
+  CaretDownIcon,
   DotsThreeIcon,
   FolderIcon,
   GitBranchIcon,
   KeyboardIcon,
   LinkIcon,
+  SidebarSimpleIcon,
   TrayIcon,
   XIcon,
 } from "@phosphor-icons/react";
@@ -96,9 +98,19 @@ const FIXED_TABS = [
   },
 ];
 
-const workTabIds = (documents: WorkDocuments) => [
+function displayDocuments(documents: WorkDocuments, vertical = false) {
+  const tabs = workDocumentTabs(documents);
+  return vertical
+    ? [
+        ...tabs.filter((tab) => tab.kind === "repository"),
+        ...tabs.filter((tab) => tab.kind === "mr"),
+      ]
+    : tabs;
+}
+
+const workTabIds = (documents: WorkDocuments, vertical = false) => [
   ...FIXED_TABS.map((tab) => tab.id),
-  ...workDocumentTabs(documents).map((tab) => tab.id),
+  ...displayDocuments(documents, vertical).map((tab) => tab.id),
 ];
 
 function selectedWorkTab(state: UiState): string {
@@ -116,16 +128,24 @@ function activateWorkTab(id: string) {
   else void state.activateWorkDocument(id);
 }
 
-function cycleWorkTab(direction: 1 | -1) {
+function cycleWorkTab(direction: 1 | -1, vertical: boolean) {
   const state = useUiStore.getState();
-  const ids = workTabIds(state.workDocuments);
+  const ids = workTabIds(state.workDocuments, vertical);
   const index = Math.max(0, ids.indexOf(selectedWorkTab(state)));
   activateWorkTab(ids[(index + direction + ids.length) % ids.length]);
 }
 
-export function useWorkTabNavigation(enabled: boolean) {
-  useHotkeyAction("work-next-document", () => cycleWorkTab(1), enabled);
-  useHotkeyAction("work-previous-document", () => cycleWorkTab(-1), enabled);
+export function useWorkTabNavigation(enabled: boolean, vertical = false) {
+  useHotkeyAction(
+    "work-next-document",
+    () => cycleWorkTab(1, vertical),
+    enabled,
+  );
+  useHotkeyAction(
+    "work-previous-document",
+    () => cycleWorkTab(-1, vertical),
+    enabled,
+  );
 }
 
 export const MR_WINDOW_DRAG_TYPE = "application/x-giteverything-mr-window";
@@ -138,6 +158,14 @@ export interface WorkDocumentBarProps {
   onDetachMr?: (id: string) => void;
   onDockMr?: (id: string, beforeId?: string) => void;
   dockDragActive?: boolean;
+  vertical?: boolean;
+  collapsed?: boolean;
+  showWorkQueues?: boolean;
+  queuesCollapsed?: boolean;
+  onSwitchLayout?: () => void;
+  onToggleCollapsed?: () => void;
+  onToggleQueues?: () => void;
+  onQueueHost?: (node: HTMLDivElement | null) => void;
 }
 
 function dockTarget(event: DragEvent): string | undefined {
@@ -155,9 +183,15 @@ function isDockDrag(event: DragEvent) {
 }
 
 /** Scroll only the MR rail, not the document/outer window scroll containers. */
-function revealTab(rail: HTMLDivElement, tab: HTMLElement) {
+function revealTab(rail: HTMLDivElement, tab: HTMLElement, vertical: boolean) {
   const bounds = rail.getBoundingClientRect();
   const item = tab.getBoundingClientRect();
+  if (vertical) {
+    if (item.top < bounds.top) rail.scrollTop -= bounds.top - item.top;
+    else if (item.bottom > bounds.bottom)
+      rail.scrollTop += item.bottom - bounds.bottom;
+    return;
+  }
   if (item.left < bounds.left) rail.scrollLeft -= bounds.left - item.left;
   else if (item.right > bounds.right)
     rail.scrollLeft += item.right - bounds.right;
@@ -169,6 +203,14 @@ export function WorkDocumentBar({
   onDetachMr,
   onDockMr,
   dockDragActive = false,
+  vertical = false,
+  collapsed = false,
+  showWorkQueues = false,
+  queuesCollapsed = false,
+  onSwitchLayout,
+  onToggleCollapsed,
+  onToggleQueues,
+  onQueueHost,
 }: WorkDocumentBarProps = {}) {
   const t = useT();
   const helpKey = bindings.get("show-shortcuts");
@@ -179,8 +221,8 @@ export function WorkDocumentBar({
     .join(" / ");
   const documents = useUiStore((state) => state.workDocuments);
   const selected = useUiStore(selectedWorkTab);
-  const ids = workTabIds(documents);
-  const tabs = workDocumentTabs(documents);
+  const ids = workTabIds(documents, vertical);
+  const tabs = displayDocuments(documents, vertical);
   const stripRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{
@@ -207,14 +249,18 @@ export function WorkDocumentBar({
     );
     const tab = control?.closest<HTMLElement>("[data-work-document]");
     if (!rail || !tab || !rail.contains(tab) || !documents.activeId) return;
-    const sync = () => revealTab(rail, tab);
+    const sync = () => revealTab(rail, tab, vertical);
     sync();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(sync);
     observer.observe(rail);
     observer.observe(tab);
+    const queueHost = vertical
+      ? rail.querySelector("#work-sidebar-queue-host")
+      : null;
+    if (queueHost) observer.observe(queueHost);
     return () => observer.disconnect();
-  }, [selected, documents]);
+  }, [selected, documents, vertical]);
 
   useLayoutEffect(() => {
     const cancel = (event: KeyboardEvent) => {
@@ -310,15 +356,100 @@ export function WorkDocumentBar({
       onDetachMr?.(id);
   }
 
+  const fixedTabs = FIXED_TABS.map(({ id, label, panel }) => (
+    <div key={id} className={vertical ? "work-vertical-fixed-row" : "contents"}>
+      <button
+        type="button"
+        role="tab"
+        id={`work-tab-${id}`}
+        data-work-tab={id}
+        aria-selected={selected === id}
+        title={shortcutTitle(
+          t(label),
+          bindings.get(id === "home" ? "open-my-work" : "show-repositories"),
+        )}
+        aria-keyshortcuts={shortcutAria(
+          bindings.get(id === "home" ? "open-my-work" : "show-repositories"),
+        )}
+        aria-controls={id === "home" || selected === id ? panel : undefined}
+        tabIndex={
+          selected === id ||
+          (vertical &&
+            id === "home" &&
+            !FIXED_TABS.some((tab) => tab.id === selected))
+            ? 0
+            : -1
+        }
+        onPointerDown={(event) => beginFixedDrag(event, id)}
+        onPointerMove={(event) => moveFixedDrag(event, id)}
+        onPointerUp={endFixedDrag}
+        onPointerCancel={endFixedDrag}
+        onLostPointerCapture={endFixedDrag}
+        onClick={(event) => {
+          const dragged = event.detail > 0 && draggedFixed.current === id;
+          draggedFixed.current = null;
+          if (!dragged) activateWorkTab(id);
+        }}
+        className={cn(
+          "work-document-pill flex h-8 shrink-0 items-center gap-2 rounded-sm border border-transparent px-2.5 text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+          selected === id
+            ? "is-current font-semibold"
+            : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+        )}
+      >
+        {id === "home" ? (
+          <TrayIcon className="size-3.5" aria-hidden />
+        ) : (
+          <FolderIcon className="size-3.5" aria-hidden />
+        )}
+        <span
+          className={
+            vertical && collapsed
+              ? "sr-only"
+              : vertical
+                ? ""
+                : "work-tab-fixed-label"
+          }
+        >
+          {t(label)}
+        </span>
+      </button>
+      {vertical && !collapsed && id === "home" && showWorkQueues && (
+        <button
+          type="button"
+          aria-label={t(
+            queuesCollapsed ? "Expand work queues" : "Collapse work queues",
+          )}
+          title={t(
+            queuesCollapsed ? "Expand work queues" : "Collapse work queues",
+          )}
+          aria-controls="work-sidebar-queue-host"
+          aria-expanded={!queuesCollapsed}
+          className="work-titlebar-more work-queue-caret"
+          onClick={onToggleQueues}
+        >
+          <CaretDownIcon className="size-3.5" aria-hidden />
+        </button>
+      )}
+    </div>
+  ));
+
   return (
     <div
       ref={stripRef}
-      role="tablist"
-      aria-label={t("Work documents")}
+      role={vertical ? undefined : "tablist"}
+      aria-label={vertical ? undefined : t("Work documents")}
+      data-vertical={vertical || undefined}
+      data-collapsed={(vertical && collapsed) || undefined}
       data-titlebar={titleBar || undefined}
       data-tauri-drag-region={titleBar ? "" : undefined}
       data-dock-target={receiving || dockDragActive || undefined}
-      className="work-document-strip work-titlebar-tabs flex min-w-0 shrink-0 items-center gap-1 border-b px-3"
+      className={cn(
+        "work-document-strip work-titlebar-tabs",
+        vertical
+          ? "work-vertical-tabs"
+          : "flex min-w-0 shrink-0 items-center gap-1 border-b px-3",
+      )}
       onDragOver={(event) => {
         if (!onDockMr || !isDockDrag(event)) return;
         event.preventDefault();
@@ -347,7 +478,11 @@ export function WorkDocumentBar({
         )
           return;
         if (
-          !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key) ||
+          !(
+            vertical
+              ? ["ArrowUp", "ArrowDown", "Home", "End"]
+              : ["ArrowLeft", "ArrowRight", "Home", "End"]
+          ).includes(event.key) ||
           !(event.target instanceof HTMLElement) ||
           !event.target.closest("[data-work-tab]")
         )
@@ -359,15 +494,21 @@ export function WorkDocumentBar({
                 .closest("[data-work-tab]")
                 ?.getAttribute("data-work-tab")
             : null;
-        const index = Math.max(0, ids.indexOf(focused ?? selected));
+        const group = vertical
+          ? focused === "home" || focused === "repositories"
+            ? ids.slice(0, FIXED_TABS.length)
+            : ids.slice(FIXED_TABS.length)
+          : ids;
+        const index = Math.max(0, group.indexOf(focused ?? selected));
+        const forward = event.key === "ArrowRight" || event.key === "ArrowDown";
         const next =
           event.key === "Home"
             ? 0
             : event.key === "End"
-              ? ids.length - 1
-              : (index + (event.key === "ArrowRight" ? 1 : -1) + ids.length) %
-                ids.length;
-        const id = ids[next];
+              ? group.length - 1
+              : (index + (forward ? 1 : -1) + group.length) % group.length;
+        const id = group[next];
+        if (!id) return;
         activateWorkTab(id);
         document
           .getElementById(`work-tab-${encodeURIComponent(id)}`)
@@ -381,200 +522,247 @@ export function WorkDocumentBar({
           data-tauri-drag-region=""
         />
       )}
-      {FIXED_TABS.map(({ id, label, panel }) => (
-        <button
-          key={id}
-          type="button"
-          role="tab"
-          id={`work-tab-${id}`}
-          data-work-tab={id}
-          aria-selected={selected === id}
-          title={shortcutTitle(
-            t(label),
-            bindings.get(id === "home" ? "open-my-work" : "show-repositories"),
-          )}
-          aria-keyshortcuts={shortcutAria(
-            bindings.get(id === "home" ? "open-my-work" : "show-repositories"),
-          )}
-          aria-controls={id === "home" || selected === id ? panel : undefined}
-          tabIndex={selected === id ? 0 : -1}
-          onPointerDown={(event) => beginFixedDrag(event, id)}
-          onPointerMove={(event) => moveFixedDrag(event, id)}
-          onPointerUp={endFixedDrag}
-          onPointerCancel={endFixedDrag}
-          onLostPointerCapture={endFixedDrag}
-          onClick={(event) => {
-            const dragged = event.detail > 0 && draggedFixed.current === id;
-            draggedFixed.current = null;
-            if (!dragged) activateWorkTab(id);
-          }}
-          className={cn(
-            "work-document-pill flex h-8 shrink-0 items-center gap-2 rounded-sm border border-transparent px-2.5 text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-            selected === id
-              ? "is-current font-semibold"
-              : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-          )}
+      {vertical ? (
+        <div
+          className="work-vertical-fixed"
+          role="tablist"
+          aria-orientation="vertical"
+          aria-label={t("Workspace")}
         >
-          {id === "home" ? (
-            <TrayIcon className="size-3.5" aria-hidden />
-          ) : (
-            <FolderIcon className="size-3.5" aria-hidden />
+          {!collapsed && (
+            <p className="work-sidebar-heading">{t("Workspace")}</p>
           )}
-          <span className="max-sm:sr-only">{t(label)}</span>
-        </button>
-      ))}
+          {fixedTabs}
+        </div>
+      ) : (
+        fixedTabs
+      )}
       <div
         aria-hidden
         className="work-titlebar-divider"
         data-tauri-drag-region={titleBar ? "" : undefined}
       />
       <div
-        ref={railRef}
-        className="work-titlebar-rail"
-        data-tauri-drag-region={titleBar ? "" : undefined}
+        className={vertical ? "work-vertical-scroll" : "contents"}
+        ref={vertical ? railRef : undefined}
       >
-        {tabs.map((tab) => {
-          const { id } = tab;
-          const title =
-            tab.kind === "repository"
-              ? tab.document.repoName
-              : tab.document.title;
-          const tooltip =
-            tab.kind === "repository"
-              ? tab.document.repoPath
-              : `${tab.document.host}/${tab.document.repoFullName} !${tab.document.number}: ${tab.document.title}`;
-          const closeLabel =
-            tab.kind === "repository"
-              ? `Close repository ${tab.document.repoName}`
-              : `Close ${tab.document.repoFullName} !${tab.document.number}`;
-          const detach = tab.kind === "mr" && onDetachMr;
-          const pill = (
-            <div
-              data-work-document={id}
-              data-document-kind={tab.kind}
-              className={cn(
-                "work-document-pill work-titlebar-document flex h-8 shrink-0 items-center rounded-sm border border-transparent",
-                selected === id ? "is-current" : "hover:bg-muted/60",
-              )}
-            >
-              <button
-                type="button"
-                role="tab"
-                id={`work-tab-${encodeURIComponent(id)}`}
-                data-work-tab={id}
-                aria-selected={selected === id}
-                aria-controls={
-                  selected === id
-                    ? tab.kind === "repository"
-                      ? "work-repository-panel"
-                      : "work-mr-panel"
-                    : undefined
-                }
-                tabIndex={selected === id ? 0 : -1}
-                onClick={(event) => {
-                  if (suppressClick.current === id && event.detail > 0) {
-                    suppressClick.current = null;
-                    return;
-                  }
-                  activateWorkTab(id);
-                }}
-                onPointerDown={
-                  detach ? (event) => startMrDrag(event, id) : undefined
-                }
-                onPointerUp={
-                  detach ? (event) => endMrDrag(event, id) : undefined
-                }
-                onLostPointerCapture={() => {
-                  if (drag.current?.id === id) drag.current = null;
-                }}
-                onPointerCancel={() => {
-                  if (drag.current?.id === id) drag.current = null;
-                }}
-                title={tooltip}
-                className={cn(
-                  "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-sm px-2 text-left text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                  selected === id
-                    ? "font-semibold"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <span className="flex shrink-0 items-center gap-1.5 font-mono text-muted-foreground">
-                  {tab.kind === "repository" ? (
-                    <FolderIcon aria-hidden className="inline-block size-3" />
-                  ) : (
-                    <>
-                      <GitBranchIcon aria-hidden className="size-3.5" />!
-                      {tab.document.number}
-                    </>
-                  )}
-                </span>
-                <span className="min-w-0 truncate">{title}</span>
-              </button>
-              <button
-                type="button"
-                data-close-document
-                aria-label={closeLabel}
-                title={shortcutTitle(
-                  closeLabel,
-                  tab.kind === "mr" && selected === id
-                    ? bindings.get("work-close-review")
-                    : undefined,
-                )}
-                aria-keyshortcuts={
-                  tab.kind === "mr" && selected === id
-                    ? shortcutAria(bindings.get("work-close-review"))
-                    : undefined
-                }
-                onClick={() => void closeDocumentTab(id)}
-                className="mr-1 shrink-0 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <XIcon className="size-3" />
-              </button>
-            </div>
-          );
-          if (!detach || tab.kind !== "mr") {
-            return (
-              <div key={id} className="contents">
-                {pill}
-              </div>
-            );
-          }
-          const url = tab.document.url;
-          return (
-            <ContextMenu key={id}>
-              <ContextMenuTrigger render={pill} />
-              <ContextMenuContent
-                side="bottom"
-                className="min-w-48 rounded-lg p-1"
-              >
-                <ContextMenuItem onClick={() => detach(id)}>
-                  <ArrowSquareOutIcon />
-                  {t("Open in New Window")}
-                </ContextMenuItem>
-                {url && (
-                  <ContextMenuItem
-                    onClick={() => void copyText(url, "MR link copied")}
-                  >
-                    <LinkIcon />
-                    {t("Copy MR Link")}
-                  </ContextMenuItem>
-                )}
-                <ContextMenuSeparator />
-                <ContextMenuItem onClick={() => void closeDocumentTab(id)}>
-                  <XIcon /> Close Tab
-                </ContextMenuItem>
-              </ContextMenuContent>
-            </ContextMenu>
-          );
-        })}
-        {titleBar && (
+        {vertical && showWorkQueues && !collapsed && (
           <div
-            className="work-titlebar-empty"
-            aria-hidden
-            data-tauri-drag-region=""
+            id="work-sidebar-queue-host"
+            ref={onQueueHost}
+            hidden={queuesCollapsed}
           />
         )}
+        <div
+          ref={vertical ? undefined : railRef}
+          role={vertical ? "tablist" : undefined}
+          aria-orientation={vertical ? "vertical" : undefined}
+          aria-label={vertical ? t("Open tabs") : undefined}
+          className="work-titlebar-rail"
+          data-tauri-drag-region={titleBar ? "" : undefined}
+        >
+          {tabs.map((tab, index) => {
+            const { id } = tab;
+            const title =
+              tab.kind === "repository"
+                ? tab.document.repoName
+                : tab.document.title;
+            const tooltip =
+              tab.kind === "repository"
+                ? tab.document.repoPath
+                : `${tab.document.host}/${tab.document.repoFullName} !${tab.document.number}: ${tab.document.title}`;
+            const closeLabel =
+              tab.kind === "repository"
+                ? `Close repository ${tab.document.repoName}`
+                : `Close ${tab.document.repoFullName} !${tab.document.number}`;
+            const detach = tab.kind === "mr" && onDetachMr;
+            const pill = (
+              <div
+                data-work-document={id}
+                data-document-kind={tab.kind}
+                className={cn(
+                  "work-document-pill work-titlebar-document flex h-8 shrink-0 items-center rounded-sm border border-transparent",
+                  selected === id ? "is-current" : "hover:bg-muted/60",
+                )}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  id={`work-tab-${encodeURIComponent(id)}`}
+                  data-work-tab={id}
+                  aria-selected={selected === id}
+                  aria-controls={
+                    selected === id
+                      ? tab.kind === "repository"
+                        ? "work-repository-panel"
+                        : "work-mr-panel"
+                      : undefined
+                  }
+                  tabIndex={
+                    selected === id ||
+                    (vertical &&
+                      index === 0 &&
+                      !tabs.some((doc) => doc.id === selected))
+                      ? 0
+                      : -1
+                  }
+                  onClick={(event) => {
+                    if (suppressClick.current === id && event.detail > 0) {
+                      suppressClick.current = null;
+                      return;
+                    }
+                    activateWorkTab(id);
+                  }}
+                  onPointerDown={
+                    detach ? (event) => startMrDrag(event, id) : undefined
+                  }
+                  onPointerUp={
+                    detach ? (event) => endMrDrag(event, id) : undefined
+                  }
+                  onLostPointerCapture={() => {
+                    if (drag.current?.id === id) drag.current = null;
+                  }}
+                  onPointerCancel={() => {
+                    if (drag.current?.id === id) drag.current = null;
+                  }}
+                  title={tooltip}
+                  aria-label={
+                    vertical
+                      ? tab.kind === "mr"
+                        ? `!${tab.document.number} ${title}`
+                        : title
+                      : undefined
+                  }
+                  className={cn(
+                    "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-sm px-2 text-left text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                    selected === id
+                      ? "font-semibold"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <span className="flex shrink-0 items-center gap-1.5 font-mono text-muted-foreground">
+                    {tab.kind === "repository" ? (
+                      <FolderIcon aria-hidden className="inline-block size-3" />
+                    ) : (
+                      <>
+                        <GitBranchIcon
+                          aria-hidden
+                          className={
+                            vertical && collapsed ? "hidden" : "size-3.5"
+                          }
+                        />
+                        !{tab.document.number}
+                      </>
+                    )}
+                  </span>
+                  <span
+                    className={cn(
+                      vertical && collapsed
+                        ? "sr-only"
+                        : vertical && selected === id
+                          ? "line-clamp-2"
+                          : "min-w-0 truncate",
+                    )}
+                  >
+                    {title}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  data-close-document
+                  aria-label={closeLabel}
+                  title={shortcutTitle(
+                    closeLabel,
+                    tab.kind === "mr" && selected === id
+                      ? bindings.get("work-close-review")
+                      : undefined,
+                  )}
+                  aria-keyshortcuts={
+                    tab.kind === "mr" && selected === id
+                      ? shortcutAria(bindings.get("work-close-review"))
+                      : undefined
+                  }
+                  onClick={() => void closeDocumentTab(id)}
+                  className={cn(
+                    "mr-1 shrink-0 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
+                    vertical && collapsed && "hidden",
+                  )}
+                >
+                  <XIcon className="size-3" />
+                </button>
+              </div>
+            );
+            const sectionHeading =
+              vertical && !collapsed && tabs[index - 1]?.kind !== tab.kind ? (
+                <p className="work-sidebar-heading">
+                  {t(
+                    tab.kind === "repository"
+                      ? "Repository tabs"
+                      : "Review tabs",
+                  )}
+                </p>
+              ) : null;
+            if (!detach || tab.kind !== "mr") {
+              return (
+                <div key={id} className="contents">
+                  {sectionHeading}
+                  {pill}
+                </div>
+              );
+            }
+            const url = tab.document.url;
+            return (
+              <div key={id} className="contents">
+                {sectionHeading}
+                <ContextMenu>
+                  <ContextMenuTrigger render={pill} />
+                  <ContextMenuContent
+                    side="bottom"
+                    className="min-w-48 rounded-lg p-1"
+                  >
+                    <ContextMenuItem onClick={() => detach(id)}>
+                      <ArrowSquareOutIcon />
+                      {t("Open in New Window")}
+                    </ContextMenuItem>
+                    {url && (
+                      <ContextMenuItem
+                        onClick={() => void copyText(url, "MR link copied")}
+                      >
+                        <LinkIcon />
+                        {t("Copy MR Link")}
+                      </ContextMenuItem>
+                    )}
+                    <ContextMenuSeparator />
+                    <ContextMenuItem onClick={() => void closeDocumentTab(id)}>
+                      <XIcon /> Close Tab
+                    </ContextMenuItem>
+                  </ContextMenuContent>
+                </ContextMenu>
+              </div>
+            );
+          })}
+          {titleBar && (
+            <div
+              className="work-titlebar-empty"
+              aria-hidden
+              data-tauri-drag-region=""
+            />
+          )}
+        </div>
       </div>
+      {vertical && (
+        <button
+          type="button"
+          className="work-vertical-collapse"
+          onClick={onToggleCollapsed}
+          aria-expanded={!collapsed}
+          aria-label={t(collapsed ? "Expand sidebar" : "Collapse sidebar")}
+          title={t(collapsed ? "Expand sidebar" : "Collapse sidebar")}
+        >
+          <SidebarSimpleIcon aria-hidden className="size-4 shrink-0" />
+          {!collapsed && t("Collapse sidebar")}
+        </button>
+      )}
       {titleBar && (
         <div
           className="work-titlebar-grip"
@@ -582,23 +770,28 @@ export function WorkDocumentBar({
           data-tauri-drag-region=""
         />
       )}
-      {(receiving || dockDragActive) && (
+      {!vertical && (receiving || dockDragActive) && (
         <div className="work-titlebar-drop-hint" aria-hidden>
           Drop here to dock
         </div>
       )}
-      <TitleBarUpdateReminder />
-      <button
-        type="button"
-        className="work-titlebar-more"
-        aria-label={t("Keyboard shortcuts")}
-        aria-keyshortcuts={shortcutAria(helpKey)}
-        title={`${shortcutTitle(t("Keyboard shortcuts"), helpKey)}${cycleHint ? ` · ${t("Switch tabs")}: ${cycleHint}` : ""}`}
-        onClick={() => dispatchAction("show-shortcuts")}
-      >
-        <KeyboardIcon className="size-4" aria-hidden />
-      </button>
-      {tabs.length > 0 && (
+      {!vertical && onSwitchLayout && (
+        <WorkLayoutButton onClick={onSwitchLayout} />
+      )}
+      {!vertical && <TitleBarUpdateReminder />}
+      {!vertical && (
+        <button
+          type="button"
+          className="work-titlebar-more"
+          aria-label={t("Keyboard shortcuts")}
+          aria-keyshortcuts={shortcutAria(helpKey)}
+          title={`${shortcutTitle(t("Keyboard shortcuts"), helpKey)}${cycleHint ? ` · ${t("Switch tabs")}: ${cycleHint}` : ""}`}
+          onClick={() => dispatchAction("show-shortcuts")}
+        >
+          <KeyboardIcon className="size-4" aria-hidden />
+        </button>
+      )}
+      {!vertical && tabs.length > 0 && (
         <DropdownMenu>
           <DropdownMenuTrigger
             className="work-titlebar-more"
@@ -629,5 +822,90 @@ export function WorkDocumentBar({
         </DropdownMenu>
       )}
     </div>
+  );
+}
+
+function WorkLayoutButton({
+  vertical = false,
+  onClick,
+}: {
+  vertical?: boolean;
+  onClick: () => void;
+}) {
+  const t = useT();
+  const label = t(vertical ? "Use horizontal tabs" : "Use vertical tabs");
+  return (
+    <button
+      type="button"
+      className="work-titlebar-more work-layout-toggle"
+      aria-label={label}
+      title={label}
+      aria-pressed={vertical}
+      onClick={onClick}
+    >
+      <SidebarSimpleIcon className="size-4" aria-hidden />
+    </button>
+  );
+}
+
+export function VerticalWorkTitleBar({
+  native,
+  title,
+  bindings,
+  onSwitchLayout,
+  dockDragActive,
+}: {
+  native: boolean;
+  title: string;
+  bindings: ReadonlyMap<ActionId, string | null>;
+  onSwitchLayout: () => void;
+  dockDragActive: boolean;
+}) {
+  const t = useT();
+  const helpKey = bindings.get("show-shortcuts");
+  const drag = native ? "" : undefined;
+  return (
+    <header
+      className="work-vertical-chrome work-titlebar-tabs"
+      data-titlebar={native || undefined}
+      data-tauri-drag-region={drag}
+    >
+      {native && (
+        <div
+          className="work-titlebar-lights"
+          aria-hidden
+          data-tauri-drag-region=""
+        />
+      )}
+      <WorkLayoutButton vertical onClick={onSwitchLayout} />
+      <div
+        className="work-vertical-chrome-title"
+        title={title}
+        data-tauri-drag-region={drag}
+      >
+        {title}
+      </div>
+      <div
+        className="work-vertical-chrome-spacer"
+        aria-hidden
+        data-tauri-drag-region={drag}
+      />
+      {dockDragActive && (
+        <span className="work-titlebar-drop-hint" aria-hidden>
+          {t("Drop here to dock")}
+        </span>
+      )}
+      <TitleBarUpdateReminder />
+      <button
+        type="button"
+        className="work-titlebar-more"
+        aria-label={t("Keyboard shortcuts")}
+        aria-keyshortcuts={shortcutAria(helpKey)}
+        title={shortcutTitle(t("Keyboard shortcuts"), helpKey)}
+        onClick={() => dispatchAction("show-shortcuts")}
+      >
+        <KeyboardIcon className="size-4" aria-hidden />
+      </button>
+    </header>
   );
 }

@@ -4,6 +4,7 @@
   flex: none;
   gap: 8px;
   height: 50px;
+  zoom: var(--gd-chrome-zoom, 1);
   padding: 0 12px;
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--primary) 7%, var(--background));

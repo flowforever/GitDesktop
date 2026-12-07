@@ -16,6 +16,20 @@
 
 在 macOS 上，按住标题栏空白处即可移动主窗口，即使没有打开仓库或审查标签页。
 
+## 排列工作标签
+
+![竖排标签与左栏中的 My Works 队列](../assets/screenshots/vertical-tabs-my-works.webp)
+
+![收起竖排左栏后，标题栏仍显示当前 MR](../assets/screenshots/vertical-tabs-review-compact.webp)
+
+默认使用横排标签。点击标题栏的 **使用竖排标签**，可把 My Works、Repositories 和已打开的标签移到左侧。打开仓库时，标题栏显示仓库名；打开 Review Page 时，显示 MR 编号和标题。悬停可查看被截断的标题。macOS 上仍可以拖动标题栏空白处来移动窗口。
+
+点击 **收起侧栏** 可切到窄栏。My Works 旁的小箭头只收起或展开工作队列，不会收起整个侧栏。队列隐藏时，可以从列表工具栏的下拉菜单切换。Repositories 和 Review Page 不显示工作队列。切换布局不会关闭标签或重置队列和筛选条件。应用会记住布局及两种折叠状态。
+
+页面缩放只改变内容区域的大小，标题栏和竖排左栏不会跟着缩放。
+
+键盘焦点在竖排标签组时，用上/下方向键或 Home/End 切换组内标签。两种布局都保留全局上一标签／下一标签快捷键和 **Open in New Window**。
+
 ## 打开仓库和连接代码托管平台
 
 1. 确认系统能运行 `git --version`。
