@@ -1473,7 +1473,7 @@ export const ACTIONS = [
   },
   {
     id: "review-section-files",
-    label: "Review: Files",
+    label: "Review: Changes",
     category: "Pull requests",
     defaultBinding: "alt+3",
   },

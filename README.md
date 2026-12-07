@@ -481,7 +481,7 @@ in one click.
   title and state in the window title bar, with section tabs beside the actions.
   Expand the header for metadata and
   checks. Stack members have a separate Show/Hide control; opening a GitLab
-  member selects its own MR tab. The Files sidebar groups changes into folders,
+  member selects its own MR tab. The Changes sidebar groups changes into folders,
   keeps complete file names and scrolls horizontally for long names. MR tabs
   show request actions beside Checkout, Edit and the forge link. Toolbar arrows
   reveal changed files in the tree and navigate individual change blocks.
@@ -489,7 +489,7 @@ in one click.
   their file-list scope and tree selection. Each MR tab keeps its own history.
   Drag the file-list boundary or the divider between the old and new code panes
   to change their widths; the chosen sizes survive file switches.
-- **File context while reviewing**: toggle **All files** in the Files sidebar
+- **File context while reviewing**: toggle **All files** in the Changes sidebar
   to browse the complete tree at the request's head commit. Unchanged files have
   a separate marker and open as read-only source; changed files keep their diff.
   Scope switches start with folders collapsed, marking directories that contain
@@ -642,7 +642,7 @@ in one click.
   just that job.
 - **Line-anchored review comments**, from Copilot, CodeRabbit, or humans:
   appear in the Conversation timeline with short code excerpts when the
-  revision can be verified, and at their exact line in the Files diff. Use
+  revision can be verified, and at their exact line in the Changes diff. Use
   **Discussion only** to hide system activity and **LGTM** to append or post
   a comment. Threads support reply-in-thread, resolve/unresolve, and edit/delete
   of your own. A reviewer's **suggested change** can be applied straight to

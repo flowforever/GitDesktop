@@ -368,6 +368,18 @@ describe("RemotePrView LGTM comment shortcut", () => {
 });
 
 describe("RemotePrView header disclosure", () => {
+  it("does not label a partial file list as the total number of changes", async () => {
+    vi.mocked(forgePrView).mockResolvedValue({
+      ...pr(),
+      files: [{ path: "src/visible.ts", additions: 1, deletions: 0 }],
+      filesTruncated: true,
+    });
+    mount();
+    const changes = await screen.findByRole("button", { name: "Changes" });
+    expect(changes).toBeVisible();
+    expect(changes.querySelector(".review-workbench-tab-count")).toBeNull();
+  });
+
   it("keeps one compact navigation and moves request actions to Conversation", async () => {
     useUiStore.setState({
       repoTab: "pulls",
@@ -392,13 +404,22 @@ describe("RemotePrView header disclosure", () => {
     for (const name of [
       "Conversation (0)",
       "Commits (0)",
-      "Files (0)",
+      "Changes (0)",
       "Review",
     ]) {
       expect(navigation).toContainElement(button(name));
       expect(button(name)).toHaveTextContent(name.replace(/ \(0\)$/, ""));
       expect(header).not.toContainElement(button(name));
     }
+    const changes = button("Changes (0)");
+    expect(changes).toHaveAttribute("aria-pressed", "false");
+    expect(
+      changes.querySelector(".review-workbench-tab-count"),
+    ).toHaveTextContent(/^0$/);
+    expect(changes.parentElement).toBe(
+      button("Conversation (0)").parentElement,
+    );
+    expect(changes.parentElement).not.toContainElement(button("MR Link"));
     expect(navigation).toContainElement(button("MR Link"));
     expect(navigation).toHaveTextContent("@someone");
     expect(navigation).toHaveTextContent("feat");
@@ -427,8 +448,8 @@ describe("RemotePrView header disclosure", () => {
     expect(stateBadge).toBeVisible();
     expect(stateBadge).toHaveTextContent("Open");
     expect(row).not.toContainElement(stateBadge);
-    fireEvent.click(button("Files (0)"));
-    expect(button("Files (0)")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(button("Changes (0)"));
+    expect(button("Changes (0)")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("navigation", { name: "Review sections" })).toBe(
       navigation,
     );
@@ -482,7 +503,7 @@ describe("RemotePrView header disclosure", () => {
     if (viewport) viewport.scrollTop = 120;
     fireEvent.click(button("Show merge request details"));
     expect(screen.getByRole("group", { name: "MR chat pane" })).toBe(chat);
-    fireEvent.click(button("Files (0)"));
+    fireEvent.click(button("Changes (0)"));
     expect(screen.getByRole("group", { name: "MR chat pane" })).toBe(chat);
     expect(composer).not.toBeVisible();
     fireEvent.click(button("Conversation (0)"));
@@ -753,7 +774,7 @@ describe("RemotePrView header disclosure", () => {
     expect(overview.getByText("feat", { exact: true })).toBeVisible();
     expect(button("GitLab")).toBeVisible();
     expect(button("Conversation (0)")).toBeVisible();
-    expect(button("Files (0)")).toBeVisible();
+    expect(button("Changes (0)")).toBeVisible();
 
     toggle.focus();
     await user.keyboard("{Enter}");
@@ -771,7 +792,7 @@ describe("RemotePrView header disclosure", () => {
     await user.keyboard(" ");
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(details).not.toBeVisible();
-    expect(button("Files (0)")).toBeVisible();
+    expect(button("Changes (0)")).toBeVisible();
   });
 
   it("collapses the metadata when another merge request replaces the current one", async () => {

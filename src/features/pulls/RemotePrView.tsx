@@ -10,10 +10,10 @@ import {
   ChecksIcon,
   ClockCountdownIcon,
   DotsThreeIcon,
-  FilesIcon,
   FolderIcon,
   GitBranchIcon,
   GitCommitIcon,
+  GitDiffIcon,
   GitMergeIcon,
   MagnifyingGlassIcon,
   PencilSimpleIcon,
@@ -455,20 +455,18 @@ const TOTALS_FROM_FILES: Record<ForgeProvider, boolean> = {
 const REVIEW_SECTION_NAME: Record<PrSection, string> = {
   conversation: "Conversation",
   commits: "Commits",
-  files: "Files",
+  files: "Changes",
   review: "Review",
 };
 
-const SECTION_LABEL: Record<PrSection, (pr: PrDetails) => string> = {
-  conversation: (pr) =>
-    pr.commentsUnknown
-      ? "Conversation"
-      : `Conversation (${pr.comments.length})`,
-  commits: (pr) =>
-    pr.commitsUnknown ? "Commits" : `Commits (${pr.commits.length})`,
-  files: (pr) => (pr.filesUnknown ? "Files" : `Files (${pr.files.length})`),
-  review: () => "Review",
-};
+const SECTION_COUNT: Record<PrSection, (pr: PrDetails) => number | undefined> =
+  {
+    conversation: (pr) => (pr.commentsUnknown ? undefined : pr.comments.length),
+    commits: (pr) => (pr.commitsUnknown ? undefined : pr.commits.length),
+    files: (pr) =>
+      pr.filesUnknown || pr.filesTruncated ? undefined : pr.files.length,
+    review: () => undefined,
+  };
 
 /** Whether a GitHub merge method is disabled by the repo's server-side merge
  *  settings. Only an explicit `false` gates — `null`/`undefined` means unknown
@@ -612,9 +610,9 @@ function PrLoadingFrame({
 const REVIEW_SECTION_ICON = {
   conversation: ChatCircleIcon,
   commits: GitCommitIcon,
-  files: FilesIcon,
+  files: GitDiffIcon,
   review: ChecksIcon,
-} satisfies Record<PrSection, typeof FilesIcon>;
+} satisfies Record<PrSection, typeof GitDiffIcon>;
 
 const REVIEW_SECTIONS: PrSection[] = [
   "conversation",
@@ -3682,6 +3680,7 @@ export function RemotePrView({
               variant="ghost"
               size="xs"
               className="review-workbench-tab"
+              data-review-section={s}
               aria-label={label}
               title={label}
               aria-pressed={section === s}
@@ -4449,8 +4448,9 @@ export function RemotePrView({
 
   const sectionTabs = REVIEW_SECTIONS.map((s) => {
     const Icon = REVIEW_SECTION_ICON[s];
-    const name = REVIEW_SECTION_NAME[s];
-    const label = t(name) + SECTION_LABEL[s](pr).slice(name.length);
+    const name = t(REVIEW_SECTION_NAME[s]);
+    const count = SECTION_COUNT[s](pr);
+    const label = count === undefined ? name : `${name} (${count})`;
     const shortcut = reviewBindings.get(`review-section-${s}`);
     return (
       <Button
@@ -4458,6 +4458,7 @@ export function RemotePrView({
         variant="ghost"
         size="xs"
         className="review-workbench-tab"
+        data-review-section={s}
         aria-label={label}
         title={shortcutTitle(
           label,
@@ -4471,19 +4472,24 @@ export function RemotePrView({
         onClick={() => pickSection(s)}
       >
         <Icon aria-hidden data-icon="inline-start" />
-        <span>{t(REVIEW_SECTION_NAME[s])}</span>
+        <span>{name}</span>
+        {s === "files" && count !== undefined && (
+          <span aria-hidden className="review-workbench-tab-count">
+            {count}
+          </span>
+        )}
       </Button>
     );
   });
 
+  let sectionFind: ReactNode = null;
   if (section !== "files") {
     const findLabel = t("Find in review section");
     const shortcut = Object.hasOwn(settings.data?.hotkeys ?? {}, "find-in-diff")
       ? reviewBindings.get("find-in-diff")
       : reviewBindings.get("focus-filter");
-    sectionTabs.push(
+    sectionFind = (
       <Button
-        key="review-find"
         variant="ghost"
         size="icon-xs"
         aria-label={findLabel}
@@ -4492,7 +4498,7 @@ export function RemotePrView({
         onClick={() => dispatchAction("find-in-diff")}
       >
         <MagnifyingGlassIcon aria-hidden />
-      </Button>,
+      </Button>
     );
   }
 
@@ -4544,44 +4550,46 @@ export function RemotePrView({
       />
       <nav aria-label={t("Review sections")} className="review-workbench-nav">
         <div className="review-workbench-nav-tabs">{sectionTabs}</div>
-        <span aria-hidden className="review-workbench-nav-divider" />
-        {pr.author && (
-          <span
-            className="review-workbench-nav-author"
-            title={displayLogin(pr.author)}
-          >
-            <UserIcon aria-hidden className="size-3.5 shrink-0" />
-            <span className="truncate">
-              {provider === "bitbucket" ? "" : "@"}
-              {displayLogin(pr.author).replace(/^@/, "")}
+        {sectionFind}
+        <div className="review-workbench-nav-meta">
+          {pr.author && (
+            <span
+              className="review-workbench-nav-author"
+              title={displayLogin(pr.author)}
+            >
+              <UserIcon aria-hidden className="size-3.5 shrink-0" />
+              <span className="truncate">
+                {provider === "bitbucket" ? "" : "@"}
+                {displayLogin(pr.author).replace(/^@/, "")}
+              </span>
+            </span>
+          )}
+          <span className="review-workbench-nav-branches font-mono">
+            <span
+              className="review-workbench-branch truncate"
+              title={pr.headRefName}
+            >
+              {pr.headRefName}
+            </span>
+            <ArrowRightIcon aria-label="into" className="size-3 shrink-0" />
+            <span
+              className="review-workbench-branch truncate"
+              title={pr.baseRefName}
+            >
+              {pr.baseRefName}
             </span>
           </span>
-        )}
-        <span className="review-workbench-nav-branches font-mono">
-          <span
-            className="review-workbench-branch truncate"
-            title={pr.headRefName}
+          <Button
+            variant="ghost"
+            size="xs"
+            className="review-workbench-mr-link"
+            title={`Open this ${prNoun} in your browser`}
+            onClick={() => openUrl(pr.url)}
           >
-            {pr.headRefName}
-          </span>
-          <ArrowRightIcon aria-label="into" className="size-3 shrink-0" />
-          <span
-            className="review-workbench-branch truncate"
-            title={pr.baseRefName}
-          >
-            {pr.baseRefName}
-          </span>
-        </span>
-        <Button
-          variant="ghost"
-          size="xs"
-          className="review-workbench-mr-link"
-          title={`Open this ${prNoun} in your browser`}
-          onClick={() => openUrl(pr.url)}
-        >
-          <ArrowSquareOutIcon data-icon="inline-start" />
-          <span>{provider === "gitlab" ? "MR Link" : "PR Link"}</span>
-        </Button>
+            <ArrowSquareOutIcon data-icon="inline-start" />
+            <span>{provider === "gitlab" ? "MR Link" : "PR Link"}</span>
+          </Button>
+        </div>
         <div ref={setChatExpandHost} className="review-workbench-chat-toggle" />
       </nav>
     </>
