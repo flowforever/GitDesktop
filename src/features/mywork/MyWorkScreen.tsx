@@ -2123,13 +2123,7 @@ export function WorkQueuesFlyout({
           host.dismiss();
       }}
       onKeyDown={(event) => {
-        if (
-          event.nativeEvent.isComposing ||
-          event.altKey ||
-          event.metaKey ||
-          event.ctrlKey
-        )
-          return;
+        if (event.nativeEvent.isComposing || hasChordModifier(event)) return;
         if (event.key === "Escape") {
           event.preventDefault();
           event.stopPropagation();

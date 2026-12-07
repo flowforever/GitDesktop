@@ -590,10 +590,7 @@ it.each([
 it("shows the uppercase repository initial only in the compact rail", async () => {
   store().openRepo({ root: "/demo/storefront", name: "storefront" });
   const { rerender } = render(<WorkDocumentBar vertical collapsed />);
-  const repo = await screen.findByRole("tab", {
-    name: "storefront",
-    exact: true,
-  });
+  const repo = await screen.findByRole("tab", { name: /^storefront$/ });
   expect(repo).not.toHaveAttribute("title");
   expect(
     repo.querySelector('span[aria-hidden="true"] svg text'),
