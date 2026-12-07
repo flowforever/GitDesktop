@@ -2,6 +2,10 @@
 
 ![Changes 中打开全部文件并只读预览 README](../assets/screenshots/core-changes.webp)
 
+![没有本地改动时的圆角快捷按钮](../assets/screenshots/changes-action-buttons.webp)
+
+**Tools** 下拉、提交操作和空状态快捷按钮采用统一的圆角样式。工作区干净时，可从快捷按钮在编辑器或终端打开仓库，也可以查看历史。
+
 1. 在 **Changes** 用 **Flat / Tree** 切换文件列表布局；**All files** 只改变列表范围。改动很多时，先按文件路径缩小范围。
 2. 选中文件看 diff。需要时在统一和并排视图之间切换；用文件行、改动块或可选择的行暂存，最后核对 **Staged**。
 3. 在提交区写标题和正文，确认目标分支后提交。仅提交已暂存的内容。AI 生成可以给出草稿，不代替你审核。

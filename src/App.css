@@ -278,6 +278,92 @@
   }
 }
 
+/* Application action chrome. Scope to component slots rather than button/input
+   elements: tab rails, grid cells, code controls and custom shapes keep their
+   own styling. Vendored primitives retain their upstream classes. */
+:root {
+  --app-control-radius: var(--radius-sm);
+}
+
+:where(
+  [data-slot="button"],
+  [data-slot="dropdown-menu-trigger"],
+  [data-slot="select-trigger"],
+  [data-slot="select-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="combobox-trigger"],
+  [data-slot="combobox-content"],
+  [data-slot="button-group-text"],
+  select:not([aria-hidden="true"]),
+  [data-slot="input-group"]:has(> input[role="combobox"]),
+  [data-slot="input-group"] > input[role="combobox"]
+):not(.font-mono) {
+  font-family: var(--font-sans);
+}
+
+:where(
+  [data-slot="button"],
+  [data-slot="dropdown-menu-trigger"],
+  [data-slot="select-trigger"],
+  [data-slot="select-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="combobox-trigger"],
+  [data-slot="combobox-content"]
+).rounded-none:not(
+  :where(
+    [data-slot="button-group"] *,
+    .app-checkout-split *,
+    [data-app-control-shape="segment"]
+  )
+),
+[data-slot="input-group"].rounded-sm:has(> input[role="combobox"]) {
+  border-radius: var(--app-control-radius);
+}
+
+/* A split/group control keeps flat inner joins, without clipping the focus
+   ring. DisabledReasonButton wraps buttons in a span, so also select buttons
+   one wrapper deep. These selectors don't increase the click target or gap. */
+:where(
+    [data-slot="button-group"]:not([data-orientation="vertical"]),
+    .app-checkout-split
+  )
+  > :where(
+    button,
+    [data-slot="select-trigger"],
+    [data-slot="button-group-text"],
+    [data-checkout-status]
+  ):first-child,
+:where(
+    [data-slot="button-group"]:not([data-orientation="vertical"]),
+    .app-checkout-split
+  )
+  > span:first-child
+  > button {
+  border-start-start-radius: var(--app-control-radius);
+  border-end-start-radius: var(--app-control-radius);
+}
+
+:where(
+    [data-slot="button-group"]:not([data-orientation="vertical"]),
+    .app-checkout-split
+  )
+  > :where(
+    button,
+    [data-slot="select-trigger"],
+    [data-slot="button-group-text"]
+  ):last-child,
+:where(
+    [data-slot="button-group"]:not([data-orientation="vertical"]),
+    .app-checkout-split
+  )
+  > span:last-child
+  > button {
+  border-start-end-radius: var(--app-control-radius);
+  border-end-end-radius: var(--app-control-radius);
+}
+
 /* Cap a toast with a long message so it can't grow to fill the screen: the
    text region scrolls while the icon and action button stay put. Long tokens
    (e.g. file paths in git errors) wrap instead of forcing the toast wide. */
