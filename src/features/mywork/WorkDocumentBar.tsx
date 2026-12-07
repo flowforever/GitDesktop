@@ -388,7 +388,7 @@ export function WorkDocumentBar({
     observer.observe(rail);
     observer.observe(tab);
     const queueHost = vertical
-      ? rail.querySelector("#work-sidebar-queue-host")
+      ? stripRef.current?.querySelector("#work-sidebar-queue-host")
       : null;
     if (queueHost) observer.observe(queueHost);
     return () => observer.disconnect();
@@ -777,7 +777,15 @@ export function WorkDocumentBar({
           {!collapsed && (
             <p className="work-sidebar-heading">{t("Workspace")}</p>
           )}
-          {fixedTabs}
+          {fixedTabs[0]}
+          {showWorkQueues && !collapsed && (
+            <div
+              id="work-sidebar-queue-host"
+              ref={onQueueHost}
+              hidden={queuesCollapsed}
+            />
+          )}
+          {fixedTabs[1]}
         </div>
       ) : (
         fixedTabs
@@ -791,13 +799,6 @@ export function WorkDocumentBar({
         className={vertical ? "work-vertical-scroll" : "contents"}
         ref={vertical ? railRef : undefined}
       >
-        {vertical && showWorkQueues && !collapsed && (
-          <div
-            id="work-sidebar-queue-host"
-            ref={onQueueHost}
-            hidden={queuesCollapsed}
-          />
-        )}
         <div
           ref={vertical ? undefined : railRef}
           role={vertical ? "tablist" : undefined}

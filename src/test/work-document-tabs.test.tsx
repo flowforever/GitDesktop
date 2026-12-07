@@ -691,6 +691,16 @@ describe("vertical work tabs", () => {
         onToggleQueues={onToggleQueues}
       />,
     );
+    const queues = document.getElementById("work-sidebar-queue-host");
+    if (!queues) throw new Error("missing queue host");
+    expect(
+      tab("My works").compareDocumentPosition(queues) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      queues.compareDocumentPosition(tab("Repositories")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     await user.click(tab("My works"));
     expect(onToggleQueues).not.toHaveBeenCalled();
     await user.click(

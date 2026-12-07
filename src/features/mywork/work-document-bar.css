@@ -175,6 +175,13 @@
   padding: 10px 7px 6px;
 }
 
+/* Keep short windows scrollable without detaching queues from My Works. */
+.work-vertical-fixed:has(#work-sidebar-queue-host:not([hidden])) {
+  max-height: min(440px, 66vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .work-vertical-fixed-row {
   display: flex;
   align-items: center;
@@ -211,8 +218,8 @@
 
 .work-sidebar-queues {
   background: transparent;
-  margin: 4px 0 8px;
-  padding: 8px 0 6px;
+  margin: 0 0 5px 9px;
+  padding: 6px 0 5px;
   border-block: 1px solid var(--border);
 }
 
