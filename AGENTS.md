@@ -25,21 +25,35 @@ Run `node user-manual/build.mjs` to validate the manual and its links. Internal
 refactors without a user-visible change need no artificial docs diff. This rule
 is in addition to README, in-app help, and changelog obligations in CLAUDE.md.
 
+## Release after merge
+
+A push to this fork's `master` automatically checks for unreleased app changes.
+Only real functionality, UI, performance or bug fixes for the packaged app
+should ship: include a new `changelog.d/<added|changed|fixed>-<slug>.md` bullet
+in the same PR as the shipped code. Do not create a release fragment for
+documentation, screenshots, test-only edits, CI, or internal-only refactors.
+Those changes alone do not consume a version. A code change without a matching
+user-facing fragment is not an automatic release candidate.
+
+Let GitHub Actions (not a local build or a second manual dispatch) test the
+selected source commit, build all three installers, and validate updater
+signatures before publishing the next patch version. Releases are serialized;
+additional merges may be grouped in the next version. Do not report a release
+until its public tag, assets and version-specific notes are verified. Leave
+existing signing environments and protected publishing rules in place.
+
 ## Fork stable release notes
 
-Before dispatching a GitEverything stable release, commit
-`release-notes/<version>.md` to the exact `master` commit that Actions will
-build. Start it with `# GitEverything <version>` and list this version's
-user-facing additions, changes, and fixes in plain language. Compare the latest
-published `fork-v*` tag against the release commit, then cross-check merged PRs
-and their changelog fragments. Include only shipped changes; do not repeat the
-product description or carry forward older changes. Mention any upgrade steps
-or limitations specific to this release. See [the release notes guide](release-notes/README.md).
+Automatic releases use the user-facing fragments belonging to changes between
+the last public fork stable tag and the tested release commit. Descriptions in
+those fragments must explain what changed for users. If curated notes for the
+selected version exist, Actions validates and uses them instead.
 
-Use the fork stable GitHub Actions workflow, not a local build. The workflow
-rejects missing or malformed notes before a publishing build starts. After it
-publishes, check that the public Release shows the version-specific notes and
-links for the intended tag before reporting success.
+For manual dispatch (exceptional recovery or a different version bump), commit
+`release-notes/<version>.md` to the exact `master` commit first. Start it with
+`# GitEverything <version>` and describe only the additions and fixes shipped
+since the previous public stable tag. Do not repeat the product description or
+copy forward older changes. See [the release notes guide](release-notes/README.md).
 
 ## Hard boundaries
 

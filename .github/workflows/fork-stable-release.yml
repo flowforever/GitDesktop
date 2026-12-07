@@ -1,7 +1,10 @@
 name: fork-stable-release
 
-# Never triggered by pushes, tags, or pull requests.
+# Pushes queue a release check; the planner skips non-product changes.
+# Never use a pull-request trigger: signing and publishing use protected environments.
 on:
+  push:
+    branches: [master]
   workflow_dispatch:
     inputs:
       version:
@@ -10,7 +13,7 @@ on:
         default: '0.15.0'
         type: string
       publish:
-        description: Publish the validated release after the owner approves the publish environment
+        description: Publish the validated release (the publish environment policy still applies)
         default: false
         type: boolean
       accept_os_signing_status:
@@ -24,14 +27,61 @@ permissions:
 concurrency:
   group: flowforever-fork-stable-release
   cancel-in-progress: false
+  queue: max
 
 env:
-  FORK_STABLE_VERSION: ${{ inputs.version }}
   GITDESKTOP_FORK_STABLE_UPDATER_PUBKEY: ${{ vars.GITDESKTOP_FORK_STABLE_UPDATER_PUBKEY }}
 
 jobs:
+  plan:
+    if: >-
+      github.repository == 'flowforever/GitDesktop' && github.ref == 'refs/heads/master' &&
+      (github.event_name == 'workflow_dispatch' || vars.GITDESKTOP_STABLE_AUTORELEASE_DISABLED != 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      commit: ${{ steps.plan.outputs.commit }}
+      version: ${{ steps.plan.outputs.version }}
+      base_tag: ${{ steps.plan.outputs.base_tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # Resolve current master when the serialized run starts, not when queued.
+          ref: ${{ github.event_name == 'push' && 'refs/heads/master' || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+      - name: Test release planning and choose the exact source and version
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORK_STABLE_VERSION: ${{ inputs.version }}
+          PUBLISH: ${{ inputs.publish }}
+          FORK_STABLE_ACCEPT_OS_SIGNING: ${{ inputs.accept_os_signing_status }}
+        run: |
+          node --test .github/scripts/fork-stable-release.test.mjs
+          node .github/scripts/fork-stable-release.mjs plan
+
+  verify-source:
+    needs: plan
+    if: github.event_name == 'push' && needs.plan.outputs.release == 'true'
+    uses: ./.github/workflows/frontend.yml
+    with:
+      source_sha: ${{ needs.plan.outputs.commit }}
+
   bundle:
-    if: github.repository == 'flowforever/GitDesktop' && github.ref == 'refs/heads/master'
+    needs: [plan, verify-source]
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.release == 'true' &&
+          (needs.verify-source.result == 'success' ||
+           (github.event_name == 'workflow_dispatch' && needs.verify-source.result == 'skipped')) }}
+    env:
+      FORK_STABLE_SOURCE_SHA: ${{ needs.plan.outputs.commit }}
+      FORK_STABLE_VERSION: ${{ needs.plan.outputs.version }}
+      FORK_STABLE_BASE_TAG: ${{ needs.plan.outputs.base_tag }}
     environment: fork-stable-signing
     runs-on: ${{ matrix.os }}
     # The universal DMG builds both architectures on the Intel host.
@@ -49,6 +99,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ needs.plan.outputs.commit }}
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -60,14 +111,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PUBLISH: ${{ inputs.publish }}
-          ACCEPT_OS_SIGNING: ${{ inputs.accept_os_signing_status }}
-        run: |
-          if [[ "$PUBLISH" == true && "$ACCEPT_OS_SIGNING" != true ]]; then
-            echo 'Publishing requires acknowledging current macOS and Windows OS signing status.'
-            exit 1
-          fi
-          node --test .github/scripts/fork-stable-release.test.mjs
-          node .github/scripts/fork-stable-release.mjs preflight
+        run: node .github/scripts/fork-stable-release.mjs preflight
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
@@ -126,13 +170,16 @@ jobs:
           retention-days: 7
 
   validate:
-    needs: bundle
-    if: github.repository == 'flowforever/GitDesktop' && github.ref == 'refs/heads/master'
+    needs: [plan, bundle]
+    env:
+      FORK_STABLE_SOURCE_SHA: ${{ needs.plan.outputs.commit }}
+      FORK_STABLE_VERSION: ${{ needs.plan.outputs.version }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ needs.plan.outputs.commit }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -153,11 +200,12 @@ jobs:
           retention-days: 7
 
   publish:
-    needs: validate
-    if: >-
-      github.repository == 'flowforever/GitDesktop' &&
-      github.ref == 'refs/heads/master' &&
-      inputs.publish && inputs.accept_os_signing_status
+    needs: [plan, validate]
+    if: github.event_name == 'push' || (inputs.publish && inputs.accept_os_signing_status)
+    env:
+      FORK_STABLE_SOURCE_SHA: ${{ needs.plan.outputs.commit }}
+      FORK_STABLE_VERSION: ${{ needs.plan.outputs.version }}
+      FORK_STABLE_BASE_TAG: ${{ needs.plan.outputs.base_tag }}
     environment: fork-stable-publish
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -166,6 +214,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ needs.plan.outputs.commit }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -177,5 +227,5 @@ jobs:
       - run: node .github/scripts/fork-stable-release.mjs publish stable-assets
         env:
           GH_TOKEN: ${{ github.token }}
-          FORK_STABLE_PUBLISH: ${{ inputs.publish }}
-          FORK_STABLE_ACCEPT_OS_SIGNING: ${{ inputs.accept_os_signing_status }}
+          FORK_STABLE_PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
+          FORK_STABLE_ACCEPT_OS_SIGNING: ${{ github.event_name == 'push' || inputs.accept_os_signing_status }}

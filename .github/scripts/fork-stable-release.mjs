@@ -1,4 +1,4 @@
-// Fork-only, manual release tooling. Preview and upstream channels are separate.
+// Fork-only stable release tooling. Preview and upstream channels are separate.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -114,15 +114,85 @@ export function manifestFor(version, signatures, date) {
   };
 }
 
-function current() {
+const shaPattern = /^[0-9a-f]{40}$/;
+
+function event() {
   assert.equal(process.env.GITHUB_REPOSITORY, repository);
   assert.equal(process.env.GITHUB_REF, "refs/heads/master");
-  assert.equal(process.env.GITHUB_EVENT_NAME, "workflow_dispatch");
-  const commit = process.env.GITHUB_SHA;
+  assert.ok(["workflow_dispatch", "push"].includes(process.env.GITHUB_EVENT_NAME));
+  return process.env.GITHUB_EVENT_NAME;
+}
+
+function current() {
+  const mode = event();
+  const commit = mode === "push" ? process.env.FORK_STABLE_SOURCE_SHA : process.env.GITHUB_SHA;
   const version = process.env.FORK_STABLE_VERSION;
-  assert.match(commit, /^[0-9a-f]{40}$/);
+  assert.match(commit, shaPattern);
   nextRelease(version, []);
   return { commit, version };
+}
+
+const git = (args, cwd) => execFileSync("git", args, {
+  cwd, encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
+});
+
+export function shipsInApp(path) {
+  if (/\.(md|mdx|rst|adoc)$/i.test(path) ||
+      /(?:^|\/)(?:__tests__|__snapshots__|test|tests|fixtures|docs)(?:\/|$)/i.test(path) ||
+      /\.(?:spec|test)\.[^/]+$/i.test(path)) return false;
+  return /^(?:src|src-tauri\/(?:src|icons|capabilities|resources|crates)|crates|public|patches)\//.test(path) ||
+    /^(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|index\.html|vite\.config\.[cm]?[jt]s|src-tauri\/(?:Cargo\.(?:toml|lock)|build\.rs|tauri(?:\.[^.]+)?\.conf\.json))$/.test(path);
+}
+
+const changed = (base, head, cwd) =>
+  git(["diff", "--name-only", "--no-renames", "-z", base, head, "--"], cwd).split("\0").filter(Boolean);
+
+const fragmentPattern = /^changelog\.d\/(added|changed|fixed)-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/;
+
+function userChanges(base, commit, cwd) {
+  const paths = changed(base, commit, cwd);
+  const appPaths = new Set(paths.filter(shipsInApp));
+  if (!appPaths.size) return [];
+  const fragments = new Set(paths.filter((path) => fragmentPattern.test(path)));
+  if (!fragments.size) return [];
+  const commits = git(["rev-list", "--first-parent", "--reverse", `${base}..${commit}`], cwd)
+    .trim().split("\n").filter(Boolean);
+  const selected = new Set();
+  for (const sha of commits) {
+    const delta = changed(`${sha}^1`, sha, cwd);
+    if (delta.some((path) => appPaths.has(path))) {
+      for (const path of delta) if (fragments.has(path)) selected.add(path);
+    }
+  }
+  const present = new Set(git(["ls-tree", "-r", "--name-only", "-z", commit, "--", "changelog.d/"], cwd).split("\0"));
+  return [...selected].filter((path) => present.has(path));
+}
+
+export function releasePlan(baseTag, commit, cwd) {
+  assert.ok(baseTag.startsWith("fork-v") && versionPattern.test(baseTag.slice(6)), "Latest release is not fork stable");
+  assert.match(commit, shaPattern);
+  const base = git(["rev-parse", "--verify", `refs/tags/${baseTag}^{commit}`], cwd).trim();
+  git(["merge-base", "--is-ancestor", base, commit], cwd);
+  const fragments = userChanges(base, commit, cwd);
+  if (!fragments.length) return { release: false, base, commit };
+  const [major, minor, patch] = baseTag.slice(6).split(".").map(Number);
+  const version = `${major}.${minor}.${patch + 1}`;
+  nextRelease(version, [baseTag]);
+  return { release: true, base, commit, version, fragments };
+}
+
+export function automaticNotes(plan, cwd) {
+  const groups = { added: [], changed: [], fixed: [] };
+  for (const path of plan.fragments) {
+    const category = path.match(fragmentPattern)?.[1];
+    assert.ok(category, "Invalid release fragment path");
+    const body = git(["show", `${plan.commit}:${path}`], cwd).replace(/\r\n/g, "\n").trim();
+    assert.match(body, /^- [^\s][^\n]*(?:\n {2}[^\n]+)*$/, `Invalid release bullet in ${path}`);
+    groups[category].push(body);
+  }
+  return [`# ${productName} ${plan.version}`, ...Object.entries(groups).flatMap(([k, notes]) =>
+    notes.length ? [`## ${k[0].toUpperCase()}${k.slice(1)}\n\n${notes.join("\n")}`] : []
+  )].join("\n\n");
 }
 
 function configure(slotName) {
@@ -194,13 +264,64 @@ const gh = (...args) => execFileSync("gh", args, {
 }).trim();
 const apiLines = (path, query) => gh("api", "--paginate", `repos/${repository}/${path}`, "--jq", query).split("\n").filter(Boolean);
 
-function preflight() {
-  const { commit, version } = current();
-  assert.equal(gh("api", `repos/${repository}/commits/master`, "--jq", ".sha"), commit,
-    "Refuse publishing a build from a stale master");
+function latestStable() {
+  const latest = JSON.parse(gh("api", `repos/${repository}/releases/latest`));
+  assert.equal(latest.draft, false);
+  assert.equal(latest.prerelease, false);
+  assert.ok(latest.tag_name?.startsWith("fork-v") && versionPattern.test(latest.tag_name.slice(6)),
+    "Need a published fork stable baseline");
+  return latest.tag_name;
+}
+
+function checkAvailableVersion(version) {
   const refs = apiLines("git/matching-refs/tags/fork-v", '.[] | .ref | sub("^refs/tags/"; "")');
   const releases = apiLines("releases?per_page=100", ".[] | .tag_name");
   nextRelease(version, [...refs, ...releases]);
+}
+
+function plan() {
+  const mode = event();
+  const commit = git(["rev-parse", "HEAD"]).trim();
+  const writeOutput = (data) => writeFileSync(process.env.GITHUB_OUTPUT,
+    Object.entries(data).map(([k, v]) => `${k}=${v}\n`).join(""), { flag: "a" });
+  if (mode === "workflow_dispatch") {
+    const { commit: manual, version } = current();
+    assert.equal(commit, manual);
+    if (process.env.PUBLISH === "true") {
+      assert.equal(process.env.FORK_STABLE_ACCEPT_OS_SIGNING, "true");
+      stableReleaseNotes(version);
+      assert.ok(releasePlan(latestStable(), commit).release,
+        "No user-facing packaged changes since the last stable release");
+    }
+    preflight();
+    writeOutput({ release: true, commit, version, base_tag: "" });
+    return;
+  }
+  const tag = latestStable();
+  const draft = releasePlan(tag, commit);
+  assert.equal(gh("api", `repos/${repository}/commits/${tag}`, "--jq", ".sha"), draft.base);
+  if (!draft.release) {
+    console.log("No user-facing packaged changes with a matching changelog fragment since " + tag);
+    writeOutput({ release: false });
+    return;
+  }
+  checkAvailableVersion(draft.version);
+  notesForPlan(draft);
+  writeOutput({ release: true, commit, version: draft.version, base_tag: tag });
+}
+
+function preflight() {
+  const { commit, version } = current();
+  if (event() === "push") {
+    const base = process.env.FORK_STABLE_BASE_TAG;
+    assert.equal(latestStable(), base, "Stable baseline moved after planning");
+    const status = gh("api", `repos/${repository}/compare/${commit}...master`, "--jq", ".status");
+    assert.ok(["identical", "ahead"].includes(status), "Candidate no longer belongs to master");
+  } else {
+    assert.equal(gh("api", `repos/${repository}/commits/master`, "--jq", ".sha"), commit,
+      "Refuse publishing a build from a stale master");
+  }
+  checkAvailableVersion(version);
 }
 
 const installDisclosure = `## Installation and signing
@@ -220,11 +341,25 @@ export function stableReleaseNotes(version, dir = new URL("../../release-notes/"
     if (err.code === "ENOENT") throw new Error(`Missing release-notes/${name}: commit version-specific release notes before publishing`, { cause: err });
     throw err;
   }
+  return validatedNotes(version, notes);
+}
+
+function validatedNotes(version, notes) {
+  const name = `${version}.md`;
   const heading = `# ${productName} ${version}\n`;
   assert.ok(notes.startsWith(heading) && notes.length <= 12_000 &&
     /^- [^\s]/m.test(notes.slice(heading.length)),
   `Expected release-notes/${name} to contain "# ${productName} ${version}" and at least one change bullet (max 12,000 characters)`);
   return `${notes}\n\n${installDisclosure}`;
+}
+
+function notesForPlan(plan) {
+  try {
+    return stableReleaseNotes(plan.version);
+  } catch (err) {
+    if (err.cause?.code !== "ENOENT") throw err;
+    return validatedNotes(plan.version, automaticNotes(plan));
+  }
 }
 
 function assertRelease(data, tag, commit, digests, draft, notes) {
@@ -241,7 +376,14 @@ function publish(out) {
   assert.equal(process.env.FORK_STABLE_PUBLISH, "true");
   assert.equal(process.env.FORK_STABLE_ACCEPT_OS_SIGNING, "true");
   const { commit, version } = current();
-  const notes = stableReleaseNotes(version);
+  const automatic = event() === "push";
+  const plan = automatic ? releasePlan(process.env.FORK_STABLE_BASE_TAG, commit) : null;
+  if (automatic) {
+    assert.ok(plan.release);
+    assert.equal(plan.version, version);
+    assert.equal(git(["rev-parse", "HEAD"]).trim(), commit);
+  }
+  const notes = automatic ? notesForPlan(plan) : stableReleaseNotes(version);
   const names = [...assets, manifestName, "BUILD.json"];
   checkNames(out, names);
   for (const name of names) regular(join(out, name));
@@ -273,13 +415,14 @@ function publish(out) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [mode, a, b] = process.argv.slice(2);
-  if (mode === "config") configure(a);
+  if (mode === "plan") plan();
+  else if (mode === "config") configure(a);
   else if (mode === "collect") collect(a);
   else if (mode === "preflight") {
-    if (process.env.PUBLISH === "true") stableReleaseNotes(current().version);
+    if (event() === "workflow_dispatch" && process.env.PUBLISH === "true") stableReleaseNotes(current().version);
     preflight();
   }
   else if (mode === "validate") validate(a, b);
   else if (mode === "publish") publish(a);
-  else throw new Error("Expected config, collect, preflight, validate, or publish");
+  else throw new Error("Expected plan, config, collect, preflight, validate, or publish");
 }
