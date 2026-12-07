@@ -815,7 +815,15 @@ export function RepositoryView({
             )}
           </div>
         </aside>
-        <main className={cn("min-w-0 flex-1", listOnly && "hidden")}>
+        {/* Worktrees owns its vertical scroll. Give its flex child the
+            available height instead of letting it size to the entire list. */}
+        <main
+          className={cn(
+            "min-w-0 flex-1",
+            repoTab === "worktrees" && !detailOnly && "flex min-h-0 flex-col",
+            listOnly && "hidden",
+          )}
+        >
           <TabPanel active={repoTab === "worktrees" && !detailOnly}>
             <RepoWorktreesPage key={repoPath} repoPath={repoPath} />
           </TabPanel>

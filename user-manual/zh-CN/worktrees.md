@@ -10,6 +10,8 @@ Worktree 是同一 Git 仓库的另一个检出目录。它有独立的工作文
 2. 选择目标 worktree；也可用仓库标题区的 worktree 选择器快速切换。
 3. 对照顶部当前 worktree，再查看 **Changes**。旧目录的未提交改动不会随切换搬到新目录。关联 worktree 的分支仅供查看；要切换分支或检出提交、标签，请回到主工作区。
 
+列表较长时，在 **Worktrees** 标签页内滚动。点击列表下方的 **Show more worktrees** 可显示更多记录。
+
 ## 删除不再需要的 worktree
 
 在 **Worktrees** 列表找到目标记录的移除动作，确认弹窗里的目录。只能通过这个入口移除干净的关联 worktree，主 worktree、当前 worktree、锁定或仍在使用的 worktree 不能删除。未跟踪文件也可能挡住删除。

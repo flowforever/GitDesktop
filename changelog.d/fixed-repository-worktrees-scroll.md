@@ -1,0 +1,1 @@
+- Scroll through long lists in the repository Worktrees tab without moving the repository header.
