@@ -560,6 +560,32 @@ it.each([false, true])(
   },
 );
 
+it.each([
+  [679, "!679"],
+  [43508, "43508"],
+  [123456, "123456"],
+  [12345678, "…5678"],
+])(
+  "fits MR %s in the compact rail without shortening its accessible name",
+  async (number, compact) => {
+    store().openPr({
+      kind: "remote",
+      ref: String(number),
+      repoPath: FIRST.repoPath,
+      repoName: FIRST.repoName,
+      section: "conversation",
+      document: { ...FIRST, number },
+    });
+    render(<WorkDocumentBar vertical collapsed />);
+    const mr = await screen.findByRole("tab", {
+      name: `!${number} ${FIRST.title}`,
+    });
+    expect(mr.querySelector(".work-compact-mr-id")).toHaveTextContent(compact);
+    await act(async () => mr.focus());
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(`!${number}`);
+  },
+);
+
 it("shows the uppercase repository initial only in the compact rail", async () => {
   store().openRepo({ root: "/demo/storefront", name: "storefront" });
   const { rerender } = render(<WorkDocumentBar vertical collapsed />);
@@ -568,9 +594,9 @@ it("shows the uppercase repository initial only in the compact rail", async () =
     exact: true,
   });
   expect(repo).not.toHaveAttribute("title");
-  expect(repo.querySelector('span[aria-hidden="true"] svg text')).toHaveTextContent(
-    "S",
-  );
+  expect(
+    repo.querySelector('span[aria-hidden="true"] svg text'),
+  ).toHaveTextContent("S");
   rerender(<WorkDocumentBar vertical />);
   expect(repo.querySelector('span[aria-hidden="true"]')).toBeNull();
 });

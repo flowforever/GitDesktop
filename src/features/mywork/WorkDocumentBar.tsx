@@ -191,6 +191,23 @@ export interface WorkDocumentBarProps {
   onQueueHost?: (node: HTMLDivElement | null) => void;
 }
 
+function CompactMergeRequestNumber({ number }: { number: number }) {
+  const digits = String(number);
+  return (
+    <span
+      aria-hidden
+      className="work-compact-mr-id"
+      data-wide={digits.length === 6 || undefined}
+    >
+      {digits.length > 6
+        ? `…${digits.slice(-4)}`
+        : digits.length === 5 || digits.length === 6
+          ? digits
+          : `!${digits}`}
+    </span>
+  );
+}
+
 function WorkTabPreview({
   control,
   label,
@@ -908,15 +925,14 @@ export function WorkDocumentBar({
                               className="inline-block size-3"
                             />
                           )
+                        ) : vertical && collapsed ? (
+                          <CompactMergeRequestNumber
+                            number={tab.document.number}
+                          />
                         ) : (
                           <>
-                            <GitBranchIcon
-                              aria-hidden
-                              className={
-                                vertical && collapsed ? "hidden" : "size-3.5"
-                              }
-                            />
-                            !{tab.document.number}
+                            <GitBranchIcon aria-hidden className="size-3.5" />!
+                            {tab.document.number}
                           </>
                         )}
                       </span>

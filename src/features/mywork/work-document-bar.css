@@ -261,6 +261,27 @@
   font-size: 0.625rem;
 }
 
+.work-compact-mr-id {
+  display: block;
+  max-width: 32px;
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.work-compact-mr-id[data-wide] {
+  font-size: 8.5px;
+}
+
+.work-titlebar-document.is-current .work-compact-mr-id {
+  color: var(--primary);
+}
+
 .work-vertical-collapse {
   display: flex;
   flex: none;
