@@ -186,7 +186,6 @@ export interface WorkDocumentBarProps {
   showWorkQueues?: boolean;
   queuesCollapsed?: boolean;
   onSwitchLayout?: () => void;
-  onToggleCollapsed?: () => void;
   onToggleQueues?: () => void;
   onQueueHost?: (node: HTMLDivElement | null) => void;
 }
@@ -288,7 +287,6 @@ export function WorkDocumentBar({
   showWorkQueues = false,
   queuesCollapsed = false,
   onSwitchLayout,
-  onToggleCollapsed,
   onToggleQueues,
   onQueueHost,
 }: WorkDocumentBarProps = {}) {
@@ -1080,19 +1078,6 @@ export function WorkDocumentBar({
           }}
         />
       )}
-      {vertical && (
-        <button
-          type="button"
-          className="work-vertical-collapse"
-          onClick={onToggleCollapsed}
-          aria-expanded={!collapsed}
-          aria-label={t(collapsed ? "Expand sidebar" : "Collapse sidebar")}
-          title={t(collapsed ? "Expand sidebar" : "Collapse sidebar")}
-        >
-          <SidebarSimpleIcon aria-hidden className="size-4 shrink-0" />
-          {!collapsed && t("Collapse sidebar")}
-        </button>
-      )}
       {titleBar && (
         <div
           className="work-titlebar-grip"
@@ -1153,14 +1138,20 @@ export function WorkDocumentBar({
 }
 
 function WorkLayoutButton({
-  vertical = false,
+  next = "vertical",
   onClick,
 }: {
-  vertical?: boolean;
+  next?: "horizontal" | "vertical" | "compact";
   onClick: () => void;
 }) {
   const t = useT();
-  const label = t(vertical ? "Use horizontal tabs" : "Use vertical tabs");
+  const label = t(
+    next === "horizontal"
+      ? "Use horizontal tabs"
+      : next === "compact"
+        ? "Use compact vertical tabs"
+        : "Use vertical tabs",
+  );
   return (
     <button
       type="button"
@@ -1169,7 +1160,7 @@ function WorkLayoutButton({
       title={label}
       onClick={onClick}
     >
-      {vertical ? (
+      {next !== "vertical" ? (
         <svg
           className="size-4"
           aria-hidden
@@ -1179,7 +1170,15 @@ function WorkLayoutButton({
           strokeWidth="1.15"
         >
           <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
-          <path d="M2 6h12" />
+          {next === "horizontal" ? (
+            <path d="M2 6h12" />
+          ) : (
+            <path
+              d="M5.5 3v10m5-7-2 2 2 2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          )}
         </svg>
       ) : (
         <SidebarSimpleIcon className="size-4" aria-hidden />
@@ -1190,12 +1189,14 @@ function WorkLayoutButton({
 
 export function VerticalWorkTitleBar({
   native,
+  collapsed,
   title,
   bindings,
   onSwitchLayout,
   dockDragActive,
 }: {
   native: boolean;
+  collapsed: boolean;
   title: string;
   bindings: ReadonlyMap<ActionId, string | null>;
   onSwitchLayout: () => void;
@@ -1217,7 +1218,10 @@ export function VerticalWorkTitleBar({
           data-tauri-drag-region=""
         />
       )}
-      <WorkLayoutButton vertical onClick={onSwitchLayout} />
+      <WorkLayoutButton
+        next={collapsed ? "horizontal" : "compact"}
+        onClick={onSwitchLayout}
+      />
       <div
         className="work-vertical-chrome-title"
         title={title}

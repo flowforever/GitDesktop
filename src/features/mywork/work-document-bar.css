@@ -282,28 +282,6 @@
   color: var(--primary);
 }
 
-.work-vertical-collapse {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 7px;
-  min-height: 38px;
-  padding: 0 12px;
-  border-top: 1px solid var(--border);
-  color: var(--muted-foreground);
-  font-size: 0.75rem;
-}
-
-.work-vertical-collapse:hover {
-  color: var(--foreground);
-  background: var(--muted);
-}
-
-.work-vertical-tabs[data-collapsed] .work-vertical-collapse {
-  justify-content: center;
-  padding: 0;
-}
-
 .work-rail-resizer {
   position: absolute;
   z-index: 1;

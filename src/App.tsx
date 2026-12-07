@@ -95,7 +95,7 @@ function App() {
     useState<WorkQueueFlyoutHost | null>(null);
   const [queueStatus, setQueueStatus] = useState<MrListStatus>("open");
   function switchWorkTabLayout() {
-    layout.toggle("vertical");
+    layout.cycleLayout();
     requestAnimationFrame(() => {
       document
         .querySelector<HTMLButtonElement>(".work-layout-toggle")
@@ -439,6 +439,7 @@ function App() {
         {layout.vertical && (
           <VerticalWorkTitleBar
             native={titleBar}
+            collapsed={layout.railCollapsed}
             title={workTitle ?? appDisplayName}
             bindings={workTabBindings}
             onSwitchLayout={switchWorkTabLayout}
@@ -460,10 +461,9 @@ function App() {
               railWidth={layout.railWidth}
               onResizeRail={layout.setRailWidth}
               onQueueFlyoutHost={setQueueFlyoutHost}
-              onToggleCollapsed={() => layout.toggle("railCollapsed")}
               showWorkQueues={layout.vertical && view === "mywork"}
               queuesCollapsed={layout.queuesCollapsed}
-              onToggleQueues={() => layout.toggle("queuesCollapsed")}
+              onToggleQueues={layout.toggleQueues}
               onQueueHost={setQueueHost}
             />
           )}

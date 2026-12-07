@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MR_WINDOW_DRAG_TYPE,
   useWorkTabNavigation,
+  VerticalWorkTitleBar,
   WorkDocumentBar,
 } from "@/features/mywork/WorkDocumentBar";
 import { useWorkTabLayout } from "@/features/mywork/work-tab-layout";
@@ -636,26 +637,47 @@ describe("vertical work tabs", () => {
     function Harness() {
       const layout = useWorkTabLayout();
       return (
-        <WorkDocumentBar
-          vertical
-          collapsed={layout.railCollapsed}
-          railWidth={layout.railWidth}
-          onResizeRail={layout.setRailWidth}
-          onToggleCollapsed={() => layout.toggle("railCollapsed")}
-        />
+        <>
+          {layout.vertical && (
+            <VerticalWorkTitleBar
+              native={false}
+              collapsed={layout.railCollapsed}
+              title="GitEverything"
+              bindings={new Map()}
+              onSwitchLayout={layout.cycleLayout}
+              dockDragActive={false}
+            />
+          )}
+          <WorkDocumentBar
+            vertical={layout.vertical}
+            collapsed={layout.railCollapsed}
+            railWidth={layout.railWidth}
+            onResizeRail={layout.setRailWidth}
+            onSwitchLayout={layout.cycleLayout}
+          />
+        </>
       );
     }
     const view = render(<Harness />);
+    await user.click(screen.getByRole("button", { name: "Use vertical tabs" }));
     const separator = screen.getByRole("separator", { name: "Resize sidebar" });
     expect(separator).toHaveAttribute("aria-valuenow", "256");
     separator.focus();
     await user.keyboard("{ArrowRight}{End}");
     expect(separator).toHaveAttribute("aria-valuenow", "400");
-    await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    await user.click(
+      screen.getByRole("button", { name: "Use compact vertical tabs" }),
+    );
     expect(screen.queryByRole("separator")).toBeNull();
     view.unmount();
     render(<Harness />);
-    await user.click(screen.getByRole("button", { name: "Expand sidebar" }));
+    expect(screen.queryByRole("separator")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Expand sidebar" })).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: "Use horizontal tabs" }),
+    );
+    expect(screen.queryByRole("tablist", { name: "Workspace" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Use vertical tabs" }));
     expect(
       screen.getByRole("separator", { name: "Resize sidebar" }),
     ).toHaveAttribute("aria-valuenow", "400");
@@ -665,13 +687,11 @@ describe("vertical work tabs", () => {
   it("keeps the queue disclosure separate from switching to My Works", async () => {
     const user = userEvent.setup();
     const onToggleQueues = vi.fn();
-    const onToggleCollapsed = vi.fn();
     const { rerender } = render(
       <WorkDocumentBar
         vertical
         showWorkQueues
         onToggleQueues={onToggleQueues}
-        onToggleCollapsed={onToggleCollapsed}
       />,
     );
     await user.click(tab("My works"));
@@ -680,8 +700,6 @@ describe("vertical work tabs", () => {
       screen.getByRole("button", { name: "Collapse work queues" }),
     );
     expect(onToggleQueues).toHaveBeenCalledOnce();
-    await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
-    expect(onToggleCollapsed).toHaveBeenCalledOnce();
     rerender(<WorkDocumentBar vertical showWorkQueues queuesCollapsed />);
     expect(
       screen.getByRole("button", { name: "Expand work queues" }),

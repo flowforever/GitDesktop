@@ -25,7 +25,7 @@ function readLayout(): WorkTabLayout {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "null");
     return {
       vertical: saved?.vertical === true,
-      railCollapsed: saved?.railCollapsed === true,
+      railCollapsed: saved?.vertical === true && saved?.railCollapsed === true,
       railWidth:
         typeof saved?.railWidth === "number" && Number.isFinite(saved.railWidth)
           ? clampWorkRailWidth(saved.railWidth)
@@ -54,8 +54,14 @@ export function useWorkTabLayout() {
   }
   return {
     ...layout,
-    toggle: (key: Exclude<keyof WorkTabLayout, "railWidth">) =>
-      save({ ...layout, [key]: !layout[key] }),
+    cycleLayout: () =>
+      save({
+        ...layout,
+        vertical: !layout.vertical || !layout.railCollapsed,
+        railCollapsed: layout.vertical && !layout.railCollapsed,
+      }),
+    toggleQueues: () =>
+      save({ ...layout, queuesCollapsed: !layout.queuesCollapsed }),
     setRailWidth: (railWidth: number) =>
       save({ ...layout, railWidth: clampWorkRailWidth(railWidth) }),
   };
