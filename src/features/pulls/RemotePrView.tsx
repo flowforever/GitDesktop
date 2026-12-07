@@ -361,7 +361,7 @@ import { ReviewComposer } from "./ReviewComposer";
 import { ReviewersPopover, userRefHint } from "./ReviewersPopover";
 import { ReviewThreadsBlock, type SuggestionApply } from "./ReviewThreads";
 import { repoReviewDocument } from "./repo-review-document";
-import { followReviewMrLink } from "./review-mr-links";
+import { followReviewMrLink, followWorkspaceMrLink } from "./review-mr-links";
 import "./review-workbench.css";
 import {
   StackOffer,
@@ -4588,8 +4588,18 @@ export function RemotePrView({
             variant="ghost"
             size="xs"
             className="review-workbench-mr-link"
-            title={`Open this ${prNoun} in your browser`}
-            onClick={() => openUrl(pr.url)}
+            title={
+              provider === "gitlab"
+                ? "Open this merge request in GitEverything"
+                : `Open this ${prNoun} in your browser`
+            }
+            onClick={() => {
+              if (provider === "gitlab") {
+                const mounted = () => !detailsStale;
+                if (!routeReviewLink?.(pr.url, mounted))
+                  followWorkspaceMrLink(pr.url, { queryClient, mounted });
+              } else openUrl(pr.url);
+            }}
           >
             <ArrowSquareOutIcon data-icon="inline-start" />
             <span>{provider === "gitlab" ? "MR Link" : "PR Link"}</span>

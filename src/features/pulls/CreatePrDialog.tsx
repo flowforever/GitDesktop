@@ -154,6 +154,7 @@ import {
 } from "./pr-label-selection";
 import { ReviewerNotesField } from "./ReviewerNotesField";
 import { ReviewersPopover } from "./ReviewersPopover";
+import { followWorkspaceMrLink } from "./review-mr-links";
 import { useBranchPickerOptions } from "./useBranchPickerOptions";
 import { useGeneratePrDescription } from "./useGeneratePrDescription";
 import {
@@ -257,6 +258,10 @@ export function CreatePrDialog({
   const createPr = useCreatePr(repoPath);
   const forge = useForgeStatus(repoPath);
   const queryClient = useQueryClient();
+  function openRequestUrl(url: string) {
+    if (!followWorkspaceMrLink(url, { queryClient, mounted: () => true }))
+      void openUrl(url);
+  }
 
   // Fork PR-create: on a GitHub fork (upstream remote present) the dialog offers an
   // explicit "Create in" target — the parent (lens "upstream") or the fork
@@ -532,7 +537,10 @@ export function CreatePrDialog({
             `A ${prNoun} for this branch already exists — #${duplicate.number}.`,
             {
               description: duplicate.url,
-              action: { label: "View", onClick: () => openUrl(duplicate.url) },
+              action: {
+                label: "View",
+                onClick: () => openRequestUrl(duplicate.url),
+              },
             },
           );
           return;
@@ -718,7 +726,7 @@ export function CreatePrDialog({
           ? ` in ${targetSlug}`
           : landedIn(repoPath).away;
         const view = url
-          ? { label: "View", url, onClick: () => openUrl(url) }
+          ? { label: "View", url, onClick: () => openRequestUrl(url) }
           : undefined;
         // Typed notes a missing number left unposted, named in the warning.
         const skipped: SkippedFollowup[] =
@@ -1540,7 +1548,7 @@ export function CreatePrDialog({
                 variant="outline"
                 size="sm"
                 className="w-full cursor-pointer"
-                onClick={() => openUrl(existingPr.url)}
+                onClick={() => openRequestUrl(existingPr.url)}
                 title={existingPr.title}
               >
                 <ArrowSquareOutIcon data-icon="inline-start" />

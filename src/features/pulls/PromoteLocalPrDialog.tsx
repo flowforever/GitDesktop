@@ -63,6 +63,7 @@ import {
 } from "@/lib/use-disabled-reason";
 import { useRetained } from "@/lib/use-retained";
 import { cn } from "@/lib/utils";
+import { followWorkspaceMrLink } from "./review-mr-links";
 
 /** The toast title of a promote whose new pull request's number couldn't be
  *  read, naming the steps it skipped: they link to or comment on that number. */
@@ -96,6 +97,11 @@ export function PromoteLocalPrDialog({
   const createPr = useCreatePr(repoPath);
   const update = useUpdateLocalPr(repoPath);
   const queryClient = useQueryClient();
+  function openRequestUrl(url: string) {
+    if (!followWorkspaceMrLink(url, { queryClient, mounted: () => true }))
+      void openUrl(url);
+  }
+
   const selectPr = useUiStore((s) => s.selectPr);
   const setLens = useSetRepoLens(repoPath);
   const forge = useForgeStatus(repoPath);
@@ -304,7 +310,10 @@ export function PromoteLocalPrDialog({
         toast.warning(title, {
           description: url || undefined,
           action: url
-            ? { label: forgeViewLabel ?? "View", onClick: () => openUrl(url) }
+            ? {
+                label: forgeViewLabel ?? "View",
+                onClick: () => openRequestUrl(url),
+              }
             : undefined,
         });
         if (stillOnThisPr(live)) flushSync(() => onOpenChange(false));
@@ -335,7 +344,7 @@ export function PromoteLocalPrDialog({
         description: url,
         action: {
           label: forgeViewLabel ?? "View",
-          onClick: () => openUrl(url),
+          onClick: () => openRequestUrl(url),
         },
       });
       // The promoted PR lives on the fork (origin) — force the origin lens so the
