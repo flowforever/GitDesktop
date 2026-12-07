@@ -316,6 +316,7 @@ export function WorkDocumentBar({
       role="tablist"
       aria-label={t("Work documents")}
       data-titlebar={titleBar || undefined}
+      data-tauri-drag-region={titleBar ? "" : undefined}
       data-dock-target={receiving || dockDragActive || undefined}
       className="work-document-strip work-titlebar-tabs flex min-w-0 shrink-0 items-center gap-1 border-b px-3"
       onDragOver={(event) => {
@@ -422,8 +423,16 @@ export function WorkDocumentBar({
           <span className="max-sm:sr-only">{t(label)}</span>
         </button>
       ))}
-      <div aria-hidden className="work-titlebar-divider" />
-      <div ref={railRef} className="work-titlebar-rail">
+      <div
+        aria-hidden
+        className="work-titlebar-divider"
+        data-tauri-drag-region={titleBar ? "" : undefined}
+      />
+      <div
+        ref={railRef}
+        className="work-titlebar-rail"
+        data-tauri-drag-region={titleBar ? "" : undefined}
+      >
         {tabs.map((tab) => {
           const { id } = tab;
           const title =

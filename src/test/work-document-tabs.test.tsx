@@ -331,6 +331,30 @@ describe("fixed work tabs", () => {
 });
 
 describe("title-bar review tab controls", () => {
+  it("marks only title bar backgrounds for native window dragging", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<WorkDocumentBar />);
+    const strip = screen.getByRole("tablist", { name: "Work documents" });
+    const rail = strip.querySelector(".work-titlebar-rail");
+    expect(strip).not.toHaveAttribute("data-tauri-drag-region");
+    expect(rail).not.toHaveAttribute("data-tauri-drag-region");
+
+    rerender(<WorkDocumentBar titleBar />);
+    expect(strip).toHaveAttribute("data-tauri-drag-region", "");
+    expect(rail).toHaveAttribute("data-tauri-drag-region", "");
+    expect(rail?.querySelector(".work-titlebar-empty")).toHaveAttribute(
+      "data-tauri-drag-region",
+      "",
+    );
+    const repositories = tab("Repositories");
+    expect(repositories).not.toHaveAttribute("data-tauri-drag-region");
+    expect(
+      screen.getByRole("button", { name: "Keyboard shortcuts" }),
+    ).not.toHaveAttribute("data-tauri-drag-region");
+    await user.click(repositories);
+    expect(repositories).toHaveAttribute("aria-selected", "true");
+  });
+
   it("reserves space for macOS window controls outside the scrolling rail", () => {
     openDocuments();
     render(<WorkDocumentBar titleBar />);

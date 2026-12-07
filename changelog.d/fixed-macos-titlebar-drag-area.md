@@ -1,0 +1,1 @@
+- Drag the main window on macOS from the blank space in the title bar, even when no repository or review tabs are open.
