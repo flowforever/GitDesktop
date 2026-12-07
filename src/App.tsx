@@ -17,8 +17,10 @@ import { useClipboardMergeRequest } from "@/features/mywork/useClipboardMergeReq
 import {
   closeDocumentTab,
   useWorkTabNavigation,
+  VerticalWorkTitleBar,
   WorkDocumentBar,
 } from "@/features/mywork/WorkDocumentBar";
+import { useWorkTabLayout } from "@/features/mywork/work-tab-layout";
 import { RepoNotificationsDialogHost } from "@/features/notifications/RepoNotificationsDialog";
 import { RepositoryView } from "@/features/repository/RepositoryView";
 import { TabPanel } from "@/features/repository/TabPanel";
@@ -67,6 +69,7 @@ import {
 } from "@/lib/settings/queries";
 import { type RepoTab, useUiStore } from "@/lib/stores/ui";
 import {
+  documentId,
   focusedRepositoryDocument,
   focusedWorkDocument,
   workItemFromDocument,
@@ -85,6 +88,24 @@ function App() {
   const focusedDocument = useUiStore(focusedWorkDocument);
   const focusedRepository = useUiStore(focusedRepositoryDocument);
   const focusedTab = focusedDocument ?? focusedRepository;
+  const layout = useWorkTabLayout();
+  const [queueHost, setQueueHost] = useState<HTMLDivElement | null>(null);
+  function switchWorkTabLayout() {
+    layout.toggle("vertical");
+    requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLButtonElement>(".work-layout-toggle")
+        ?.focus({ preventScroll: true });
+    });
+  }
+
+  const workTitle = useUiStore((state) => {
+    if (state.view !== "repo") return null;
+    const mr = state.workDocuments.documents.find(
+      (doc) => documentId(doc) === focusedDocument,
+    );
+    return mr ? `!${mr.number} ${mr.title}` : state.repoName;
+  });
   const documentConnection = useUiStore((s) => s.workDocumentConnection);
   const openSettings = useUiStore((s) => s.openSettings);
   const openMcpBrowse = useUiStore((s) => s.openMcpBrowse);
@@ -339,7 +360,7 @@ function App() {
   );
   const workTabsVisible =
     view === "mywork" || view === "welcome" || view === "repo";
-  useWorkTabNavigation(workTabsVisible && !dialogOpen);
+  useWorkTabNavigation(workTabsVisible && !dialogOpen, layout.vertical);
   useHotkeyAction(
     "work-close-document",
     () => {
@@ -411,75 +432,99 @@ function App() {
       {/* The window chrome is outside the page's scrollable panels. Clip the
           page frame without making it a scroll container that focus can shift. */}
       <div className="fixed inset-0 flex min-w-0 flex-col overflow-clip">
-        {(workTabsVisible || titleBar) && (
-          <WorkDocumentBar
+        {layout.vertical && (
+          <VerticalWorkTitleBar
+            native={titleBar}
+            title={workTitle ?? appDisplayName}
             bindings={workTabBindings}
-            titleBar={titleBar}
-            onDetachMr={
-              dialogOpen || shortcutsOpen || paletteOpen ? undefined : detach
-            }
+            onSwitchLayout={switchWorkTabLayout}
             dockDragActive={dragActive}
           />
         )}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip">
-          {view === "welcome" && (
-            <div
-              id="work-repositories-panel"
-              role="tabpanel"
-              aria-labelledby="work-tab-repositories"
-              className="flex min-h-0 flex-1 flex-col"
-            >
-              <WelcomeScreen />
-            </div>
+        <div className={layout.vertical ? "flex min-h-0 flex-1" : "contents"}>
+          {(workTabsVisible || titleBar || layout.vertical) && (
+            <WorkDocumentBar
+              bindings={workTabBindings}
+              titleBar={titleBar && !layout.vertical}
+              onDetachMr={
+                dialogOpen || shortcutsOpen || paletteOpen ? undefined : detach
+              }
+              dockDragActive={dragActive}
+              onSwitchLayout={switchWorkTabLayout}
+              vertical={layout.vertical}
+              collapsed={layout.railCollapsed}
+              onToggleCollapsed={() => layout.toggle("railCollapsed")}
+              showWorkQueues={layout.vertical && view === "mywork"}
+              queuesCollapsed={layout.queuesCollapsed}
+              onToggleQueues={() => layout.toggle("queuesCollapsed")}
+              onQueueHost={setQueueHost}
+            />
           )}
-          {view === "repo" && (
-            <div
-              id={
-                focusedDocument
-                  ? "work-mr-panel"
-                  : focusedRepository
-                    ? "work-repository-panel"
-                    : "work-repositories-panel"
-              }
-              role="tabpanel"
-              aria-labelledby={
-                focusedTab
-                  ? `work-tab-${encodeURIComponent(focusedTab)}`
-                  : "work-tab-repositories"
-              }
-              className="flex min-h-0 flex-1 flex-col"
-            >
-              <ReviewScrollScope
-                key={focusedDocument ?? "repository"}
-                id={focusedDocument}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip">
+            {view === "welcome" && (
+              <div
+                id="work-repositories-panel"
+                role="tabpanel"
+                aria-labelledby="work-tab-repositories"
+                className="flex min-h-0 flex-1 flex-col"
               >
-                <div
-                  className="flex min-h-0 flex-1 flex-col"
-                  inert={moving !== null && moving === focusedDocument}
+                <WelcomeScreen />
+              </div>
+            )}
+            {view === "repo" && (
+              <div
+                id={
+                  focusedDocument
+                    ? "work-mr-panel"
+                    : focusedRepository
+                      ? "work-repository-panel"
+                      : "work-repositories-panel"
+                }
+                role="tabpanel"
+                aria-labelledby={
+                  focusedTab
+                    ? `work-tab-${encodeURIComponent(focusedTab)}`
+                    : "work-tab-repositories"
+                }
+                className="flex min-h-0 flex-1 flex-col"
+              >
+                <ReviewScrollScope
+                  key={focusedDocument ?? "repository"}
+                  id={focusedDocument}
                 >
-                  <MrDocumentDraftScope id={focusedDocument}>
-                    <RepositoryView
-                      key={focusedTab ?? "repository"}
-                      detailOnly={focusedDocument !== null}
-                    />
-                  </MrDocumentDraftScope>
-                </div>
-              </ReviewScrollScope>
-            </div>
-          )}
-          {view === "settings" && <SettingsScreen />}
-          {view === "help" && <HelpScreen />}
-          {view === "explore" && <ExploreScreen />}
-          <TabPanel active={view === "mywork"}>
-            <div
-              id="work-home-panel"
-              role="tabpanel"
-              aria-labelledby="work-tab-home"
-              className="flex min-h-0 flex-1 flex-col"
-            >
-              <MyWorkScreen active={view === "mywork"} />
-            </div>
-          </TabPanel>
+                  <div
+                    className="flex min-h-0 flex-1 flex-col"
+                    inert={moving !== null && moving === focusedDocument}
+                  >
+                    <MrDocumentDraftScope id={focusedDocument}>
+                      <RepositoryView
+                        key={focusedTab ?? "repository"}
+                        detailOnly={focusedDocument !== null}
+                      />
+                    </MrDocumentDraftScope>
+                  </div>
+                </ReviewScrollScope>
+              </div>
+            )}
+            {view === "settings" && <SettingsScreen />}
+            {view === "help" && <HelpScreen />}
+            {view === "explore" && <ExploreScreen />}
+            <TabPanel active={view === "mywork"}>
+              <div
+                id="work-home-panel"
+                role="tabpanel"
+                aria-labelledby="work-tab-home"
+                className="flex min-h-0 flex-1 flex-col"
+              >
+                <MyWorkScreen
+                  active={view === "mywork"}
+                  verticalTabs={layout.vertical}
+                  queueHost={queueHost}
+                  queuePicker={layout.railCollapsed || layout.queuesCollapsed}
+                />
+              </div>
+            </TabPanel>
+          </div>
         </div>
         {/* A thin activity strip for the headerless screens (the repo view uses
             its in-header dock instead); only present while a review runs. */}

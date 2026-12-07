@@ -575,3 +575,59 @@ describe("My works background lists", () => {
     expect(within(row).getByText("Team Blue")).toBeVisible();
   });
 });
+
+describe("My Works queue layouts", () => {
+  it("shares the selected queue and filter across the sidebar and picker", async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+    });
+    clients.push(client);
+    const queueHost = document.createElement("div");
+    queueHost.setAttribute("data-test-queue-host", "");
+    document.body.append(queueHost);
+    const content = (mode: "page" | "vertical" | "picker", active = true) => (
+      <QueryClientProvider client={client}>
+        <TabPanel active={active}>
+          <MyWorkScreen
+            active={active}
+            verticalTabs={mode !== "page"}
+            queueHost={queueHost}
+            queuePicker={mode === "picker"}
+          />
+        </TabPanel>
+      </QueryClientProvider>
+    );
+    const view = render(content("page"));
+    try {
+      await user.click(screen.getByRole("tab", { name: /Mentioned Me/ }));
+      const filter = screen.getByRole("combobox", { name: "Filter your work" });
+      await user.type(filter, "example");
+      view.rerender(content("vertical"));
+      expect(
+        within(queueHost).getByRole("tab", { name: /Mentioned Me/ }),
+      ).toHaveAttribute("aria-selected", "true");
+      expect(filter).toHaveValue("example");
+
+      view.rerender(content("picker"));
+      expect(within(queueHost).queryByRole("tablist")).toBeNull();
+      const picker = screen.getByRole("combobox", { name: "Work queues" });
+      expect(picker).toHaveValue("mentioned");
+      await user.selectOptions(picker, "mine");
+      expect(filter).toHaveValue("example");
+
+      view.rerender(content("vertical", false));
+      expect(within(queueHost).queryByRole("tablist")).toBeNull();
+      view.rerender(content("vertical"));
+      expect(
+        within(queueHost).getByRole("tab", { name: /My Merge Requests/ }),
+      ).toHaveAttribute("aria-selected", "true");
+      expect(
+        screen.getByRole("combobox", { name: "Filter your work" }),
+      ).toHaveValue("example");
+    } finally {
+      view.unmount();
+      queueHost.remove();
+    }
+  });
+});

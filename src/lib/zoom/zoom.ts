@@ -447,7 +447,18 @@ async function keepOnScreen(
 }
 
 function applyLevel(level: number): void {
-  void tauri(() => getCurrentWebview().setZoom(level));
+  void tauri(async () => {
+    await getCurrentWebview().setZoom(level);
+    // The WebView zooms the whole document. Cancel that factor only on app
+    // chrome, leaving content zoom, window geometry, and shortcuts unchanged.
+    // An older native call must not repaint chrome after a newer level wins.
+    if (state.level === level) {
+      document.documentElement.style.setProperty(
+        "--gd-chrome-zoom",
+        String(1 / level),
+      );
+    }
+  });
   if (monitorAnswered) requestGeometry();
 }
 
@@ -921,4 +932,5 @@ export function __resetZoomForTests(): void {
   toastNamesMax = false;
   wheelRemainder = 0;
   listeners.clear();
+  document.documentElement.style.removeProperty("--gd-chrome-zoom");
 }

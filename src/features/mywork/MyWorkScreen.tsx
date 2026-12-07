@@ -26,6 +26,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { ListRowSkeletons } from "@/components/list-row-skeleton";
 import { ProviderIcon } from "@/components/provider-icon";
@@ -491,7 +492,17 @@ function openRowContextMenu(url: string): void {
  * and to the browser when it isn't. Palette-reachable and launched from the
  * Welcome screen; Back / Esc return to the previous view.
  */
-export function MyWorkScreen({ active = true }: { active?: boolean }) {
+export function MyWorkScreen({
+  active = true,
+  verticalTabs = false,
+  queueHost = null,
+  queuePicker = false,
+}: {
+  active?: boolean;
+  verticalTabs?: boolean;
+  queueHost?: HTMLDivElement | null;
+  queuePicker?: boolean;
+}) {
   const t = useT();
   const filterRef = useRef<HTMLInputElement>(null);
   const bindings = useEffectiveBindings();
@@ -1051,58 +1062,79 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
     onInputArrow(e);
   }
 
+  const queues = (
+    <aside
+      aria-label={t("Work queues")}
+      className={cn(
+        "my-work-queues shrink-0",
+        verticalTabs
+          ? "work-sidebar-queues"
+          : "w-32 overflow-y-auto overscroll-y-contain border-r px-2 py-5 sm:w-[12rem] sm:px-3 lg:w-[15.625rem] lg:py-6",
+      )}
+    >
+      <p
+        className={cn(
+          "px-2.5 font-mono text-[10px] font-semibold tracking-wide text-muted-foreground uppercase",
+          verticalTabs ? "pb-2" : "pb-3 sm:pb-4",
+        )}
+      >
+        {t("Work queues")}
+      </p>
+      <Tabs
+        orientation="vertical"
+        value={category}
+        onValueChange={(v) => setCategory(v as WorkCategory)}
+        className="w-full"
+      >
+        <TabsList
+          aria-label={t("Work queues")}
+          aria-orientation="vertical"
+          className="w-full gap-1 bg-transparent p-0"
+        >
+          {WORK_CATEGORIES.map(({ value, label }) => {
+            const Icon = WORK_CATEGORY_ICONS[value];
+            return (
+              <TabsTrigger
+                key={value}
+                value={value}
+                className="work-queue-button min-h-9 flex-none rounded-sm border-0 px-2.5 text-left whitespace-normal lg:min-h-[38px] lg:text-[13px]"
+              >
+                <Icon className="size-3.5" aria-hidden />
+                <span className="flex-1">{t(label)}</span>
+                <Count n={gitlabOn ? categoryCounts[value] : null} />
+              </TabsTrigger>
+            );
+          })}
+        </TabsList>
+      </Tabs>
+      {gitlabOn && (
+        <div
+          className={cn(
+            "mx-2.5 border-t text-[11px] text-muted-foreground",
+            verticalTabs ? "mt-2 pt-2" : "mt-5 pt-3",
+          )}
+        >
+          <p className="font-semibold text-success">
+            <span
+              aria-hidden
+              className="mr-1.5 inline-block size-1.5 rounded-full bg-current align-middle"
+            />
+            GitLab connected
+          </p>
+          <p className="mt-1">
+            {hosts.data?.length ?? 0}{" "}
+            {hosts.data?.length === 1 ? "host" : "hosts"}
+          </p>
+        </div>
+      )}
+    </aside>
+  );
+
   return (
     <div className="my-work-design flex min-h-0 flex-1 font-sans">
-      <aside
-        aria-label={t("Work queues")}
-        className="my-work-queues w-32 shrink-0 overflow-y-auto overscroll-y-contain border-r px-2 py-5 sm:w-[12rem] sm:px-3 lg:w-[15.625rem] lg:py-6"
-      >
-        <p className="px-2.5 pb-3 font-mono text-[10px] font-semibold tracking-wide text-muted-foreground uppercase sm:pb-4">
-          Work queues
-        </p>
-        <Tabs
-          orientation="vertical"
-          value={category}
-          onValueChange={(v) => setCategory(v as WorkCategory)}
-          className="w-full"
-        >
-          <TabsList
-            aria-label={t("Work queues")}
-            aria-orientation="vertical"
-            className="w-full gap-1 bg-transparent p-0"
-          >
-            {WORK_CATEGORIES.map(({ value, label }) => {
-              const Icon = WORK_CATEGORY_ICONS[value];
-              return (
-                <TabsTrigger
-                  key={value}
-                  value={value}
-                  className="work-queue-button min-h-9 flex-none rounded-sm border-0 px-2.5 text-left whitespace-normal lg:min-h-[38px] lg:text-[13px]"
-                >
-                  <Icon className="size-3.5" aria-hidden />
-                  <span className="flex-1">{t(label)}</span>
-                  <Count n={gitlabOn ? categoryCounts[value] : null} />
-                </TabsTrigger>
-              );
-            })}
-          </TabsList>
-        </Tabs>
-        {gitlabOn && (
-          <div className="mx-2.5 mt-5 border-t pt-3 text-[11px] text-muted-foreground">
-            <p className="font-semibold text-success">
-              <span
-                aria-hidden
-                className="mr-1.5 inline-block size-1.5 rounded-full bg-current align-middle"
-              />
-              GitLab connected
-            </p>
-            <p className="mt-1">
-              {hosts.data?.length ?? 0}{" "}
-              {hosts.data?.length === 1 ? "host" : "hosts"}
-            </p>
-          </div>
-        )}
-      </aside>
+      {verticalTabs
+        ? active && !queuePicker && queueHost && createPortal(queues, queueHost)
+        : queues}
       <section
         className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-3 pt-3 sm:px-5 sm:pt-4 lg:px-6"
         aria-label={t("My Work")}
@@ -1114,6 +1146,25 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
           aria-label={t("My Work controls")}
         >
           <div className="flex min-w-52 flex-1 flex-wrap items-center gap-2.5">
+            {verticalTabs && queuePicker && (
+              <select
+                aria-label={t("Work queues")}
+                className="h-[34px] max-w-full rounded-md border bg-background px-2 text-xs font-medium"
+                value={category}
+                onChange={(event) =>
+                  setCategory(event.currentTarget.value as WorkCategory)
+                }
+              >
+                {WORK_CATEGORIES.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {t(label)}
+                    {gitlabOn && categoryCounts[value] !== null
+                      ? ` (${categoryCounts[value]})`
+                      : ""}
+                  </option>
+                ))}
+              </select>
+            )}
             {category !== "todos" && category !== "issues" && (
               <ToggleGroup
                 aria-label={t("MR status")}
@@ -1140,7 +1191,12 @@ export function MyWorkScreen({ active = true }: { active?: boolean }) {
                 </ToggleGroupItem>
               </ToggleGroup>
             )}
-            <div className="relative min-w-28 max-w-[316px] flex-1">
+            <div
+              className={cn(
+                "relative max-w-[316px] flex-1",
+                verticalTabs ? "min-w-44" : "min-w-28",
+              )}
+            >
               <MagnifyingGlassIcon
                 className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden

@@ -14,6 +14,20 @@ The Mac app is ad hoc signed and not Apple-notarized. Windows installers are not
 
 On macOS, drag the blank space in the title bar to move the main window, even when no repository or review tabs are open.
 
+## Arrange work tabs
+
+![Vertical tabs with the My Works queues in the sidebar](../assets/screenshots/vertical-tabs-my-works.webp)
+
+![Collapsed vertical tabs with the current MR in the title bar](../assets/screenshots/vertical-tabs-review-compact.webp)
+
+The title bar defaults to horizontal tabs. Use **Use vertical tabs** next to the window controls to move My Works, Repositories, and open tabs to the left. A repository page shows the repository name in the title bar; a Review page shows the MR number and title. Hover a truncated title to read it in full. On macOS the empty title bar still moves the window.
+
+Use **Collapse sidebar** to switch to a narrow rail. On My Works, the arrow beside its tab collapses or expands **Work queues** without collapsing the entire sidebar. When queues are hidden, switch queues from the dropdown on the list toolbar. Repositories and Review pages do not display work queues. Switching layout does not close tabs or reset the current queue or filters. The app remembers the layout and both collapse preferences.
+
+Page zoom only scales the page content. It does not change the size of the title bar or the vertical sidebar.
+
+When a vertical tab group has keyboard focus, use Up/Down or Home/End to switch tabs in that group. App-wide next/previous tab shortcuts and **Open in New Window** work in either layout.
+
 ## Open a repo and connect a forge
 
 1. Verify system Git with `git --version`, then open or clone a checkout from **Repositories**.
