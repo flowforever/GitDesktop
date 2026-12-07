@@ -81,16 +81,25 @@ type TitleBarUpdate = {
 
 const UpdateCheckContext = createContext<{
   check: () => void;
+  checkOnOpen?: () => void;
   checking: boolean;
   message: string;
   button: RefObject<HTMLButtonElement | null>;
   titleBar: TitleBarUpdate | null;
 } | null>(null);
 
-/** The manual entry point borrows the single application-wide update check. */
-export function CheckForUpdates() {
+/** Settings borrows the single application-wide update check. */
+export function CheckForUpdates({
+  checkOnMount = false,
+}: {
+  checkOnMount?: boolean;
+}) {
   const t = useT();
   const update = useContext(UpdateCheckContext);
+  const checkOnOpen = update?.checkOnOpen;
+  useEffect(() => {
+    if (checkOnMount) checkOnOpen?.();
+  }, [checkOnMount, checkOnOpen]);
   if (!update) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -214,6 +223,7 @@ export function PreviewUpdateNotice({
   const [message, setMessage] = useState("");
   const mounted = useRef(false);
   const pending = useRef(false);
+  const showCheckResult = useRef(false);
   const lastSuccess = useRef<number | null>(null);
   const lastAttempt = useRef<number | null>(null);
   const resource = useRef<Update | null>(null);
@@ -223,16 +233,23 @@ export function PreviewUpdateNotice({
   const checkButton = useRef<HTMLButtonElement>(null);
 
   const checkForUpdate = useCallback(
-    async (manual: boolean) => {
+    async (source: "background" | "about" | "manual") => {
+      const manual = source === "manual";
       if (
         !mounted.current ||
-        pending.current ||
         installing.current ||
         installed.current ||
         (!forkStable && resource.current)
       )
         return;
+      // Opening About during startup or a background check uses that request,
+      // but asks for its result to be displayed inline.
+      if (pending.current) {
+        if (source !== "background") showCheckResult.current = true;
+        return;
+      }
       pending.current = true;
+      showCheckResult.current = source !== "background";
       if (forkStable) lastAttempt.current = Date.now();
       setChecking(true);
       setMessage("");
@@ -253,7 +270,7 @@ export function PreviewUpdateNotice({
             setVersion("");
             setOpen(false);
           }
-          if (manual && mounted.current)
+          if (showCheckResult.current)
             setMessage(
               forkStable
                 ? "No update is available."
@@ -261,10 +278,8 @@ export function PreviewUpdateNotice({
             );
           return;
         }
-        if (
-          !mounted.current ||
-          (!manual && dismissedVersions.has(candidate.version))
-        ) {
+        if (showCheckResult.current) setMessage("Update available");
+        if (!manual && dismissedVersions.has(candidate.version)) {
           closeUpdate(candidate);
           return;
         }
@@ -280,7 +295,7 @@ export function PreviewUpdateNotice({
         if (!forkStable || manual) setOpen(true);
       } catch {
         // An offline or unavailable update feed never blocks startup.
-        if (manual && mounted.current)
+        if (showCheckResult.current && mounted.current)
           setMessage("Could not check for updates. Try again.");
       } finally {
         pending.current = false;
@@ -289,6 +304,10 @@ export function PreviewUpdateNotice({
     },
     [forkStable],
   );
+
+  const checkOnOpen = useCallback(() => {
+    void checkForUpdate("about");
+  }, [checkForUpdate]);
 
   useEffect(() => {
     if (!enabled || !isTauri()) return;
@@ -302,7 +321,7 @@ export function PreviewUpdateNotice({
         !isRecent(lastSuccess.current, now, STABLE_CHECK_INTERVAL) &&
         !isRecent(lastAttempt.current, now, STABLE_RETRY_INTERVAL)
       ) {
-        void checkForUpdate(false);
+        void checkForUpdate("background");
       }
     };
     const checkIfVisible = () => {
@@ -335,7 +354,7 @@ export function PreviewUpdateNotice({
             void nativeFocus.catch(() => undefined);
           }
           // Keep the startup check so a fresh process can restore its reminder.
-          void checkForUpdate(false);
+          void checkForUpdate("background");
         }
       })
       .catch(() => undefined);
@@ -406,7 +425,8 @@ export function PreviewUpdateNotice({
       value={
         enabled && eligible
           ? {
-              check: () => void checkForUpdate(true),
+              check: () => void checkForUpdate("manual"),
+              checkOnOpen: forkStable ? checkOnOpen : undefined,
               checking,
               message,
               button: checkButton,

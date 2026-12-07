@@ -10,7 +10,7 @@ The fixed sidebar groups all sections under **Application**, **Git & tools**, **
 | Theme and presentation | **Appearance** |
 | Models and extensions | **AI**, **Slash Commands**, **MCP Servers**, **Automations** |
 | Git and tools | **Accounts**, **Git**, **Syntax**, **External editor**, **Terminal** |
-| Notifications, version and diagnostics | **Notifications**, **About**; use About for a manual update check |
+| Notifications, version and diagnostics | **Notifications**, **About**; About checks for updates when opened |
 
 ![In-app keyboard shortcut overlay](../assets/screenshots/core-shortcuts.webp)
 
@@ -26,7 +26,7 @@ In **Settings → Appearance → Interface language**, select **System**, **Engl
 
 See **Settings → Keyboard** for current bindings. Defaults vary by platform and can be remapped. **⌘W** on macOS and **Ctrl+W** on Windows/Linux close the active Review tab by default. The command palette can find an available action and show its current binding.
 
-**About** shows your version and tooling status. A missing CLI login affects its forge features, but the GitEverything stable updater does not require a `gh` login. See [troubleshooting](troubleshooting.md).
+**About** shows your version and tooling status. GitEverything checks for updates immediately when you open this page, reusing any check already running. **Check for updates** remains available to retry. A missing CLI login affects its forge features, but the GitEverything stable updater does not require a `gh` login. See [troubleshooting](troubleshooting.md).
 
 ## Work tab navigation
 

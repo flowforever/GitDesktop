@@ -1,0 +1,1 @@
+- GitEverything checks for updates as soon as you open Settings → About, and shows the result on the page.

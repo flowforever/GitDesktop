@@ -278,7 +278,7 @@ export function AboutSection() {
           out.
         </p>
         <div className="mt-3 empty:hidden">
-          <CheckForUpdates />
+          <CheckForUpdates checkOnMount />
         </div>
       </div>
 
