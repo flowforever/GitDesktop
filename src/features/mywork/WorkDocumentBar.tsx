@@ -15,6 +15,7 @@ import {
   type CSSProperties,
   type DragEvent,
   type PointerEvent,
+  type ReactElement,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -188,6 +189,43 @@ export interface WorkDocumentBarProps {
   onToggleCollapsed?: () => void;
   onToggleQueues?: () => void;
   onQueueHost?: (node: HTMLDivElement | null) => void;
+}
+
+function WorkTabPreview({
+  control,
+  label,
+  detail,
+  vertical,
+  disabled = false,
+}: {
+  control: ReactElement;
+  label: string;
+  detail?: string | null;
+  vertical: boolean;
+  disabled?: boolean;
+}) {
+  if (disabled) return control;
+  return (
+    <Tooltip>
+      <TooltipTrigger delay={150} render={control} />
+      <TooltipContent
+        role="tooltip"
+        side={vertical ? "right" : "bottom"}
+        sideOffset={7}
+        align="start"
+        className="max-w-[min(360px,calc(100vw-24px))] flex-col items-start gap-1 rounded-lg py-2.5 font-sans shadow-lg"
+      >
+        <span className="min-w-0 max-w-full break-words font-semibold">
+          {label}
+        </span>
+        {detail && (
+          <span className="min-w-0 max-w-full wrap-anywhere font-mono text-[10px] opacity-80">
+            {detail}
+          </span>
+        )}
+      </TooltipContent>
+    </Tooltip>
+  );
 }
 
 function dockTarget(event: DragEvent): string | undefined {
@@ -470,110 +508,126 @@ export function WorkDocumentBar({
           : undefined
       }
     >
-      <button
-        type="button"
-        role="tab"
-        id={`work-tab-${id}`}
-        data-work-tab={id}
-        ref={id === "home" ? homeButton : undefined}
-        aria-haspopup={id === "home" && flyoutAvailable ? "menu" : undefined}
-        aria-expanded={
-          id === "home" && flyoutAvailable ? queuesOpen : undefined
-        }
-        onFocus={
-          id === "home" && flyoutAvailable
-            ? () => {
-                if (!suppressFlyoutFocus.current) setQueuesOpen(true);
+      <WorkTabPreview
+        vertical={vertical}
+        label={t(label)}
+        detail={(() => {
+          const binding = bindings.get(
+            id === "home" ? "open-my-work" : "show-repositories",
+          );
+          return binding ? formatBinding(binding) : null;
+        })()}
+        disabled={id === "home" && flyoutAvailable}
+        control={
+          <button
+            type="button"
+            role="tab"
+            id={`work-tab-${id}`}
+            data-work-tab={id}
+            ref={id === "home" ? homeButton : undefined}
+            aria-haspopup={
+              id === "home" && flyoutAvailable ? "menu" : undefined
+            }
+            aria-expanded={
+              id === "home" && flyoutAvailable ? queuesOpen : undefined
+            }
+            onFocus={
+              id === "home" && flyoutAvailable
+                ? () => {
+                    if (!suppressFlyoutFocus.current) setQueuesOpen(true);
+                  }
+                : undefined
+            }
+            onBlur={
+              id === "home" && flyoutAvailable
+                ? (event) => {
+                    if (!flyoutRow.current?.contains(event.relatedTarget))
+                      dismissFlyout();
+                  }
+                : undefined
+            }
+            onKeyDown={
+              id === "home" && flyoutAvailable
+                ? (event) => {
+                    if (
+                      hasChordModifier(event) ||
+                      event.nativeEvent.isComposing
+                    )
+                      return;
+                    if (event.key === "Escape" && queuesOpen) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      dismissFlyout();
+                    } else if (
+                      event.key === "ArrowRight" ||
+                      (queuesOpen && event.key === "ArrowDown")
+                    ) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setQueuesOpen(true);
+                      requestAnimationFrame(() => {
+                        flyoutRow.current
+                          ?.querySelector<HTMLElement>('[role="menuitemradio"]')
+                          ?.focus();
+                      });
+                    }
+                  }
+                : undefined
+            }
+            aria-selected={selected === id}
+            aria-keyshortcuts={shortcutAria(
+              bindings.get(
+                id === "home" ? "open-my-work" : "show-repositories",
+              ),
+            )}
+            aria-controls={id === "home" || selected === id ? panel : undefined}
+            tabIndex={
+              selected === id ||
+              (vertical &&
+                id === "home" &&
+                !FIXED_TABS.some((tab) => tab.id === selected))
+                ? 0
+                : -1
+            }
+            onPointerDown={(event) => beginFixedDrag(event, id)}
+            onPointerMove={(event) => moveFixedDrag(event, id)}
+            onPointerUp={endFixedDrag}
+            onPointerCancel={endFixedDrag}
+            onLostPointerCapture={endFixedDrag}
+            onClick={(event) => {
+              const dragged = event.detail > 0 && draggedFixed.current === id;
+              draggedFixed.current = null;
+              if (!dragged) {
+                if (id === "home" && flyoutAvailable) dismissFlyout();
+                activateWorkTab(id);
               }
-            : undefined
-        }
-        onBlur={
-          id === "home" && flyoutAvailable
-            ? (event) => {
-                if (!flyoutRow.current?.contains(event.relatedTarget))
-                  dismissFlyout();
+            }}
+            className={cn(
+              "work-document-pill flex h-8 shrink-0 items-center gap-2 rounded-sm border border-transparent px-2.5 text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+              selected === id
+                ? "is-current font-semibold"
+                : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+            )}
+          >
+            {id === "home" ? (
+              <TrayIcon className="size-3.5" aria-hidden />
+            ) : (
+              <FolderIcon className="size-3.5" aria-hidden />
+            )}
+            <span
+              className={
+                vertical && collapsed
+                  ? "sr-only"
+                  : vertical
+                    ? ""
+                    : "work-tab-fixed-label"
               }
-            : undefined
+            >
+              {t(label)}
+            </span>
+          </button>
         }
-        onKeyDown={
-          id === "home" && flyoutAvailable
-            ? (event) => {
-                if (hasChordModifier(event) || event.nativeEvent.isComposing)
-                  return;
-                if (event.key === "Escape" && queuesOpen) {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  dismissFlyout();
-                } else if (
-                  event.key === "ArrowRight" ||
-                  (queuesOpen && event.key === "ArrowDown")
-                ) {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setQueuesOpen(true);
-                  requestAnimationFrame(() => {
-                    flyoutRow.current
-                      ?.querySelector<HTMLElement>('[role="menuitemradio"]')
-                      ?.focus();
-                  });
-                }
-              }
-            : undefined
-        }
-        aria-selected={selected === id}
-        title={shortcutTitle(
-          t(label),
-          bindings.get(id === "home" ? "open-my-work" : "show-repositories"),
-        )}
-        aria-keyshortcuts={shortcutAria(
-          bindings.get(id === "home" ? "open-my-work" : "show-repositories"),
-        )}
-        aria-controls={id === "home" || selected === id ? panel : undefined}
-        tabIndex={
-          selected === id ||
-          (vertical &&
-            id === "home" &&
-            !FIXED_TABS.some((tab) => tab.id === selected))
-            ? 0
-            : -1
-        }
-        onPointerDown={(event) => beginFixedDrag(event, id)}
-        onPointerMove={(event) => moveFixedDrag(event, id)}
-        onPointerUp={endFixedDrag}
-        onPointerCancel={endFixedDrag}
-        onLostPointerCapture={endFixedDrag}
-        onClick={(event) => {
-          const dragged = event.detail > 0 && draggedFixed.current === id;
-          draggedFixed.current = null;
-          if (!dragged) {
-            if (id === "home" && flyoutAvailable) dismissFlyout();
-            activateWorkTab(id);
-          }
-        }}
-        className={cn(
-          "work-document-pill flex h-8 shrink-0 items-center gap-2 rounded-sm border border-transparent px-2.5 text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-          selected === id
-            ? "is-current font-semibold"
-            : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-        )}
-      >
-        {id === "home" ? (
-          <TrayIcon className="size-3.5" aria-hidden />
-        ) : (
-          <FolderIcon className="size-3.5" aria-hidden />
-        )}
-        <span
-          className={
-            vertical && collapsed
-              ? "sr-only"
-              : vertical
-                ? ""
-                : "work-tab-fixed-label"
-          }
-        >
-          {t(label)}
-        </span>
-      </button>
+      />
       {id === "home" && flyoutAvailable && queuesOpen && (
         <div className="work-queue-flyout-position">
           <div className="work-queue-flyout" ref={mountFlyout} />
@@ -761,114 +815,97 @@ export function WorkDocumentBar({
                   selected === id ? "is-current" : "hover:bg-muted/60",
                 )}
               >
-                <Tooltip>
-                  <TooltipTrigger
-                    delay={150}
-                    render={
-                      <button
-                        type="button"
-                        role="tab"
-                        id={`work-tab-${encodeURIComponent(id)}`}
-                        data-work-tab={id}
-                        aria-selected={selected === id}
-                        aria-controls={
-                          selected === id
-                            ? tab.kind === "repository"
-                              ? "work-repository-panel"
-                              : "work-mr-panel"
-                            : undefined
+                <WorkTabPreview
+                  vertical={vertical}
+                  label={title}
+                  detail={tooltip}
+                  control={
+                    <button
+                      type="button"
+                      role="tab"
+                      id={`work-tab-${encodeURIComponent(id)}`}
+                      data-work-tab={id}
+                      aria-selected={selected === id}
+                      aria-controls={
+                        selected === id
+                          ? tab.kind === "repository"
+                            ? "work-repository-panel"
+                            : "work-mr-panel"
+                          : undefined
+                      }
+                      tabIndex={
+                        selected === id ||
+                        (vertical &&
+                          index === 0 &&
+                          !tabs.some((doc) => doc.id === selected))
+                          ? 0
+                          : -1
+                      }
+                      onClick={(event) => {
+                        if (suppressClick.current === id && event.detail > 0) {
+                          suppressClick.current = null;
+                          return;
                         }
-                        tabIndex={
-                          selected === id ||
-                          (vertical &&
-                            index === 0 &&
-                            !tabs.some((doc) => doc.id === selected))
-                            ? 0
-                            : -1
-                        }
-                        onClick={(event) => {
-                          if (
-                            suppressClick.current === id &&
-                            event.detail > 0
-                          ) {
-                            suppressClick.current = null;
-                            return;
-                          }
-                          activateWorkTab(id);
-                        }}
-                        onPointerDown={
-                          detach ? (event) => startMrDrag(event, id) : undefined
-                        }
-                        onPointerUp={
-                          detach ? (event) => endMrDrag(event, id) : undefined
-                        }
-                        onLostPointerCapture={() => {
-                          if (drag.current?.id === id) drag.current = null;
-                        }}
-                        onPointerCancel={() => {
-                          if (drag.current?.id === id) drag.current = null;
-                        }}
-                        aria-label={
-                          vertical
-                            ? tab.kind === "mr"
-                              ? `!${tab.document.number} ${title}`
-                              : title
-                            : undefined
-                        }
+                        activateWorkTab(id);
+                      }}
+                      onPointerDown={
+                        detach ? (event) => startMrDrag(event, id) : undefined
+                      }
+                      onPointerUp={
+                        detach ? (event) => endMrDrag(event, id) : undefined
+                      }
+                      onLostPointerCapture={() => {
+                        if (drag.current?.id === id) drag.current = null;
+                      }}
+                      onPointerCancel={() => {
+                        if (drag.current?.id === id) drag.current = null;
+                      }}
+                      aria-label={
+                        vertical
+                          ? tab.kind === "mr"
+                            ? `!${tab.document.number} ${title}`
+                            : title
+                          : undefined
+                      }
+                      className={cn(
+                        "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-sm px-2 text-left text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                        selected === id
+                          ? "font-semibold"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      <span className="flex shrink-0 items-center gap-1.5 font-mono text-muted-foreground">
+                        {tab.kind === "repository" ? (
+                          <FolderIcon
+                            aria-hidden
+                            className="inline-block size-3"
+                          />
+                        ) : (
+                          <>
+                            <GitBranchIcon
+                              aria-hidden
+                              className={
+                                vertical && collapsed ? "hidden" : "size-3.5"
+                              }
+                            />
+                            !{tab.document.number}
+                          </>
+                        )}
+                      </span>
+                      <span
                         className={cn(
-                          "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-sm px-2 text-left text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                          selected === id
-                            ? "font-semibold"
-                            : "text-muted-foreground hover:text-foreground",
+                          vertical && collapsed
+                            ? "sr-only"
+                            : vertical && selected === id
+                              ? "line-clamp-2"
+                              : "min-w-0 truncate",
                         )}
                       >
-                        <span className="flex shrink-0 items-center gap-1.5 font-mono text-muted-foreground">
-                          {tab.kind === "repository" ? (
-                            <FolderIcon
-                              aria-hidden
-                              className="inline-block size-3"
-                            />
-                          ) : (
-                            <>
-                              <GitBranchIcon
-                                aria-hidden
-                                className={
-                                  vertical && collapsed ? "hidden" : "size-3.5"
-                                }
-                              />
-                              !{tab.document.number}
-                            </>
-                          )}
-                        </span>
-                        <span
-                          className={cn(
-                            vertical && collapsed
-                              ? "sr-only"
-                              : vertical && selected === id
-                                ? "line-clamp-2"
-                                : "min-w-0 truncate",
-                          )}
-                        >
-                          {title}
-                        </span>
-                      </button>
-                    }
-                  />
-                  <TooltipContent
-                    role="tooltip"
-                    side={vertical ? "right" : "bottom"}
-                    sideOffset={7}
-                    align="start"
-                    className="max-w-[min(360px,calc(100vw-24px))] flex-col items-start gap-1 rounded-lg py-2.5 font-sans shadow-lg"
-                  >
-                    <span className="min-w-0 max-w-full break-words font-semibold">
-                      {title}
-                    </span>
-                    <span className="min-w-0 max-w-full wrap-anywhere font-mono text-[10px] opacity-80">
-                      {tooltip}
-                    </span>
-                  </TooltipContent>
-                </Tooltip>
+                        {title}
+                      </span>
+                    </button>
+                  }
+                />
                 <button
                   type="button"
                   data-close-document
