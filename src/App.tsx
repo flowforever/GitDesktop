@@ -467,7 +467,10 @@ function App() {
               onQueueHost={setQueueHost}
             />
           )}
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip">
+          {/* Keep page-local paint layers below the sidebar flyouts. */}
+          <div
+            className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-clip${layout.vertical ? " isolate" : ""}`}
+          >
             {view === "welcome" && (
               <div
                 id="work-repositories-panel"
