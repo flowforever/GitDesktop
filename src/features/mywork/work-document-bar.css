@@ -248,7 +248,8 @@
   padding-block: 4px;
 }
 
-.work-vertical-tabs[data-collapsed] :is(.work-titlebar-document, .work-titlebar-document.is-current) {
+.work-vertical-tabs[data-collapsed]
+  :is(.work-titlebar-document, .work-titlebar-document.is-current) {
   height: 32px;
   min-height: 32px;
 }
