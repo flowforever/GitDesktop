@@ -1,0 +1,1 @@
+- Open the current merge request in your browser from the Review toolbar’s **MR Link** button. MR links in Conversation and other app content still open in Review tabs.

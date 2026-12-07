@@ -1114,26 +1114,6 @@ export function MyWorkScreen({
           })}
         </TabsList>
       </Tabs>
-      {gitlabOn && (
-        <div
-          className={cn(
-            "mx-2.5 border-t text-[11px] text-muted-foreground",
-            verticalTabs ? "mt-2 pt-2" : "mt-5 pt-3",
-          )}
-        >
-          <p className="font-semibold text-success">
-            <span
-              aria-hidden
-              className="mr-1.5 inline-block size-1.5 rounded-full bg-current align-middle"
-            />
-            GitLab connected
-          </p>
-          <p className="mt-1">
-            {hosts.data?.length ?? 0}{" "}
-            {hosts.data?.length === 1 ? "host" : "hosts"}
-          </p>
-        </div>
-      )}
     </aside>
   );
 

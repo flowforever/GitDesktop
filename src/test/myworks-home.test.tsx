@@ -113,6 +113,14 @@ function WorkTabsHost() {
 }
 
 describe("GitLab work home", () => {
+  it("loads connected GitLab queues without showing a connection footer", async () => {
+    show();
+    await screen.findByText("No open items in this category.");
+    expect(calls.map(({ command }) => command)).toContain("gitlab_work_hosts");
+    expect(screen.queryByText("GitLab connected")).not.toBeInTheDocument();
+    expect(screen.queryByText("2 hosts")).not.toBeInTheDocument();
+  });
+
   it("keeps the work category and filter when the Repositories tab is opened", async () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },

@@ -20,7 +20,7 @@ Review Page 顶部的分组标签可直接切换。**Changes（更改）**原名
 
 主窗口可保留多个 MR 标签。需要对照时，可以用 MR 标签的 **Open in New Window** 把它移到独立窗口；再次打开同一 MR 会聚焦已有视图。选中的 Review 标签会加宽、显示更多标题，并自动滚动到可见位置。窄窗口下，标签宽度最多占满可滚动区域。
 
-在 Conversation 或应用其他页面点击 GitLab MR 链接，会在 Review 标签打开。同项目的 `!42` 引用在 Review 中也可以点击。已打开的 MR 会切回原标签或窗口；打开新的 MR 时优先使用项目的默认 Review clone。未关联本地仓库时，应用内会提示关联，不会自动跳到浏览器。仍可使用明确标注的 **在浏览器中打开** 操作。
+在 Conversation 或应用其他页面点击 GitLab MR 链接，会在 Review 标签打开。同项目的 `!42` 引用在 Review 中也可以点击。已打开的 MR 会切回原标签或窗口；打开新的 MR 时优先使用项目的默认 Review clone。未关联本地仓库时，应用内会提示关联，不会自动跳到浏览器。要在浏览器中打开当前 MR，请点击 Review 工具栏里的 **MR Link**。
 
 要配置评审 prompt、粘贴附件或从原 checkout 继续会话，见 [MR AI Chat](ai-chat.md)。
 

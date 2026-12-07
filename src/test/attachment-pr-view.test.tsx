@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   act,
   cleanup,
@@ -43,6 +44,11 @@ import { loadSettings } from "@/lib/settings/api";
 import { DEFAULT_SETTINGS } from "@/lib/settings/heal";
 import { useConfirm } from "@/lib/stores/confirm";
 import { useUiStore } from "@/lib/stores/ui";
+
+vi.mock("@tauri-apps/plugin-opener", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tauri-apps/plugin-opener")>()),
+  openUrl: vi.fn(async () => undefined),
+}));
 
 const setWindowTitle = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock("@tauri-apps/api/window", async (importOriginal) => ({
@@ -368,6 +374,14 @@ describe("RemotePrView LGTM comment shortcut", () => {
 });
 
 describe("RemotePrView header disclosure", () => {
+  it("opens the explicit MR Link toolbar button in the browser", async () => {
+    vi.mocked(openUrl).mockClear();
+    mount();
+    const link = await screen.findByRole("button", { name: "MR Link" });
+    fireEvent.click(link);
+    expect(openUrl).toHaveBeenCalledExactlyOnceWith(pr().url);
+  });
+
   it("does not label a partial file list as the total number of changes", async () => {
     vi.mocked(forgePrView).mockResolvedValue({
       ...pr(),

@@ -1,0 +1,1 @@
+- Remove the GitLab connection status and host count below My Works queues without changing connections or queue counts.
