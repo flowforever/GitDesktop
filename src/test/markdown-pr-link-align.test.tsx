@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Markdown } from "@/components/markdown/markdown";
 import type { MarkdownRefs } from "@/components/markdown/markdown-refs";
 import { forgeIssueView } from "@/lib/git/api";
-import { remotesOptions, repoKeys } from "@/lib/git/queries";
+import { prDetailsOptions, remotesOptions, repoKeys } from "@/lib/git/queries";
 import type { RemoteLens } from "@/lib/git/types";
 import { lensKey } from "@/lib/repo-lens/queries";
 import { useUiStore } from "@/lib/stores/ui";
@@ -95,12 +95,34 @@ describe("a PR link in a markdown body", () => {
     expectAlignedPr("618");
   });
 
-  it("opens a GitLab !N merge request with the list's tab align armed", async () => {
-    await clickRef(
-      { provider: "gitlab", repoPath: REPO, lens: "origin" },
-      "Fixed by !42.",
-    );
-    expectAlignedPr("42");
+  it("routes a GitLab !N reference through the dedicated Review navigator", async () => {
+    vi.mocked(openUrl).mockClear();
+    const activate = vi
+      .spyOn(useUiStore.getState(), "activateWorkDocument")
+      .mockResolvedValue(undefined);
+    try {
+      await clickRef(
+        { provider: "gitlab", repoPath: REPO, lens: "origin" },
+        "Fixed by !42.",
+        (client) =>
+          client.setQueryData(prDetailsOptions(REPO, 42, "origin").queryKey, {
+            number: 42,
+            title: "Linked MR",
+            url: "https://git.test/team/demo/-/merge_requests/42",
+          }),
+      );
+      expect(activate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          host: "git.test",
+          repoFullName: "team/demo",
+          repoPath: REPO,
+          number: 42,
+        }),
+      );
+      expect(openUrl).not.toHaveBeenCalled();
+    } finally {
+      activate.mockRestore();
+    }
   });
 });
 

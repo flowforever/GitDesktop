@@ -1,0 +1,1 @@
+- Open GitLab MR links from Conversation and other app pages in a Review tab, reusing any open tab or window. Prompt to connect a checkout instead of falling back to the browser.

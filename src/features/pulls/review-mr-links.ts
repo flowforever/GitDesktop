@@ -2,7 +2,6 @@ import type { QueryClient } from "@tanstack/react-query";
 import { isTauri } from "@tauri-apps/api/core";
 import { emitTo } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { matchLocalRepos } from "@/features/mywork/mywork-utils";
 import {
   proveWorkRepoCheckout,
@@ -15,7 +14,8 @@ import {
 } from "@/features/review-windows/bridge";
 import { gitlabResolveMergeRequest } from "@/lib/git/api/gitlab-work";
 import { prDetailsOptions } from "@/lib/git/queries";
-import type { RecentRepo } from "@/lib/settings/api";
+import type { AppSettings, RecentRepo } from "@/lib/settings/api";
+import { settingsKeys } from "@/lib/settings/queries";
 import { useUiStore } from "@/lib/stores/ui";
 import {
   documentId,
@@ -39,63 +39,100 @@ async function dispatchReviewLinkDocument(document: MrDocument) {
 }
 
 const MR_PATH =
-  /^(\/(?:[A-Za-z0-9_.-]+\/)+[A-Za-z0-9_.-]+)\/-\/merge_requests\/([1-9]\d{0,9})\/?$/;
+  /^(\/(?:[A-Za-z0-9_.-]+\/)+[A-Za-z0-9_.-]+)\/-\/merge_requests\/([1-9]\d{0,9})(?:\/(diffs|commits))?\/?$/;
 
-function directMr(url: URL) {
-  return MR_PATH.exec(url.pathname);
-}
-
-// Other sites, browser deep links and non-MR links keep their existing route.
-function targetUrl(current: URL, target: number | string): URL | null {
-  const route = directMr(current);
-  if (!route) return null;
-  if (typeof target === "number")
-    return new URL(`${route[1]}/-/merge_requests/${target}`, current.origin);
-  if (!/^(?:https?:\/\/|\/(?!\/))/.test(target) || /[\\\s]/.test(target))
+/** Accept only forge MR routes. Never pass credentials, query or fragment
+ * through to the resolver; the native command also authorizes the host. */
+function parseMrLink(target: string, base?: string) {
+  if (
+    !/^(?:https?:\/\/|\/(?!\/))/i.test(target) ||
+    /[\\\s]/.test(target) ||
+    (!base && !/^https?:\/\//i.test(target))
+  )
     return null;
   try {
-    const url = new URL(target, current.origin);
+    const url = new URL(target, base);
+    const route = MR_PATH.exec(url.pathname);
     if (
-      url.origin !== current.origin ||
+      !route ||
       url.username ||
       url.password ||
-      url.search ||
-      url.hash ||
-      !directMr(url)
+      !["http:", "https:"].includes(url.protocol)
     )
       return null;
-    return url;
+    const repoFullName = route[1].slice(1);
+    const number = Number(route[2]);
+    const section =
+      route[3] === "diffs"
+        ? "files"
+        : route[3] === "commits"
+          ? "commits"
+          : url.hash.startsWith("#note_")
+            ? "conversation"
+            : undefined;
+    return {
+      url: new URL(`${route[1]}/-/merge_requests/${number}`, url.origin),
+      repoFullName,
+      number,
+      section,
+    } as const;
   } catch {
     return null;
   }
 }
 
-interface ReviewMrLinkOptions {
+interface WorkspaceMrLinkOptions {
   queryClient: QueryClient;
-  current: MrDocument;
-  recents: RecentRepo[];
   mounted: () => boolean;
 }
 
-/** Claims only direct MR links from a GitLab review. Older navigation cannot
- * land after a newer click or after the originating review disappears. */
+interface ReviewMrLinkOptions extends WorkspaceMrLinkOptions {
+  current: MrDocument;
+  recents: RecentRepo[];
+}
+
+/** An absolute MR link can originate outside a review (e.g. AI chat or a README). */
+export function followWorkspaceMrLink(
+  target: string,
+  options: WorkspaceMrLinkOptions,
+): boolean {
+  const parsed = parseMrLink(target);
+  return parsed ? followMrLink(parsed, options) : false;
+}
+
+/** Relative links and shorthand use the active review's GitLab origin. */
 export function followReviewMrLink(
   target: number | string,
-  { queryClient, current, recents, mounted }: ReviewMrLinkOptions,
+  options: ReviewMrLinkOptions,
 ): boolean {
+  const { current } = options;
   if (!current.url) return false;
-  const source = new URL(current.url);
-  const url = targetUrl(source, target);
-  if (!url) return false;
-  const route = directMr(url);
-  if (!route) return false;
-  const targetProject = route[1].slice(1);
-  const number = Number(route[2]);
-  const requested = {
-    host: url.host,
-    repoFullName: targetProject,
+  const source = parseMrLink(current.url);
+  if (!source) return false;
+  const href =
+    typeof target === "number"
+      ? `/${source.repoFullName}/-/merge_requests/${target}`
+      : target;
+  const parsed = parseMrLink(href, source.url.origin);
+  return parsed ? followMrLink(parsed, options, options) : false;
+}
+
+function followMrLink(
+  {
+    url,
+    repoFullName,
     number,
-  };
+    section,
+  }: NonNullable<ReturnType<typeof parseMrLink>>,
+  { queryClient, mounted }: WorkspaceMrLinkOptions,
+  review?: ReviewMrLinkOptions,
+): boolean {
+  const { current } = review ?? {};
+  const recents =
+    review?.recents ??
+    queryClient.getQueryData<AppSettings>(settingsKeys.settings)?.recentRepos ??
+    [];
+  const requested = { host: url.host, repoFullName, number };
   const state = useUiStore.getState();
   state.noteUserInteraction();
   const epoch = useUiStore.getState().interactionEpoch;
@@ -113,7 +150,11 @@ export function followReviewMrLink(
         await dispatchReviewLinkDocument(existing);
       return;
     }
-    if (targetProject.toLowerCase() === current.repoFullName.toLowerCase()) {
+    if (
+      current &&
+      url.origin === parseMrLink(current.url ?? "")?.url.origin &&
+      repoFullName.toLowerCase() === current.repoFullName.toLowerCase()
+    ) {
       const details =
         number === current.number
           ? { number, url: current.url ?? url.href, title: current.title }
@@ -127,7 +168,9 @@ export function followReviewMrLink(
         current.repoName,
       );
       if (document && documentId(document).toLowerCase() === id.toLowerCase()) {
-        await dispatchReviewLinkDocument(document);
+        await dispatchReviewLinkDocument(
+          section ? { ...document, section } : document,
+        );
         return;
       }
     } else {
@@ -157,13 +200,25 @@ export function followReviewMrLink(
             url: item.url,
             repoPath: checkout.root,
             repoName: checkout.name,
+            ...(section ? { section } : {}),
           });
           return;
         }
+        // Open the existing in-app checkout connection flow for this exact MR.
+        if (stillCurrent())
+          await dispatchReviewLinkDocument({
+            ...requested,
+            title: item.title,
+            url: item.url,
+            repoPath: "",
+            repoName: item.repoName,
+            ...(section ? { section } : {}),
+          });
+        return;
       }
     }
-    // A direct link without a usable checkout still works as a browser link.
-    if (stillCurrent()) await openUrl(url.href);
+    if (stillCurrent())
+      toastError(new Error("Could not resolve this GitLab merge request."));
   })().catch((error) => {
     if (stillCurrent()) toastError(error);
   });

@@ -23,6 +23,11 @@ import {
   type LightboxImage,
 } from "@/components/image-lightbox";
 import { diffLang } from "@/features/diff/diff-lang";
+import { repoReviewDocument } from "@/features/pulls/repo-review-document";
+import {
+  followReviewMrLink as followRepoReviewMrLink,
+  followWorkspaceMrLink,
+} from "@/features/pulls/review-mr-links";
 import { referencesName } from "@/lib/attachments/references";
 import {
   type StagedImageSource,
@@ -31,7 +36,11 @@ import {
   subscribeAttachments,
 } from "@/lib/attachments/store";
 import { type FileBytes, forgeRepoUrl } from "@/lib/git/api";
-import { fileAtRevOptions, issueDetailsOptions } from "@/lib/git/queries";
+import {
+  fileAtRevOptions,
+  issueDetailsOptions,
+  prDetailsOptions,
+} from "@/lib/git/queries";
 import type { ForgeProvider, ForgeStatus } from "@/lib/git/types";
 import type {
   HostedImage,
@@ -1711,7 +1720,36 @@ export function Markdown({
     // GitHub-fork-only, so a mismatch can't arise here.
     if (kind === "mr") {
       if (followReviewMrLink?.(number, () => mountedRef.current)) return;
-      openPr();
+      useUiStore.getState().noteUserInteraction();
+      const epoch = useUiStore.getState().interactionEpoch;
+      const current = () =>
+        mountedRef.current && useUiStore.getState().interactionEpoch === epoch;
+      setResolving(true);
+      try {
+        const details = await queryClient.fetchQuery(
+          prDetailsOptions(repoPath, number, lens),
+        );
+        if (!current()) return;
+        const mr = repoReviewDocument(
+          details,
+          repoPath,
+          useUiStore.getState().repoName ?? repoPath,
+        );
+        if (
+          !mr ||
+          !followRepoReviewMrLink(number, {
+            current: mr,
+            queryClient,
+            recents: [],
+            mounted: () => mountedRef.current,
+          })
+        )
+          toastError(new Error("Could not resolve this GitLab merge request."));
+      } catch (error) {
+        if (current()) toastError(error);
+      } finally {
+        if (mountedRef.current) setResolving(false);
+      }
       return;
     }
     if (kind === "issue") {
@@ -1884,8 +1922,17 @@ export function Markdown({
     // Both branches surface their own failure: a scheme-only href like `https:`
     // classifies external and the Rust side rejects it, which would otherwise
     // reach only the global unhandled-rejection handler.
-    if (link.kind === "external") void openUrl(link.href).catch(toastError);
-    else void openRepoFile(link.path);
+    if (link.kind === "external") {
+      if (
+        !aux &&
+        followWorkspaceMrLink(link.href, {
+          queryClient,
+          mounted: () => mountedRef.current,
+        })
+      )
+        return;
+      void openUrl(link.href).catch(toastError);
+    } else void openRepoFile(link.path);
   }
 
   // Event delegation over the rendered body: anchors first, then an unlinked

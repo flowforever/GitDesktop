@@ -11,6 +11,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ErrorDialog } from "@/features/errors/ErrorDialog";
+import { WorkspaceMrLinks } from "@/features/pulls/WorkspaceMrLinks";
 import { REVIEW_WINDOW_PREFIX } from "@/features/review-windows/bridge";
 import { DetachedReviewWindow } from "@/features/review-windows/DetachedReviewWindow";
 import { initAnalytics } from "@/lib/analytics";
@@ -83,6 +84,7 @@ function AppToaster() {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
+      <WorkspaceMrLinks />
       <TooltipProvider>
         <ErrorBoundary>
           {/* One calm motion baseline: reducedMotion="user" disables transform/

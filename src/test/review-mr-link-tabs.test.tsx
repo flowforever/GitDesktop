@@ -8,6 +8,7 @@ import {
   ReviewMrLinkContext,
 } from "@/components/markdown/review-link-context";
 import { followReviewMrLink } from "@/features/pulls/review-mr-links";
+import { WorkspaceMrLinks } from "@/features/pulls/WorkspaceMrLinks";
 import { prDetailsOptions } from "@/lib/git/queries";
 import type { MyWorkItem, PrDetails } from "@/lib/git/types";
 import type { RecentRepo } from "@/lib/settings/api";
@@ -234,24 +235,87 @@ describe("GitLab MR links in Code Review", () => {
     });
   });
 
-  it("leaves the current tab alone when there is no local clone for the linked project", async () => {
+  it("offers to connect the exact project in-app when it has no local clone", async () => {
     const { click } = renderLink(`[Other review](${crossUrl})`);
     await click();
-    expect(store().workDocuments.activeId).toBe(documentId(source));
-    expect(openUrl).toHaveBeenCalledOnce();
-    expect(openUrl).toHaveBeenCalledWith(crossUrl);
+    expect(store().workDocumentConnection?.document).toMatchObject({
+      repoFullName: "team/sub/other",
+      number: 42,
+      repoPath: "",
+    });
+    expect(openUrl).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["another site", "https://other.test/team/sub/source/-/merge_requests/42"],
-    ["a browser-specific deep link", `${neighbor.url}#note_42`],
-    ["an issue", "https://git.test/team/sub/source/-/issues/42"],
-  ])("leaves %s as a browser link", async (_, url) => {
-    const { click } = renderLink(`[Browser link](${url})`);
+  it("opens a discussion permalink in the target Review tab", async () => {
+    const { click } = renderLink(`[Review comment](${neighbor.url}#note_42)`);
+    await click();
+    expect(store().workDocuments.activeId).toBe(documentId(neighbor));
+    expect(store().workDocuments.documents.at(-1)?.section).toBe(
+      "conversation",
+    );
+    expect(openUrl).not.toHaveBeenCalled();
+  });
+
+  it("leaves a non-MR link as a browser link", async () => {
+    const url = "https://git.test/team/sub/source/-/issues/42";
+    const { click } = renderLink(`[Issue](${url})`);
     await click();
     expect(store().workDocuments.documents).toEqual([source]);
     expect(openUrl).toHaveBeenCalledWith(url);
     expect(transport).not.toHaveBeenCalled();
+  });
+
+  it.each(["markdown", "plain anchor"])(
+    "routes MR links from %s outside Review",
+    async (kind) => {
+      const client = new QueryClient();
+      const view = render(
+        <QueryClientProvider client={client}>
+          <WorkspaceMrLinks />
+          {kind === "markdown" ? (
+            <Markdown>{`[Other](${crossUrl})`}</Markdown>
+          ) : (
+            <a href={crossUrl}>Other</a>
+          )}
+        </QueryClientProvider>,
+      );
+      const anchor = view.getByRole("link", { name: "Other" });
+      await act(async () => {
+        expect(fireEvent.click(anchor)).toBe(false);
+      });
+      expect(store().workDocumentConnection?.document.repoFullName).toBe(
+        "team/sub/other",
+      );
+      expect(openUrl).not.toHaveBeenCalled();
+    },
+  );
+
+  it("passes only the canonical MR URL when resolving links from another configured host", async () => {
+    const url = "https://work.git.test/team/sub/other/-/merge_requests/42";
+    transport.mockImplementationOnce(async (command, args) => {
+      expect([command, args]).toEqual(["gitlab_work_watch_mr", { url }]);
+      return {
+        item: {
+          provider: "gitlab",
+          isPullRequest: true,
+          host: "work.git.test",
+          repoFullName: "team/sub/other",
+          repoName: "other",
+          number: 42,
+          title: "Other host",
+          repoOwner: "sub",
+          url,
+        },
+      };
+    });
+    const { click } = renderLink(`[Other](${url}/diffs?ref=branch#diff-123)`);
+    await click();
+    expect(store().workDocumentConnection?.document).toMatchObject({
+      host: "work.git.test",
+      url,
+      section: "files",
+    });
+    expect(openUrl).not.toHaveBeenCalled();
   });
 
   it("does not open a late result after leaving the review", async () => {

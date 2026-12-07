@@ -18,7 +18,7 @@ The grouped tabs are always at the top of the Review Page. **Changes** (previous
 
 Keep multiple MRs open. To compare them side by side, use **Open in New Window** from a review tab's context menu; reopening the same MR should focus the existing view. The selected Review tab grows to show more of its title and scrolls into view. The available rail width caps how far it can grow. Keep unsent comments and check the MR, pipelines, and project permissions before posting, approving, or merging.
 
-In a GitLab review, click a same-project `!42` reference or a direct MR link to open that request in its own Review tab. For another project on the same GitLab instance, the app uses its default Review clone when available; without a matching local clone it opens the link in your browser. The **MR Link** button still opens the current request in your browser.
+Click a GitLab MR link in Conversation or elsewhere in the app to open its Review tab. In a Review, same-project references such as `!42` work too. GitEverything focuses an existing tab or window and uses the project's default Review clone for a new tab. If no checkout is connected, the app prompts you to connect one instead of opening your browser. The explicit **Open in browser** action remains available.
 
 Use [MR AI Chat](ai-chat.md) for review prompts, attachments and saved conversation history.
 
