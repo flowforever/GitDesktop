@@ -25,6 +25,22 @@ Run `node user-manual/build.mjs` to validate the manual and its links. Internal
 refactors without a user-visible change need no artificial docs diff. This rule
 is in addition to README, in-app help, and changelog obligations in CLAUDE.md.
 
+## Fork stable release notes
+
+Before dispatching a GitEverything stable release, commit
+`release-notes/<version>.md` to the exact `master` commit that Actions will
+build. Start it with `# GitEverything <version>` and list this version's
+user-facing additions, changes, and fixes in plain language. Compare the latest
+published `fork-v*` tag against the release commit, then cross-check merged PRs
+and their changelog fragments. Include only shipped changes; do not repeat the
+product description or carry forward older changes. Mention any upgrade steps
+or limitations specific to this release. See [the release notes guide](release-notes/README.md).
+
+Use the fork stable GitHub Actions workflow, not a local build. The workflow
+rejects missing or malformed notes before a publishing build starts. After it
+publishes, check that the public Release shows the version-specific notes and
+links for the intended tag before reporting success.
+
 ## Hard boundaries
 
 `.claude/skills/gd-conventions/SKILL.md` is the canonical playbook, and

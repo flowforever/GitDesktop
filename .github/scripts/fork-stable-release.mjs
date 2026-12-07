@@ -203,11 +203,36 @@ function preflight() {
   nextRelease(version, [...refs, ...releases]);
 }
 
-function assertRelease(data, tag, commit, digests, draft) {
+const installDisclosure = `## Installation and signing
+
+- macOS: If upgrading from the old app name, install GitEverything.app, verify it runs, then remove GitDesktop Flowforever.app. The installer is ad hoc signed and not Apple-notarized.
+- Windows: The installer keeps the previous installer and Start menu name for update compatibility. It is not Authenticode-signed.
+- Updater signatures are independent of OS signing.`;
+
+export function stableReleaseNotes(version, dir = new URL("../../release-notes/", import.meta.url)) {
+  nextRelease(version, []);
+  const name = `${version}.md`;
+  const path = dir instanceof URL ? new URL(name, dir) : join(dir, name);
+  let notes;
+  try {
+    notes = readFileSync(path, "utf8").replace(/\r\n/g, "\n").trim();
+  } catch (err) {
+    if (err.code === "ENOENT") throw new Error(`Missing release-notes/${name}: commit version-specific release notes before publishing`, { cause: err });
+    throw err;
+  }
+  const heading = `# ${productName} ${version}\n`;
+  assert.ok(notes.startsWith(heading) && notes.length <= 12_000 &&
+    /^- [^\s]/m.test(notes.slice(heading.length)),
+  `Expected release-notes/${name} to contain "# ${productName} ${version}" and at least one change bullet (max 12,000 characters)`);
+  return `${notes}\n\n${installDisclosure}`;
+}
+
+function assertRelease(data, tag, commit, digests, draft, notes) {
   assert.equal(data.tag_name, tag);
   assert.equal(data.target_commitish, commit);
   assert.equal(data.prerelease, false);
   assert.equal(data.draft, draft);
+  assert.equal(data.body?.replace(/\r\n/g, "\n").trim(), notes, "Unexpected GitHub release notes");
   assert.equal(data.assets.length, Object.keys(digests).length);
   assert.deepEqual(Object.fromEntries(data.assets.map(({ name, digest }) => [name, digest])), digests);
 }
@@ -216,6 +241,7 @@ function publish(out) {
   assert.equal(process.env.FORK_STABLE_PUBLISH, "true");
   assert.equal(process.env.FORK_STABLE_ACCEPT_OS_SIGNING, "true");
   const { commit, version } = current();
+  const notes = stableReleaseNotes(version);
   const names = [...assets, manifestName, "BUILD.json"];
   checkNames(out, names);
   for (const name of names) regular(join(out, name));
@@ -232,14 +258,14 @@ function publish(out) {
   const tag = tagFor(version);
   gh("release", "create", tag, ...names.map((name) => join(out, name)), "--repo", repository,
     "--target", commit, "--draft", "--latest=false", "--title", `${productName} ${version}`,
-    "--notes", "Official release of the flowforever fork. Includes merge request tabs, code navigation, MR chat and signed updates. If upgrading on macOS, install GitEverything.app and remove GitDesktop Flowforever.app after verifying the new app. Windows retains the previous installer and Start menu name for update compatibility. The macOS installer is ad hoc signed and not Apple-notarized; the Windows installer is not Authenticode-signed. Updater signatures are independent of OS signing.");
+    "--notes", notes);
   const draft = apiLines("releases?per_page=100", ".[] | @json")
     .map((line) => JSON.parse(line)).find((release) => release.tag_name === tag);
   assert.ok(draft, "The newly created draft could not be verified");
-  assertRelease(draft, tag, commit, digests, true);
+  assertRelease(draft, tag, commit, digests, true, notes);
   gh("release", "edit", tag, "--repo", repository, "--draft=false", "--latest");
   const published = JSON.parse(gh("api", `repos/${repository}/releases/tags/${tag}`));
-  assertRelease(published, tag, commit, digests, false);
+  assertRelease(published, tag, commit, digests, false, notes);
   assert.equal(gh("api", `repos/${repository}/commits/${tag}`, "--jq", ".sha"), commit);
   assert.equal(gh("api", `repos/${repository}/releases/latest`, "--jq", ".tag_name"), tag);
   console.log(`Published ${tag} to ${repository}.`);
@@ -249,7 +275,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const [mode, a, b] = process.argv.slice(2);
   if (mode === "config") configure(a);
   else if (mode === "collect") collect(a);
-  else if (mode === "preflight") preflight();
+  else if (mode === "preflight") {
+    if (process.env.PUBLISH === "true") stableReleaseNotes(current().version);
+    preflight();
+  }
   else if (mode === "validate") validate(a, b);
   else if (mode === "publish") publish(a);
   else throw new Error("Expected config, collect, preflight, validate, or publish");

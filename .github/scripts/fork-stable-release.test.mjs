@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  compareVersions, configFor, endpoint, identifier, manifestFor, nextRelease, productName,
+  compareVersions, configFor, endpoint, identifier, manifestFor, nextRelease, productName, stableReleaseNotes,
 } from "./fork-stable-release.mjs";
 
 const upstream = JSON.parse(readFileSync(new URL("../../src-tauri/tauri.conf.json", import.meta.url)));
@@ -109,4 +111,39 @@ test("installer config fails closed before building when the protected key is mi
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Missing protected fork stable signing key/);
+});
+
+test("stable release notes must be specific to the version", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "fork-release-notes-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, "0.15.18.md");
+  assert.throws(() => stableReleaseNotes("0.15.18", dir), /Missing release-notes\/0\.15\.18\.md/);
+  for (const notes of ["", "# GitEverything 0.15.17\n- Old change", "# GitEverything 0.15.18\n\n## Changes", "# GitEverything 0.15.18\n- " + "x".repeat(12_000)]) {
+    writeFileSync(path, notes);
+    assert.throws(() => stableReleaseNotes("0.15.18", dir), /change bullet/);
+  }
+  writeFileSync(path, "# GitEverything 0.15.18\r\n\r\n- Open merge request links in a dedicated Review tab.\r\n");
+  const notes = stableReleaseNotes("0.15.18", dir);
+  assert.ok(notes.startsWith("# GitEverything 0.15.18\n\n- Open merge request links in a dedicated Review tab."));
+  assert.match(notes, /not Apple-notarized/);
+  assert.match(notes, /not Authenticode-signed/);
+  assert.throws(() => stableReleaseNotes("0.15.19", dir), /Missing release-notes\/0\.15\.19\.md/);
+});
+
+test("publishing preflight refuses missing notes before querying GitHub", () => {
+  const script = fileURLToPath(new URL("./fork-stable-release.mjs", import.meta.url));
+  const result = spawnSync(process.execPath, [script, "preflight"], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      GITHUB_REPOSITORY: "flowforever/GitDesktop",
+      GITHUB_REF: "refs/heads/master",
+      GITHUB_EVENT_NAME: "workflow_dispatch",
+      GITHUB_SHA: "a".repeat(40),
+      FORK_STABLE_VERSION: "9999.0.0",
+      PUBLISH: "true",
+    },
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Missing release-notes\/9999\.0\.0\.md/);
 });
