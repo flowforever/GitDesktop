@@ -251,10 +251,10 @@ describe("App self-update removal", () => {
 });
 
 describe("signed fork stable updates in App", () => {
-  it("checks silently at launch and exposes one manual control only in Settings → About", async () => {
+  it("checks at launch, on every About entry, and on manual retry", async () => {
     vi.stubEnv("VITE_GITDESKTOP_FORK_STABLE", "1");
     vi.mocked(isTauri).mockReturnValue(true);
-    updater.check.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+    updater.check.mockReset().mockResolvedValue(null);
     const user = userEvent.setup();
     show();
 
@@ -280,11 +280,52 @@ describe("signed fork stable updates in App", () => {
     expect(
       screen.getAllByRole("button", { name: "Check for updates" }),
     ).toHaveLength(1);
-    expect(updater.check).toHaveBeenCalledOnce();
-    await user.click(checkButton);
     expect(
       await within(about).findByText("No update is available."),
     ).toBeVisible();
     expect(updater.check).toHaveBeenCalledTimes(2);
+
+    updater.check.mockRejectedValueOnce(new Error("Offline"));
+    await user.click(checkButton);
+    expect(
+      await within(about).findByText("Could not check for updates. Try again."),
+    ).toBeVisible();
+    expect(updater.check).toHaveBeenCalledTimes(3);
+
+    await user.click(
+      within(sections).getByRole("button", { name: "Appearance" }),
+    );
+    await user.click(within(sections).getByRole("button", { name: "About" }));
+    expect(await screen.findByText("No update is available.")).toBeVisible();
+    expect(updater.check).toHaveBeenCalledTimes(4);
+  });
+
+  it("shows the startup check result in About without making a second request", async () => {
+    vi.stubEnv("VITE_GITDESKTOP_FORK_STABLE", "1");
+    vi.mocked(isTauri).mockReturnValue(true);
+    let finish: (value: null) => void = () => undefined;
+    updater.check.mockReset().mockImplementationOnce(
+      () =>
+        new Promise<null>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const user = userEvent.setup();
+    show();
+
+    await waitFor(() => expect(updater.check).toHaveBeenCalledOnce());
+    await openSettingsFromRepositories(user);
+    const sections = await screen.findByRole("navigation", {
+      name: "Settings sections",
+    });
+    await user.click(within(sections).getByRole("button", { name: "About" }));
+    expect(
+      screen.getByRole("button", { name: "Checking for updates…" }),
+    ).toBeDisabled();
+    expect(updater.check).toHaveBeenCalledOnce();
+
+    await act(async () => finish(null));
+    expect(await screen.findByText("No update is available.")).toBeVisible();
+    expect(updater.check).toHaveBeenCalledOnce();
   });
 });
