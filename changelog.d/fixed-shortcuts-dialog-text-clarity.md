@@ -1,0 +1,1 @@
+- Improve text clarity in the keyboard shortcuts dialog with readable labels, stronger keycaps and a dimmed backdrop instead of blur.

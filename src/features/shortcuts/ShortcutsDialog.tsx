@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 
 function Kbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="shrink-0 rounded-none border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+    <kbd className="shrink-0 rounded-sm border bg-muted px-1.5 py-0.5 font-mono text-xs text-popover-foreground">
       {children}
     </kbd>
   );
@@ -45,10 +45,15 @@ export function ShortcutsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl">
+      <DialogContent
+        className="inset-0 m-auto h-fit w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] translate-none font-sans sm:max-w-3xl data-open:animate-none data-closed:animate-none"
+        overlayClassName="bg-black/25 supports-backdrop-filter:backdrop-blur-none"
+      >
         <DialogHeader>
-          <DialogTitle className="pr-8">{t("Keyboard shortcuts")}</DialogTitle>
-          <DialogDescription>
+          <DialogTitle className="pr-8 font-sans text-base">
+            {t("Keyboard shortcuts")}
+          </DialogTitle>
+          <DialogDescription className="text-[13px] leading-5">
             Every action is rebindable in Settings → Keyboard. Unbound actions (
             — ) are still reachable from the command palette
             {paletteBinding ? ` (${formatBinding(paletteBinding)})` : ""}.
@@ -61,10 +66,10 @@ export function ShortcutsDialog({
           )}
         >
           <section className="mb-2 rounded-md border bg-muted/30 p-2.5 sm:col-span-2">
-            <h3 className="mb-1.5 text-xs font-semibold">
+            <h3 className="mb-1.5 text-[13px] font-semibold">
               {t("Quick navigation")}
             </h3>
-            <ul className="grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2">
+            <ul className="grid gap-x-6 gap-y-1 text-[13px] leading-5 sm:grid-cols-2">
               {(
                 [
                   ["Previous work tab", bindings.get("work-previous-document")],
@@ -90,7 +95,7 @@ export function ShortcutsDialog({
           </section>
           {CATEGORY_ORDER.map((category) => (
             <section key={category} className="mb-5">
-              <h3 className="mb-1.5 text-xs font-semibold">{category}</h3>
+              <h3 className="mb-1.5 text-[13px] font-semibold">{category}</h3>
               <ul className="space-y-1">
                 {ACTIONS.filter((a) => a.category === category).map(
                   (action) => {
@@ -101,7 +106,7 @@ export function ShortcutsDialog({
                     return (
                       <li
                         key={action.id}
-                        className="flex items-center justify-between gap-3 text-xs"
+                        className="flex items-center justify-between gap-3 text-[13px] leading-5"
                       >
                         <span className="min-w-0 truncate">{action.label}</span>
                         {binding ? (
@@ -117,12 +122,12 @@ export function ShortcutsDialog({
             </section>
           ))}
           <section className="mb-5">
-            <h3 className="mb-1.5 text-xs font-semibold">Built-in</h3>
+            <h3 className="mb-1.5 text-[13px] font-semibold">Built-in</h3>
             <ul className="space-y-1">
               {BUILT_IN_KEYS.map((row) => (
                 <li
                   key={row.keys}
-                  className="flex items-center justify-between gap-3 text-xs"
+                  className="flex items-center justify-between gap-3 text-[13px] leading-5"
                 >
                   <span className="min-w-0">{row.what}</span>
                   <Kbd>
