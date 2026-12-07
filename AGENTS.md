@@ -25,6 +25,16 @@ Run `node user-manual/build.mjs` to validate the manual and its links. Internal
 refactors without a user-visible change need no artificial docs diff. This rule
 is in addition to README, in-app help, and changelog obligations in CLAUDE.md.
 
+## Automatic merge eligibility
+
+Auto-merge only pull/merge requests opened by the repository owner, opened by
+an agent on the owner's behalf at the owner's direction, or explicitly approved
+by the repository owner in code review. For any other author, require the owner's
+current, non-dismissed approval covering the latest head; a comment, passing CI,
+or an unverified account name is not approval. If author or approval cannot be
+verified, do not auto-merge. Required checks and branch rules still apply to all
+requests; use the verified head SHA when merging.
+
 ## Release after merge
 
 A push to this fork's `master` automatically checks for unreleased app changes.
