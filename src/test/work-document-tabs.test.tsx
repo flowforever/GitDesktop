@@ -600,6 +600,47 @@ it("shows the uppercase repository initial only in the compact rail", async () =
 });
 
 describe("vertical work tabs", () => {
+  it("dismisses the compact queue menu on an active or different MR and outside press", async () => {
+    const user = userEvent.setup();
+    openDocuments();
+    render(
+      <>
+        <WorkDocumentBar vertical collapsed onQueueFlyoutHost={vi.fn()} />
+        <div data-testid="page-background" />
+      </>,
+    );
+    const home = tab("My works");
+    const first = tab(/First merge request/);
+    const second = tab(/Second merge request/);
+
+    await user.hover(home);
+    expect(home).toHaveAttribute("aria-expanded", "true");
+    expect(second).toHaveAttribute("aria-selected", "true");
+    // A keyboard-generated click can activate a tab without a pointer event.
+    fireEvent.click(second);
+    expect(home).toHaveAttribute("aria-expanded", "false");
+    expect(home).not.toHaveFocus();
+
+    await user.unhover(home);
+    await user.hover(home);
+    expect(home).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(first);
+    await waitFor(() => expect(first).toHaveAttribute("aria-selected", "true"));
+    expect(home).toHaveAttribute("aria-expanded", "false");
+    expect(home).not.toHaveFocus();
+
+    await user.unhover(home);
+    await user.hover(home);
+    fireEvent.pointerDown(screen.getByTestId("page-background"));
+    expect(home).toHaveAttribute("aria-expanded", "false");
+
+    await user.unhover(home);
+    await user.hover(home);
+    await act(async () => store().activateWorkDocument(documentId(SECOND)));
+    expect(second).toHaveAttribute("aria-selected", "true");
+    expect(home).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("separates work and document navigation and moves through tabs with up/down", async () => {
     const user = userEvent.setup();
     openDocuments();

@@ -357,6 +357,26 @@ export function WorkDocumentBar({
     if (!vertical || !collapsed) dismissFlyout();
   }, [vertical, collapsed, dismissFlyout]);
   const flyoutAvailable = vertical && collapsed && Boolean(onQueueFlyoutHost);
+  const previousSelected = useRef(selected);
+  useLayoutEffect(() => {
+    if (previousSelected.current === selected) return;
+    previousSelected.current = selected;
+    dismissFlyout();
+  }, [selected, dismissFlyout]);
+  useEffect(() => {
+    if (!flyoutAvailable || !queuesOpen) return;
+    const onOutsidePointer = (event: globalThis.PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !flyoutRow.current?.contains(event.target)
+      ) {
+        dismissFlyout();
+      }
+    };
+    document.addEventListener("pointerdown", onOutsidePointer, true);
+    return () =>
+      document.removeEventListener("pointerdown", onOutsidePointer, true);
+  }, [flyoutAvailable, queuesOpen, dismissFlyout]);
 
   function resizeFromPointer(event: PointerEvent<HTMLElement>) {
     const state = resize.current;
@@ -861,6 +881,7 @@ export function WorkDocumentBar({
                           suppressClick.current = null;
                           return;
                         }
+                        if (flyoutAvailable) dismissFlyout();
                         activateWorkTab(id);
                       }}
                       onPointerDown={

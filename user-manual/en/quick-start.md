@@ -30,7 +30,8 @@ The layout button stays next to the window controls in both layouts. Its icon
 shows the current layout. Drag the right edge of an expanded vertical
 sidebar to resize it. The app remembers the width. With the sidebar collapsed, hover or focus **My
 Works** to reveal its queues. Select a queue to open My Works without expanding
-the sidebar; use the arrow keys and Enter to select, or Escape to dismiss.
+the sidebar. Use the arrow keys and Enter to select. Press Escape, click
+outside the menu, or open an MR to close it.
 
 Page zoom only scales the page content. It does not change the size of the title bar or the vertical sidebar.
 
