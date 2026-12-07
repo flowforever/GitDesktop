@@ -12,8 +12,11 @@ import {
 } from "@phosphor-icons/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
+  type CSSProperties,
   type DragEvent,
   type PointerEvent,
+  useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -51,7 +54,18 @@ import {
   workDocumentTabs,
 } from "@/lib/stores/work-documents";
 import { cn } from "@/lib/utils";
+import {
+  clampWorkRailWidth,
+  DEFAULT_WORK_RAIL_WIDTH,
+  MAX_WORK_RAIL_WIDTH,
+  MIN_WORK_RAIL_WIDTH,
+} from "./work-tab-layout";
 import "./work-document-bar.css";
+
+export type WorkQueueFlyoutHost = {
+  node: HTMLDivElement;
+  dismiss: (restoreFocus?: boolean) => void;
+};
 
 export async function closeMrDocument(id: string) {
   const doc = useUiStore
@@ -160,6 +174,9 @@ export interface WorkDocumentBarProps {
   dockDragActive?: boolean;
   vertical?: boolean;
   collapsed?: boolean;
+  railWidth?: number;
+  onResizeRail?: (width: number) => void;
+  onQueueFlyoutHost?: (host: WorkQueueFlyoutHost | null) => void;
   showWorkQueues?: boolean;
   queuesCollapsed?: boolean;
   onSwitchLayout?: () => void;
@@ -205,6 +222,9 @@ export function WorkDocumentBar({
   dockDragActive = false,
   vertical = false,
   collapsed = false,
+  railWidth = DEFAULT_WORK_RAIL_WIDTH,
+  onResizeRail,
+  onQueueFlyoutHost,
   showWorkQueues = false,
   queuesCollapsed = false,
   onSwitchLayout,
@@ -241,6 +261,60 @@ export function WorkDocumentBar({
   } | null>(null);
   const draggedFixed = useRef<string | null>(null);
   const [receiving, setReceiving] = useState(false);
+  const [resizingWidth, setResizingWidth] = useState<number | null>(null);
+  const resize = useRef<{
+    id: number;
+    x: number;
+    start: number;
+    next: number;
+  } | null>(null);
+  const [queuesOpen, setQueuesOpen] = useState(false);
+  const homeButton = useRef<HTMLButtonElement>(null);
+  const flyoutRow = useRef<HTMLDivElement>(null);
+  const closeTimer = useRef<number | undefined>(undefined);
+  const suppressFlyoutFocus = useRef(false);
+  const cancelClose = useCallback(
+    () => window.clearTimeout(closeTimer.current),
+    [],
+  );
+  const dismissFlyout = useCallback(
+    (restoreFocus = false) => {
+      cancelClose();
+      setQueuesOpen(false);
+      if (restoreFocus) {
+        suppressFlyoutFocus.current = true;
+        homeButton.current?.focus({ preventScroll: true });
+        suppressFlyoutFocus.current = false;
+      }
+    },
+    [cancelClose],
+  );
+  const mountFlyout = useCallback(
+    (node: HTMLDivElement | null) => {
+      onQueueFlyoutHost?.(node ? { node, dismiss: dismissFlyout } : null);
+    },
+    [onQueueFlyoutHost, dismissFlyout],
+  );
+  useEffect(() => cancelClose, [cancelClose]);
+  useEffect(() => {
+    if (!vertical || !collapsed) dismissFlyout();
+  }, [vertical, collapsed, dismissFlyout]);
+  const flyoutAvailable = vertical && collapsed && Boolean(onQueueFlyoutHost);
+
+  function resizeFromPointer(event: PointerEvent<HTMLElement>) {
+    const state = resize.current;
+    if (state?.id !== event.pointerId) return;
+    state.next = clampWorkRailWidth(state.start + event.clientX - state.x);
+    setResizingWidth(state.next);
+  }
+
+  function finishResize(event: PointerEvent<HTMLElement>, commit: boolean) {
+    const state = resize.current;
+    if (state?.id !== event.pointerId) return;
+    resize.current = null;
+    setResizingWidth(null);
+    if (commit && state.next !== state.start) onResizeRail?.(state.next);
+  }
 
   useLayoutEffect(() => {
     const rail = railRef.current;
@@ -357,12 +431,90 @@ export function WorkDocumentBar({
   }
 
   const fixedTabs = FIXED_TABS.map(({ id, label, panel }) => (
-    <div key={id} className={vertical ? "work-vertical-fixed-row" : "contents"}>
+    <div
+      key={id}
+      ref={id === "home" && flyoutAvailable ? flyoutRow : undefined}
+      className={cn(
+        vertical ? "work-vertical-fixed-row" : "contents",
+        id === "home" && flyoutAvailable && "work-queue-flyout-anchor",
+      )}
+      onPointerEnter={
+        id === "home" && flyoutAvailable
+          ? (event) => {
+              if (event.pointerType !== "mouse" && event.pointerType !== "pen")
+                return;
+              cancelClose();
+              setQueuesOpen(true);
+            }
+          : undefined
+      }
+      onPointerLeave={
+        id === "home" && flyoutAvailable
+          ? (event) => {
+              if (event.pointerType !== "mouse" && event.pointerType !== "pen")
+                return;
+              cancelClose();
+              closeTimer.current = window.setTimeout(() => {
+                if (
+                  !flyoutRow.current?.contains(document.activeElement) &&
+                  !flyoutRow.current?.matches(":hover")
+                )
+                  dismissFlyout();
+              }, 160);
+            }
+          : undefined
+      }
+    >
       <button
         type="button"
         role="tab"
         id={`work-tab-${id}`}
         data-work-tab={id}
+        ref={id === "home" ? homeButton : undefined}
+        aria-haspopup={id === "home" && flyoutAvailable ? "menu" : undefined}
+        aria-expanded={
+          id === "home" && flyoutAvailable ? queuesOpen : undefined
+        }
+        onFocus={
+          id === "home" && flyoutAvailable
+            ? () => {
+                if (!suppressFlyoutFocus.current) setQueuesOpen(true);
+              }
+            : undefined
+        }
+        onBlur={
+          id === "home" && flyoutAvailable
+            ? (event) => {
+                if (!flyoutRow.current?.contains(event.relatedTarget))
+                  dismissFlyout();
+              }
+            : undefined
+        }
+        onKeyDown={
+          id === "home" && flyoutAvailable
+            ? (event) => {
+                if (hasChordModifier(event) || event.nativeEvent.isComposing)
+                  return;
+                if (event.key === "Escape" && queuesOpen) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  dismissFlyout();
+                } else if (
+                  event.key === "ArrowRight" ||
+                  (queuesOpen && event.key === "ArrowDown")
+                ) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setQueuesOpen(true);
+                  requestAnimationFrame(() => {
+                    flyoutRow.current
+                      ?.querySelector<HTMLElement>('[role="menuitemradio"]')
+                      ?.focus();
+                  });
+                }
+              }
+            : undefined
+        }
         aria-selected={selected === id}
         title={shortcutTitle(
           t(label),
@@ -388,7 +540,10 @@ export function WorkDocumentBar({
         onClick={(event) => {
           const dragged = event.detail > 0 && draggedFixed.current === id;
           draggedFixed.current = null;
-          if (!dragged) activateWorkTab(id);
+          if (!dragged) {
+            if (id === "home" && flyoutAvailable) dismissFlyout();
+            activateWorkTab(id);
+          }
         }}
         className={cn(
           "work-document-pill flex h-8 shrink-0 items-center gap-2 rounded-sm border border-transparent px-2.5 text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
@@ -414,6 +569,11 @@ export function WorkDocumentBar({
           {t(label)}
         </span>
       </button>
+      {id === "home" && flyoutAvailable && queuesOpen && (
+        <div className="work-queue-flyout-position">
+          <div className="work-queue-flyout" ref={mountFlyout} />
+        </div>
+      )}
       {vertical && !collapsed && id === "home" && showWorkQueues && (
         <button
           type="button"
@@ -440,6 +600,14 @@ export function WorkDocumentBar({
       role={vertical ? undefined : "tablist"}
       aria-label={vertical ? undefined : t("Work documents")}
       data-vertical={vertical || undefined}
+      id={vertical ? "work-vertical-sidebar" : undefined}
+      style={
+        vertical
+          ? ({
+              "--work-rail-width": `${resizingWidth ?? railWidth}px`,
+            } as CSSProperties)
+          : undefined
+      }
       data-collapsed={(vertical && collapsed) || undefined}
       data-titlebar={titleBar || undefined}
       data-tauri-drag-region={titleBar ? "" : undefined}
@@ -521,6 +689,9 @@ export function WorkDocumentBar({
           aria-hidden
           data-tauri-drag-region=""
         />
+      )}
+      {!vertical && onSwitchLayout && (
+        <WorkLayoutButton onClick={onSwitchLayout} />
       )}
       {vertical ? (
         <div
@@ -750,6 +921,53 @@ export function WorkDocumentBar({
           )}
         </div>
       </div>
+      {vertical && !collapsed && onResizeRail && (
+        <div
+          role="separator"
+          tabIndex={0}
+          className="work-rail-resizer"
+          data-resizing={resizingWidth !== null || undefined}
+          aria-label={t("Resize sidebar")}
+          aria-orientation="vertical"
+          aria-controls="work-vertical-sidebar"
+          aria-valuemin={MIN_WORK_RAIL_WIDTH}
+          aria-valuemax={MAX_WORK_RAIL_WIDTH}
+          aria-valuenow={resizingWidth ?? railWidth}
+          onPointerDown={(event) => {
+            if (event.button !== 0 || resize.current) return;
+            const width = Math.round(
+              stripRef.current?.getBoundingClientRect().width ?? railWidth,
+            );
+            resize.current = {
+              id: event.pointerId,
+              x: event.clientX,
+              start: width,
+              next: width,
+            };
+            setResizingWidth(clampWorkRailWidth(width));
+            event.currentTarget.setPointerCapture?.(event.pointerId);
+          }}
+          onPointerMove={resizeFromPointer}
+          onPointerUp={(event) => finishResize(event, true)}
+          onPointerCancel={(event) => finishResize(event, false)}
+          onLostPointerCapture={(event) => finishResize(event, false)}
+          onKeyDown={(event) => {
+            if (hasChordModifier(event)) return;
+            const next = (
+              {
+                ArrowLeft: railWidth - 8,
+                ArrowRight: railWidth + 8,
+                Home: MIN_WORK_RAIL_WIDTH,
+                End: MAX_WORK_RAIL_WIDTH,
+              } as Record<string, number>
+            )[event.key];
+            if (next === undefined) return;
+            event.preventDefault();
+            event.stopPropagation();
+            onResizeRail(clampWorkRailWidth(next));
+          }}
+        />
+      )}
       {vertical && (
         <button
           type="button"
@@ -774,9 +992,6 @@ export function WorkDocumentBar({
         <div className="work-titlebar-drop-hint" aria-hidden>
           Drop here to dock
         </div>
-      )}
-      {!vertical && onSwitchLayout && (
-        <WorkLayoutButton onClick={onSwitchLayout} />
       )}
       {!vertical && <TitleBarUpdateReminder />}
       {!vertical && (
@@ -840,10 +1055,23 @@ function WorkLayoutButton({
       className="work-titlebar-more work-layout-toggle"
       aria-label={label}
       title={label}
-      aria-pressed={vertical}
       onClick={onClick}
     >
-      <SidebarSimpleIcon className="size-4" aria-hidden />
+      {vertical ? (
+        <svg
+          className="size-4"
+          aria-hidden
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.15"
+        >
+          <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
+          <path d="M2 6h12" />
+        </svg>
+      ) : (
+        <SidebarSimpleIcon className="size-4" aria-hidden />
+      )}
     </button>
   );
 }

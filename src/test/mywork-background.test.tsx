@@ -9,8 +9,13 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MyWorkScreen } from "@/features/mywork/MyWorkScreen";
+import { MyWorkScreen, WorkQueuesFlyout } from "@/features/mywork/MyWorkScreen";
+import {
+  WorkDocumentBar,
+  type WorkQueueFlyoutHost,
+} from "@/features/mywork/WorkDocumentBar";
 import { WorkItemMetadata } from "@/features/mywork/WorkItemMetadata";
 import { TabPanel } from "@/features/repository/TabPanel";
 import {
@@ -577,6 +582,48 @@ describe("My works background lists", () => {
 });
 
 describe("My Works queue layouts", () => {
+  it("opens the compact queue menu without leaving Repositories until a queue is chosen", async () => {
+    const user = userEvent.setup();
+    useUiStore.getState().openRepositories();
+    const client = new QueryClient();
+    clients.push(client);
+    function Harness() {
+      const [host, setHost] = useState<WorkQueueFlyoutHost | null>(null);
+      return (
+        <QueryClientProvider client={client}>
+          <WorkDocumentBar vertical collapsed onQueueFlyoutHost={setHost} />
+          {host && (
+            <WorkQueuesFlyout
+              host={host}
+              status="open"
+              onSelect={(category) => {
+                useUiStore.getState().setWorkCategory(category);
+                useUiStore.getState().openMyWork();
+              }}
+            />
+          )}
+        </QueryClientProvider>
+      );
+    }
+    render(<Harness />);
+    const home = screen.getByRole("tab", { name: "My works" });
+    await user.hover(home);
+    expect(screen.getByRole("menu", { name: "Work queues" })).toBeVisible();
+    expect(useUiStore.getState().view).toBe("welcome");
+
+    await act(async () => home.focus());
+    await user.keyboard("{ArrowRight}");
+    const first = screen.getByRole("menuitemradio", {
+      name: /My Merge Requests/,
+    });
+    await waitFor(() => expect(first).toHaveFocus());
+    await user.keyboard("{End}{Enter}");
+    expect(useUiStore.getState().view).toBe("mywork");
+    expect(useUiStore.getState().workCategory).toBe("issues");
+    expect(screen.queryByRole("menu", { name: "Work queues" })).toBeNull();
+    expect(home).toHaveFocus();
+  });
+
   it("shares the selected queue and filter across the sidebar and picker", async () => {
     const user = userEvent.setup();
     const client = new QueryClient({

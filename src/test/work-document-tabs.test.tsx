@@ -12,6 +12,7 @@ import {
   useWorkTabNavigation,
   WorkDocumentBar,
 } from "@/features/mywork/WorkDocumentBar";
+import { useWorkTabLayout } from "@/features/mywork/work-tab-layout";
 import { repoOriginPath, validateRepo } from "@/lib/git/api/repo";
 import { hasLiveHandler } from "@/lib/hotkeys/handler-registry";
 import { dispatchAction } from "@/lib/hotkeys/hotkeys";
@@ -569,6 +570,38 @@ describe("vertical work tabs", () => {
         "true",
       ),
     );
+  });
+
+  it("remembers a keyboard-adjusted width without losing it when collapsed", async () => {
+    const user = userEvent.setup();
+    localStorage.removeItem("giteverything.work-tab-layout");
+    function Harness() {
+      const layout = useWorkTabLayout();
+      return (
+        <WorkDocumentBar
+          vertical
+          collapsed={layout.railCollapsed}
+          railWidth={layout.railWidth}
+          onResizeRail={layout.setRailWidth}
+          onToggleCollapsed={() => layout.toggle("railCollapsed")}
+        />
+      );
+    }
+    const view = render(<Harness />);
+    const separator = screen.getByRole("separator", { name: "Resize sidebar" });
+    expect(separator).toHaveAttribute("aria-valuenow", "256");
+    separator.focus();
+    await user.keyboard("{ArrowRight}{End}");
+    expect(separator).toHaveAttribute("aria-valuenow", "400");
+    await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    expect(screen.queryByRole("separator")).toBeNull();
+    view.unmount();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: "Expand sidebar" }));
+    expect(
+      screen.getByRole("separator", { name: "Resize sidebar" }),
+    ).toHaveAttribute("aria-valuenow", "400");
+    localStorage.removeItem("giteverything.work-tab-layout");
   });
 
   it("keeps the queue disclosure separate from switching to My Works", async () => {

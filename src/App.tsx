@@ -12,13 +12,14 @@ import { AutomationHistoryDialogHost } from "@/features/automations/AutomationHi
 import { AutomationResultDialog } from "@/features/automations/AutomationResultDialog";
 import { ExploreScreen } from "@/features/explore/ExploreScreen";
 import { HelpScreen } from "@/features/help/HelpScreen";
-import { MyWorkScreen } from "@/features/mywork/MyWorkScreen";
+import { MyWorkScreen, WorkQueuesFlyout } from "@/features/mywork/MyWorkScreen";
 import { useClipboardMergeRequest } from "@/features/mywork/useClipboardMergeRequest";
 import {
   closeDocumentTab,
   useWorkTabNavigation,
   VerticalWorkTitleBar,
   WorkDocumentBar,
+  type WorkQueueFlyoutHost,
 } from "@/features/mywork/WorkDocumentBar";
 import { useWorkTabLayout } from "@/features/mywork/work-tab-layout";
 import { RepoNotificationsDialogHost } from "@/features/notifications/RepoNotificationsDialog";
@@ -53,7 +54,7 @@ import { useNavHistoryActions } from "@/lib/hotkeys/nav-history-actions";
 import { useSideButtonNavigation } from "@/lib/hotkeys/side-buttons";
 import "@/lib/last-checkout/subscribe";
 import { ConnectWorkRepoDialog } from "@/features/mywork/ConnectWorkRepoDialog";
-import type { WorkCategory } from "@/lib/git/types/gitlab-work";
+import type { MrListStatus, WorkCategory } from "@/lib/git/types/gitlab-work";
 import { MCP_WRITABLE_STORES } from "@/lib/mcp-writable-stores";
 import {
   notificationsDraftOutOfSync,
@@ -90,6 +91,9 @@ function App() {
   const focusedTab = focusedDocument ?? focusedRepository;
   const layout = useWorkTabLayout();
   const [queueHost, setQueueHost] = useState<HTMLDivElement | null>(null);
+  const [queueFlyoutHost, setQueueFlyoutHost] =
+    useState<WorkQueueFlyoutHost | null>(null);
+  const [queueStatus, setQueueStatus] = useState<MrListStatus>("open");
   function switchWorkTabLayout() {
     layout.toggle("vertical");
     requestAnimationFrame(() => {
@@ -453,6 +457,9 @@ function App() {
               onSwitchLayout={switchWorkTabLayout}
               vertical={layout.vertical}
               collapsed={layout.railCollapsed}
+              railWidth={layout.railWidth}
+              onResizeRail={layout.setRailWidth}
+              onQueueFlyoutHost={setQueueFlyoutHost}
               onToggleCollapsed={() => layout.toggle("railCollapsed")}
               showWorkQueues={layout.vertical && view === "mywork"}
               queuesCollapsed={layout.queuesCollapsed}
@@ -520,6 +527,8 @@ function App() {
                   active={view === "mywork"}
                   verticalTabs={layout.vertical}
                   queueHost={queueHost}
+                  mrStatus={queueStatus}
+                  onMrStatusChange={setQueueStatus}
                   queuePicker={layout.railCollapsed || layout.queuesCollapsed}
                 />
               </div>
@@ -529,6 +538,13 @@ function App() {
         {/* A thin activity strip for the headerless screens (the repo view uses
             its in-header dock instead); only present while a review runs. */}
         <ActivityStrip />
+        {layout.vertical && layout.railCollapsed && queueFlyoutHost && (
+          <WorkQueuesFlyout
+            host={queueFlyoutHost}
+            status={queueStatus}
+            onSelect={openWorkCategory}
+          />
+        )}
       </div>
       <AutomationResultDialog />
       <AutomationHistoryDialogHost />

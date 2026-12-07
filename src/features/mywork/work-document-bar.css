@@ -123,7 +123,7 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
   padding: 0 12px;
   border-bottom: 1px solid var(--border);
@@ -146,14 +146,9 @@
   align-self: stretch;
 }
 
-.work-layout-toggle[aria-pressed="true"] {
-  color: var(--primary);
-  background: var(--accent);
-}
-
 .work-vertical-tabs {
   display: flex;
-  flex: 0 0 256px;
+  flex: 0 0 min(var(--work-rail-width, 256px), max(144px, calc(100% - 360px)));
   flex-direction: column;
   min-height: 0;
   min-width: 0;
@@ -163,7 +158,9 @@
 }
 
 .work-vertical-tabs[data-collapsed] {
+  z-index: 2;
   flex-basis: 48px;
+  overflow: visible;
 }
 
 .work-vertical-tabs .work-titlebar-divider {
@@ -284,4 +281,87 @@
 .work-vertical-tabs[data-collapsed] .work-vertical-collapse {
   justify-content: center;
   padding: 0;
+}
+
+.work-rail-resizer {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.work-rail-resizer::after {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 2px;
+  background: transparent;
+  content: "";
+}
+
+.work-rail-resizer:hover::after,
+.work-rail-resizer:focus-visible::after,
+.work-rail-resizer[data-resizing]::after {
+  background: var(--primary);
+}
+
+.work-queue-flyout-anchor {
+  position: relative;
+}
+
+.work-queue-flyout-position {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 100%;
+  padding-left: 11px;
+}
+
+.work-queue-flyout {
+  width: min(244px, calc(100vw - 64px));
+  max-height: calc(100vh - 76px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 5px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+}
+
+.work-queue-flyout-title {
+  padding: 5px 8px 7px;
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.work-queue-flyout-item {
+  display: flex;
+  width: 100%;
+  min-height: 30px;
+  align-items: center;
+  gap: 7px;
+  border-radius: 5px;
+  padding: 4px 8px;
+  text-align: start;
+  font-size: 0.75rem;
+}
+
+.work-queue-flyout-item[aria-checked="true"] {
+  background: color-mix(in oklab, var(--primary) 10%, var(--background));
+  color: var(--primary);
+}
+
+.work-queue-flyout-item:hover,
+.work-queue-flyout-item:focus-visible {
+  background: var(--muted);
+}
+
+.work-queue-flyout-item:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }

@@ -261,6 +261,7 @@ export const zhCN = {
   "Checks passed": "检查已通过",
   "Use vertical tabs": "使用竖排标签",
   "Use horizontal tabs": "使用横排标签",
+  "Resize sidebar": "调整侧栏宽度",
   "Expand sidebar": "展开侧栏",
   "Collapse sidebar": "收起侧栏",
   "Expand work queues": "展开工作队列",
