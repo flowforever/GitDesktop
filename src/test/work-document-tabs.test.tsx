@@ -568,7 +568,9 @@ it("shows the uppercase repository initial only in the compact rail", async () =
     exact: true,
   });
   expect(repo).not.toHaveAttribute("title");
-  expect(repo.querySelector('span[aria-hidden="true"]')).toHaveTextContent("S");
+  expect(repo.querySelector('span[aria-hidden="true"] svg text')).toHaveTextContent(
+    "S",
+  );
   rerender(<WorkDocumentBar vertical />);
   expect(repo.querySelector('span[aria-hidden="true"]')).toBeNull();
 });

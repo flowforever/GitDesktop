@@ -877,13 +877,30 @@ export function WorkDocumentBar({
                       <span className="flex shrink-0 items-center gap-1.5 font-mono text-muted-foreground">
                         {tab.kind === "repository" ? (
                           vertical && collapsed ? (
-                            <span
-                              aria-hidden
-                              className="font-sans font-semibold"
-                            >
-                              {Array.from(
-                                title.trim(),
-                              )[0]?.toLocaleUpperCase() || "R"}
+                            <span aria-hidden className="inline-flex">
+                              <svg
+                                className="size-5"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                              >
+                                <path
+                                  d="M3 6h6l2.5 3H21v11H3z"
+                                  stroke="currentColor"
+                                  strokeWidth="1.4"
+                                  strokeLinejoin="round"
+                                />
+                                <text
+                                  x="12"
+                                  y="17.2"
+                                  textAnchor="middle"
+                                  fill="currentColor"
+                                  className="font-sans text-[8.5px] font-semibold"
+                                >
+                                  {Array.from(
+                                    title.trim(),
+                                  )[0]?.toLocaleUpperCase() || "R"}
+                                </text>
+                              </svg>
                             </span>
                           ) : (
                             <FolderIcon
