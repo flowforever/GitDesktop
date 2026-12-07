@@ -10,8 +10,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MR_WINDOW_DRAG_TYPE,
   useWorkTabNavigation,
+  VerticalWorkTitleBar,
   WorkDocumentBar,
 } from "@/features/mywork/WorkDocumentBar";
+import { useWorkTabLayout } from "@/features/mywork/work-tab-layout";
 import { repoOriginPath, validateRepo } from "@/lib/git/api/repo";
 import { hasLiveHandler } from "@/lib/hotkeys/handler-registry";
 import { dispatchAction } from "@/lib/hotkeys/hotkeys";
@@ -542,6 +544,61 @@ it("shows remapped keys in tab and keyboard-control hints without changing acces
   ).toHaveAttribute("title", expect.stringContaining("Switch tabs"));
 });
 
+it.each([false, true])(
+  "opens a document tooltip without native title (vertical=%s)",
+  async (vertical) => {
+    const user = userEvent.setup();
+    openDocuments();
+    render(<WorkDocumentBar vertical={vertical} />);
+    const mr = tab(/Second merge request/);
+    expect(mr).not.toHaveAttribute("title");
+    await act(async () => mr.focus());
+    const tip = await screen.findByRole("tooltip");
+    expect(tip).toHaveTextContent("Second merge request");
+    expect(tip).toHaveTextContent("git.test/team/repo · !8");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+  },
+);
+
+it.each([
+  [679, "!679"],
+  [43508, "43508"],
+  [123456, "123456"],
+  [12345678, "…5678"],
+])(
+  "fits MR %s in the compact rail without shortening its accessible name",
+  async (number, compact) => {
+    store().openPr({
+      kind: "remote",
+      ref: String(number),
+      repoPath: FIRST.repoPath,
+      repoName: FIRST.repoName,
+      section: "conversation",
+      document: { ...FIRST, number },
+    });
+    render(<WorkDocumentBar vertical collapsed />);
+    const mr = await screen.findByRole("tab", {
+      name: `!${number} ${FIRST.title}`,
+    });
+    expect(mr.querySelector(".work-compact-mr-id")).toHaveTextContent(compact);
+    await act(async () => mr.focus());
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(`!${number}`);
+  },
+);
+
+it("shows the uppercase repository initial only in the compact rail", async () => {
+  store().openRepo({ root: "/demo/storefront", name: "storefront" });
+  const { rerender } = render(<WorkDocumentBar vertical collapsed />);
+  const repo = await screen.findByRole("tab", { name: /^storefront$/ });
+  expect(repo).not.toHaveAttribute("title");
+  expect(
+    repo.querySelector('span[aria-hidden="true"] svg text'),
+  ).toHaveTextContent("S");
+  rerender(<WorkDocumentBar vertical />);
+  expect(repo.querySelector('span[aria-hidden="true"]')).toBeNull();
+});
+
 describe("vertical work tabs", () => {
   it("separates work and document navigation and moves through tabs with up/down", async () => {
     const user = userEvent.setup();
@@ -571,26 +628,99 @@ describe("vertical work tabs", () => {
     );
   });
 
+  it("remembers a keyboard-adjusted width without losing it when collapsed", async () => {
+    const user = userEvent.setup();
+    localStorage.removeItem("giteverything.work-tab-layout");
+    function Harness() {
+      const layout = useWorkTabLayout();
+      return (
+        <>
+          {layout.vertical && (
+            <VerticalWorkTitleBar
+              native={false}
+              collapsed={layout.railCollapsed}
+              title="GitEverything"
+              bindings={new Map()}
+              onSwitchLayout={layout.cycleLayout}
+              dockDragActive={false}
+            />
+          )}
+          <WorkDocumentBar
+            vertical={layout.vertical}
+            collapsed={layout.railCollapsed}
+            railWidth={layout.railWidth}
+            onResizeRail={layout.setRailWidth}
+            onSwitchLayout={layout.cycleLayout}
+          />
+        </>
+      );
+    }
+    const view = render(<Harness />);
+    const horizontal = screen.getByRole("button", {
+      name: "Use vertical tabs",
+    });
+    expect(horizontal).toHaveAttribute("data-layout", "horizontal");
+    expect(horizontal).toHaveAttribute(
+      "title",
+      "Horizontal tabs · Use vertical tabs",
+    );
+    await user.click(horizontal);
+    expect(
+      screen.getByRole("button", { name: "Use compact vertical tabs" }),
+    ).toHaveAttribute("data-layout", "vertical");
+    const separator = screen.getByRole("separator", { name: "Resize sidebar" });
+    expect(separator).toHaveAttribute("aria-valuenow", "256");
+    separator.focus();
+    await user.keyboard("{ArrowRight}{End}");
+    expect(separator).toHaveAttribute("aria-valuenow", "400");
+    await user.click(
+      screen.getByRole("button", { name: "Use compact vertical tabs" }),
+    );
+    expect(screen.queryByRole("separator")).toBeNull();
+    view.unmount();
+    render(<Harness />);
+    expect(screen.queryByRole("separator")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Expand sidebar" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Use horizontal tabs" }),
+    ).toHaveAttribute("data-layout", "compact");
+    await user.click(
+      screen.getByRole("button", { name: "Use horizontal tabs" }),
+    );
+    expect(screen.queryByRole("tablist", { name: "Workspace" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Use vertical tabs" }));
+    expect(
+      screen.getByRole("separator", { name: "Resize sidebar" }),
+    ).toHaveAttribute("aria-valuenow", "400");
+    localStorage.removeItem("giteverything.work-tab-layout");
+  });
+
   it("keeps the queue disclosure separate from switching to My Works", async () => {
     const user = userEvent.setup();
     const onToggleQueues = vi.fn();
-    const onToggleCollapsed = vi.fn();
     const { rerender } = render(
       <WorkDocumentBar
         vertical
         showWorkQueues
         onToggleQueues={onToggleQueues}
-        onToggleCollapsed={onToggleCollapsed}
       />,
     );
+    const queues = document.getElementById("work-sidebar-queue-host");
+    if (!queues) throw new Error("missing queue host");
+    expect(
+      tab("My works").compareDocumentPosition(queues) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      queues.compareDocumentPosition(tab("Repositories")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     await user.click(tab("My works"));
     expect(onToggleQueues).not.toHaveBeenCalled();
     await user.click(
       screen.getByRole("button", { name: "Collapse work queues" }),
     );
     expect(onToggleQueues).toHaveBeenCalledOnce();
-    await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
-    expect(onToggleCollapsed).toHaveBeenCalledOnce();
     rerender(<WorkDocumentBar vertical showWorkQueues queuesCollapsed />);
     expect(
       screen.getByRole("button", { name: "Expand work queues" }),

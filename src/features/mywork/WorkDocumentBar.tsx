@@ -6,14 +6,17 @@ import {
   GitBranchIcon,
   KeyboardIcon,
   LinkIcon,
-  SidebarSimpleIcon,
   TrayIcon,
   XIcon,
 } from "@phosphor-icons/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
+  type CSSProperties,
   type DragEvent,
   type PointerEvent,
+  type ReactElement,
+  useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -31,6 +34,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { TitleBarUpdateReminder } from "@/features/updates/PreviewUpdateNotice";
 import { copyText } from "@/lib/clipboard";
 import { formatBinding, hasChordModifier, isMac } from "@/lib/hotkeys/binding";
@@ -51,7 +59,18 @@ import {
   workDocumentTabs,
 } from "@/lib/stores/work-documents";
 import { cn } from "@/lib/utils";
+import {
+  clampWorkRailWidth,
+  DEFAULT_WORK_RAIL_WIDTH,
+  MAX_WORK_RAIL_WIDTH,
+  MIN_WORK_RAIL_WIDTH,
+} from "./work-tab-layout";
 import "./work-document-bar.css";
+
+export type WorkQueueFlyoutHost = {
+  node: HTMLDivElement;
+  dismiss: (restoreFocus?: boolean) => void;
+};
 
 export async function closeMrDocument(id: string) {
   const doc = useUiStore
@@ -160,12 +179,68 @@ export interface WorkDocumentBarProps {
   dockDragActive?: boolean;
   vertical?: boolean;
   collapsed?: boolean;
+  railWidth?: number;
+  onResizeRail?: (width: number) => void;
+  onQueueFlyoutHost?: (host: WorkQueueFlyoutHost | null) => void;
   showWorkQueues?: boolean;
   queuesCollapsed?: boolean;
   onSwitchLayout?: () => void;
-  onToggleCollapsed?: () => void;
   onToggleQueues?: () => void;
   onQueueHost?: (node: HTMLDivElement | null) => void;
+}
+
+function CompactMergeRequestNumber({ number }: { number: number }) {
+  const digits = String(number);
+  return (
+    <span
+      aria-hidden
+      className="work-compact-mr-id"
+      data-wide={digits.length === 6 || undefined}
+    >
+      {digits.length > 6
+        ? `…${digits.slice(-4)}`
+        : digits.length === 5 || digits.length === 6
+          ? digits
+          : `!${digits}`}
+    </span>
+  );
+}
+
+function WorkTabPreview({
+  control,
+  label,
+  detail,
+  vertical,
+  disabled = false,
+}: {
+  control: ReactElement;
+  label: string;
+  detail?: string | null;
+  vertical: boolean;
+  disabled?: boolean;
+}) {
+  if (disabled) return control;
+  return (
+    <Tooltip>
+      <TooltipTrigger delay={150} render={control} />
+      <TooltipContent
+        role="tooltip"
+        side={vertical ? "right" : "bottom"}
+        sideOffset={7}
+        align="start"
+        className="max-w-[min(360px,calc(100vw-24px))] flex-col items-start gap-1 rounded-lg py-2.5 font-sans shadow-lg"
+      >
+        <span className="min-w-0 max-w-full break-words font-semibold">
+          {label}
+        </span>
+        {detail && (
+          <span className="min-w-0 max-w-full wrap-anywhere font-mono text-[10px] opacity-80">
+            {detail}
+          </span>
+        )}
+      </TooltipContent>
+    </Tooltip>
+  );
 }
 
 function dockTarget(event: DragEvent): string | undefined {
@@ -205,10 +280,12 @@ export function WorkDocumentBar({
   dockDragActive = false,
   vertical = false,
   collapsed = false,
+  railWidth = DEFAULT_WORK_RAIL_WIDTH,
+  onResizeRail,
+  onQueueFlyoutHost,
   showWorkQueues = false,
   queuesCollapsed = false,
   onSwitchLayout,
-  onToggleCollapsed,
   onToggleQueues,
   onQueueHost,
 }: WorkDocumentBarProps = {}) {
@@ -241,6 +318,60 @@ export function WorkDocumentBar({
   } | null>(null);
   const draggedFixed = useRef<string | null>(null);
   const [receiving, setReceiving] = useState(false);
+  const [resizingWidth, setResizingWidth] = useState<number | null>(null);
+  const resize = useRef<{
+    id: number;
+    x: number;
+    start: number;
+    next: number;
+  } | null>(null);
+  const [queuesOpen, setQueuesOpen] = useState(false);
+  const homeButton = useRef<HTMLButtonElement>(null);
+  const flyoutRow = useRef<HTMLDivElement>(null);
+  const closeTimer = useRef<number | undefined>(undefined);
+  const suppressFlyoutFocus = useRef(false);
+  const cancelClose = useCallback(
+    () => window.clearTimeout(closeTimer.current),
+    [],
+  );
+  const dismissFlyout = useCallback(
+    (restoreFocus = false) => {
+      cancelClose();
+      setQueuesOpen(false);
+      if (restoreFocus) {
+        suppressFlyoutFocus.current = true;
+        homeButton.current?.focus({ preventScroll: true });
+        suppressFlyoutFocus.current = false;
+      }
+    },
+    [cancelClose],
+  );
+  const mountFlyout = useCallback(
+    (node: HTMLDivElement | null) => {
+      onQueueFlyoutHost?.(node ? { node, dismiss: dismissFlyout } : null);
+    },
+    [onQueueFlyoutHost, dismissFlyout],
+  );
+  useEffect(() => cancelClose, [cancelClose]);
+  useEffect(() => {
+    if (!vertical || !collapsed) dismissFlyout();
+  }, [vertical, collapsed, dismissFlyout]);
+  const flyoutAvailable = vertical && collapsed && Boolean(onQueueFlyoutHost);
+
+  function resizeFromPointer(event: PointerEvent<HTMLElement>) {
+    const state = resize.current;
+    if (state?.id !== event.pointerId) return;
+    state.next = clampWorkRailWidth(state.start + event.clientX - state.x);
+    setResizingWidth(state.next);
+  }
+
+  function finishResize(event: PointerEvent<HTMLElement>, commit: boolean) {
+    const state = resize.current;
+    if (state?.id !== event.pointerId) return;
+    resize.current = null;
+    setResizingWidth(null);
+    if (commit && state.next !== state.start) onResizeRail?.(state.next);
+  }
 
   useLayoutEffect(() => {
     const rail = railRef.current;
@@ -256,7 +387,7 @@ export function WorkDocumentBar({
     observer.observe(rail);
     observer.observe(tab);
     const queueHost = vertical
-      ? rail.querySelector("#work-sidebar-queue-host")
+      ? stripRef.current?.querySelector("#work-sidebar-queue-host")
       : null;
     if (queueHost) observer.observe(queueHost);
     return () => observer.disconnect();
@@ -357,63 +488,165 @@ export function WorkDocumentBar({
   }
 
   const fixedTabs = FIXED_TABS.map(({ id, label, panel }) => (
-    <div key={id} className={vertical ? "work-vertical-fixed-row" : "contents"}>
-      <button
-        type="button"
-        role="tab"
-        id={`work-tab-${id}`}
-        data-work-tab={id}
-        aria-selected={selected === id}
-        title={shortcutTitle(
-          t(label),
-          bindings.get(id === "home" ? "open-my-work" : "show-repositories"),
-        )}
-        aria-keyshortcuts={shortcutAria(
-          bindings.get(id === "home" ? "open-my-work" : "show-repositories"),
-        )}
-        aria-controls={id === "home" || selected === id ? panel : undefined}
-        tabIndex={
-          selected === id ||
-          (vertical &&
-            id === "home" &&
-            !FIXED_TABS.some((tab) => tab.id === selected))
-            ? 0
-            : -1
+    <div
+      key={id}
+      ref={id === "home" && flyoutAvailable ? flyoutRow : undefined}
+      className={cn(
+        vertical ? "work-vertical-fixed-row" : "contents",
+        id === "home" && flyoutAvailable && "work-queue-flyout-anchor",
+      )}
+      onPointerEnter={
+        id === "home" && flyoutAvailable
+          ? (event) => {
+              if (event.pointerType !== "mouse" && event.pointerType !== "pen")
+                return;
+              cancelClose();
+              setQueuesOpen(true);
+            }
+          : undefined
+      }
+      onPointerLeave={
+        id === "home" && flyoutAvailable
+          ? (event) => {
+              if (event.pointerType !== "mouse" && event.pointerType !== "pen")
+                return;
+              cancelClose();
+              closeTimer.current = window.setTimeout(() => {
+                if (
+                  !flyoutRow.current?.contains(document.activeElement) &&
+                  !flyoutRow.current?.matches(":hover")
+                )
+                  dismissFlyout();
+              }, 160);
+            }
+          : undefined
+      }
+    >
+      <WorkTabPreview
+        vertical={vertical}
+        label={t(label)}
+        detail={(() => {
+          const binding = bindings.get(
+            id === "home" ? "open-my-work" : "show-repositories",
+          );
+          return binding ? formatBinding(binding) : null;
+        })()}
+        disabled={id === "home" && flyoutAvailable}
+        control={
+          <button
+            type="button"
+            role="tab"
+            id={`work-tab-${id}`}
+            data-work-tab={id}
+            ref={id === "home" ? homeButton : undefined}
+            aria-haspopup={
+              id === "home" && flyoutAvailable ? "menu" : undefined
+            }
+            aria-expanded={
+              id === "home" && flyoutAvailable ? queuesOpen : undefined
+            }
+            onFocus={
+              id === "home" && flyoutAvailable
+                ? () => {
+                    if (!suppressFlyoutFocus.current) setQueuesOpen(true);
+                  }
+                : undefined
+            }
+            onBlur={
+              id === "home" && flyoutAvailable
+                ? (event) => {
+                    if (!flyoutRow.current?.contains(event.relatedTarget))
+                      dismissFlyout();
+                  }
+                : undefined
+            }
+            onKeyDown={
+              id === "home" && flyoutAvailable
+                ? (event) => {
+                    if (
+                      hasChordModifier(event) ||
+                      event.nativeEvent.isComposing
+                    )
+                      return;
+                    if (event.key === "Escape" && queuesOpen) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      dismissFlyout();
+                    } else if (
+                      event.key === "ArrowRight" ||
+                      (queuesOpen && event.key === "ArrowDown")
+                    ) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setQueuesOpen(true);
+                      requestAnimationFrame(() => {
+                        flyoutRow.current
+                          ?.querySelector<HTMLElement>('[role="menuitemradio"]')
+                          ?.focus();
+                      });
+                    }
+                  }
+                : undefined
+            }
+            aria-selected={selected === id}
+            aria-keyshortcuts={shortcutAria(
+              bindings.get(
+                id === "home" ? "open-my-work" : "show-repositories",
+              ),
+            )}
+            aria-controls={id === "home" || selected === id ? panel : undefined}
+            tabIndex={
+              selected === id ||
+              (vertical &&
+                id === "home" &&
+                !FIXED_TABS.some((tab) => tab.id === selected))
+                ? 0
+                : -1
+            }
+            onPointerDown={(event) => beginFixedDrag(event, id)}
+            onPointerMove={(event) => moveFixedDrag(event, id)}
+            onPointerUp={endFixedDrag}
+            onPointerCancel={endFixedDrag}
+            onLostPointerCapture={endFixedDrag}
+            onClick={(event) => {
+              const dragged = event.detail > 0 && draggedFixed.current === id;
+              draggedFixed.current = null;
+              if (!dragged) {
+                if (id === "home" && flyoutAvailable) dismissFlyout();
+                activateWorkTab(id);
+              }
+            }}
+            className={cn(
+              "work-document-pill flex h-8 shrink-0 items-center gap-2 rounded-sm border border-transparent px-2.5 text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+              selected === id
+                ? "is-current font-semibold"
+                : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+            )}
+          >
+            {id === "home" ? (
+              <TrayIcon className="size-3.5" aria-hidden />
+            ) : (
+              <FolderIcon className="size-3.5" aria-hidden />
+            )}
+            <span
+              className={
+                vertical && collapsed
+                  ? "sr-only"
+                  : vertical
+                    ? ""
+                    : "work-tab-fixed-label"
+              }
+            >
+              {t(label)}
+            </span>
+          </button>
         }
-        onPointerDown={(event) => beginFixedDrag(event, id)}
-        onPointerMove={(event) => moveFixedDrag(event, id)}
-        onPointerUp={endFixedDrag}
-        onPointerCancel={endFixedDrag}
-        onLostPointerCapture={endFixedDrag}
-        onClick={(event) => {
-          const dragged = event.detail > 0 && draggedFixed.current === id;
-          draggedFixed.current = null;
-          if (!dragged) activateWorkTab(id);
-        }}
-        className={cn(
-          "work-document-pill flex h-8 shrink-0 items-center gap-2 rounded-sm border border-transparent px-2.5 text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-          selected === id
-            ? "is-current font-semibold"
-            : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-        )}
-      >
-        {id === "home" ? (
-          <TrayIcon className="size-3.5" aria-hidden />
-        ) : (
-          <FolderIcon className="size-3.5" aria-hidden />
-        )}
-        <span
-          className={
-            vertical && collapsed
-              ? "sr-only"
-              : vertical
-                ? ""
-                : "work-tab-fixed-label"
-          }
-        >
-          {t(label)}
-        </span>
-      </button>
+      />
+      {id === "home" && flyoutAvailable && queuesOpen && (
+        <div className="work-queue-flyout-position">
+          <div className="work-queue-flyout" ref={mountFlyout} />
+        </div>
+      )}
       {vertical && !collapsed && id === "home" && showWorkQueues && (
         <button
           type="button"
@@ -440,6 +673,14 @@ export function WorkDocumentBar({
       role={vertical ? undefined : "tablist"}
       aria-label={vertical ? undefined : t("Work documents")}
       data-vertical={vertical || undefined}
+      id={vertical ? "work-vertical-sidebar" : undefined}
+      style={
+        vertical
+          ? ({
+              "--work-rail-width": `${resizingWidth ?? railWidth}px`,
+            } as CSSProperties)
+          : undefined
+      }
       data-collapsed={(vertical && collapsed) || undefined}
       data-titlebar={titleBar || undefined}
       data-tauri-drag-region={titleBar ? "" : undefined}
@@ -522,6 +763,9 @@ export function WorkDocumentBar({
           data-tauri-drag-region=""
         />
       )}
+      {!vertical && onSwitchLayout && (
+        <WorkLayoutButton onClick={onSwitchLayout} />
+      )}
       {vertical ? (
         <div
           className="work-vertical-fixed"
@@ -532,7 +776,15 @@ export function WorkDocumentBar({
           {!collapsed && (
             <p className="work-sidebar-heading">{t("Workspace")}</p>
           )}
-          {fixedTabs}
+          {fixedTabs[0]}
+          {showWorkQueues && !collapsed && (
+            <div
+              id="work-sidebar-queue-host"
+              ref={onQueueHost}
+              hidden={queuesCollapsed}
+            />
+          )}
+          {fixedTabs[1]}
         </div>
       ) : (
         fixedTabs
@@ -546,13 +798,6 @@ export function WorkDocumentBar({
         className={vertical ? "work-vertical-scroll" : "contents"}
         ref={vertical ? railRef : undefined}
       >
-        {vertical && showWorkQueues && !collapsed && (
-          <div
-            id="work-sidebar-queue-host"
-            ref={onQueueHost}
-            hidden={queuesCollapsed}
-          />
-        )}
         <div
           ref={vertical ? undefined : railRef}
           role={vertical ? "tablist" : undefined}
@@ -570,7 +815,7 @@ export function WorkDocumentBar({
             const tooltip =
               tab.kind === "repository"
                 ? tab.document.repoPath
-                : `${tab.document.host}/${tab.document.repoFullName} !${tab.document.number}: ${tab.document.title}`;
+                : `${tab.document.host}/${tab.document.repoFullName} · !${tab.document.number}`;
             const closeLabel =
               tab.kind === "repository"
                 ? `Close repository ${tab.document.repoName}`
@@ -585,88 +830,124 @@ export function WorkDocumentBar({
                   selected === id ? "is-current" : "hover:bg-muted/60",
                 )}
               >
-                <button
-                  type="button"
-                  role="tab"
-                  id={`work-tab-${encodeURIComponent(id)}`}
-                  data-work-tab={id}
-                  aria-selected={selected === id}
-                  aria-controls={
-                    selected === id
-                      ? tab.kind === "repository"
-                        ? "work-repository-panel"
-                        : "work-mr-panel"
-                      : undefined
+                <WorkTabPreview
+                  vertical={vertical}
+                  label={title}
+                  detail={tooltip}
+                  control={
+                    <button
+                      type="button"
+                      role="tab"
+                      id={`work-tab-${encodeURIComponent(id)}`}
+                      data-work-tab={id}
+                      aria-selected={selected === id}
+                      aria-controls={
+                        selected === id
+                          ? tab.kind === "repository"
+                            ? "work-repository-panel"
+                            : "work-mr-panel"
+                          : undefined
+                      }
+                      tabIndex={
+                        selected === id ||
+                        (vertical &&
+                          index === 0 &&
+                          !tabs.some((doc) => doc.id === selected))
+                          ? 0
+                          : -1
+                      }
+                      onClick={(event) => {
+                        if (suppressClick.current === id && event.detail > 0) {
+                          suppressClick.current = null;
+                          return;
+                        }
+                        activateWorkTab(id);
+                      }}
+                      onPointerDown={
+                        detach ? (event) => startMrDrag(event, id) : undefined
+                      }
+                      onPointerUp={
+                        detach ? (event) => endMrDrag(event, id) : undefined
+                      }
+                      onLostPointerCapture={() => {
+                        if (drag.current?.id === id) drag.current = null;
+                      }}
+                      onPointerCancel={() => {
+                        if (drag.current?.id === id) drag.current = null;
+                      }}
+                      aria-label={
+                        vertical
+                          ? tab.kind === "mr"
+                            ? `!${tab.document.number} ${title}`
+                            : title
+                          : undefined
+                      }
+                      className={cn(
+                        "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-sm px-2 text-left text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                        selected === id
+                          ? "font-semibold"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      <span className="flex shrink-0 items-center gap-1.5 font-mono text-muted-foreground">
+                        {tab.kind === "repository" ? (
+                          vertical && collapsed ? (
+                            <span aria-hidden className="inline-flex">
+                              <svg
+                                className="size-5"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                              >
+                                <path
+                                  d="M3 6h6l2.5 3H21v11H3z"
+                                  stroke="currentColor"
+                                  strokeWidth="1.4"
+                                  strokeLinejoin="round"
+                                />
+                                <text
+                                  x="12"
+                                  y="17.2"
+                                  textAnchor="middle"
+                                  fill="currentColor"
+                                  className="font-sans text-[8.5px] font-semibold"
+                                >
+                                  {Array.from(
+                                    title.trim(),
+                                  )[0]?.toLocaleUpperCase() || "R"}
+                                </text>
+                              </svg>
+                            </span>
+                          ) : (
+                            <FolderIcon
+                              aria-hidden
+                              className="inline-block size-3"
+                            />
+                          )
+                        ) : vertical && collapsed ? (
+                          <CompactMergeRequestNumber
+                            number={tab.document.number}
+                          />
+                        ) : (
+                          <>
+                            <GitBranchIcon aria-hidden className="size-3.5" />!
+                            {tab.document.number}
+                          </>
+                        )}
+                      </span>
+                      <span
+                        className={cn(
+                          vertical && collapsed
+                            ? "sr-only"
+                            : vertical && selected === id
+                              ? "line-clamp-2"
+                              : "min-w-0 truncate",
+                        )}
+                      >
+                        {title}
+                      </span>
+                    </button>
                   }
-                  tabIndex={
-                    selected === id ||
-                    (vertical &&
-                      index === 0 &&
-                      !tabs.some((doc) => doc.id === selected))
-                      ? 0
-                      : -1
-                  }
-                  onClick={(event) => {
-                    if (suppressClick.current === id && event.detail > 0) {
-                      suppressClick.current = null;
-                      return;
-                    }
-                    activateWorkTab(id);
-                  }}
-                  onPointerDown={
-                    detach ? (event) => startMrDrag(event, id) : undefined
-                  }
-                  onPointerUp={
-                    detach ? (event) => endMrDrag(event, id) : undefined
-                  }
-                  onLostPointerCapture={() => {
-                    if (drag.current?.id === id) drag.current = null;
-                  }}
-                  onPointerCancel={() => {
-                    if (drag.current?.id === id) drag.current = null;
-                  }}
-                  title={tooltip}
-                  aria-label={
-                    vertical
-                      ? tab.kind === "mr"
-                        ? `!${tab.document.number} ${title}`
-                        : title
-                      : undefined
-                  }
-                  className={cn(
-                    "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-sm px-2 text-left text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                    selected === id
-                      ? "font-semibold"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  <span className="flex shrink-0 items-center gap-1.5 font-mono text-muted-foreground">
-                    {tab.kind === "repository" ? (
-                      <FolderIcon aria-hidden className="inline-block size-3" />
-                    ) : (
-                      <>
-                        <GitBranchIcon
-                          aria-hidden
-                          className={
-                            vertical && collapsed ? "hidden" : "size-3.5"
-                          }
-                        />
-                        !{tab.document.number}
-                      </>
-                    )}
-                  </span>
-                  <span
-                    className={cn(
-                      vertical && collapsed
-                        ? "sr-only"
-                        : vertical && selected === id
-                          ? "line-clamp-2"
-                          : "min-w-0 truncate",
-                    )}
-                  >
-                    {title}
-                  </span>
-                </button>
+                />
                 <button
                   type="button"
                   data-close-document
@@ -750,18 +1031,52 @@ export function WorkDocumentBar({
           )}
         </div>
       </div>
-      {vertical && (
-        <button
-          type="button"
-          className="work-vertical-collapse"
-          onClick={onToggleCollapsed}
-          aria-expanded={!collapsed}
-          aria-label={t(collapsed ? "Expand sidebar" : "Collapse sidebar")}
-          title={t(collapsed ? "Expand sidebar" : "Collapse sidebar")}
-        >
-          <SidebarSimpleIcon aria-hidden className="size-4 shrink-0" />
-          {!collapsed && t("Collapse sidebar")}
-        </button>
+      {vertical && !collapsed && onResizeRail && (
+        <div
+          role="separator"
+          tabIndex={0}
+          className="work-rail-resizer"
+          data-resizing={resizingWidth !== null || undefined}
+          aria-label={t("Resize sidebar")}
+          aria-orientation="vertical"
+          aria-controls="work-vertical-sidebar"
+          aria-valuemin={MIN_WORK_RAIL_WIDTH}
+          aria-valuemax={MAX_WORK_RAIL_WIDTH}
+          aria-valuenow={resizingWidth ?? railWidth}
+          onPointerDown={(event) => {
+            if (event.button !== 0 || resize.current) return;
+            const width = Math.round(
+              stripRef.current?.getBoundingClientRect().width ?? railWidth,
+            );
+            resize.current = {
+              id: event.pointerId,
+              x: event.clientX,
+              start: width,
+              next: width,
+            };
+            setResizingWidth(clampWorkRailWidth(width));
+            event.currentTarget.setPointerCapture?.(event.pointerId);
+          }}
+          onPointerMove={resizeFromPointer}
+          onPointerUp={(event) => finishResize(event, true)}
+          onPointerCancel={(event) => finishResize(event, false)}
+          onLostPointerCapture={(event) => finishResize(event, false)}
+          onKeyDown={(event) => {
+            if (hasChordModifier(event)) return;
+            const next = (
+              {
+                ArrowLeft: railWidth - 8,
+                ArrowRight: railWidth + 8,
+                Home: MIN_WORK_RAIL_WIDTH,
+                End: MAX_WORK_RAIL_WIDTH,
+              } as Record<string, number>
+            )[event.key];
+            if (next === undefined) return;
+            event.preventDefault();
+            event.stopPropagation();
+            onResizeRail(clampWorkRailWidth(next));
+          }}
+        />
       )}
       {titleBar && (
         <div
@@ -774,9 +1089,6 @@ export function WorkDocumentBar({
         <div className="work-titlebar-drop-hint" aria-hidden>
           Drop here to dock
         </div>
-      )}
-      {!vertical && onSwitchLayout && (
-        <WorkLayoutButton onClick={onSwitchLayout} />
       )}
       {!vertical && <TitleBarUpdateReminder />}
       {!vertical && (
@@ -826,36 +1138,67 @@ export function WorkDocumentBar({
 }
 
 function WorkLayoutButton({
-  vertical = false,
+  current = "horizontal",
   onClick,
 }: {
-  vertical?: boolean;
+  current?: "horizontal" | "vertical" | "compact";
   onClick: () => void;
 }) {
   const t = useT();
-  const label = t(vertical ? "Use horizontal tabs" : "Use vertical tabs");
+  const currentLabel = t(
+    current === "horizontal"
+      ? "Horizontal tabs"
+      : current === "vertical"
+        ? "Expanded vertical tabs"
+        : "Compact vertical tabs",
+  );
+  const actionLabel = t(
+    current === "horizontal"
+      ? "Use vertical tabs"
+      : current === "vertical"
+        ? "Use compact vertical tabs"
+        : "Use horizontal tabs",
+  );
   return (
     <button
       type="button"
       className="work-titlebar-more work-layout-toggle"
-      aria-label={label}
-      title={label}
-      aria-pressed={vertical}
+      data-layout={current}
+      aria-label={actionLabel}
+      title={`${currentLabel} · ${actionLabel}`}
       onClick={onClick}
     >
-      <SidebarSimpleIcon className="size-4" aria-hidden />
+      <svg
+        className="size-4"
+        aria-hidden
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.15"
+      >
+        <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
+        {current === "horizontal" ? (
+          <path d="M2 6h12" />
+        ) : current === "vertical" ? (
+          <path d="M7.5 3v10M3.5 6h2m-2 2h2m-2 2h2" strokeLinecap="round" />
+        ) : (
+          <path d="M5 3v10M3.25 6h.1m-.1 2h.1m-.1 2h.1" strokeLinecap="round" />
+        )}
+      </svg>
     </button>
   );
 }
 
 export function VerticalWorkTitleBar({
   native,
+  collapsed,
   title,
   bindings,
   onSwitchLayout,
   dockDragActive,
 }: {
   native: boolean;
+  collapsed: boolean;
   title: string;
   bindings: ReadonlyMap<ActionId, string | null>;
   onSwitchLayout: () => void;
@@ -877,7 +1220,10 @@ export function VerticalWorkTitleBar({
           data-tauri-drag-region=""
         />
       )}
-      <WorkLayoutButton vertical onClick={onSwitchLayout} />
+      <WorkLayoutButton
+        current={collapsed ? "compact" : "vertical"}
+        onClick={onSwitchLayout}
+      />
       <div
         className="work-vertical-chrome-title"
         title={title}

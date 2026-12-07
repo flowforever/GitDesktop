@@ -122,6 +122,7 @@ import {
 } from "./mywork-utils";
 import { TeamLabelsDialog } from "./TeamLabelsDialog";
 import { WatchMrDialog } from "./WatchMrDialog";
+import type { WorkQueueFlyoutHost } from "./WorkDocumentBar";
 import { WorkItemAuthor, WorkItemLabels } from "./WorkItemMetadata";
 import { WorkTodosList } from "./WorkTodosList";
 import { WORK_CATEGORIES } from "./work-categories";
@@ -497,11 +498,15 @@ export function MyWorkScreen({
   verticalTabs = false,
   queueHost = null,
   queuePicker = false,
+  mrStatus: controlledMrStatus,
+  onMrStatusChange,
 }: {
   active?: boolean;
   verticalTabs?: boolean;
   queueHost?: HTMLDivElement | null;
   queuePicker?: boolean;
+  mrStatus?: MrListStatus;
+  onMrStatusChange?: (status: MrListStatus) => void;
 }) {
   const t = useT();
   const filterRef = useRef<HTMLInputElement>(null);
@@ -516,7 +521,9 @@ export function MyWorkScreen({
   const setCategory = useUiStore((s) => s.setWorkCategory);
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [watchOpen, setWatchOpen] = useState(false);
-  const [mrStatus, setMrStatus] = useState<MrListStatus>("open");
+  const [defaultMrStatus, setDefaultMrStatus] = useState<MrListStatus>("open");
+  const mrStatus = controlledMrStatus ?? defaultMrStatus;
+  const setMrStatus = onMrStatusChange ?? setDefaultMrStatus;
   const [connectItem, setConnectItem] = useState<MyWorkItem | null>(null);
   useHotkeyAction("work-configure-labels", () => {
     setCategory("team");
@@ -2086,8 +2093,93 @@ function MyWorkRow({
   );
 }
 
-/** A tab's item count. Null while the list is still resolving: the tab keeps its
- *  label, but a total that would change as held-back legs land shows nothing. */
+/** Use the same cache-backed queue counts even while the My Works page is hidden. */
+export function WorkQueuesFlyout({
+  host,
+  status,
+  onSelect,
+}: {
+  host: WorkQueueFlyoutHost;
+  status: MrListStatus;
+  onSelect: (category: WorkCategory) => void;
+}) {
+  const t = useT();
+  const settings = useSettings();
+  const hosts = useGitLabWorkHosts(false);
+  const category = useUiStore((state) => state.workCategory);
+  const counts = useGitLabWorkCategoryCounts(
+    settings.data?.myWorkTeamLabels ?? NO_LABELS,
+    status,
+    settings.data?.myWorkWatchedMergeRequests ?? NO_LABELS,
+  );
+  return createPortal(
+    <div
+      role="menu"
+      aria-label={t("Work queues")}
+      onBlur={(event) => {
+        if (
+          !host.node.parentElement?.parentElement?.contains(event.relatedTarget)
+        )
+          host.dismiss();
+      }}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing || hasChordModifier(event)) return;
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          host.dismiss(true);
+          return;
+        }
+        if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key))
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        const items = Array.from(
+          event.currentTarget.querySelectorAll<HTMLButtonElement>(
+            '[role="menuitemradio"]',
+          ),
+        );
+        const index = items.indexOf(
+          document.activeElement as HTMLButtonElement,
+        );
+        const next =
+          event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? items.length - 1
+              : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) %
+                items.length;
+        items[next]?.focus();
+      }}
+    >
+      <p className="work-queue-flyout-title">{t("My works")}</p>
+      {WORK_CATEGORIES.map(({ value, label }) => {
+        const Icon = WORK_CATEGORY_ICONS[value];
+        return (
+          <button
+            key={value}
+            type="button"
+            role="menuitemradio"
+            aria-checked={category === value}
+            tabIndex={category === value ? 0 : -1}
+            className="work-queue-flyout-item"
+            onClick={() => {
+              onSelect(value);
+              host.dismiss(true);
+            }}
+          >
+            <Icon className="size-3.5 shrink-0" aria-hidden />
+            <span className="flex-1">{t(label)}</span>
+            <Count n={hosts.data?.length ? counts[value] : null} />
+          </button>
+        );
+      })}
+    </div>,
+    host.node,
+  );
+}
+
+/** Hide the count until the corresponding queue has responded. */
 function Count({ n }: { n: number | null }) {
   if (n === null) return null;
   return (
