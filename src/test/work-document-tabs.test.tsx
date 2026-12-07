@@ -560,6 +560,19 @@ it.each([false, true])(
   },
 );
 
+it("shows the uppercase repository initial only in the compact rail", async () => {
+  store().openRepo({ root: "/demo/storefront", name: "storefront" });
+  const { rerender } = render(<WorkDocumentBar vertical collapsed />);
+  const repo = await screen.findByRole("tab", {
+    name: "storefront",
+    exact: true,
+  });
+  expect(repo).not.toHaveAttribute("title");
+  expect(repo.querySelector('span[aria-hidden="true"]')).toHaveTextContent("S");
+  rerender(<WorkDocumentBar vertical />);
+  expect(repo.querySelector('span[aria-hidden="true"]')).toBeNull();
+});
+
 describe("vertical work tabs", () => {
   it("separates work and document navigation and moves through tabs with up/down", async () => {
     const user = userEvent.setup();

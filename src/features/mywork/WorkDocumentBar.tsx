@@ -876,10 +876,21 @@ export function WorkDocumentBar({
                     >
                       <span className="flex shrink-0 items-center gap-1.5 font-mono text-muted-foreground">
                         {tab.kind === "repository" ? (
-                          <FolderIcon
-                            aria-hidden
-                            className="inline-block size-3"
-                          />
+                          vertical && collapsed ? (
+                            <span
+                              aria-hidden
+                              className="font-sans font-semibold"
+                            >
+                              {Array.from(
+                                title.trim(),
+                              )[0]?.toLocaleUpperCase() || "R"}
+                            </span>
+                          ) : (
+                            <FolderIcon
+                              aria-hidden
+                              className="inline-block size-3"
+                            />
+                          )
                         ) : (
                           <>
                             <GitBranchIcon
