@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  compareVersions, configFor, endpoint, identifier, manifestFor, nextRelease, productName, stableReleaseNotes,
+  automaticNotes, compareVersions, configFor, endpoint, identifier, manifestFor, nextRelease,
+  productName, releasePlan, shipsInApp, stableReleaseNotes,
 } from "./fork-stable-release.mjs";
 
 const upstream = JSON.parse(readFileSync(new URL("../../src-tauri/tauri.conf.json", import.meta.url)));
@@ -146,4 +147,139 @@ test("publishing preflight refuses missing notes before querying GitHub", () => 
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Missing release-notes\/9999\.0\.0\.md/);
+});
+
+function fixture(t) {
+  const cwd = mkdtempSync(join(tmpdir(), "stable-release-plan-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", args, {
+    cwd, env: { ...process.env, GIT_AUTHOR_NAME: "Test", GIT_AUTHOR_EMAIL: "test@example.invalid",
+      GIT_COMMITTER_NAME: "Test", GIT_COMMITTER_EMAIL: "test@example.invalid" }, encoding: "utf8",
+  }).trim();
+  git("init", "-q");
+  const commit = (title, files) => {
+    for (const [name, body] of Object.entries(files)) {
+      const path = join(cwd, name);
+      if (body === null) rmSync(path);
+      else {
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, body);
+      }
+    }
+    git("add", "-A");
+    git("commit", "-qm", title);
+    return git("rev-parse", "HEAD");
+  };
+  const tag = "fork-v0.15.20";
+  const base = commit("Known stable release", { "src/feature.ts": "old" });
+  git("tag", tag);
+  return { cwd, git, commit, tag, base };
+}
+
+test("product scope excludes tests, documents, docs media and workflow-only edits", () => {
+  for (const path of [
+    "AGENTS.md", ".github/workflows/fork-stable-release.yml", "user-manual/assets/screenshot.webp",
+    "site/public/preview.png", "src/guide.md", "src/test/feature.ts", "src/example.test.tsx",
+    "src-tauri/src/fixtures/sample.json", "changelog.d/fixed-label.md",
+  ]) assert.equal(shipsInApp(path), false, path);
+  for (const path of ["src/App.tsx", "src-tauri/tauri.conf.json", "src-tauri/src/main.rs", "pnpm-lock.yaml",
+    "src/features/action/labels.json", "src-tauri/icons/icon.icns"]) {
+    assert.equal(shipsInApp(path), true, path);
+  }
+});
+
+test("docs, tests, workflow, and internal-only edits do not consume a version", (t) => {
+  const { cwd, tag, commit } = fixture(t);
+  const docs = commit("Docs and test change", {
+    "README.md": "New description", "src/sample.test.ts": "new test",
+    "user-manual/assets/screen.png": "data", ".github/workflows/release.yml": "on: push",
+    "changelog.d/changed-docs.md": "- Explain the same feature.",
+  });
+  assert.equal(releasePlan(tag, docs, cwd).release, false);
+  const refactor = commit("Refactor without a user-facing difference", { "src/feature.ts": "same behavior" });
+  assert.equal(releasePlan(tag, refactor, cwd).release, false);
+});
+
+test("queue includes earlier pending feature merges and keeps their specific release notes", (t) => {
+  const { cwd, tag, git, commit } = fixture(t);
+  const one = commit("Add feature (#12)", {
+    "src/feature.ts": "new", "changelog.d/added-feature.md": "- Add a feature.\n  It does useful work.\n",
+  });
+  commit("Improve the manual", { "user-manual/en/index.md": "new instructions" });
+  const two = commit("Fix native behavior (#13)", {
+    "src-tauri/src/button.rs": "fix", "changelog.d/fixed-button.md": "- Fix the button.",
+  });
+  const firstPlan = releasePlan(tag, one, cwd);
+  const plan = releasePlan(tag, two, cwd);
+  assert.equal(plan.version, "0.15.21");
+  assert.deepEqual(firstPlan.fragments, ["changelog.d/added-feature.md"]);
+  assert.deepEqual(plan.fragments, ["changelog.d/added-feature.md", "changelog.d/fixed-button.md"]);
+  assert.equal(automaticNotes(plan, cwd),
+    "# GitEverything 0.15.21\n\n## Added\n\n- Add a feature.\n  It does useful work.\n\n## Fixed\n\n- Fix the button.");
+  git("tag", "fork-v0.15.21", one);
+  const pending = releasePlan("fork-v0.15.21", two, cwd);
+  assert.equal(pending.version, "0.15.22");
+  assert.deepEqual(pending.fragments, ["changelog.d/fixed-button.md"]);
+  git("tag", "fork-v0.15.22", two);
+  assert.equal(releasePlan("fork-v0.15.22", two, cwd).release, false);
+});
+
+test("reverted code and changelog removal do not publish or appear in a later version", (t) => {
+  const { cwd, tag, commit } = fixture(t);
+  commit("Temporary feature", { "src/feature.ts": "new", "changelog.d/added-feature.md": "- Add feature." });
+  const revoked = commit("Revert feature", { "src/feature.ts": "old", "changelog.d/added-feature.md": null });
+  assert.equal(releasePlan(tag, revoked, cwd).release, false);
+  const other = commit("Fix another issue", { "src/fix.ts": "new", "changelog.d/fixed-issue.md": "- Fix issue." });
+  const plan = releasePlan(tag, other, cwd);
+  assert.deepEqual(plan.fragments, ["changelog.d/fixed-issue.md"]);
+  assert.doesNotMatch(automaticNotes(plan, cwd), /Add feature/);
+});
+
+test("release planner fails closed on an invalid stable base or malformed changelog bullet", (t) => {
+  const { cwd, tag, git, commit, base } = fixture(t);
+  const head = commit("Feature with invalid changelog", {
+    "src/a.ts": "feature", "changelog.d/added-a.md": "Missing Markdown bullet.",
+  });
+  assert.throws(() => releasePlan("preview-channel", head, cwd), /not fork stable/);
+  const plan = releasePlan(tag, head, cwd);
+  assert.throws(() => automaticNotes(plan, cwd), /Invalid release bullet/);
+  git("tag", "fork-v0.15.21", head);
+  assert.throws(() => releasePlan("fork-v0.15.21", base, cwd));
+});
+
+test("push entry point emits no build for docs and pins a commit and version for a feature", (t) => {
+  if (process.platform === "win32") return t.skip("fixture uses a POSIX gh executable");
+  const { cwd, tag, base, commit } = fixture(t);
+  const helper = join(cwd, "gh");
+  const output = join(cwd, "outputs");
+  commit("Update docs only", { "README.md": "documentation" });
+  writeFileSync(helper, `#!/bin/sh
+case "$*" in
+  *releases/latest*) echo '{"draft":false,"prerelease":false,"tag_name":"${tag}"}';;
+  *commits/${tag}*) echo '${base}';;
+  *git/matching-refs/tags/fork-v*|*releases?per_page=100*) echo '${tag}';;
+  *) exit 91;;
+esac
+`, { mode: 0o700 });
+  const env = { ...process.env, PATH: `${cwd}:${process.env.PATH}`,
+    GITHUB_REPOSITORY: "flowforever/GitDesktop", GITHUB_REF: "refs/heads/master",
+    GITHUB_EVENT_NAME: "push", GITHUB_SHA: base, GITHUB_OUTPUT: output };
+  const entry = fileURLToPath(new URL("./fork-stable-release.mjs", import.meta.url));
+  execFileSync(process.execPath, [entry, "plan"], { cwd, env });
+  assert.equal(readFileSync(output, "utf8"), "release=false\n");
+  rmSync(output);
+  rmSync(helper);
+  const sha = commit("Add shipped feature", {
+    "src/feature.ts": "new", "changelog.d/added-feature.md": "- Add a shipped feature.",
+  });
+  writeFileSync(helper, `#!/bin/sh
+case "$*" in
+  *releases/latest*) echo '{"draft":false,"prerelease":false,"tag_name":"${tag}"}';;
+  *commits/${tag}*) echo '${base}';;
+  *git/matching-refs/tags/fork-v*|*releases?per_page=100*) echo '${tag}';;
+  *) exit 91;;
+esac
+`, { mode: 0o700 });
+  execFileSync(process.execPath, [entry, "plan"], { cwd, env });
+  assert.equal(readFileSync(output, "utf8"), `release=true\ncommit=${sha}\nversion=0.15.21\nbase_tag=${tag}\n`);
 });

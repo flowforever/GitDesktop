@@ -11,6 +11,12 @@ name: frontend
 # aggregates them, so the required context fails unless every one succeeded.
 
 on:
+  workflow_call:
+    inputs:
+      source_sha:
+        description: Commit selected by the serialized stable release workflow
+        type: string
+        required: true
   pull_request:
   push:
     branches:
@@ -34,7 +40,7 @@ on:
 # One in-flight run per ref; a superseded push cancels the stale run instead of
 # stacking a second one.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-frontend-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -46,6 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.source_sha || github.sha }}
           persist-credentials: false
 
       - name: Install pnpm
@@ -56,6 +63,9 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
+
+      - name: Test fork stable release rules
+        run: node --test .github/scripts/fork-stable-release.test.mjs
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -105,6 +115,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.source_sha || github.sha }}
           persist-credentials: false
 
       - name: Install pnpm
@@ -133,6 +144,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.source_sha || github.sha }}
           persist-credentials: false
           sparse-checkout: scripts
 
