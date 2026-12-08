@@ -140,7 +140,16 @@ export const zhCN = {
   "Open repository": "打开仓库",
   "Open Repository": "打开仓库",
   "Local repositories": "本地仓库",
-  "Recent worktrees": "最近的工作树",
+  "All worktrees": "全部工作树",
+  "All checkouts in your local repositories, newest HEAD commit first.":
+    "列出本地仓库的工作树，按 HEAD 提交时间从新到旧排列。",
+  "Worktree shortcuts": "工作树快捷入口",
+  "No worktrees to show.": "暂无工作树。",
+  "Loading more worktrees…": "正在加载更多工作树…",
+  "Couldn't load some worktrees. Showing available worktrees.":
+    "部分工作树加载失败，已显示可用的工作树。",
+  "Detached worktree": "分离 HEAD 的工作树",
+  "Main workspace": "主工作区",
   "Recently opened": "最近打开",
   "Review default": "默认审查",
   "Use as default Review clone": "设为默认审查克隆",

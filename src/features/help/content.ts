@@ -117,12 +117,12 @@ the actions follow the list. Opening a repository creates its own application ta
 opening the same checkout again selects its existing tab. My works, Repositories
 and your MR tabs remain available as you switch between repositories.
 
-**Recent worktrees** below the action panel lists up to 20 linked worktrees across
-your known repositories, newest Git activity first. It scrolls within the remaining
-space. Each repository row also has a **Worktrees** menu. Select a worktree in
-either place to open that exact checkout in its own tab; reopening it selects the
-existing tab. Main workspaces and agent-session worktrees stay out of the recent
-worktree list. The list is read-only and does not prune worktrees.
+**All worktrees** lists every user worktree in your local repository list,
+including main and linked checkouts. It fills the remaining sidebar height and
+scrolls independently in a wide window. It sorts by the worktree HEAD's commit
+time, newest first; staging files or agent edits do not change that order.
+Unknown commit times are shown last. Select a row to open that checkout.
+Internal agent-session worktrees stay hidden, and the list does not prune.
 
 ## Switching repos
 
@@ -350,8 +350,7 @@ clipboard**.
 **Repositories** keeps Open repository, Clone, and Create at the top. Use
 {{kbd:focus-filter}} to search by name, owner, or local path. The most recently
 opened repositories sit above the owner groups, and the row's action menu
-also opens its worktrees. **Recent worktrees** reopens a linked checkout
-without switching the main checkout's branch.
+also opens its worktrees. **All worktrees** opens a checkout directly, without switching the main checkout's branch.
 
 The first section shows up to five recently opened repositories. The rest are
 sorted within each group by name, then path, ignoring case. From a row menu,

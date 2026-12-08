@@ -70,7 +70,7 @@
 .repositories-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 290px;
-  align-items: start;
+  align-items: stretch;
   gap: 16px;
 }
 
@@ -252,6 +252,7 @@
 }
 
 .repositories-worktrees-heading {
+  flex: none;
   border-block-end: 1px solid var(--border);
   padding: 14px 13px 11px;
 }
@@ -268,7 +269,41 @@
 }
 
 .repositories-worktrees-scroll [data-slot="scroll-area-viewport"] {
-  max-height: min(58dvh, 460px);
+  overscroll-behavior-y: contain;
+}
+
+@media (width >= 768px) {
+  .repositories-frame {
+    display: flex;
+    height: 100%;
+    min-height: 0;
+    flex-direction: column;
+  }
+
+  .repositories-header,
+  .repositories-guide,
+  .repositories-drop-note {
+    flex: none;
+  }
+
+  .repositories-layout {
+    min-height: 0;
+    flex: 1;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .repositories-library,
+  .repositories-side,
+  .repositories-worktrees {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+  }
+
+  .repositories-worktrees,
+  .repositories-worktrees-scroll {
+    flex: 1;
+  }
 }
 
 .repositories-drop-note {
@@ -290,7 +325,7 @@
   }
 }
 
-@media (width < 760px) {
+@media (width < 768px) {
   .repositories-frame {
     padding: 19px 13px;
   }

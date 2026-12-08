@@ -1,10 +1,14 @@
 # Repositories and discovery
 
-![Repository list, search, and recent worktrees](../assets/screenshots/core-repositories.webp)
+![Repository list and All worktrees sorted by commit time](../assets/screenshots/core-repositories.webp)
 
 **Repositories** is the entry point for local repositories and does not close open review pages. Open a directory, clone a remote, or create a repo from the top of the list. Search by name, owner, or path. Removing an entry from the recent list does not delete it from disk.
 
 **Recently opened** shows up to five repositories, newest first. The remaining rows in each group sort alphabetically by repository name, then local path, ignoring case.
+
+## All worktrees
+
+The sidebar lists all user worktrees in your added local repositories, including main and linked checkouts, with no 20-row cap. It fills the available height and scrolls independently in a wide window. Rows are sorted by their HEAD commit’s committer time, newest first, with unavailable times last. Staged files or agent activity do not affect the order. Open a row to open that exact checkout. Internal agent-session worktrees stay hidden.
 
 ## Default checkout for code review
 

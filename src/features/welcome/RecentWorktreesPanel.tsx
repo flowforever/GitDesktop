@@ -16,7 +16,7 @@ import { useT } from "@/lib/i18n/runtime";
 import { useRovingRows } from "@/lib/list-keyboard-nav";
 import { repoDisplayName } from "@/lib/settings/api";
 import { useSettings } from "@/lib/settings/queries";
-import { recentWorktrees } from "./recent-worktrees";
+import { listedWorktrees } from "./recent-worktrees";
 
 export function RecentWorktreesPanel() {
   const t = useT();
@@ -36,7 +36,7 @@ export function RecentWorktreesPanel() {
       staleTime: USER_WORKTREES_STALE_TIME,
     })),
   });
-  const entries = recentWorktrees(
+  const entries = listedWorktrees(
     repos.map((repo, index) => ({ repo, worktrees: reads[index].data ?? [] })),
   );
   const navigation = useRovingRows({
@@ -61,19 +61,23 @@ export function RecentWorktreesPanel() {
       <div className="repositories-worktrees-heading">
         <div className="flex items-center justify-between gap-2">
           <h2 id={headingId} className="repositories-section-title">
-            {t("Recent worktrees")}
+            {t("All worktrees")}
           </h2>
           {entries.length > 0 && (
             <span className="repositories-count">{entries.length}</span>
           )}
         </div>
         <p className="text-[11px] text-muted-foreground">
-          Reopen a branch without switching your main checkout.
+          {t(
+            "All checkouts in your local repositories, newest HEAD commit first.",
+          )}
         </p>
       </div>
       {failed && (
         <div className="flex shrink-0 items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
-          <p>Couldn't load some worktrees. Showing available worktrees.</p>
+          <p>
+            {t("Couldn't load some worktrees. Showing available worktrees.")}
+          </p>
           <Button size="xs" variant="ghost" onClick={retry}>
             {t("Retry")}
           </Button>
@@ -81,22 +85,22 @@ export function RecentWorktreesPanel() {
       )}
       {loading && entries.length > 0 && (
         <p role="status" className="px-1 text-[11px] text-muted-foreground">
-          Loading more worktrees…
+          {t("Loading more worktrees…")}
         </p>
       )}
       <ScrollArea className="repositories-worktrees-scroll min-h-0 overflow-hidden">
         {entries.length > 0 ? (
           <ul
             role="listbox"
-            aria-label={t("Recent worktrees")}
+            aria-label={t("All worktrees")}
             onKeyDown={navigation.onRowKeyDown}
           >
             {entries.map((entry) => {
-              const { repo, worktree, activityMs } = entry;
+              const { repo, worktree, commitMs } = entry;
               const name =
                 worktree.branch ||
                 worktree.path.split(/[\\/]/).filter(Boolean).at(-1) ||
-                "Detached worktree";
+                t("Detached worktree");
               return (
                 <li key={entry.key} role="presentation">
                   <button
@@ -123,14 +127,13 @@ export function RecentWorktreesPanel() {
                         onMouseEnter={clipTitleFromText}
                       >
                         {repoDisplayName(repo)}
+                        {worktree.isMain && ` · ${t("Main workspace")}`}
                       </span>
                       <span className="sr-only">{worktree.path}</span>
                     </span>
-                    {activityMs !== null && (
+                    {commitMs !== null && (
                       <span className="shrink-0 text-[10px] text-muted-foreground">
-                        <RelativeTime
-                          date={new Date(activityMs).toISOString()}
-                        />
+                        <RelativeTime date={new Date(commitMs).toISOString()} />
                       </span>
                     )}
                   </button>
@@ -139,10 +142,10 @@ export function RecentWorktreesPanel() {
             })}
           </ul>
         ) : loading ? (
-          <ListRowSkeletons rows={3} lines={3} name="recent worktrees" />
+          <ListRowSkeletons rows={3} lines={3} name={t("worktrees")} />
         ) : !failed ? (
           <div className="px-3 py-6 text-center text-xs text-muted-foreground">
-            No linked worktrees yet.
+            {t("No worktrees to show.")}
           </div>
         ) : null}
       </ScrollArea>
