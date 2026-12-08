@@ -1194,7 +1194,7 @@ test("a deleted file's retained answer keeps the old side through a failed refre
 // allowed but pinned elsewhere). ImageDiff's `sideRead(` takes a whole query,
 // so a side's own pending (by design) is out of this scan's sight.
 const FILE_AT_REV_GATES = {
-  "src/features/repository/AllWorkingFiles.tsx": {
+  "src/features/repository/WorktreeFilePreview.tsx": {
     queries: ["file"],
     decls: { firstRead: "file.isPending && file.errorUpdateCount === 0" },
   },
