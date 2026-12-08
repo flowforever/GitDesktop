@@ -605,7 +605,9 @@ it("shows the uppercase repository initial only in the compact rail", async () =
     repo.querySelector('span[aria-hidden="true"] svg text'),
   ).toHaveTextContent("S");
   rerender(<WorkDocumentBar vertical />);
-  expect(repo.querySelector('span[aria-hidden="true"]')).toBeNull();
+  expect(
+    tab(/^storefront$/).querySelector('span[aria-hidden="true"]'),
+  ).toBeNull();
 });
 
 it.each([/^storefront$/, /Second merge request/])(
@@ -616,15 +618,23 @@ it.each([/^storefront$/, /Second merge request/])(
     const user = userEvent.setup();
     render(<WorkDocumentBar vertical collapsed />);
 
+    vi.mocked(validateRepo).mockImplementation(async (root) => ({
+      root,
+      name: root === "/demo/storefront" ? "storefront" : FIRST.repoName,
+    }));
     const target = tab(name);
     expect(screen.queryByRole("button", { name: /^Close / })).toBeNull();
     await user.hover(target);
     await user.click(target);
-    expect(target).toHaveAttribute("aria-selected", "true");
+    await waitFor(() =>
+      expect(tab(name)).toHaveAttribute("aria-selected", "true"),
+    );
     expect(screen.queryByRole("button", { name: /^Close / })).toBeNull();
 
     fireEvent.contextMenu(target, { clientX: 30, clientY: 120 });
-    await user.click(await screen.findByRole("menuitem", { name: "Close Tab" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Close Tab" }),
+    );
     expect(screen.queryByRole("tab", { name })).toBeNull();
     expect(tab(/First merge request/)).toBeInTheDocument();
   },
