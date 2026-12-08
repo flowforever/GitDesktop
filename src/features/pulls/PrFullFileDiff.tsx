@@ -154,7 +154,7 @@ export function PrFullFileDiff({
   );
   const lineAnchors = useMemo<DiffLineAnchor[] | undefined>(() => {
     if (!discussions || !ready) return undefined;
-    const { expansion, threads: _threads, ...wiring } = discussions;
+    const { expansion, threads: _threads, mentions, ...wiring } = discussions;
     return [...groups.values()].flatMap((group) => {
       const open = group.threads.filter(expansion.open);
       return open.length
@@ -166,6 +166,7 @@ export function PrFullFileDiff({
                 <InlineReviewThreads
                   threads={open}
                   expansion={expansion}
+                  mentions={mentions}
                   {...wiring}
                 />
               ),

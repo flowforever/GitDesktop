@@ -96,6 +96,7 @@ export type InlineDiscussionExpansion = ReturnType<
 export function InlineReviewThreads({
   threads,
   expansion,
+  mentions,
   ...wiring
 }: {
   threads: readonly ReviewThreadOut[];
@@ -110,6 +111,7 @@ export function InlineReviewThreads({
           compact
           expanded
           onToggleExpand={() => expansion.toggle([thread])}
+          mentions={mentions}
           {...wiring}
         />
       ))}
