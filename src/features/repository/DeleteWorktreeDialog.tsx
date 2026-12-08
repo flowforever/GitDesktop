@@ -199,6 +199,7 @@ export function DeleteWorktreeDialog({
       archiveWhenDone:
         archiveAfter && Boolean(worktree.branch) && !alreadyArchived,
       force,
+      requireLinkedUnlocked: previewChanges,
     });
     if (refused) toast.info(refused);
   }
