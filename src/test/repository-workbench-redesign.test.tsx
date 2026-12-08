@@ -76,11 +76,11 @@ describe("repository workbench", () => {
   });
 
   it("sanitizes pin order without letting core or unknown tabs appear again", () => {
-    expect(readRepoWorkbenchPins()).toEqual(["compare", "actions"]);
+    expect(readRepoWorkbenchPins()).toEqual(["history", "compare", "actions"]);
     localStorage.setItem(
       "gitdesktop:repo-workbench-pins",
       JSON.stringify(["tags", "changes", "unknown", "tags", "agent"]),
     );
-    expect(readRepoWorkbenchPins()).toEqual(["tags", "agent"]);
+    expect(readRepoWorkbenchPins()).toEqual(["history", "tags", "agent"]);
   });
 });
