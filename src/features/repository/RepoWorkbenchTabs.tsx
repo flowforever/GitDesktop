@@ -112,7 +112,7 @@ type Entry = {
   label: string;
   terms: string[];
   icon?: typeof ClockIcon;
-  binding?: string | null;
+  binding: string | null;
 } & ({ tab: RepoTab; run?: never } | { tab?: never; run: () => void });
 
 export function RepoWorkbenchTabs({
@@ -157,6 +157,7 @@ export function RepoWorkbenchTabs({
   }
   entries.set("history", {
     key: "history",
+    binding: null,
     tab: "history",
     label: t("View history"),
     icon: ClockIcon,
@@ -164,6 +165,7 @@ export function RepoWorkbenchTabs({
   });
   entries.set("open-editor", {
     key: "open-editor",
+    binding: null,
     label: editorPath
       ? t("Open in {editor}").replace("{editor}", editorName)
       : t("Show in Explorer"),
@@ -178,6 +180,7 @@ export function RepoWorkbenchTabs({
   });
   entries.set("open-terminal", {
     key: "open-terminal",
+    binding: null,
     label: t("Open in terminal"),
     icon: TerminalIcon,
     terms: ["Open in terminal"],
@@ -193,12 +196,14 @@ export function RepoWorkbenchTabs({
   if (showAutomation) {
     entries.set("automations", {
       key: "automations",
+      binding: null,
       label: t("Automations…"),
       terms: ["Automations"],
       run: () => setAutomations(true),
     });
     entries.set("automation-history", {
       key: "automation-history",
+      binding: null,
       label: t("Automation history…"),
       terms: ["Automation history"],
       run: () => openHistory(repoPath),
@@ -333,14 +338,14 @@ export function RepoWorkbenchTabs({
                           else run?.();
                         }}
                         aria-keyshortcuts={
-                          binding
-                            ? bindingToAriaKeyshortcuts(binding)
-                            : undefined
+                          binding === null
+                            ? undefined
+                            : bindingToAriaKeyshortcuts(binding)
                         }
                       >
                         {Icon && <Icon aria-hidden />}
                         {label}
-                        {binding && (
+                        {binding !== null && (
                           <DropdownMenuShortcut aria-hidden>
                             {formatBinding(binding)}
                           </DropdownMenuShortcut>
