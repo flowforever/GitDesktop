@@ -1,18 +1,11 @@
-<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
-  <!--
-    GitDesktop app icon — full-bleed "app window" + git branch.
-    Mint #4FE0C4 body + ink #0B2E35 title bar/branch. The window fills the
-    whole icon (no padding) so the branch curve survives small sizes.
-    Source of truth: design/logos/gitdesktop/final/gitdesktop-icon.svg.
-  -->
-  <rect width="1024" height="1024" rx="212" fill="#4FE0C4"/>
-  <path d="M 0 240 V 212 A 212 212 0 0 1 212 0 H 812 A 212 212 0 0 1 1024 212 V 240 Z" fill="#0B2E35"/>
-  <circle cx="156" cy="120" r="40" fill="#4FE0C4"/>
-  <circle cx="286" cy="120" r="40" fill="#4FE0C4"/>
-  <circle cx="416" cy="120" r="40" fill="#4FE0C4"/>
-  <path d="M 332 440 V 832" stroke="#0B2E35" stroke-width="88" stroke-linecap="round" fill="none"/>
-  <path d="M 332 626 C 332 478 566 438 724 436" stroke="#0B2E35" stroke-width="88" stroke-linecap="round" fill="none"/>
-  <circle cx="332" cy="440" r="88" fill="#0B2E35"/>
-  <circle cx="332" cy="832" r="88" fill="#0B2E35"/>
-  <circle cx="752" cy="436" r="88" fill="#0B2E35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="1024" height="1024">
+ <defs><linearGradient id="shell" x1="0" y1="0" x2=".75" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#faf2e7"/><stop offset="1" stop-color="#e9d9d5"/></linearGradient>
+ <linearGradient id="coral" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff9c98"/><stop offset="1" stop-color="#ed4a6a"/></linearGradient>
+ <linearGradient id="ivory" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fffbf3"/><stop offset="1" stop-color="#efdbd9"/></linearGradient></defs>
+ <rect x="6" y="6" width="116" height="116" rx="27" fill="url(#shell)"/><rect x="6.7" y="6.7" width="114.6" height="114.6" rx="26.3" fill="none" stroke="#fff8f1" stroke-width="1.4"/>
+
+ <path d="M42 40V89 M42 75c0-15 12-18 25-18 10 0 17-4 17-15" fill="none" stroke="#b52c4a" stroke-width="7" stroke-linecap="round"/>
+ <circle cx="42" cy="39" r="7.5" fill="#f3e8e1" stroke="#b52c4a" stroke-width="5.5"/>
+ <circle cx="42" cy="89" r="7.5" fill="#f3e8e1" stroke="#b52c4a" stroke-width="5.5"/>
+ <path d="M84 24q2.8 12.2 15 15-12.2 2.8-15 15-2.8-12.2-15-15 12.2-2.8 15-15Z" fill="#432535"/>
+ </svg>

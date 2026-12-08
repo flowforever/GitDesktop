@@ -1,0 +1,1 @@
+- GitEverything has a new Paper Red desktop icon: a crimson Git branch with an AI spark on a warm ivory tile.

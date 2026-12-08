@@ -4,6 +4,8 @@
 
 ## 下载并打开
 
+安装后，认准纸白底、深红分支和深色 AI 星芒的 GitEverything 图标。系统使用浅色或深色外观时，图标保持一致。
+
 从 [GitEverything 正式版](https://github.com/flowforever/GitDesktop/releases/latest) 的 Assets 下载和系统匹配的文件。不要把带 `.sig` 的文件当作安装包。
 
 | 系统 | 文件与操作 |

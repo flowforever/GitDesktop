@@ -1,1 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs><linearGradient id="bg" x1="0" x2="0.85" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#CC3957"/><stop offset="1" stop-color="#881331"/></linearGradient></defs><g transform="translate(-124.271845 -124.271845) scale(1.24271845)"><rect x="100" y="112" width="824" height="824" rx="183" fill="#351020" opacity=".2"/><rect x="100" y="100" width="824" height="824" rx="183" fill="url(#bg)"/><rect x="103" y="103" width="818" height="818" rx="180" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="6"/><rect x="229" y="277" width="566" height="470" rx="69" fill="#FFF8F4"/><path d="M229 346a69 69 0 0 1 69-69h115v470H298a69 69 0 0 1-69-69Z" fill="#FFDAE2"/><path d="M321 425v159m0-80h24a28 28 0 0 0 28-28v-27" stroke="#A9213D" stroke-width="20" stroke-linecap="round" fill="none"/><circle cx="321" cy="423" r="20" fill="#A9213D"/><circle cx="321" cy="587" r="20" fill="#A9213D"/><circle cx="373" cy="443" r="20" fill="#A9213D"/><path d="M499 367h194a49 49 0 0 1 49 49v166a49 49 0 0 1-49 49H535l-48 41v-43a49 49 0 0 1-37-47V416a49 49 0 0 1 49-49Z" fill="#F2E0E4" stroke="#D8A4B2" stroke-width="13" stroke-linejoin="round"/><path d="M596 416c12 51 29 68 80 81-51 12-68 29-80 80-13-51-30-68-81-80 51-13 68-30 81-81Z" fill="#A9213D"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="1024" height="1024">
+ <defs><linearGradient id="shell" x1="0" y1="0" x2=".75" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#faf2e7"/><stop offset="1" stop-color="#e9d9d5"/></linearGradient>
+ <linearGradient id="coral" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff9c98"/><stop offset="1" stop-color="#ed4a6a"/></linearGradient>
+ <linearGradient id="ivory" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fffbf3"/><stop offset="1" stop-color="#efdbd9"/></linearGradient></defs>
+ <rect x="6" y="6" width="116" height="116" rx="27" fill="url(#shell)"/><rect x="6.7" y="6.7" width="114.6" height="114.6" rx="26.3" fill="none" stroke="#fff8f1" stroke-width="1.4"/>
+
+ <path d="M42 40V89 M42 75c0-15 12-18 25-18 10 0 17-4 17-15" fill="none" stroke="#b52c4a" stroke-width="7" stroke-linecap="round"/>
+ <circle cx="42" cy="39" r="7.5" fill="#f3e8e1" stroke="#b52c4a" stroke-width="5.5"/>
+ <circle cx="42" cy="89" r="7.5" fill="#f3e8e1" stroke="#b52c4a" stroke-width="5.5"/>
+ <path d="M84 24q2.8 12.2 15 15-12.2 2.8-15 15-2.8-12.2-15-15 12.2-2.8 15-15Z" fill="#432535"/>
+ </svg>
