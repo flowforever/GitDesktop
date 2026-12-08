@@ -13,6 +13,7 @@ import {
   VerticalWorkTitleBar,
   WorkDocumentBar,
 } from "@/features/mywork/WorkDocumentBar";
+import { workTabColor } from "@/features/mywork/work-tab-color";
 import { useWorkTabLayout } from "@/features/mywork/work-tab-layout";
 import { repoOriginPath, validateRepo } from "@/lib/git/api/repo";
 import { hasLiveHandler } from "@/lib/hotkeys/handler-registry";
@@ -597,6 +598,65 @@ it("shows the uppercase repository initial only in the compact rail", async () =
   ).toHaveTextContent("S");
   rerender(<WorkDocumentBar vertical />);
   expect(repo.querySelector('span[aria-hidden="true"]')).toBeNull();
+});
+
+it("keeps one remote project color across clones, MR numbers, and layouts", async () => {
+  const namespace = "group/subgroup/renderer";
+  const color = workTabColor(namespace);
+  expect(color).toBeDefined();
+  expect(workTabColor("/group/subgroup/renderer.git/")).toBe(color);
+  expect(workTabColor("group/another/renderer")).not.toBe(color);
+  expect(workTabColor(null)).toBeUndefined();
+  vi.mocked(repoOriginPath).mockImplementation(async (path) => ({
+    host: FIRST.host,
+    authority: FIRST.host,
+    provider: "gitlab",
+    path: path.endsWith("/no-remote") ? "" : namespace,
+  }));
+  store().openRepo({ root: "/clones/one", name: "First checkout" });
+  store().openRepo({ root: "/elsewhere/two", name: "Second checkout" });
+  store().openRepo({ root: "/clones/no-remote", name: "Local only" });
+  for (const number of [41, 23000]) {
+    store().openPr({
+      kind: "remote",
+      ref: String(number),
+      repoPath: "/clones/one",
+      repoName: "renderer",
+      section: "conversation",
+      document: {
+        ...FIRST,
+        repoFullName: namespace,
+        repoPath: "/clones/one",
+        repoName: "renderer",
+        number,
+        title: `Review ${number}`,
+      },
+    });
+  }
+  const { rerender } = render(<WorkDocumentBar />);
+  const chip = (name: string | RegExp) =>
+    tab(name).closest("[data-work-document]");
+  for (const layout of ["horizontal", "vertical", "compact"] as const) {
+    rerender(
+      <WorkDocumentBar
+        vertical={layout !== "horizontal"}
+        collapsed={layout === "compact"}
+      />,
+    );
+    await waitFor(() => {
+      for (const name of [
+        "First checkout",
+        "Second checkout",
+        /Review 41/,
+        /Review 23000/,
+      ])
+        expect(chip(name)).toHaveAttribute("data-repo-color", color);
+    });
+    expect(chip("Local only")).not.toHaveAttribute("data-repo-color");
+    expect(chip(/Review 23000/)).toHaveClass("is-current");
+    expect(chip(/Review 41/)).not.toHaveClass("is-current");
+    expect(tab(/Review 23000/)).toHaveAttribute("aria-selected", "true");
+  }
 });
 
 describe("vertical work tabs", () => {

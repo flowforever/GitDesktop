@@ -361,6 +361,10 @@ scrolls into view without moving those entries. Click a pinned tab to switch pag
 the main window. {{kbd:work-close-review}} closes the selected Review tab
 or its standalone window. Change the shortcut in **Settings → Keyboard**.
 
+In all three layouts, a repository name and MR numbers for the same remote
+share a path-based color. The current tab also shows a tinted background and
+border. Local-only repositories keep the default color.
+
 Right-click an MR tab and select **Open in New Window**, or drag it out of the
 tab strip. Selecting the same MR again focuses its window. Use **Move to Main
 Window** or drag the detached MR label onto the main title bar to dock it.

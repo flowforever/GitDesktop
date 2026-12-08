@@ -1,0 +1,1 @@
+- Give repository tabs and MR keys a consistent color based on the remote project path in horizontal, expanded vertical and compact vertical layouts. Highlight the active tab with a matching tint and outline.
