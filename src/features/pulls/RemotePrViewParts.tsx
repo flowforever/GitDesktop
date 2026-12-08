@@ -93,6 +93,7 @@ import { ACT_PENDING_REASON } from "@/lib/offline-writes";
 import type { ReviewDraft } from "@/lib/pulls/review-drafts";
 import { useUiStore } from "@/lib/stores/ui";
 import { cn } from "@/lib/utils";
+import { ReviewDefinitionNavigation } from "./definition/ReviewDefinitionNavigation";
 import type { MrChatFileNavigationRequest } from "./mr-chat/useMrChatFileNavigation";
 import { DraftCommentCard } from "./PendingReviewBar";
 import { PrChangedFilesNav } from "./PrChangedFilesNav";
@@ -782,6 +783,18 @@ export function PrFilesPane({
             </div>
           </div>
         )}
+        <ReviewDefinitionNavigation
+          contentRef={contentRef}
+          scope={{
+            repoPath: repoPath ?? "",
+            number: number ?? 0,
+            headSha: blameRev ?? "",
+            lens: lens ?? "origin",
+            path: shownPath,
+            enabled: !importDisabled && !composerOpen,
+            comparisonSupported,
+          }}
+        />
         <div ref={contentRef} className="review-workbench-code min-h-0 flex-1">
           <PrChatFileNavigation
             request={navigationRequest}

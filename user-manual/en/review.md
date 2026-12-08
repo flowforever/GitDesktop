@@ -20,6 +20,8 @@ Keep multiple MRs open. To compare them side by side, use **Open in New Window**
 
 Click a GitLab MR link in Conversation or elsewhere in the app to open its Review tab. In a Review, same-project references such as `!42` work too. GitEverything focuses an existing tab or window and uses the project's default Review clone for a new tab. If no checkout is connected, the app prompts you to connect one instead of opening your browser. To open the current MR in your browser, click **MR Link** in the Review toolbar.
 
+In a TypeScript, JavaScript, TSX or JSX file, **Cmd-click** (macOS), **Ctrl-click** (Windows or Linux), or use **Go to definition** from the code context menu. The definition opens to its line inside Review without changing your checkout. **Back to review** restores the original diff. The selected side supplies the revision; old-side jumps require a verified GitLab comparison. Files or dependencies missing from that revision cannot be resolved.
+
 Use [MR AI Chat](ai-chat.md) for review prompts, attachments and saved conversation history.
 
 ## Review keyboard controls

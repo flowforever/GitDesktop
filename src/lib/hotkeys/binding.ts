@@ -220,6 +220,14 @@ export function hasChordModifier(e: {
   return e.ctrlKey || e.metaKey || e.altKey;
 }
 
+/** Primary modifier for a code click; AltGraph is a typing modifier. */
+export function isModClick(event: MouseEvent): boolean {
+  return (
+    !event.getModifierState("AltGraph") &&
+    event.getModifierState(isMac ? "Meta" : "Control")
+  );
+}
+
 /** Whether a wheel event holds the platform "mod": the wheel twin of
  *  eventToBinding's mod mapping (Ctrl or Meta, on every platform). */
 export function isModWheel(e: WheelEvent): boolean {
