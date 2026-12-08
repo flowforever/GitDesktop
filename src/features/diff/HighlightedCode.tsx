@@ -15,14 +15,16 @@ export function HighlightedCode({
   content,
   className,
   htmlFallback = false,
+  language = diffLang(path),
 }: {
   path: string;
   content: string;
   className?: string;
+  language?: string | null;
   /** Keep escaped plain text in an HTML island for read-only link decoration. */
   htmlFallback?: boolean;
 }) {
-  const lang = diffLang(path);
+  const lang = language;
   // Memoized so re-renders don't re-run hljs.highlight over the whole file;
   // keeping the wrapper object stable is also the ≤19.2 backstop (those
   // react-doms re-apply dangerouslySetInnerHTML on wrapper identity; 19.3+

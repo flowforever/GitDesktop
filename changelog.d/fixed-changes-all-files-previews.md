@@ -1,0 +1,1 @@
+- Changes → All files now previews unchanged worktree files with syntax-highlighted code and Markdown source, inline image and SVG previews, and clear messages when a file cannot be shown.

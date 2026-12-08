@@ -116,6 +116,11 @@ export const capabilities: Capability[] = [
   {
     group: "Diffs & staging",
     label:
+      "Changes → All files previews unchanged worktree files as highlighted source or images, including SVG",
+  },
+  {
+    group: "Diffs & staging",
+    label:
       "Stage, unstage, discard or stash the shown files of a folder from its context menu in the directory tree view",
   },
   {

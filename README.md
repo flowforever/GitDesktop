@@ -215,6 +215,10 @@ history, amend, undo, reset, and revert.
 
 ![The GitEverything Changes tab with the All files toggle and a read-only README preview](user-manual/assets/screenshots/core-changes.webp)
 
+In **Changes → All files**, open unchanged worktree files without leaving
+Changes: code and Markdown source have syntax highlighting, and PNG, JPEG,
+GIF, WebP, and SVG show an image preview. Changed files open their diff.
+
 Markdown and MDX files add a Raw / Preview toggle to the diff, so you can
 read a doc change as rendered prose (headings, tables, and code blocks) on
 the working tree, commit details, stashes, an agent session's worktree

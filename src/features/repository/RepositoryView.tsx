@@ -92,7 +92,6 @@ import {
   useUiStore,
 } from "@/lib/stores/ui";
 import { cn } from "@/lib/utils";
-import { WorktreeFilePreview } from "./AllWorkingFiles";
 import { ChangesPanel } from "./ChangesPanel";
 import { InsightsPanel } from "./insights/InsightsPanel";
 import { OpRecoveryBanner } from "./OpRecoveryBanner";
@@ -106,6 +105,7 @@ import { TabPanel } from "./TabPanel";
 import { useNavLensSync } from "./use-nav-lens-sync";
 import { usePrNotifications } from "./usePrNotifications";
 import { useRepoVisibilityProbe } from "./useRepoVisibilityProbe";
+import { WorktreeFilePreview } from "./WorktreeFilePreview";
 import { WorktreeRemovalBanner } from "./WorktreeRemovalBanner";
 
 import "./repo-workbench.css";

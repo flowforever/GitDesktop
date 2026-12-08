@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { gitListTracked, gitListUntracked } from "@/lib/git/api/workingtree";
 import { repoKeys } from "@/lib/git/queries";
-import { useFileAtRev } from "@/lib/git/queries/workingtree";
 import type { FileEntry } from "@/lib/git/types";
 import { useT } from "@/lib/i18n/runtime";
 import { listKeyboardNav } from "@/lib/list-keyboard-nav";
@@ -243,54 +242,5 @@ export function AllWorkingFiles({
         </div>
       </div>
     </div>
-  );
-}
-
-export function WorktreeFilePreview({
-  repoPath,
-  path,
-}: {
-  repoPath: string;
-  path: string;
-}) {
-  const t = useT();
-  const file = useFileAtRev(repoPath, null, path, true);
-  const data = file.data;
-  const firstRead = file.isPending && file.errorUpdateCount === 0;
-  const readFailed = file.errorUpdateCount > 0 || file.isError;
-  let text: string | null = null;
-  if (data?.base64 != null && !data.tooLarge && !data.mime) {
-    try {
-      const bytes = Uint8Array.from(atob(data.base64), (c) => c.charCodeAt(0));
-      if (!bytes.includes(0))
-        text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    } catch {
-      /* not UTF-8 text */
-    }
-  }
-  return (
-    <section className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <header className="border-b px-4 py-3">
-        <p className="break-all font-mono text-sm">{path}</p>
-        <p className="text-xs text-muted-foreground">
-          {t("Read-only file preview")}
-        </p>
-      </header>
-      {text !== null ? (
-        <pre className="min-h-0 flex-1 overflow-auto px-4 py-3 text-xs">
-          {text}
-        </pre>
-      ) : (
-        <p role="status" className="p-4 text-xs text-muted-foreground">
-          {firstRead
-            ? "Loading file…"
-            : readFailed
-              ? "Couldn’t read this file."
-              : data?.tooLarge
-                ? "This file is too large to preview."
-                : "Text preview unavailable for this file."}
-        </p>
-      )}
-    </section>
   );
 }
