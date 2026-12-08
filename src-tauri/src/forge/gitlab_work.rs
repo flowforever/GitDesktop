@@ -34,6 +34,7 @@ pub enum MrListStatus {
     #[default]
     Open,
     Merged,
+    Closed,
 }
 
 impl MrListStatus {
@@ -41,6 +42,7 @@ impl MrListStatus {
         match self {
             Self::Open => "opened",
             Self::Merged => "merged",
+            Self::Closed => "closed",
         }
     }
 }
@@ -927,13 +929,15 @@ mod tests {
             serde_json::from_value::<MrListStatus>(json!("merged")).unwrap(),
             MrListStatus::Merged
         );
-        assert!(serde_json::from_value::<MrListStatus>(json!("closed")).is_err());
-        for status in [MrListStatus::Open, MrListStatus::Merged] {
-            let expected_state = if status == MrListStatus::Open {
-                "state=opened"
-            } else {
-                "state=merged"
-            };
+        assert_eq!(
+            serde_json::from_value::<MrListStatus>(json!("closed")).unwrap(),
+            MrListStatus::Closed
+        );
+        for (status, expected_state) in [
+            (MrListStatus::Open, "state=opened"),
+            (MrListStatus::Merged, "state=merged"),
+            (MrListStatus::Closed, "state=closed"),
+        ] {
             for section in [WorkSection::Mine, WorkSection::Authored, WorkSection::Team] {
                 let scopes = scope_endpoints(section, &["team".into()], "me", status).unwrap();
                 assert!(scopes.iter().all(|scope| scope.contains(expected_state)));
@@ -948,7 +952,7 @@ mod tests {
 
     #[test]
     fn mentioned_mrs_match_the_selected_state_and_keep_participant_exclusions() {
-        for status in [MrListStatus::Open, MrListStatus::Merged] {
+        for status in [MrListStatus::Open, MrListStatus::Merged, MrListStatus::Closed] {
             for state in ["opened", "merged", "closed"] {
                 let mut raw = mr();
                 raw["state"] = json!(state);
@@ -1060,7 +1064,7 @@ mod tests {
         let mut urls = [7, 7, 8, 9, 10]
             .map(|iid| format!("https://git.example.com/a/sub/repo/-/merge_requests/{iid}"));
         urls[1].push_str("?diff_id=1#note_2");
-        for status in [MrListStatus::Open, MrListStatus::Merged] {
+        for status in [MrListStatus::Open, MrListStatus::Merged, MrListStatus::Closed] {
             let calls = AtomicUsize::new(0);
             let watched = watched_items_with(&urls, &hosts, status, |host, endpoint| {
                 calls.fetch_add(1, Ordering::SeqCst);
@@ -1096,7 +1100,11 @@ mod tests {
             assert_eq!(watched.items.len(), 1);
             assert_eq!(
                 watched.items[0].number,
-                if status == MrListStatus::Open { 7 } else { 8 }
+                match status {
+                    MrListStatus::Open => 7,
+                    MrListStatus::Merged => 8,
+                    MrListStatus::Closed => 9,
+                }
             );
         }
 

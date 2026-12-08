@@ -1192,8 +1192,14 @@ export function MyWorkScreen({
                 className="work-status-switch h-[34px] rounded-[6px] border p-0.5 data-[size=sm]:rounded-[6px]"
                 value={[mrStatus]}
                 onValueChange={(next) => {
-                  if (next[0] === "open" || next[0] === "merged")
-                    setMrStatus(next[0]);
+                  const status = next[0];
+                  if (
+                    status === "open" ||
+                    status === "merged" ||
+                    status === "closed"
+                  ) {
+                    setMrStatus(status);
+                  }
                 }}
               >
                 <ToggleGroupItem
@@ -1207,6 +1213,12 @@ export function MyWorkScreen({
                   className="h-7 rounded-[5px] px-2.5"
                 >
                   {t("Merged")}
+                </ToggleGroupItem>
+                <ToggleGroupItem
+                  value="closed"
+                  className="h-7 rounded-[5px] px-2.5"
+                >
+                  {t("Closed")}
                 </ToggleGroupItem>
               </ToggleGroup>
             )}
@@ -2022,6 +2034,8 @@ function MyWorkRow({
       item.isPullRequest &&
       Boolean(state.labels[detachedReviewKey(documentId(item))]),
   );
+  const t = useT();
+  const isClosed = item.isPullRequest && mrStatus === "closed";
   const Icon = item.isPullRequest ? GitPullRequestIcon : CircleDashedIcon;
   const typeLabel = item.isPullRequest ? "Merge request" : "Issue";
   const browserLabel = item.isPullRequest
@@ -2100,17 +2114,21 @@ function MyWorkRow({
           variant={item.isDraft ? "secondary" : "outline"}
           className={cn(
             "h-5 max-w-full gap-1 rounded-[4px] border-0 font-semibold",
-            item.isDraft || mrStatus === "merged"
-              ? "bg-merged/15 text-merged"
-              : "bg-success/15 text-success",
+            isClosed
+              ? "bg-destructive/15 text-destructive"
+              : item.isDraft || (item.isPullRequest && mrStatus === "merged")
+                ? "bg-merged/15 text-merged"
+                : "bg-success/15 text-success",
           )}
         >
           <span aria-hidden className="size-1.5 rounded-full bg-current" />
-          {item.isDraft
-            ? "Draft"
-            : item.isPullRequest && mrStatus === "merged"
-              ? "Merged"
-              : "Open"}
+          {isClosed
+            ? t("Closed")
+            : item.isDraft
+              ? "Draft"
+              : item.isPullRequest && mrStatus === "merged"
+                ? "Merged"
+                : "Open"}
         </Badge>
       </span>
       <span className="truncate text-[11px] text-muted-foreground">

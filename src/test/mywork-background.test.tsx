@@ -126,7 +126,7 @@ beforeEach(() => {
           items: overrideItems ?? [
             {
               ...item(section),
-              title: `${status === "merged" ? "merged " : ""}${section} work item`,
+              title: `${status === "open" ? "" : `${status} `}${section} work item`,
             },
           ],
           truncated,
@@ -266,6 +266,11 @@ describe("My works background lists", () => {
       screen.queryByRole("tab", { name: /Authored by Me/ }),
     ).not.toBeInTheDocument();
     const status = screen.getByRole("group", { name: "MR status" });
+    expect(
+      within(status)
+        .getAllByRole("button")
+        .map((item) => item.textContent),
+    ).toEqual(["Open", "Merged", "Closed"]);
     const filter = screen.getByRole("combobox", { name: "Filter your work" });
     expect(
       status.compareDocumentPosition(filter) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -276,6 +281,19 @@ describe("My works background lists", () => {
     expect(await screen.findByText("merged team work item")).toBeVisible();
     fireEvent.click(screen.getByRole("tab", { name: /^Mentioned Me/ }));
     expect(await screen.findByText("merged mentioned work item")).toBeVisible();
+    expect(requests.some((request) => request.status === "closed")).toBe(false);
+    fireEvent.click(within(status).getByRole("button", { name: "Closed" }));
+    const closedRow = await screen.findByRole("option", {
+      name: /closed mentioned work item/,
+    });
+    expect(within(closedRow).getByText("Closed")).toBeVisible();
+    expect(
+      screen.queryByText("merged mentioned work item"),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /^Team Merge Requests/ }));
+    expect(await screen.findByText("closed team work item")).toBeVisible();
+    fireEvent.click(screen.getByRole("tab", { name: /^My Merge Requests/ }));
+    expect(await screen.findByText("closed mine work item")).toBeVisible();
     fireEvent.click(screen.getByRole("tab", { name: /^Issues/ }));
     expect(await screen.findByText("issues work item")).toBeVisible();
     expect(

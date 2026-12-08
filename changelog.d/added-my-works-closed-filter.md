@@ -1,0 +1,1 @@
+- My Works now has a Closed filter for merge requests closed without merging, including watched MRs.
