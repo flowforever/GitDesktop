@@ -2,9 +2,7 @@
 
 ![Changes with All files on and a read-only README preview](../assets/screenshots/core-changes.webp)
 
-![Rounded actions when there are no local changes](../assets/screenshots/changes-action-buttons.webp)
-
-The **Tools** dropdown, commit controls, and clean-state shortcuts use the same rounded button style. In a clean worktree, use the shortcuts to open the repository in your editor or terminal, or view its history.
+Under **Tools → Code & history**, open the current checkout in your configured editor or terminal, or select **View history**. With no editor configured, choose **Show in Explorer** instead. These actions are available even when the current worktree has local changes.
 
 1. In **Changes**, pick **Flat / Tree** for layout. **All files** changes the scope, not the layout. Search by path to narrow a large list.
 2. Select a file for its diff. Switch between unified and side-by-side views as needed. Stage a file, a hunk, or selected lines where supported, then verify **Staged**.
