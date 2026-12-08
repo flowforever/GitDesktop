@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PathText } from "@/components/path-text";
 import { Button } from "@/components/ui/button";
@@ -15,8 +15,10 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { useBranches, useDefaultBranch } from "@/lib/git/queries";
 import { repoStatusOptions } from "@/lib/git/queries/status";
+import type { FileEntry } from "@/lib/git/types";
 import type { UserWorktree } from "@/lib/git/worktree";
 import { sameCheckout } from "@/lib/git/worktree-default-path";
+import { useT } from "@/lib/i18n/runtime";
 import { repoNameFromPath } from "@/lib/stores/notifications";
 import { useUiStore } from "@/lib/stores/ui";
 import {
@@ -27,6 +29,23 @@ import {
 import { toastError } from "@/lib/toast";
 import { useLatestRef } from "@/lib/use-latest-ref";
 import { cn } from "@/lib/utils";
+
+/** Ignore presentation order, but re-confirm a different set of paths or statuses. */
+function statusSnapshot(entries: FileEntry[]) {
+  return JSON.stringify(
+    entries
+      .map((entry) =>
+        JSON.stringify([
+          entry.path,
+          entry.origPath,
+          entry.staged,
+          entry.unstaged,
+          entry.submodule,
+        ]),
+      )
+      .sort(),
+  );
+}
 
 /**
  * Confirms removing a worktree's folder while keeping its branch. Escalates to a
@@ -42,30 +61,42 @@ export function DeleteWorktreeDialog({
   repoPath,
   worktree,
   onClose,
-  safeOnly = false,
+  previewChanges = false,
 }: {
   repoPath: string;
   worktree: UserWorktree | null;
   onClose: () => void;
-  safeOnly?: boolean;
+  previewChanges?: boolean;
 }) {
+  const t = useT();
   const startRemoval = useWorktreeRemovalStore((s) => s.startRemoval);
   const removing = useIsRemovingWorktree(repoPath, worktree?.path);
   const safetyStatus = useQuery({
     ...repoStatusOptions(worktree?.path ?? ""),
-    enabled: safeOnly && worktree !== null,
+    enabled: previewChanges && worktree !== null,
+    refetchOnMount: "always",
   });
   const activeRepo = useUiStore((state) => state.repoPath);
   const unsafe =
-    safeOnly &&
+    previewChanges &&
     worktree &&
     (worktree.isMain ||
       worktree.isLocked ||
       (activeRepo !== null && sameCheckout(activeRepo, worktree.path)));
-  const dirty =
-    safeOnly && safetyStatus.data && safetyStatus.data.entries.length > 0;
+  const entries = safetyStatus.data?.entries ?? [];
+  const dirty = entries.length > 0;
   const statusUnknown =
-    safeOnly && (safetyStatus.isPending || safetyStatus.isError);
+    previewChanges &&
+    (safetyStatus.isFetching || !safetyStatus.data || safetyStatus.isError);
+  const confirming = useRef(false);
+  const mounted = useRef(false);
+  const [statusChanged, setStatusChanged] = useState(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   // Both reset per target only because every mount site keys this dialog by the
   // target's path (WorktreesDialog, BranchSwitcher); an unkeyed third mount
   // would carry one worktree's force escalation and archive intent to the next.
@@ -111,7 +142,12 @@ export function DeleteWorktreeDialog({
       // refusal into a force offer.
       const reason = msg.replaceAll(worktree.path, "");
       if (!force && /force|modified|untracked|locked/i.test(reason)) {
-        setForceNeeded(true);
+        if (previewChanges) {
+          setStatusChanged(true);
+          void safetyStatus.refetch();
+        } else {
+          setForceNeeded(true);
+        }
       } else {
         toastError(e);
       }
@@ -128,9 +164,33 @@ export function DeleteWorktreeDialog({
     });
   }, [repoPath, worktree]);
 
-  function doRemove(force: boolean) {
-    if (!worktree || (safeOnly && (force || unsafe || dirty || statusUnknown)))
+  async function doRemove() {
+    if (
+      !worktree ||
+      removing ||
+      confirming.current ||
+      (previewChanges && (unsafe || statusUnknown))
+    )
       return;
+
+    if (previewChanges) {
+      confirming.current = true;
+      const reviewed = statusSnapshot(entries);
+      try {
+        const fresh = await safetyStatus.refetch();
+        if (!mounted.current || fresh.isError || !fresh.data) return;
+        if (statusSnapshot(fresh.data.entries) !== reviewed) {
+          setStatusChanged(true);
+          return;
+        }
+      } finally {
+        confirming.current = false;
+      }
+      const current = useUiStore.getState().repoPath;
+      if (current !== null && sameCheckout(current, worktree.path)) return;
+    }
+
+    const force = previewChanges ? dirty : forceNeeded;
     const refused = startRemoval({
       repoPath,
       path: worktree.path,
@@ -144,7 +204,12 @@ export function DeleteWorktreeDialog({
   }
 
   return (
-    <Dialog open={worktree !== null} onOpenChange={(o) => !o && onClose()}>
+    <Dialog
+      open={worktree !== null}
+      onOpenChange={(o) => {
+        if (!o && !confirming.current) onClose();
+      }}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Delete this worktree?</DialogTitle>
@@ -170,7 +235,7 @@ export function DeleteWorktreeDialog({
             the checkbox even if the branch is archived from another surface
             meanwhile — the dialog's job is then to show what the running
             removal will do. */}
-        {!safeOnly &&
+        {!previewChanges &&
           archivableBranch &&
           (alreadyArchived && (!removing || !inFlightArchive) ? (
             <p className="text-xs text-muted-foreground">
@@ -204,25 +269,92 @@ export function DeleteWorktreeDialog({
             it forces it.
           </p>
         )}
-        {(forceNeeded || dirty) && !worktree?.isLocked && (
+        {previewChanges && (
+          <>
+            <p className="text-xs text-muted-foreground">
+              {t(
+                "Removing the folder also deletes ignored files, which are not listed here.",
+              )}
+            </p>
+            {statusChanged && !safetyStatus.isError && (
+              <p role="status" className="text-xs text-warning">
+                {t(
+                  "Worktree status changed. Review the updated list before removing.",
+                )}
+              </p>
+            )}
+            {dirty && !safetyStatus.isError && (
+              <div className="grid min-w-0 gap-1.5">
+                <p className="text-xs font-medium text-warning">
+                  {t(
+                    "Force-removing permanently discards these uncommitted changes.",
+                  )}{" "}
+                  ({entries.length})
+                </p>
+                <ul
+                  aria-label={t("Files with uncommitted changes")}
+                  className="max-h-[min(34vh,16rem)] overflow-y-auto rounded border p-1.5"
+                >
+                  {entries.map((entry) => (
+                    <li
+                      key={entry.path}
+                      className="flex flex-wrap items-start gap-x-2 gap-y-1 border-b px-1 py-1.5 text-xs last:border-b-0"
+                    >
+                      <span className="min-w-0 flex-1 font-mono break-all">
+                        {entry.origPath && entry.origPath !== entry.path
+                          ? `${entry.origPath} → ${entry.path}`
+                          : entry.path}
+                      </span>
+                      <span className="flex shrink-0 gap-1 text-muted-foreground">
+                        {entry.staged && <span>{t("Staged")}</span>}
+                        {entry.unstaged && (
+                          <span>
+                            {t(
+                              entry.unstaged === "untracked"
+                                ? "Untracked"
+                                : "Unstaged",
+                            )}
+                          </span>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
+        )}
+        {!previewChanges && forceNeeded && !worktree?.isLocked && (
           <p className="text-xs text-warning">
-            {safeOnly
-              ? "This checkout has uncommitted changes. Commit or stash them, then try again."
-              : "This worktree has uncommitted changes. Force-removing discards them."}
+            This worktree has uncommitted changes. Force-removing discards them.
           </p>
         )}
-        {safeOnly && unsafe && (
+        {previewChanges && unsafe && (
           <p className="text-xs text-warning">
             Switch away or unlock this checkout before removing it. The primary
             worktree cannot be removed.
           </p>
         )}
-        {safeOnly && statusUnknown && (
-          <p className="text-xs text-muted-foreground">
-            {safetyStatus.isError
-              ? "Couldn’t verify the checkout’s status. Close and retry."
-              : "Checking for uncommitted changes…"}
-          </p>
+        {previewChanges && statusUnknown && (
+          <div
+            className="flex items-center gap-2 text-xs text-muted-foreground"
+            role="status"
+          >
+            {t(
+              safetyStatus.isError
+                ? "Couldn’t verify the checkout’s status."
+                : "Checking for uncommitted changes…",
+            )}
+            {safetyStatus.isError && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void safetyStatus.refetch()}
+              >
+                {t("Refresh")}
+              </Button>
+            )}
+          </div>
         )}
         {removing && (
           <p className="text-xs text-muted-foreground">
@@ -233,7 +365,12 @@ export function DeleteWorktreeDialog({
         )}
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              if (!confirming.current) onClose();
+            }}
+          >
             {/* Never "Cancel" while a removal runs: closing this dialog is all
                 it does — the removal itself can't be called off. */}
             {removing ? "Close" : "Cancel"}
@@ -241,18 +378,15 @@ export function DeleteWorktreeDialog({
           <Button
             variant="destructive"
             disabled={
-              removing ||
-              Boolean(
-                safeOnly && (forceNeeded || dirty || unsafe || statusUnknown),
-              )
+              removing || Boolean(previewChanges && (unsafe || statusUnknown))
             }
-            onClick={() => doRemove(forceNeeded)}
+            onClick={() => void doRemove()}
           >
             {removing && <Spinner data-icon="inline-start" />}
-            {forceNeeded && !safeOnly
-              ? "Force remove"
-              : safeOnly
-                ? "Remove worktree"
+            {(previewChanges ? dirty : forceNeeded)
+              ? t("Force remove")
+              : previewChanges
+                ? t("Remove worktree")
                 : "Remove"}
           </Button>
         </DialogFooter>

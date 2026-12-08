@@ -317,7 +317,9 @@ arrows, and a branch marked Keep local wears a `kept local` chip.
   its own name.
 - **Worktree manager**: create, switch between, rename, lock, promote a
   worktree's branch into your main checkout, and remove linked worktrees, so
-  you can work on several branches in parallel folders without stashing. Each
+  you can work on several branches in parallel folders without stashing. The
+  Worktrees tab lists uncommitted files before force-removing a linked checkout.
+  Each
   row shows when that worktree was last active, so the ones you've finished
   with are easy to spot. One-click jumps to the main workspace sit right in
   the branch switcher, where selecting a branch that's checked out elsewhere

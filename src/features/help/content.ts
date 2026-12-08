@@ -1339,7 +1339,10 @@ sits in the collapsed "Archived" section, and filter text can hide the rest.
   close the dialog and carry on: the removal keeps a line at the top of the repository view
   until it finishes, its row here reads **Removing…**, and the actions held while it runs
   say *removal in progress*. It runs to completion once started, so there's nothing to
-  cancel. The main workspace, and whichever worktree you're currently in, can't be renamed
+  cancel. In the repository’s **Worktrees** tab, **Remove** lists staged, unstaged
+  and untracked changes before offering **Force remove**. If the list changes before
+  confirmation, review the updated files and confirm again. The entire folder is
+  removed, including ignored files not shown in the list. The main workspace, and whichever worktree you're currently in, can't be renamed
   or deleted — switch away first. A locked worktree can't be renamed until you unlock it.
 - **Promote to main workspace** brings a worktree's branch into your main checkout: it
   removes the worktree (a branch can't be checked out in two at once) and checks that branch

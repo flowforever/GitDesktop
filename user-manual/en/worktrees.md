@@ -2,10 +2,6 @@
 
 ![Current and linked checkouts in Worktrees](../assets/screenshots/core-worktrees.webp)
 
-![Worktrees toolbar and row actions](../assets/screenshots/worktrees-action-buttons.webp)
-
-**Refresh**, **Manage**, **New worktree**, and row actions share the repository’s rounded action-button style.
-
 A Git worktree is an additional checkout directory, with its own working files and index. You can keep local edits in one checkout while working on a branch in another.
 
 1. In **Worktrees**, confirm the target path and branch.
@@ -16,4 +12,12 @@ For a long list, scroll within the **Worktrees** tab. Select **Show more worktre
 
 ## Remove an unused checkout
 
-Use the removal action for the target row in **Worktrees** and confirm the full path. The new entry point only removes a clean linked worktree; it refuses the primary, active, locked, or in-use worktree and can be blocked by untracked files. Switch away first and save changes you need. Removal does not delete the branch and does not force-discard files.
+Choose **Remove** next to a linked worktree. Confirm the checkout path and
+review the list of staged, unstaged and untracked files. If the list changes
+while you confirm, review the refreshed list and confirm again. Choose
+**Force remove** only if you are ready to discard those changes.
+
+Removing the worktree keeps its branch and deletes the whole folder, including
+ignored files that Git does not show in the list. Save anything you need first.
+The primary, current, locked or busy worktree is still protected. Switch away
+from the current worktree or unlock it before removing it.

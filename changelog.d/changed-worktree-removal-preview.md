@@ -1,0 +1,1 @@
+- Remove a linked worktree even when it has uncommitted changes. Worktrees lists staged, unstaged and untracked files before you confirm force removal.

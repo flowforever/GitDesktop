@@ -268,7 +268,7 @@ export function RepoWorktreesPage({ repoPath }: { repoPath: string }) {
           repoPath={repoPath}
           worktree={deleting}
           onClose={() => setDeleting(null)}
-          safeOnly
+          previewChanges
         />
       )}
     </section>
