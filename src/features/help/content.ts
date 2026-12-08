@@ -3587,8 +3587,7 @@ likely **root cause**, a concrete **fix**, and — at the end — a ready-to-pas
 prompt** you can hand to a coding agent to implement the fix. Copy just that prompt with
 **Copy fix prompt**.
 
-{{/ai}}Check the **Actions** tab for the current branch's runs. CI progress and failures
-do not mark Push. You can also get an OS **notification** when a run finishes:
+{{/ai}}Check the **Actions** tab for the current branch's runs. The branch CI icon beside **Tools** shows its status on hover or focus and opens the\nmatching run when selected. You can also get an OS **notification** when a run finishes:
 successes and failures, only the failures, or only the successes
 (**Settings → Notifications**).`,
   },

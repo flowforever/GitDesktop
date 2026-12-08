@@ -6,7 +6,7 @@
 - **Pull** integrates the remote changes into your current branch. Follow the repo's merge or rebase convention and check uncommitted changes first.
 - **Push / Publish branch** sends local commits to the displayed remote and branch. Verify the repository and destination; a fork's origin is not its upstream.
 
-**Checking…** on Push means a read-only check before publishing. A spinner on Push means a push is in progress. See **Actions** for CI progress or failures.
+**Checking…** on Push means a read-only check before publishing. A spinner on Push means a push is in progress. When the branch and its push destination are confirmed up to date, the toolbar hides **Push**. Hover or focus the branch CI icon beside **Tools** for pipeline status.
 
 ## Conflicts
 

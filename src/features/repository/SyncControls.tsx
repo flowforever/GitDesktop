@@ -391,6 +391,7 @@ export function SyncControls({ repoPath }: { repoPath: string }) {
   // The read-only fork check must not look like an in-flight push. Network
   // writes still take priority if another arm of this bar started one.
   const checkingPush = detecting && !sync.push.disabled;
+  const showPush = !sync.pushNoop || headerPushPending || detecting;
   const visiblePushLabel = checkingPush ? t("Checking…") : sync.pushLabel;
   const accessiblePushName = checkingPush
     ? t("Checking before push")
@@ -418,6 +419,7 @@ export function SyncControls({ repoPath }: { repoPath: string }) {
   // settle onto 2+ providers swaps Publish's button for the dropdown's trigger.
   const controlsRef = useRef<HTMLDivElement>(null);
   useFocusOnControlsSwap(publishArm, controlsRef);
+  useFocusOnControlsSwap(!showPush, controlsRef);
   useFocusOnControlsSwap(publish.providers.length >= 2, controlsRef);
   // The plain Push button and the mismatch menu's trigger swap whenever the
   // mismatch flips (a successful publish retracks the branch), so focus lands on
@@ -1667,7 +1669,7 @@ export function SyncControls({ repoPath }: { repoPath: string }) {
               )}
             </DropdownMenuContent>
           </DropdownMenu>
-        ) : (
+        ) : showPush ? (
           <DisabledReasonButton
             ref={pushControlRef}
             variant="outline"
@@ -1700,7 +1702,7 @@ export function SyncControls({ repoPath }: { repoPath: string }) {
               </span>
             )}
           </DisabledReasonButton>
-        )}
+        ) : null}
       </ButtonGroup>
 
       <Dialog

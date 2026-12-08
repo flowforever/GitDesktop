@@ -1,1 +1,1 @@
-- Keep CI progress and failures out of the repository sync toolbar. Push shows a spinner only when a push is in progress, with a separate label for the pre-publish check.
+- Hide Push when its tracking destination is already up to date. Keep pipeline status beside Tools with a hover and keyboard-focus tooltip, and reserve the Push spinner for actual pushes.

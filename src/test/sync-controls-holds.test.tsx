@@ -210,7 +210,7 @@ function PushHarness(props: { path: string; name: string }) {
   );
 }
 
-async function renderBar() {
+async function renderBar(expectPush = true) {
   const user = userEvent.setup();
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -222,11 +222,15 @@ async function renderBar() {
   );
   // The status and branch list have landed once Push names HEAD's state.
   await waitFor(() => expect(gitBranches).toHaveBeenCalled());
-  await waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: /^(Push|Publish branch|Force push)/ }),
-    ).toBeInTheDocument(),
-  );
+  if (expectPush) {
+    await waitFor(() => expect(pushButton()).toBeInTheDocument());
+  } else {
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Pull" })).not.toHaveAttribute(
+        "aria-disabled",
+      ),
+    );
+  }
   return { user, queryClient };
 }
 
@@ -393,6 +397,37 @@ describe("the force-push confirm", () => {
 });
 
 describe("push progress in the repo toolbar", () => {
+  it("hides Push when the measured tracking destination is already current", async () => {
+    reads.head = headOn("feat", { ahead: 0 });
+    await renderBar(false);
+    expect(
+      screen.queryByRole("button", { name: "Push" }),
+    ).not.toBeInTheDocument();
+    expect(dispatchAction("push")).toBe(false);
+    expect(pushSpy).not.toHaveBeenCalled();
+  });
+
+  it("keeps a push to another destination even with no upstream-relative commits", async () => {
+    reads.head = headOn("feat", { ahead: 0, pushRemote: "fork" });
+    reads.remotes = ["origin", "fork"];
+    await renderBar();
+    expect(
+      screen.getByRole("button", { name: "Push to fork/feat" }),
+    ).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("keeps the held reason on a kept-local branch even with no ahead commits", async () => {
+    reads.head = headOn("feat", { ahead: 0 });
+    reads.branches = [branchRow("feat", { keepLocal: true })];
+    await renderBar();
+    await waitFor(() =>
+      expect(pushButton()).toHaveAccessibleDescription(
+        keptLocalReason("feat", "push"),
+      ),
+    );
+    expect(pushButton()).toHaveAttribute("aria-disabled", "true");
+  });
+
   it("shows no Push spinner during a background fetch", async () => {
     useFetchStatusStore.setState({ lastFetchedAt: {} });
     vi.mocked(gitFetch).mockImplementation(() => new Promise(() => undefined));
