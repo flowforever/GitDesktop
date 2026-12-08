@@ -12,13 +12,21 @@ import {
   resolveDetailPane,
 } from "@/features/conversations/remote-section-state";
 import { DiffPlaceholder } from "@/features/diff/DiffPlaceholder";
+import type { DiffLineAnchor } from "@/features/diff/DiffSurface";
 import { DiffContent } from "@/features/diff/DiffSurfaceLazy";
 import { useReportPaneSettled } from "@/features/diff/diff-pane-hold";
 import { type SlotRead, useSlotRead } from "@/features/diff/file-slot";
 import { presentError } from "@/lib/error-summary";
 import { FULL_OID_RE } from "@/lib/git/oid";
 import { prSnapshotComparisonOptions } from "@/lib/git/queries/pr-snapshot";
-import type { RemoteLens } from "@/lib/git/types";
+import type { RemoteLens, ReviewThreadOut } from "@/lib/git/types";
+import {
+  type DiffThreadWiring,
+  groupInlineDiscussions,
+  type InlineDiscussionExpansion,
+  InlineDiscussionGutters,
+  InlineReviewThreads,
+} from "./InlineReviewDiscussions";
 import { PrCodeImportLinks } from "./PrCodeImportLinks";
 import {
   PrFileContextMarker,
@@ -60,6 +68,7 @@ export function PrFullFileDiff({
   path,
   lens,
   reportRead,
+  discussions,
   onRetry,
   onOpenImport,
   importDisabled,
@@ -70,6 +79,10 @@ export function PrFullFileDiff({
   path: string;
   lens: RemoteLens;
   reportRead: (read: SlotRead) => void;
+  discussions?: {
+    threads?: ReviewThreadOut[];
+    expansion: InlineDiscussionExpansion;
+  } & DiffThreadWiring;
   onRetry?: () => void;
   onOpenImport?: ComponentProps<typeof PrCodeImportLinks>["onOpen"];
   importDisabled?: boolean;
@@ -133,6 +146,35 @@ export function PrFullFileDiff({
     </Button>
   );
   const ready = enabled && result?.kind === "ready";
+  const oldPath = fileContent?.versions.before.path;
+  const discussionThreads = discussions?.threads;
+  const groups = useMemo(
+    () => groupInlineDiscussions(discussionThreads, path, oldPath),
+    [discussionThreads, path, oldPath],
+  );
+  const lineAnchors = useMemo<DiffLineAnchor[] | undefined>(() => {
+    if (!discussions || !ready) return undefined;
+    const { expansion, threads: _threads, mentions, ...wiring } = discussions;
+    return [...groups.values()].flatMap((group) => {
+      const open = group.threads.filter(expansion.open);
+      return open.length
+        ? [
+            {
+              side: group.side,
+              line: group.line,
+              render: () => (
+                <InlineReviewThreads
+                  threads={open}
+                  expansion={expansion}
+                  mentions={mentions}
+                  {...wiring}
+                />
+              ),
+            },
+          ]
+        : [];
+    });
+  }, [discussions, groups, ready]);
   const versions = prComparisonVersions(read.data, path, headSha);
   let body;
   if (!enabled)
@@ -177,8 +219,20 @@ export function PrFullFileDiff({
         anchorCommit={headSha}
         fullContext
         fileContent={fileContent}
+        lineAnchors={lineAnchors}
       />
     );
+    if (discussions)
+      body = (
+        <InlineDiscussionGutters
+          path={path}
+          groups={groups}
+          expansion={discussions.expansion}
+          enabled={ready && !read.isPlaceholderData}
+        >
+          {body}
+        </InlineDiscussionGutters>
+      );
     if (onOpenImport)
       body = (
         <PrCodeImportLinks

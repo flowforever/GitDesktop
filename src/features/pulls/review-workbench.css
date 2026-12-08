@@ -465,3 +465,67 @@
 .discussion-timeline li:has([data-timeline-event-icon]) {
   min-height: var(--timeline-node);
 }
+
+/* Native diff cells own row heights. The discussion button only occupies the
+ * existing line-number gutter; only expanded discussions get an annotation. */
+.review-inline-gutter-root td[data-review-discussion-cell],
+.review-inline-gutter-root th[data-review-discussion-cell] {
+  padding-inline-start: 48px;
+  min-width: 78px !important;
+}
+
+.review-inline-gutter-root td.diff-line-num[data-review-discussion-cell] {
+  min-width: 106px !important;
+}
+
+[data-review-gutter-portal] {
+  position: absolute;
+  inset-inline-start: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+}
+
+.review-discussion-gutter-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 18px;
+  min-width: 18px;
+  vertical-align: middle;
+  border-radius: 999px;
+  padding-inline: 2px;
+}
+
+.review-discussion-gutter-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+[data-diff-annotation]:has([data-review-inline-discussion]) {
+  border-bottom-width: 0;
+  padding-block: 3px;
+}
+
+.review-inline-thread > div:last-child > .group:first-child > p {
+  padding-inline-end: 74px;
+}
+
+/* In a unified context row, both old and new line numbers can share one cell. */
+.review-inline-gutter-root
+  td.diff-line-num[data-review-discussion-cell]:has(
+    > [data-review-gutter-portal] + [data-review-gutter-portal]
+  ) {
+  padding-inline-start: 96px;
+  min-width: 151px !important;
+}
+
+[data-review-gutter-portal] + [data-review-gutter-portal] {
+  inset-inline-start: 50px;
+}
+
+.review-discussion-gutter-button [data-slot="avatar"] {
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+}

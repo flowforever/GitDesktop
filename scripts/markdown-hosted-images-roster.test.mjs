@@ -196,7 +196,12 @@ const EXCLUDED = [
 
 /** The comment-row components whose bodies take the hosted source from
  *  `mentions`. */
-const MENTION_HOPS = ["Thread", "ReviewThreadCard", "ReviewThreadList"];
+const MENTION_HOPS = [
+  "Thread",
+  "ReviewThreadCard",
+  "ReviewThreadList",
+  "InlineReviewThreads",
+];
 
 const scanned = (rel) =>
   /^src\/(features|components)\//.test(rel) && !rel.startsWith("src/test/");
@@ -520,7 +525,9 @@ test("each mentions hop that drops mentions= fails", () => {
   const hops = [
     ["src/features/issues/RemoteIssueView.tsx", "<Thread"],
     ["src/features/pulls/PrActivityFeed.tsx", "<ReviewThreadList"],
-    ["src/features/pulls/RemotePrViewParts.tsx", "<ReviewThreadCard"],
+    ["src/features/pulls/RemotePrViewParts.tsx", "<InlineReviewThreads"],
+    ["src/features/pulls/PrFullFileDiff.tsx", "<InlineReviewThreads"],
+    ["src/features/pulls/InlineReviewDiscussions.tsx", "<ReviewThreadCard"],
     ["src/features/pulls/ReviewThreads.tsx", "<ReviewThreadList"],
   ];
   for (const [file, open] of hops) {

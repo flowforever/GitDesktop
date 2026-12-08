@@ -20,9 +20,11 @@ Keep multiple MRs open. To compare them side by side, use **Open in New Window**
 
 Click a GitLab MR link in Conversation or elsewhere in the app to open its Review tab. In a Review, same-project references such as `!42` work too. GitEverything focuses an existing tab or window and uses the project's default Review clone for a new tab. If no checkout is connected, the app prompts you to connect one instead of opening your browser. To open the current MR in your browser, click **MR Link** in the Review toolbar.
 
+Use [MR AI Chat](ai-chat.md) for review prompts, attachments and saved conversation history.
+
 In a TypeScript, JavaScript, TSX or JSX file, **Cmd-click** (macOS), **Ctrl-click** (Windows or Linux), or use **Go to definition** from the code context menu. The definition opens to its line inside Review without changing your checkout. **Back to review** restores the original diff. The selected side supplies the revision; old-side jumps require a verified GitLab comparison. Files or dependencies missing from that revision cannot be resolved.
 
-Use [MR AI Chat](ai-chat.md) for review prompts, attachments and saved conversation history.
+Inline discussions appear under the matching code line in **Diff** and **Full file** when the comparison is available. A collapsed discussion adds no row; click the participant avatars by the line number to reopen it. Hover or focus the control to identify the participants. Expanded comments and replies use the provider’s avatar when available. Switching Diff / Full file retains expansion and draft replies. Older, outdated anchors remain in **Conversation** instead of being moved to a different line.
 
 ## Review keyboard controls
 

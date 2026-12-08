@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query";
 import {
   act,
+  fireEvent,
   render,
   renderHook,
   screen,
@@ -32,7 +33,7 @@ import {
   type PrSnapshotComparison,
 } from "@/lib/git/api/pr-snapshot";
 import { prSnapshotComparisonOptions } from "@/lib/git/queries/pr-snapshot";
-import type { FileDiff } from "@/lib/git/types";
+import type { FileDiff, ReviewThreadOut } from "@/lib/git/types";
 import { loadSettings } from "@/lib/settings/api";
 import { DEFAULT_SETTINGS } from "@/lib/settings/heal";
 import { settingsKeys } from "@/lib/settings/queries";
@@ -546,5 +547,97 @@ describe("MR Diff context expansion", () => {
     expect(group).not.toHaveTextContent("MR context 18");
     expect(group).not.toHaveTextContent("MR old first");
     expect(comparison).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("inline review discussions", () => {
+  const people = ["lina", "mon", "ari", "joy"];
+  function discussion(
+    side: "old" | "new",
+    path = PATH,
+    isResolved = false,
+  ): ReviewThreadOut {
+    return {
+      id: side,
+      reviewId: "",
+      path,
+      line: 20,
+      startLine: 0,
+      side,
+      isResolved,
+      isOutdated: false,
+      diffHunk: "",
+      comments: people.map((author, i) => ({
+        author,
+        authorAvatarUrl: `https://gitlab.example.test/avatars/${author}.png`,
+        state: "",
+        body: `${side} note by ${author}`,
+        date: "",
+        id: `${side}-${i}`,
+        url: "",
+        viewerDidAuthor: false,
+        isMinimized: false,
+        minimizedReason: "",
+        reviewId: "",
+      })),
+    };
+  }
+
+  it("uses avatars in the real line gutter without an extend row when collapsed, preserving state in Full file", async () => {
+    const result = mount({ threads: [discussion("new")] });
+    const toggle = await screen.findByRole(
+      "button",
+      { name: /Collapse discussion on new line 20: @lina, @mon, @ari, @joy/ },
+      { timeout: 5000 },
+    );
+    expect(screen.getByText("new note by lina")).toBeVisible();
+    expect(toggle.closest("tr.diff-line")).not.toBeNull();
+    fireEvent.click(toggle);
+    expect(
+      await screen.findByRole("button", {
+        name: /Expand discussion on new line 20/,
+      }),
+    ).toHaveTextContent("+1");
+    await waitFor(() =>
+      expect(
+        result.container.querySelector("[data-diff-annotation]"),
+      ).toBeNull(),
+    );
+    expect(screen.queryByText("new note by lina")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Full file" }));
+    const inFull = await screen.findByRole(
+      "button",
+      { name: /Expand discussion on new line 20/ },
+      { timeout: 5000 },
+    );
+    expect(inFull).toHaveAttribute("aria-expanded", "false");
+    expect(inFull.closest("tr.diff-line")).not.toBeNull();
+    fireEvent.click(inFull);
+    expect(await screen.findByText("new note by lina")).toBeVisible();
+    expect(screen.getByRole("button", { name: /@lina on/ })).toBeVisible();
+  });
+
+  it("anchors an old-side thread to its old path in the full comparison after a rename", async () => {
+    const oldPath = "src/old-request.txt";
+    const { pair, diff } = fixture(PATH, oldPath);
+    comparison.mockResolvedValue(pair);
+    mount(
+      { fileDiff: diff, threads: [discussion("old", oldPath, true)] },
+      "split",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Full file" }));
+    const toggle = await screen.findByRole(
+      "button",
+      { name: /Expand discussion on old line 20/ },
+      { timeout: 5000 },
+    );
+    expect(toggle.closest("tr.diff-line")?.textContent).toContain(
+      "MR old first",
+    );
+    expect(
+      screen.queryByRole("button", { name: /discussion on new line 20/ }),
+    ).toBeNull();
+    fireEvent.click(toggle);
+    expect(await screen.findByText("old note by lina")).toBeVisible();
   });
 });

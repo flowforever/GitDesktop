@@ -43,7 +43,6 @@ import {
   refreshFailed,
   resolveDetailPane,
 } from "@/features/conversations/remote-section-state";
-import type { MentionSource } from "@/features/conversations/useMentionCandidates";
 import { DiffPlaceholder } from "@/features/diff/DiffPlaceholder";
 import {
   DiffContent,
@@ -75,18 +74,13 @@ import {
 } from "@/lib/git/diff-split";
 import { FULL_OID_RE } from "@/lib/git/oid";
 import {
-  type PendingThreadWrites,
   useAddMrSpentTime,
   useGlMrTimeStats,
   useObjectsPresent,
   useSetMrTimeEstimate,
 } from "@/lib/git/queries";
 import { usePrSnapshotFiles } from "@/lib/git/queries/pr-snapshot";
-import type {
-  ForgeProvider,
-  RemoteLens,
-  ReviewThreadOut,
-} from "@/lib/git/types";
+import type { RemoteLens, ReviewThreadOut } from "@/lib/git/types";
 import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
 import { useT } from "@/lib/i18n/runtime";
 import { ACT_PENDING_REASON } from "@/lib/offline-writes";
@@ -94,6 +88,14 @@ import type { ReviewDraft } from "@/lib/pulls/review-drafts";
 import { useUiStore } from "@/lib/stores/ui";
 import { cn } from "@/lib/utils";
 import { ReviewDefinitionNavigation } from "./definition/ReviewDefinitionNavigation";
+import {
+  type DiffThreadWiring,
+  groupInlineDiscussions,
+  type InlineDiscussionExpansion,
+  InlineDiscussionGutters,
+  InlineReviewThreads,
+  useInlineDiscussionExpansion,
+} from "./InlineReviewDiscussions";
 import type { MrChatFileNavigationRequest } from "./mr-chat/useMrChatFileNavigation";
 import { DraftCommentCard } from "./PendingReviewBar";
 import { PrChangedFilesNav } from "./PrChangedFilesNav";
@@ -104,7 +106,6 @@ import { PrFileContextMarker } from "./PrFileContextMarker";
 import { PrFilesTree, type PrTreeFile } from "./PrFilesTree";
 import { PrFullFileLoading } from "./PrFullFileLoading";
 import { PrImportTargetPicker } from "./PrImportTargetPicker";
-import { ReviewThreadCard, type SuggestionApply } from "./ReviewThreads";
 import {
   type PrDiffContextResource,
   usePrDiffContext,
@@ -156,76 +157,6 @@ type PrImportWiring = {
   getImportSource?: ComponentProps<typeof PrCodeImportLinks>["getSource"];
   importDisabled?: boolean;
 };
-
-/** The handlers/gates the in-diff {@link ReviewThreadCard}s need — a subset of
- *  the Conversation block's, passed straight through from the view. */
-interface DiffThreadWiring {
-  onQuote?: (body: string) => void;
-  onReply?: (threadId: string, body: string) => Promise<void>;
-  onResolve?: (threadId: string, resolved: boolean) => Promise<void>;
-  /** Replies and resolves in flight per thread, from the mutation cache. */
-  pendingWrites?: PendingThreadWrites;
-  /** The forge the threads came from — disambiguates bare-fence Apply scope for
-   *  suggestions (GitHub = whole range, GitLab = anchored line only). Defaults to
-   *  "github" in the card so an unwired caller is byte-identical. */
-  provider?: ForgeProvider;
-  /** Gating inputs + the write for the per-suggestion Apply affordance. Absent =
-   *  no Apply shown (identical graceful default as the Conversation block). */
-  apply?: SuggestionApply;
-  /** File-section lookup for synthesizing a hunk on hunk-less providers, so the
-   *  in-diff thread cards get the same Apply affordance. Absent = no synthesis. */
-  fileDiffLookup?: (path: string) => string | undefined;
-  /** Opt in to `@`/`#`/`!` autocomplete in each card's editors. Absent = no
-   *  autocomplete. */
-  mentions?: MentionSource;
-}
-
-/**
- * One anchor block: the review thread(s) on a single side+line, rendered as a
- * gap-2 stack of compact {@link ReviewThreadCard}s. Owns its own per-thread
- * expanded state (unresolved default-open, resolved default-closed) so each
- * card collapses independently, mirroring the Conversation block's defaults.
- */
-function DiffThreadAnchor({
-  threads,
-  onQuote,
-  onReply,
-  onResolve,
-  pendingWrites,
-  provider,
-  apply,
-  fileDiffLookup,
-  mentions,
-}: { threads: ReviewThreadOut[] } & DiffThreadWiring) {
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const isExpanded = (t: ReviewThreadOut) => expanded[t.id] ?? !t.isResolved;
-  return (
-    <div className="flex flex-col gap-2">
-      {threads.map((t) => (
-        <ReviewThreadCard
-          key={t.id}
-          thread={t}
-          compact
-          expanded={isExpanded(t)}
-          onToggleExpand={() =>
-            setExpanded((prev) => ({
-              ...prev,
-              [t.id]: !(prev[t.id] ?? !t.isResolved),
-            }))
-          }
-          onQuote={onQuote}
-          onReply={onReply}
-          onResolve={onResolve}
-          pendingWrites={pendingWrites}
-          provider={provider}
-          apply={apply}
-          fileDiffLookup={fileDiffLookup}
-          mentions={mentions}
-        />
-      ))}
-    </div>
-  );
-}
 
 /** The "Files" sub-tab: a file list down the left, the selected file's diff on
  *  the right. Presentational — the parent owns the selection + diff query.
@@ -306,6 +237,7 @@ export function PrFilesPane({
   const t = useT();
   const diffEntity = `${lens ?? ""}#${number ?? ""}`;
   const scopeKey = JSON.stringify([repoPath, diffEntity, blameRev ?? null]);
+  const discussionExpansion = useInlineDiscussionExpansion(scopeKey);
   const ownHistory = usePrFileHistory(
     scopeKey,
     effectivePath,
@@ -830,6 +762,18 @@ export function PrFilesPane({
                   <PrFullFileSlot
                     repoPath={view.repo}
                     view={view.file}
+                    discussions={{
+                      threads,
+                      expansion: discussionExpansion,
+                      onQuote,
+                      onReply,
+                      onResolve,
+                      pendingWrites,
+                      provider,
+                      apply,
+                      fileDiffLookup,
+                      mentions,
+                    }}
                     reportRead={diffSlots.reportRead}
                     onRetry={onRetry}
                     onOpenImport={importLinks.onOpen}
@@ -874,6 +818,7 @@ export function PrFilesPane({
                     onRetry={onRetry}
                     dataIsPlaceholder={dataIsPlaceholder}
                     threads={threads}
+                    discussionExpansion={discussionExpansion}
                     drafts={drafts}
                     repoPath={view.repo}
                     lens={view.file.lens}
@@ -961,6 +906,7 @@ function SourceHeadPreparation({
 function PrFullFileSlot({
   repoPath,
   view,
+  discussions,
   reportRead,
   onRetry,
   onOpenImport,
@@ -968,6 +914,7 @@ function PrFullFileSlot({
 }: {
   repoPath: string;
   view: Extract<PrFileView, { kind: "full" }>;
+  discussions: ComponentProps<typeof PrFullFileDiff>["discussions"];
   reportRead: (read: SlotRead) => void;
   onRetry?: () => void;
 } & PrImportWiring) {
@@ -1042,6 +989,7 @@ function PrFullFileSlot({
         <PrFullFileDiff
           repoPath={repoPath}
           number={view.number}
+          discussions={discussions}
           headSha={view.headSha}
           path={view.path}
           lens={view.lens}
@@ -1148,6 +1096,7 @@ function PrFileDiffSlot({
   onRetry,
   dataIsPlaceholder,
   threads,
+  discussionExpansion,
   drafts,
   repoPath,
   lens,
@@ -1182,6 +1131,7 @@ function PrFileDiffSlot({
   onRetry?: () => void;
   dataIsPlaceholder?: boolean;
   threads?: ReviewThreadOut[];
+  discussionExpansion: InlineDiscussionExpansion;
   drafts?: ReviewDraft[];
   repoPath?: string;
   lens?: RemoteLens;
@@ -1231,16 +1181,18 @@ function PrFileDiffSlot({
   // AND pending-review drafts on this path. Multiple items on the same side+line
   // collapse into ONE stacked anchor (the diff library keeps a single render per
   // side+line — last write wins — so threads + a draft here must share it).
+  const oldPath = data ? sectionOldFilePath(data.text) : undefined;
+  const discussionGroups = useMemo(
+    () => groupInlineDiscussions(threads, path, oldPath),
+    [threads, path, oldPath],
+  );
   const lineAnchors = useMemo<DiffLineAnchor[]>(() => {
-    const threadsBySideLine = new Map<string, ReviewThreadOut[]>();
-    for (const t of threads ?? []) {
-      if (t.path !== path || t.line <= 0 || t.isOutdated) continue;
-      const side = t.side === "old" ? "old" : "new";
-      const key = `${side}:${t.line}`;
-      const bucket = threadsBySideLine.get(key);
-      if (bucket) bucket.push(t);
-      else threadsBySideLine.set(key, [t]);
-    }
+    const openThreads = new Map(
+      [...discussionGroups].flatMap(([key, group]) => {
+        const open = group.threads.filter(discussionExpansion.open);
+        return open.length ? [[key, open] as const] : [];
+      }),
+    );
     const draftsBySideLine = new Map<string, ReviewDraft[]>();
     // Drafts only render when the store owner keys (repoPath/lens/number) are present.
     if (repoPath !== undefined && lens !== undefined && number !== undefined) {
@@ -1252,13 +1204,10 @@ function PrFileDiffSlot({
         else draftsBySideLine.set(key, [d]);
       }
     }
-    const keys = new Set([
-      ...threadsBySideLine.keys(),
-      ...draftsBySideLine.keys(),
-    ]);
+    const keys = new Set([...openThreads.keys(), ...draftsBySideLine.keys()]);
     return [...keys].map((key) => {
       const [side, line] = key.split(":");
-      const threadGroup = threadsBySideLine.get(key) ?? [];
+      const threadGroup = openThreads.get(key) ?? [];
       const draftGroup = draftsBySideLine.get(key) ?? [];
       return {
         side: side as "old" | "new",
@@ -1266,8 +1215,9 @@ function PrFileDiffSlot({
         render: () => (
           <div className="flex flex-col gap-2">
             {threadGroup.length > 0 && (
-              <DiffThreadAnchor
+              <InlineReviewThreads
                 threads={threadGroup}
+                expansion={discussionExpansion}
                 onQuote={onQuote}
                 onReply={onReply}
                 onResolve={onResolve}
@@ -1296,7 +1246,8 @@ function PrFileDiffSlot({
     });
   }, [
     path,
-    threads,
+    discussionGroups,
+    discussionExpansion,
     drafts,
     repoPath,
     lens,
@@ -1383,6 +1334,16 @@ function PrFileDiffSlot({
   ) : (
     codeContent
   );
+  const discussionContent = (
+    <InlineDiscussionGutters
+      path={path}
+      groups={discussionGroups}
+      expansion={discussionExpansion}
+      enabled={!nonCode}
+    >
+      {content}
+    </InlineDiscussionGutters>
+  );
   return onOpenImport ? (
     <PrCodeImportLinks
       path={path}
@@ -1393,10 +1354,10 @@ function PrFileDiffSlot({
       getSource={getImportSource}
       disabled={importDisabled || dataIsPlaceholder}
     >
-      {content}
+      {discussionContent}
     </PrCodeImportLinks>
   ) : (
-    content
+    discussionContent
   );
 }
 
