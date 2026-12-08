@@ -630,7 +630,8 @@ pub async fn git_worktree_remove(
     .await
 }
 
-/// The body of `git_worktree_remove`, callable without a Tauri `State`.
+/// Exercise the legacy removal policy without constructing a Tauri `State`.
+#[cfg(test)]
 pub(crate) async fn remove_worktree(
     state: &AppState,
     repo_path: &str,
