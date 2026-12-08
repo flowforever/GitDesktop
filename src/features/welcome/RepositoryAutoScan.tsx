@@ -74,7 +74,7 @@ export function RepositoryAutoScan() {
       <Dialog open={showResults} onOpenChange={setShowResults}>
         <DialogContent className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden rounded-xl p-0 sm:max-w-[42rem]">
           <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12">
-            <DialogTitle>{t("Auto Scan results")}</DialogTitle>
+            <DialogTitle className="pr-8">{t("Auto Scan results")}</DialogTitle>
             <DialogDescription className="break-all">{root}</DialogDescription>
           </DialogHeader>
           <div className="min-h-0 overflow-y-auto overscroll-contain px-5 py-3">
