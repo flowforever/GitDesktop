@@ -91,7 +91,9 @@ The sidebar can still be collapsed in list-and-detail views with the button
 at the end of the toolbar or {{kbd:toggle-sidebar}}. The tabs stay visible.
 In **Changes**, use **Flat** or **Tree** independently of **All files**.
 Turn All files on to browse tracked and unignored untracked files alongside
-the current Git status, and select unchanged files for a read-only preview.
+the current Git status. Select unchanged files for read-only syntax-highlighted
+code and Markdown source, plain text, or a PNG, JPEG, GIF, WebP, or SVG
+preview. Changed files open their diff.
 
 Switch tabs with the number keys ({{kbd:tab-changes}} through {{kbd:tab-insights}}; see
 *Keyboard & navigation*). Issues, Discussions, Actions, and Tags need \`gh\` and a

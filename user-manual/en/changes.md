@@ -11,4 +11,4 @@ The **Tools** dropdown, commit controls, and clean-state shortcuts use the same 
 3. Enter a title and message in the composer and check the destination branch. A commit includes staged changes. AI-generated messages are drafts for you to review.
 4. **Discard** changes working files; it does not just unstage them. Confirm the selection and available recovery options first. Save edits you may need.
 
-A file can have both staged and unstaged changes. Select the right side. **All files** lets you preview unchanged text without staging it; binary, oversized, or undecodable files may not preview. To inspect a past commit without switching branches, use [History](history.md).
+A file can have both staged and unstaged changes. Select the right side. With **All files** on, select an unchanged file to open a read-only worktree preview. Code and Markdown source have syntax highlighting; PNG, JPEG, GIF, WebP, and SVG display as images. Unknown text formats are still readable; unsupported binary files and oversized files show a message. Changed files still open their diff. To inspect a past commit without switching branches, use [History](history.md).
