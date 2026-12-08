@@ -4,6 +4,8 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AgentFileMark } from "@/features/agent-progress/ActivityIndicators";
+import type { FileActivityMark } from "@/features/agent-progress/activity";
 import { gitListTracked, gitListUntracked } from "@/lib/git/api/workingtree";
 import { repoKeys } from "@/lib/git/queries";
 import type { FileEntry } from "@/lib/git/types";
@@ -72,6 +74,7 @@ export function AllWorkingFiles({
   entries,
   tree,
   mayStage,
+  activityMarks,
   chosenPath,
   onPreview,
   onDiff,
@@ -81,6 +84,7 @@ export function AllWorkingFiles({
   entries: FileEntry[];
   tree: boolean;
   mayStage: boolean;
+  activityMarks?: ReadonlyMap<string, FileActivityMark>;
   chosenPath: string | null;
   onPreview: (path: string) => void;
   onDiff: (entry: FileEntry, staged: boolean) => void;
@@ -211,7 +215,10 @@ export function AllWorkingFiles({
                   ) : (
                     <FileIcon className="size-4 shrink-0" aria-hidden />
                   )}
-                  <span className="truncate">{row.label}</span>
+                  <span className="min-w-0 flex-1 truncate">{row.label}</span>
+                  {row.file && (
+                    <AgentFileMark mark={activityMarks?.get(row.file.path)} />
+                  )}
                 </button>
                 {entry?.unstaged && entry.staged && !row.file?.undecodable && (
                   <Button

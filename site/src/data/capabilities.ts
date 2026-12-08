@@ -45,6 +45,10 @@ export const capabilities: Capability[] = [
     label:
       "Consistent project colors for repository and MR tabs across all layouts",
   },
+  {
+    group: "Repository & workspace",
+    label: "Watch local Codex and Claude Code file activity per worktree",
+  },
   // — Diffs & staging —
   {
     group: "Diffs & staging",

@@ -5,6 +5,7 @@ import {
   FunnelIcon,
   StackIcon,
 } from "@phosphor-icons/react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   defaultRangeExtractor,
   type Range,
@@ -38,6 +39,12 @@ import {
 } from "@/components/ui/context-menu";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AgentActivityStrip } from "@/features/agent-progress/ActivityIndicators";
+import {
+  fileActivityMarks,
+  latestFollowableFile,
+  useWorktreeActivity,
+} from "@/features/agent-progress/activity";
 import { useRetryFocusRescue } from "@/features/conversations/ConversationListPanel";
 import { restingDiffMessage } from "@/features/diff/diff-resting-message";
 import { BlameDialog } from "@/features/history/BlameDialog";
@@ -51,6 +58,7 @@ import {
   literalPathspec,
 } from "@/lib/git/glob";
 import {
+  repoKeys,
   useAppendRepoAiIgnore,
   useAppendToGitignore,
   useBranchAheadCount,
@@ -69,6 +77,7 @@ import {
 } from "@/lib/git/queries";
 import { reservedDeviceName } from "@/lib/git/reserved-device-name";
 import type { ChangeKind, FileEntry, RepoStatus } from "@/lib/git/types";
+import { sameCheckout } from "@/lib/git/worktree-default-path";
 import {
   formatBinding,
   hasChordModifier,
@@ -558,6 +567,14 @@ export function ChangesPanel({
 }) {
   const t = useT();
   const status = useRepoStatus(repoPath);
+  const activity = useWorktreeActivity(repoPath, active);
+  const queryClient = useQueryClient();
+  const [followSetting, setFollowSetting] = useState<{
+    repoPath: string;
+    since: number;
+  } | null>(null);
+  const following = Boolean(active && followSetting?.repoPath === repoPath);
+  const followedThrough = useRef(0);
   const stage = useStage(repoPath);
   const unstage = useUnstage(repoPath);
   const discardPaths = useDiscardPaths(repoPath);
@@ -720,6 +737,47 @@ export function ChangesPanel({
   });
 
   const entries = status.data?.entries ?? [];
+  const checkoutEvents = useMemo(
+    () =>
+      activity.filter((event) => sameCheckout(event.worktreePath, repoPath)),
+    [activity, repoPath],
+  );
+  const changedPaths = useMemo(
+    () => new Set(entries.map((entry) => entry.path)),
+    [entries],
+  );
+  const activityMarks = useMemo(
+    () => fileActivityMarks(checkoutEvents, changedPaths),
+    [checkoutEvents, changedPaths],
+  );
+  const lastReported = checkoutEvents.reduce(
+    (latest, event) =>
+      event.status === "pending" ? latest : Math.max(latest, event.timestamp),
+    0,
+  );
+  const refreshAgentStatus = useEffectEvent(() => {
+    void status.refetch();
+    if (
+      selectedFile &&
+      checkoutEvents.some(
+        (event) =>
+          event.timestamp === lastReported &&
+          event.paths.includes(selectedFile.path),
+      )
+    ) {
+      void queryClient.invalidateQueries({
+        queryKey: repoKeys.diff(
+          repoPath,
+          selectedFile.path,
+          selectedFile.staged,
+        ),
+      });
+    }
+  });
+  useEffect(() => {
+    // Git remains the source of truth; a tool event only accelerates the local read.
+    if (active && lastReported > Date.now() - 15_000) refreshAgentStatus();
+  }, [active, lastReported]);
   // The error block unmounts when the first good read lands. Only when focus
   // was inside it then and fell to <body> does the landing above the list or
   // the clean state take it.
@@ -2762,6 +2820,70 @@ export function ChangesPanel({
     canResolveConflicts,
   );
 
+  function openActivityDiff(path: string) {
+    if (statusRefreshFailed || readFailed || mutating) return;
+    const entry = entries.find((entry) => entry.path === path);
+    if (!entry || (entry.staged === null && entry.unstaged === null)) return;
+    onPreview?.(null);
+    handleSelect(entry, !entry.unstaged && Boolean(entry.staged), {
+      ctrlOrMeta: false,
+      shift: false,
+    });
+  }
+
+  // Each opt-in starts from now rather than jumping to old activity. Any
+  // pointer/scroll/key input in this window immediately disarms the follow.
+  // Merely receiving a hook event never moves focus or scrolls the document.
+  function changeFollow(value: boolean) {
+    const since = Date.now();
+    followedThrough.current = since;
+    setFollowSetting(value ? { repoPath, since } : null);
+  }
+  useEffect(() => {
+    if (!following) return;
+    const stop = (event: Event) => {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest("[data-agent-follow-control]")
+      )
+        return;
+      followedThrough.current = Date.now();
+      setFollowSetting(null);
+    };
+    window.addEventListener("pointerdown", stop, true);
+    window.addEventListener("wheel", stop, { capture: true, passive: true });
+    window.addEventListener("keydown", stop, true);
+    return () => {
+      window.removeEventListener("pointerdown", stop, true);
+      window.removeEventListener("wheel", stop, true);
+      window.removeEventListener("keydown", stop, true);
+    };
+  }, [following]);
+
+  const followTarget =
+    following &&
+    followSetting &&
+    !statusRefreshFailed &&
+    !readFailed &&
+    !mutating
+      ? latestFollowableFile(
+          checkoutEvents,
+          changedPaths,
+          followSetting.since,
+          status.dataUpdatedAt,
+        )
+      : undefined;
+  const followPath = followTarget?.path;
+  const followTimestamp = followTarget?.timestamp ?? 0;
+  const openFollowedDiff = useEffectEvent(openActivityDiff);
+  useEffect(() => {
+    // A new reported file must also appear in a successful local Git read.
+    if (!followPath || followTimestamp <= followedThrough.current) return;
+    followedThrough.current = followTimestamp;
+    openFollowedDiff(followPath);
+  }, [followPath, followTimestamp]);
+
   // First in every arm so the region stays mounted across them: it announces
   // only text that arrives after it is in the DOM. The content beside it is
   // keyed per arm, so the list still mounts (and fades in) fresh. Outside the
@@ -2947,6 +3069,7 @@ export function ChangesPanel({
         disabled={mutating}
         checking={checking}
         stat={statFor(row.entry, row.staged)}
+        agentMark={activityMarks.get(row.entry.path)}
         selected={selectedKeys.has(keyOf(row.entry.path, row.staged))}
         active={
           selectedFile?.path === row.entry.path &&
@@ -3026,11 +3149,19 @@ export function ChangesPanel({
             {t("All files")}
           </Button>
         </div>
+        <AgentActivityStrip
+          events={checkoutEvents}
+          changed={changedPaths}
+          following={following}
+          onFollowChange={changeFollow}
+          onOpenDiff={openActivityDiff}
+        />
         {allFiles ? (
           <AllWorkingFiles
             key={repoPath}
             repoPath={repoPath}
             entries={entries}
+            activityMarks={activityMarks}
             tree={treeMode}
             mayStage={!mutating && !statusRefreshFailed}
             chosenPath={previewPath ?? selectedFile?.path ?? null}

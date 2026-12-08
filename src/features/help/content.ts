@@ -4710,6 +4710,10 @@ Sections:
   older than a feature needs), with a download link either way, and the current window
   position.
 
+## Local Agent integrations
+
+In **Settings → Agent integrations**, connect Codex or Claude Code and select which repositories to track. Review and trust the Codex hook in Codex first. **Worktrees** shows activity per checkout; **Changes** distinguishes edits in progress from matching Git changes. Repository tabs show a static editing indicator. Expand the activity in **Changes** to open a verified file diff, or turn on **Follow latest** to see new edits. Mouse, scroll or keyboard input pauses following. Source code and prompts stay on the same machine.
+
 ## Staying up to date
 
 Install newer versions using your package manager or the installer from GitHub Releases.

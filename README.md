@@ -116,6 +116,10 @@ its own release signatures. See [build from source](#development) for developmen
 
 ## Features
 
+**Local Agent progress.** Connect Codex or Claude Code in Settings and opt in
+individual repositories. Worktrees, repository tabs, and Changes show local file activity without
+sending source, diffs, or prompts. Automatic setup is available on macOS and Linux.
+
 GitEverything stable checks for updates at launch and about every four hours.
 If a check is overdue after sleep, the running app checks when you return to it.
 If a new version is found, use **Update available** in the title bar.

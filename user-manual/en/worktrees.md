@@ -21,3 +21,11 @@ Removing the worktree keeps its branch and deletes the whole folder, including
 ignored files that Git does not show in the list. Save anything you need first.
 The primary, current, locked or busy worktree is still protected. Switch away
 from the current worktree or unlock it before removing it.
+
+## See local agent activity
+
+After you connect Codex or Claude Code and opt the repository in under **Settings → Agent integrations**, the **Working status** column shows recent agent activity for each checkout without changing its Git status. Choose **View changes** to see that exact worktree, including edits still waiting for Git to detect them.
+
+Worktrees are sorted newest first by the most recent Git or agent activity. A soft pulse marks active edits in the list and in Changes. It stops when editing ends and stays static if reduced motion is enabled.
+
+Repository tabs show a static dot and file count while a connected local agent is editing that checkout. The compact sidebar uses only a dot; hover or focus the tab to see the agent and file count.

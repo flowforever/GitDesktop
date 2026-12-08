@@ -1,4 +1,5 @@
 mod agent;
+mod agent_progress;
 mod agent_sandbox;
 mod app_identity;
 mod app_menu;
@@ -47,6 +48,7 @@ mod tray;
 
 use state::AppState;
 
+pub use agent_progress::run_agent_progress_hook;
 pub use mcp_server::run_mcp_server;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -168,6 +170,11 @@ pub fn run() {
         .manage(store_lock_commands::StoreLockState::default())
         .invoke_handler(tauri::generate_handler![
             preview_update::preview_open_signed_dmg,
+            agent_progress::agent_progress_settings,
+            agent_progress::agent_progress_configure,
+            agent_progress::agent_progress_set_scope,
+            agent_progress::agent_progress_read,
+            agent_progress::agent_progress_active,
             git::repo::check_git_installed,
             git::repo::validate_repo,
             git::repo::path_is_dir,
