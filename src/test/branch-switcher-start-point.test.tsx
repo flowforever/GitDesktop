@@ -108,7 +108,7 @@ vi.mock("@/lib/git/repo-identity", async (importOriginal) => ({
 
 // Keep the real header, worktree picker, branch menu and keyboard registry.
 vi.mock("@/features/actions/BranchCiBadge", () => ({
-  BranchCiBadge: () => null,
+  BranchCiBadge: () => <button type="button">CI run failed</button>,
 }));
 vi.mock("@/features/actions/BranchJiraBadge", () => ({
   BranchJiraBadge: () => null,
@@ -314,6 +314,7 @@ describe("repository header in main and linked workspaces", () => {
       </QueryClientProvider>
     );
     const view = render(header(REPO));
+    expect(screen.queryByRole("button", { name: "CI run failed" })).toBeNull();
     expect(await screen.findByRole("button", { name: /^main$/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^start$/ })).toBeNull();
     await user.click(

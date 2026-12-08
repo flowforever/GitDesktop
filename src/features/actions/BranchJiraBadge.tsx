@@ -9,7 +9,7 @@ import { useUiStore } from "@/lib/stores/ui";
  * Scans the branch name for the linked project's keys (e.g. `PROJ-42` in
  * `proj-42-fix`); renders nothing when the repo is unlinked, the branch name has
  * no match, or HEAD is detached (branch name null). Clicking jumps to the Issues
- * tab with that issue selected. Mirrors `BranchCiBadge` exactly.
+ * tab with that issue selected.
  */
 export function BranchJiraBadge({ repoPath }: { repoPath: string }) {
   const link = useJiraLink(repoPath).data;
@@ -29,8 +29,7 @@ export function BranchJiraBadge({ repoPath }: { repoPath: string }) {
   return (
     <button
       type="button"
-      // Same cascade tier and icon-wide floor as BranchCiBadge: in a wide header
-      // this badge shrinks at five times the branch label's rate, weighted by
+      // In a wide header, this badge shrinks at five times the branch label's rate, weighted by
       // width, until it is icon-wide; in a compact one the key hides.
       className="flex shrink-20 items-center @4xl/repo-header:min-w-6.5 gap-1.5 rounded-none px-1.5 py-1 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground"
       title={

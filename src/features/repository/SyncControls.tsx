@@ -3,6 +3,7 @@ import {
   ArrowsClockwiseIcon,
   ArrowUpIcon,
   CaretDownIcon,
+  MagnifyingGlassIcon,
   WarningIcon,
 } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -387,6 +388,14 @@ export function SyncControls({ repoPath }: { repoPath: string }) {
   // The hotkeys follow the bar's OWN holds, so a press during another surface's
   // push reaches its fire-time refusal instead of doing nothing.
   const hotkeys = deriveSyncControls({ ...syncInput, busy: ownBusy }).hotkeys;
+  // The read-only fork check must not look like an in-flight push. Network
+  // writes still take priority if another arm of this bar started one.
+  const checkingPush = detecting && !sync.push.disabled;
+  const showPush = !sync.pushNoop || headerPushPending || detecting;
+  const visiblePushLabel = checkingPush ? t("Checking…") : sync.pushLabel;
+  const accessiblePushName = checkingPush
+    ? t("Checking before push")
+    : sync.pushName;
   // The menu's trigger unmounts when the mismatch clears, closing the menu with
   // it; a menu left "open" would reappear by itself the next time it mounts.
   if (pushMenuOpen && !sync.mismatchMenu) setPushMenuOpen(false);
@@ -397,7 +406,6 @@ export function SyncControls({ repoPath }: { repoPath: string }) {
     canUpdateUpstream,
     aheadCount,
     behindCount,
-    pushLabel,
     pullDescription,
     pushDescription,
   } = sync;
@@ -411,6 +419,7 @@ export function SyncControls({ repoPath }: { repoPath: string }) {
   // settle onto 2+ providers swaps Publish's button for the dropdown's trigger.
   const controlsRef = useRef<HTMLDivElement>(null);
   useFocusOnControlsSwap(publishArm, controlsRef);
+  useFocusOnControlsSwap(!showPush, controlsRef);
   useFocusOnControlsSwap(publish.providers.length >= 2, controlsRef);
   // The plain Push button and the mismatch menu's trigger swap whenever the
   // mismatch flips (a successful publish retracks the branch), so focus lands on
@@ -1607,16 +1616,19 @@ export function SyncControls({ repoPath }: { repoPath: string }) {
                   disabled={pushHold.disabled}
                   reason={pushHold.reason}
                   title={pushTitle}
-                  aria-label={sync.pushName}
+                  aria-label={accessiblePushName}
+                  aria-busy={headerPushPending || undefined}
                   aria-keyshortcuts={pushKeyshortcuts}
                   className="border-l-0 focus-visible:relative focus-visible:z-10 max-md:pr-1.5"
                 >
-                  {headerPushPending || detecting ? (
+                  {headerPushPending ? (
                     <Spinner data-icon="inline-start" className="size-3.5" />
+                  ) : checkingPush ? (
+                    <MagnifyingGlassIcon data-icon="inline-start" />
                   ) : (
                     <ArrowUpIcon data-icon="inline-start" />
                   )}
-                  <span className="hidden md:inline">{pushLabel}</span>
+                  <span className="hidden md:inline">{visiblePushLabel}</span>
                   {aheadCount > 0 && (
                     <span
                       aria-hidden="true"
@@ -1657,7 +1669,7 @@ export function SyncControls({ repoPath }: { repoPath: string }) {
               )}
             </DropdownMenuContent>
           </DropdownMenu>
-        ) : (
+        ) : showPush ? (
           <DisabledReasonButton
             ref={pushControlRef}
             variant="outline"
@@ -1665,19 +1677,22 @@ export function SyncControls({ repoPath }: { repoPath: string }) {
             disabled={pushHold.disabled}
             reason={pushHold.reason}
             title={pushTitle}
-            aria-label={sync.pushName}
+            aria-label={accessiblePushName}
+            aria-busy={headerPushPending || undefined}
             aria-keyshortcuts={pushKeyshortcuts}
             className="border-l-0 focus-visible:relative focus-visible:z-10 max-md:pr-1.5"
             onClick={pressPush}
           >
-            {headerPushPending || detecting ? (
+            {headerPushPending ? (
               <Spinner data-icon="inline-start" className="size-3.5" />
+            ) : checkingPush ? (
+              <MagnifyingGlassIcon data-icon="inline-start" />
             ) : diverged ? (
               <WarningIcon data-icon="inline-start" />
             ) : (
               <ArrowUpIcon data-icon="inline-start" />
             )}
-            <span className="hidden md:inline">{pushLabel}</span>
+            <span className="hidden md:inline">{visiblePushLabel}</span>
             {aheadCount > 0 && (
               <span
                 aria-hidden="true"
@@ -1687,7 +1702,7 @@ export function SyncControls({ repoPath }: { repoPath: string }) {
               </span>
             )}
           </DisabledReasonButton>
-        )}
+        ) : null}
       </ButtonGroup>
 
       <Dialog

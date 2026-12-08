@@ -583,6 +583,23 @@ export function deriveSyncControls(input: SyncControlsInput) {
       pushDescription,
     );
   })();
+  // An ordinary push whose resolved destination already matches HEAD is a
+  // no-op. Do not hide unknown, refused, or non-tracking destinations.
+  const pushNoop = Boolean(
+    !push.disabled &&
+      hasOrigin &&
+      hasUpstream &&
+      head?.name &&
+      head.oid &&
+      !detached &&
+      !head.pushNameMismatch &&
+      head.ahead === 0 &&
+      head.behind === 0 &&
+      head.upstreamRemote &&
+      head.upstreamBranch &&
+      head.pushRemote === head.upstreamRemote &&
+      head.pushBranch === head.upstreamBranch,
+  );
   // The caret stays live offline: its items carry their own offline holds.
   const pullOptions = ((): Hold => {
     const pending = unknownRead(true);
@@ -636,6 +653,7 @@ export function deriveSyncControls(input: SyncControlsInput) {
     pull,
     pullOptions,
     push,
+    pushNoop,
     // Hotkeys mirror the buttons' holds. Pull needs no `!detached` term: the
     // backend leaves a detached HEAD's upstream null, so `hasUpstream` is false.
     hotkeys: {
@@ -659,6 +677,7 @@ export function deriveSyncControls(input: SyncControlsInput) {
           !detached &&
           !unborn &&
           !mismatchAllHeld &&
+          !pushNoop &&
           !offlineHold),
       updateFromUpstream:
         statusKnown && canUpdateUpstream && !busy && !offlineHold,

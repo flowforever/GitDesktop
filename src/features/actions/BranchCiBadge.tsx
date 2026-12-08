@@ -1,7 +1,14 @@
+import { useId, useState } from "react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { forgeFeatureReady, useForgeStatus } from "@/lib/git/queries";
 import { latestRunMode, useLatestRun } from "@/lib/github/actions";
+import { useT } from "@/lib/i18n/runtime";
 import { useUiStore } from "@/lib/stores/ui";
-import { StatusIcon, statusLabel } from "./status";
+import { isPipelineProvider, StatusIcon, statusLabel } from "./status";
 import {
   useBranchOnRemote,
   useRunNotifyBranch,
@@ -9,7 +16,7 @@ import {
 } from "./useRunNotifications";
 
 /**
- * Glanceable CI status for the current branch's latest run, in the repo header.
+ * Glanceable CI status for the current branch's latest run, beside the repository navigation.
  * Renders no badge until gh is ready and a run exists; clicking jumps to the
  * Actions tab with that run selected. While this branch's answer loads, a repo
  * whose last check found runs keeps an empty icon-wide slot, so the badge's
@@ -17,6 +24,9 @@ import {
  * renders from the notifier's poll and polls nothing itself.
  */
 export function BranchCiBadge({ repoPath }: { repoPath: string }) {
+  const t = useT();
+  const tooltipId = useId();
+  const [tooltipOpen, setTooltipOpen] = useState(false);
   const gh = useForgeStatus(repoPath);
   // Renders for any provider with CI read implemented — GitHub Actions or GitLab
   // pipelines; useLatestRun routes through the provider-neutral forge_ci_run_list.
@@ -48,30 +58,40 @@ export function BranchCiBadge({ repoPath }: { repoPath: string }) {
   const run = latest.data;
   if (!run) return null;
 
+  const kind = isPipelineProvider(gh.data?.provider)
+    ? t("Pipeline")
+    : t("CI run");
+  const label = `${kind}: ${t(statusLabel(run.status, run.conclusion))}`;
+
   return (
-    <button
-      type="button"
-      // Header shrink cascade: in a wide header this badge (shrink-20) shrinks
-      // at five times the branch label's rate (shrink-4), weighted by width,
-      // until it reaches an icon-wide floor (padding + the size-3.5 icon), with
-      // the name truncating inside it; in a compact one the name is hidden and
-      // the automatic minimum is that same floor. The title keeps the meaning.
-      className="flex shrink-20 items-center @4xl/repo-header:min-w-6.5 gap-1.5 rounded-none px-1.5 py-1 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-      title={`${run.workflowName}: ${statusLabel(run.status, run.conclusion)} — view in Actions`}
-      onClick={() => {
-        markLinkHop();
-        selectRun(run.id);
-        setRepoTab("actions");
-      }}
-    >
-      <StatusIcon
-        status={run.status}
-        conclusion={run.conclusion}
-        className="size-3.5"
-      />
-      <span className="hidden min-w-0 max-w-32 truncate @4xl/repo-header:inline">
-        {run.workflowName}
-      </span>
-    </button>
+    <Tooltip onOpenChange={setTooltipOpen}>
+      <TooltipTrigger
+        type="button"
+        className="grid size-7 shrink-0 place-items-center rounded-md border text-muted-foreground outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50"
+        aria-label={label}
+        aria-describedby={tooltipOpen ? tooltipId : undefined}
+        onClick={() => {
+          markLinkHop();
+          selectRun(run.id);
+          setRepoTab("actions");
+        }}
+      >
+        <span aria-hidden>
+          <StatusIcon
+            status={run.status}
+            conclusion={run.conclusion}
+            className="size-3.5"
+          />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent
+        id={tooltipId}
+        role="tooltip"
+        side="bottom"
+        className="rounded-md"
+      >
+        {label} · {t("View in Actions")}
+      </TooltipContent>
+    </Tooltip>
   );
 }

@@ -40,6 +40,7 @@ import {
   gitRemoteUrl,
   gitStatus,
 } from "@/lib/git/api";
+import { useFetchStatusStore } from "@/lib/git/auto-fetch";
 import { BRANCH_PUSH_ELSEWHERE_MESSAGE, usePush } from "@/lib/git/queries";
 import { repoIdentityQueryOptions } from "@/lib/git/repo-identity-query";
 import type {
@@ -209,7 +210,7 @@ function PushHarness(props: { path: string; name: string }) {
   );
 }
 
-async function renderBar() {
+async function renderBar(expectPush = true) {
   const user = userEvent.setup();
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -221,11 +222,15 @@ async function renderBar() {
   );
   // The status and branch list have landed once Push names HEAD's state.
   await waitFor(() => expect(gitBranches).toHaveBeenCalled());
-  await waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: /^(Push|Publish branch|Force push)/ }),
-    ).toBeInTheDocument(),
-  );
+  if (expectPush) {
+    await waitFor(() => expect(pushButton()).toBeInTheDocument());
+  } else {
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Pull" })).not.toHaveAttribute(
+        "aria-disabled",
+      ),
+    );
+  }
   return { user, queryClient };
 }
 
@@ -388,6 +393,83 @@ describe("the force-push confirm", () => {
     await user.click(force);
     await settle();
     expect(pushSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("push progress in the repo toolbar", () => {
+  it("hides Push when the measured tracking destination is already current", async () => {
+    reads.head = headOn("feat", { ahead: 0 });
+    await renderBar(false);
+    expect(
+      screen.queryByRole("button", { name: "Push" }),
+    ).not.toBeInTheDocument();
+    expect(dispatchAction("push")).toBe(false);
+    expect(pushSpy).not.toHaveBeenCalled();
+  });
+
+  it("keeps a push to another destination even with no upstream-relative commits", async () => {
+    reads.head = headOn("feat", { ahead: 0, pushRemote: "fork" });
+    reads.remotes = ["origin", "fork"];
+    await renderBar();
+    expect(
+      screen.getByRole("button", { name: "Push to fork/feat" }),
+    ).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("keeps the held reason on a kept-local branch even with no ahead commits", async () => {
+    reads.head = headOn("feat", { ahead: 0 });
+    reads.branches = [branchRow("feat", { keepLocal: true })];
+    await renderBar();
+    await waitFor(() =>
+      expect(pushButton()).toHaveAccessibleDescription(
+        keptLocalReason("feat", "push"),
+      ),
+    );
+    expect(pushButton()).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("shows no Push spinner during a background fetch", async () => {
+    useFetchStatusStore.setState({ lastFetchedAt: {} });
+    vi.mocked(gitFetch).mockImplementation(() => new Promise(() => undefined));
+    await renderBar();
+    const fetch = await screen.findByRole("button", { name: "Fetch" });
+    await within(fetch).findByRole("status");
+    expect(within(pushButton()).queryByRole("status")).not.toBeInTheDocument();
+    expect(pushButton()).not.toHaveAttribute("aria-busy");
+    expect(pushSpy).not.toHaveBeenCalled();
+  });
+
+  it("separates a read-only fork check from an actual push mutation", async () => {
+    reads.head = unpublished("feat");
+    reads.remoteBranches = [
+      { remote: "origin", name: "feat" } as unknown as RemoteBranch,
+    ];
+    let finishCheck: () => void = () => undefined;
+    vi.mocked(forgeDetectForkPrForBranch).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishCheck = () => resolve(null);
+        }),
+    );
+    const { user } = await renderBar();
+    const publish = await screen.findByRole("button", {
+      name: "Publish branch",
+    });
+    await user.click(publish);
+    const checking = await screen.findByRole("button", {
+      name: "Checking before push",
+    });
+    expect(checking).toHaveTextContent("Checking…");
+    expect(checking).toHaveAttribute("aria-disabled", "true");
+    expect(checking).not.toHaveAttribute("aria-busy");
+    expect(within(checking).queryByRole("status")).not.toBeInTheDocument();
+    expect(pushSpy).not.toHaveBeenCalled();
+
+    await act(async () => finishCheck());
+    await waitFor(() => expect(pushSpy).toHaveBeenCalledTimes(1));
+    const pushing = pushButton();
+    expect(pushing).toHaveAttribute("aria-busy", "true");
+    expect(within(pushing).getByRole("status")).toBeInTheDocument();
   });
 });
 

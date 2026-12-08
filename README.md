@@ -978,10 +978,10 @@ with a comment you've drafted posted alongside.
 A dedicated tab with live run status, run detail, re-run (all, failed
 only, or one job), cancel, manual dispatch, and inline failed-step logs
 (GitHub Desktop re-runs a checked-out pull request's checks, with no runs
-tab, cancel, dispatch, or in-app logs), plus a current-branch CI badge in
-the header and run-completion notifications. Right-click any run in the
-list to re-run or cancel it, run its workflow again with the picker
-already on that workflow, open it on the forge, or copy its link; those
+tab, cancel, dispatch, or in-app logs), plus run-completion notifications.
+Right-click any run in the list to re-run or cancel it, run its workflow
+again with the picker already on that workflow, open it on the forge,
+or copy its link; those
 actions are in the command palette too. The Run workflow picker marks
 the workflows that can't be started by hand on the chosen ref, so a
 dispatch that would be rejected is visible before you run it. Filter the

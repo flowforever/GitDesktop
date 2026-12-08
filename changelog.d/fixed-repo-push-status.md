@@ -1,0 +1,1 @@
+- Hide Push when its tracking destination is already up to date. Keep pipeline status beside Tools with a hover and keyboard-focus tooltip, and reserve the Push spinner for actual pushes.

@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { BranchCiBadge } from "@/features/actions/BranchCiBadge";
 import { useAutomationHistoryDialog } from "@/features/automations/AutomationHistoryDialog";
 import { RepoAutomationsDialog } from "@/features/automations/RepoAutomationsDialog";
 import {
@@ -253,6 +254,7 @@ export function RepoWorkbenchTabs({
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
+      <BranchCiBadge repoPath={repoPath} />
       <div className="flex-1" />
       {sidebarToggle}
       <Dialog open={customize} onOpenChange={setCustomize}>
