@@ -11,7 +11,9 @@ import {
   PrActivityFeed,
   usePrThreadClaims,
 } from "@/features/pulls/PrActivityFeed";
+import { ReviewThreadCard } from "@/features/pulls/ReviewThreads";
 import type { PrDetails, PrThreadOut, ReviewThreadOut } from "@/lib/git/types";
+import { MrDocumentDraftScope } from "@/lib/pulls/mr-document-drafts";
 import { unmockedCommands } from "./setup";
 
 // The rows' host lookup; it never answers here.
@@ -208,6 +210,61 @@ describe("Discussion timeline", () => {
     expect(
       screen.getByRole("button", { name: "pushed 1 commit" }),
     ).toBeVisible();
+  });
+
+  it("shows deduplicated participants for a collapsed Conversation discussion", () => {
+    const thread = {
+      ...inline,
+      comments: [
+        row({ id: "first", author: "maya", body: "First comment" }),
+        row({ id: "second", author: "maya", body: "Follow-up" }),
+        row({ id: "third", author: "alex", body: "Reply" }),
+      ],
+    };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ReviewThreadCard
+          thread={thread}
+          timeline
+          expanded={false}
+          onToggleExpand={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    const toggle = screen.getByRole("button", {
+      name: "Expand discussion by @maya, @alex",
+    });
+    expect(toggle).toHaveTextContent("MA");
+    expect(screen.queryByText("Follow-up")).toBeNull();
+  });
+
+  it("restores the same reply draft when the inline renderer remounts", async () => {
+    const client = new QueryClient();
+    function view(mode: string) {
+      return (
+        <QueryClientProvider client={client}>
+          <MrDocumentDraftScope id="draft-across-inline-views">
+            <ReviewThreadCard
+              key={mode}
+              thread={inline}
+              compact
+              expanded
+              onReply={vi.fn()}
+              onToggleExpand={vi.fn()}
+            />
+          </MrDocumentDraftScope>
+        </QueryClientProvider>
+      );
+    }
+    const result = render(view("diff"));
+    fireEvent.click(screen.getByRole("button", { name: "Reply…" }));
+    const field = await screen.findByLabelText("Reply to review thread");
+    fireEvent.change(field, { target: { value: "Retain this draft" } });
+    expect(field).toHaveValue("Retain this draft");
+    result.rerender(view("full"));
+    expect(await screen.findByLabelText("Reply to review thread")).toHaveValue(
+      "Retain this draft",
+    );
   });
 
   it("does not synthesize a diff for an outdated anchor", () => {

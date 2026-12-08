@@ -1591,7 +1591,10 @@ function RenderedDiff({
   // so it doesn't inherit the code cell's font/background.
   const renderExtendLine = extendData
     ? ({ data }: { data: { render: () => ReactNode } }) => (
-        <div className="border-y bg-background px-3 py-2 font-sans text-xs">
+        <div
+          data-diff-annotation
+          className="border-y bg-background px-3 py-2 font-sans text-xs"
+        >
           {data.render()}
         </div>
       )

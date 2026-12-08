@@ -1,0 +1,1 @@
+- Show inline review discussions in Diff and Full file, with collapsed threads represented by author avatars beside the line number instead of taking up a row.

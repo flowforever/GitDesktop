@@ -24,6 +24,8 @@ Review Page 顶部的分组标签可直接切换。**Changes（更改）**原名
 
 要配置评审 prompt、粘贴附件或从原 checkout 继续会话，见 [MR AI Chat](ai-chat.md)。
 
+行内讨论会显示在 **Diff** 或 **Full file** 中原本对应的代码行下方。收起后不插入空行，点击行号旁的作者头像可展开；悬停或聚焦可识别参与者。展开后，每条评论和回复优先显示平台头像。切换 Diff / Full file 会保留展开状态和未发出的回复草稿。过期的评论仍可在 **Conversation** 查看，不会被挪到其他行。
+
 ## 评审页键盘操作
 
 Mac 上用 **Option+1/2/3/4**，Windows/Linux 上用 **Alt+1/2/3/4** 切换 **Conversation / Commits / Changes / Review**。Review 不可用时不会响应对应键位。悬停各 Tab 可查看当前快捷键。

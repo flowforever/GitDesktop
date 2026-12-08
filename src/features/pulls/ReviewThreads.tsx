@@ -36,6 +36,10 @@ import { useMrScopedDraft } from "@/lib/pulls/mr-document-drafts";
 import { toastError } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { discussionDiffHunk } from "./discussion-diff";
+import {
+  ReviewDiscussionAvatars,
+  reviewDiscussionParticipants,
+} from "./ReviewDiscussionAvatars";
 import { synthesizeThreadHunk } from "./suggestion-utils";
 
 /**
@@ -708,16 +712,30 @@ export function ReviewThreadCard({
     }
   }
 
+  const participants = reviewDiscussionParticipants([thread]);
+  const resolveButton = onResolve ? (
+    <DisabledReasonButton
+      variant={compact ? "outline" : "ghost"}
+      size="xs"
+      className="shrink-0 text-muted-foreground"
+      disabled={resolveBusy}
+      reason={pendingWriteReason(resolvePaused, "Updating this thread…")}
+      onClick={toggleResolve}
+    >
+      {resolveBusy && !resolvePaused && <Spinner className="size-3" />}
+      {thread.isResolved ? "Unresolve" : "Resolve"}
+    </DisabledReasonButton>
+  ) : null;
+
   return (
     <div
       ref={rootRef}
       className={cn(
-        "border",
-        compact ? "text-xs" : "",
+        compact ? "review-inline-thread relative text-xs" : "border",
         timeline && "relative min-w-0 rounded-lg bg-card/30",
       )}
     >
-      {timeline && (
+      {timeline && (expanded || participants.length === 0) && (
         <span className="discussion-timeline-avatar">
           <AuthorAvatar
             login={thread.comments[0]?.author ?? ""}
@@ -728,13 +746,25 @@ export function ReviewThreadCard({
       <div
         className={cn(
           "flex items-center gap-2",
-          compact ? "px-2 py-1" : "px-3 py-1.5",
+          compact ? "absolute right-1 top-0 z-10 gap-1" : "px-3 py-1.5",
         )}
       >
         <button
           type="button"
           data-thread-id={thread.id}
           aria-expanded={expanded}
+          aria-label={
+            compact
+              ? "Collapse discussion"
+              : timeline && !expanded && participants.length
+                ? `Expand discussion by ${participants.map(({ author }) => `@${author}`).join(", ")}`
+                : undefined
+          }
+          title={
+            timeline && !expanded
+              ? participants.map(({ author }) => `@${author}`).join(", ")
+              : undefined
+          }
           onClick={onToggleExpand}
           onFocus={onRowFocus}
           className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring/50"
@@ -745,9 +775,12 @@ export function ReviewThreadCard({
               expanded ? "rotate-90" : "",
             )}
           />
+          {timeline && !expanded && participants.length > 0 && (
+            <ReviewDiscussionAvatars participants={participants} />
+          )}
           {/* Line-range chip only — the file-group header (conversation) or the
               anchored diff line (compact) already carries the path. */}
-          {(timeline || anchorLabel) && (
+          {!compact && (timeline || anchorLabel) && (
             <span className="truncate font-mono text-muted-foreground">
               {timeline
                 ? [thread.path, anchorLabel].filter(Boolean).join(" · ")
@@ -770,26 +803,14 @@ export function ReviewThreadCard({
           label="Copy thread as Markdown"
           toast="Markdown copied"
         />
-        {onResolve && (
-          <DisabledReasonButton
-            variant="ghost"
-            size="xs"
-            className="shrink-0 text-muted-foreground"
-            disabled={resolveBusy}
-            reason={pendingWriteReason(resolvePaused, "Updating this thread…")}
-            onClick={toggleResolve}
-          >
-            {resolveBusy && !resolvePaused && <Spinner className="size-3" />}
-            {thread.isResolved ? "Unresolve" : "Resolve"}
-          </DisabledReasonButton>
-        )}
+        {!compact && resolveButton}
       </div>
 
       {expanded && (
         <div
           className={cn(
-            "space-y-3 border-t",
-            compact ? "px-2 py-2" : "px-3 py-2",
+            "space-y-3",
+            compact ? "px-2 py-1" : "border-t px-3 py-2",
           )}
         >
           {showExcerpt && (
@@ -866,7 +887,7 @@ export function ReviewThreadCard({
             );
           })}
           {onReply &&
-            (replying ? (
+            (replying || (compact && !!replyBody.trim()) ? (
               <div className="space-y-2">
                 <MarkdownEditor
                   aria-label="Reply to review thread"
@@ -931,15 +952,28 @@ export function ReviewThreadCard({
                 </div>
               </div>
             ) : (
-              <Button
-                variant="ghost"
-                size="xs"
-                className="text-muted-foreground"
-                onClick={() => setReplying(true)}
+              <div
+                className={cn(
+                  compact && "flex items-center gap-2 bg-muted/25 py-1",
+                )}
               >
-                Reply…
-              </Button>
+                <Button
+                  variant={compact ? "outline" : "ghost"}
+                  size="xs"
+                  className={cn(
+                    "text-muted-foreground",
+                    compact && "flex-1 justify-start rounded",
+                  )}
+                  onClick={() => setReplying(true)}
+                >
+                  Reply…
+                </Button>
+                {compact && resolveButton}
+              </div>
             ))}
+          {compact &&
+            (!onReply || replying || !!replyBody.trim()) &&
+            resolveButton}
         </div>
       )}
     </div>

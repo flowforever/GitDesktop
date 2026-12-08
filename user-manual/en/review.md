@@ -22,6 +22,8 @@ Click a GitLab MR link in Conversation or elsewhere in the app to open its Revie
 
 Use [MR AI Chat](ai-chat.md) for review prompts, attachments and saved conversation history.
 
+Inline discussions appear under the matching code line in **Diff** and **Full file** when the comparison is available. A collapsed discussion adds no row; click the participant avatars by the line number to reopen it. Hover or focus the control to identify the participants. Expanded comments and replies use the provider’s avatar when available. Switching Diff / Full file retains expansion and draft replies. Older, outdated anchors remain in **Conversation** instead of being moved to a different line.
+
 ## Review keyboard controls
 
 **Option+1/2/3/4** on Mac or **Alt+1/2/3/4** on Windows/Linux selects **Conversation / Commits / Changes / Review**. The Review key is inactive when the tab is unavailable. Hover a section button to see its current binding.
