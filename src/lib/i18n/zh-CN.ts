@@ -1,4 +1,3 @@
-Checked 1 file in 7ms. Fixed 1 file.
 // App-owned strings only. Keep the English key stable when editing a translation.
 export const zhCN = {
   "Interface language": "界面语言",
