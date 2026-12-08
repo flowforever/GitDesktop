@@ -65,6 +65,7 @@ import { useLatestRef } from "@/lib/use-latest-ref";
 import { useToastClearance } from "@/lib/use-toast-clearance";
 import { AboutSection } from "./AboutSection";
 import { AccountsSection } from "./AccountsSection";
+import { AgentIntegrationsSection } from "./AgentIntegrationsSection";
 import { AiProviderSection } from "./AiProviderSection";
 import { AppearanceSection } from "./AppearanceSection";
 import { CommandsSection } from "./CommandsSection";
@@ -140,6 +141,11 @@ const PANEL_GROUPS = [
       { id: "ai", label: "AI", icon: SparkleIcon },
       { id: "commands", label: "Slash commands", icon: CodeIcon },
       { id: "mcp-servers", label: "MCP servers", icon: PlugsIcon },
+      {
+        id: "agent-integrations",
+        label: "Agent integrations",
+        icon: TerminalWindowIcon,
+      },
       { id: "automations", label: "Automations", icon: LightningIcon },
     ],
   },
@@ -150,6 +156,7 @@ const AI_PANELS = new Set<PanelId>([
   "ai",
   "commands",
   "mcp-servers",
+  "agent-integrations",
   "automations",
 ]);
 
@@ -886,6 +893,9 @@ export function SettingsScreen() {
               {activePanel === "editor" && <EditorSection form={form} />}
               {activePanel === "terminal" && <TerminalSection form={form} />}
               {activePanel === "about" && <AboutSection />}
+              {activePanel === "agent-integrations" && (
+                <AgentIntegrationsSection />
+              )}
             </main>
           </ScrollArea>
         </div>

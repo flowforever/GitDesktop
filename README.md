@@ -116,7 +116,12 @@ its own release signatures. See [build from source](#development) for developmen
 
 ## Features
 
-GitEverything stable checks for updates at launch and about every four hours.
+**Local Agent progress.** Connect Codex or Claude Code in Settings and opt in
+individual repositories. Worktrees, repository tabs, and Changes show local file activity without
+sending source, diffs, or prompts. Automatic setup is available on macOS and Linux.
+
+GitEverything stable checks at launch and every four hours by default. Change
+the automatic check frequency in **Settings → About**.
 If a check is overdue after sleep, the running app checks when you return to it.
 If a new version is found, use **Update available** in the title bar.
 
@@ -1664,10 +1669,11 @@ review via its subscription login. The full list is under
 
 ## Updates
 
-The stable app checks at launch and again four hours after its last successful
-check. It catches up after sleep or when you return to the app if a check is
+The stable app checks at launch and when the chosen interval has elapsed since
+the last successful check. Set the interval in **Settings → About** (default:
+four hours). It catches up after sleep or when you return to the app if a check is
 overdue. It does not wake the computer just to check.
-Use **Settings → About** to check manually. You can also download from
+Opening **Settings → About** checks immediately; use **Check for updates** to retry. You can also download from
 [GitEverything Releases](https://github.com/flowforever/GitDesktop/releases/latest).
 See the [installation and upgrade guide](user-manual/zh-CN/quick-start.md).
 

@@ -45,6 +45,10 @@ export const capabilities: Capability[] = [
     label:
       "Consistent project colors for repository and MR tabs across all layouts",
   },
+  {
+    group: "Repository & workspace",
+    label: "Watch local Codex and Claude Code file activity per worktree",
+  },
   // — Diffs & staging —
   {
     group: "Diffs & staging",
@@ -565,7 +569,7 @@ export const capabilities: Capability[] = [
   {
     group: "CI, tags & releases",
     label:
-      "GitEverything stable: title-bar update reminder with automatic checks every four hours",
+      "GitEverything stable: title-bar update reminder with a configurable check frequency in About",
   },
   {
     group: "CI, tags & releases",

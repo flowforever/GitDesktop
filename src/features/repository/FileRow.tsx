@@ -5,6 +5,8 @@ import { DiffStatSlot } from "@/components/diff-stat";
 import { DisabledReasonButton } from "@/components/disabled-reason-button";
 import { PathText } from "@/components/path-text";
 import { Badge } from "@/components/ui/badge";
+import { AgentFileMark } from "@/features/agent-progress/ActivityIndicators";
+import type { FileActivityMark } from "@/features/agent-progress/activity";
 import { clipTitleFromText } from "@/lib/clip-title";
 import { KIND_BADGE } from "@/lib/git/change-kind-badge";
 import { reservedDeviceName } from "@/lib/git/reserved-device-name";
@@ -50,6 +52,7 @@ export const FileRow = memo(function FileRow({
   checking,
   tabStop,
   stat,
+  agentMark,
   treeDisplay,
   indentPx,
   onSelect,
@@ -73,6 +76,7 @@ export const FileRow = memo(function FileRow({
   /** This row's OWN side of the diff (staged rows: index vs HEAD; unstaged:
    *  working tree vs index). Absent = a blank, still-reserved counts cell. */
   stat?: DiffStatEntry;
+  agentMark?: FileActivityMark;
   /** Tree mode: render only the basename(s); the row carries a static full-path title. */
   treeDisplay?: boolean;
   /** Tree mode: depth indent in px, applied as style paddingLeft on top of the row's base. */
@@ -243,6 +247,7 @@ export const FileRow = memo(function FileRow({
           <DiffStatSlot stat={stat} className="text-[11px]" />
         </>
       )}
+      <AgentFileMark mark={agentMark} />
       <DisabledReasonButton
         variant="ghost"
         size="icon-xs"

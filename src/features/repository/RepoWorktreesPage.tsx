@@ -11,13 +11,22 @@ import { PathText } from "@/components/path-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ActiveEditDot } from "@/features/agent-progress/ActivityIndicators";
+import {
+  type AgentFileEvent,
+  latestWorktreeActivityMs,
+  providerName,
+  recentWorktreesFirst,
+  useWorktreeActivity,
+} from "@/features/agent-progress/activity";
 import { useUserWorktrees } from "@/lib/git/queries";
 import { repoStatusOptions } from "@/lib/git/queries/status";
 import type { UserWorktree } from "@/lib/git/worktree";
 import { isBareMainRow, sameCheckout } from "@/lib/git/worktree-default-path";
-import { useT } from "@/lib/i18n/runtime";
+import { useLanguage, useT } from "@/lib/i18n/runtime";
 import { listKeyboardNav } from "@/lib/list-keyboard-nav";
 import { repoNameFromPath } from "@/lib/stores/notifications";
+import { useUiStore } from "@/lib/stores/ui";
 import {
   isWorktreePromoting,
   useIsRemovingWorktree,
@@ -65,18 +74,29 @@ function WorktreeEntry({
   onFocus,
   onRemove,
   onOpen,
+  activity,
+  onShowChanges,
 }: {
   tree: UserWorktree;
   repoPath: string;
   onFocus: () => void;
   onRemove: () => void;
   onOpen: () => void;
+  activity: AgentFileEvent[];
+  onShowChanges: () => void;
 }) {
   const t = useT();
+  const language = useLanguage();
+  const updatedMs = latestWorktreeActivityMs(tree, activity);
+  const updatedAt = updatedMs === null ? null : new Date(updatedMs);
   const current = sameCheckout(repoPath, tree.path);
   const bare = isBareMainRow(tree);
   const removing = useIsRemovingWorktree(repoPath, tree.path);
   const busy = removing || isWorktreePromoting(tree.path);
+  const sources = Array.from(
+    new Set(activity.map((event) => providerName(event.provider))),
+  );
+  const running = activity.some((event) => event.status === "pending");
   const removeReason = tree.isMain
     ? "The primary worktree can't be removed."
     : current
@@ -88,8 +108,14 @@ function WorktreeEntry({
           : undefined;
   return (
     <li
-      className={`grid min-w-[680px] grid-cols-[1fr_1.3fr_1fr_auto] items-center gap-3 border-t px-3 py-2.5 text-xs ${current ? "bg-primary/5" : ""}`}
+      className={`relative grid min-w-[680px] grid-cols-[1fr_1.3fr_1fr_auto] items-center gap-3 border-t px-3 py-2.5 text-xs ${running && !bare ? "bg-primary/10" : current ? "bg-primary/5" : ""}`}
     >
+      {running && !bare && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-2 start-0 w-1 rounded-full bg-primary motion-safe:animate-[pulse_2s_ease-in-out_infinite]"
+        />
+      )}
       <div className="flex min-w-0 items-center gap-2">
         <TreeStructureIcon
           aria-hidden
@@ -102,11 +128,51 @@ function WorktreeEntry({
           {current ? "Current" : tree.isMain ? "Primary" : "Linked"}
         </Badge>
       </div>
-      <PathText
-        path={tree.path}
-        className="min-w-0 truncate font-mono text-muted-foreground"
-      />
-      <WorktreeStatus path={tree.path} enabled={!bare && !busy} />
+      <div className="min-w-0 space-y-1">
+        <PathText
+          path={tree.path}
+          className="block truncate font-mono text-muted-foreground"
+        />
+        <p className="text-2xs text-muted-foreground">
+          {t("Last updated")}
+          {": "}
+          {updatedAt ? (
+            <time className="tabular-nums" dateTime={updatedAt.toISOString()}>
+              {updatedAt.toLocaleString(language, {
+                dateStyle: "medium",
+                timeStyle: "short",
+              })}
+            </time>
+          ) : (
+            t("Unavailable")
+          )}
+        </p>
+      </div>
+      <div className="min-w-0 space-y-1">
+        <WorktreeStatus path={tree.path} enabled={!bare && !busy} />
+        {!!sources.length && !bare && (
+          <button
+            type="button"
+            className="block max-w-full truncate rounded text-left text-2xs font-medium text-muted-foreground hover:underline focus-visible:outline-ring"
+            title={sources.join(" + ")}
+            onClick={onShowChanges}
+            disabled={busy}
+          >
+            {running && (
+              <span className="mr-1.5 inline-flex align-middle">
+                <ActiveEditDot />
+              </span>
+            )}
+            {sources.join(" + ")}
+            {" · "}
+            {t(
+              running
+                ? "Editing · View changes"
+                : "Recent activity · View changes",
+            )}
+          </button>
+        )}
+      </div>
       <div className="flex items-center gap-2 justify-self-end">
         <Button
           size="sm"
@@ -139,24 +205,25 @@ function WorktreeEntry({
 export function RepoWorktreesPage({ repoPath }: { repoPath: string }) {
   const t = useT();
   const worktrees = useUserWorktrees(repoPath);
+  const activity = useWorktreeActivity(repoPath, true);
   const openWorktree = useOpenWorktree();
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(PAGE_SIZE);
-  const [highlight, setHighlight] = useState(-1);
+  const [highlightedPath, setHighlightedPath] = useState<string | null>(null);
   const [manage, setManage] = useState(false);
   const [newTree, setNewTree] = useState(false);
   const [deleting, setDeleting] = useState<UserWorktree | null>(null);
   const q = search.trim().toLowerCase();
-  const matches = (worktrees.data ?? []).filter((w) =>
-    `${w.branch ?? ""} ${w.path}`.toLowerCase().includes(q),
+  const matches = recentWorktreesFirst(worktrees.data ?? [], activity).filter(
+    (w) => `${w.branch ?? ""} ${w.path}`.toLowerCase().includes(q),
   );
   const shown = matches.slice(0, limit);
   const keyNav = listKeyboardNav({
     items: shown,
-    activeIndex: highlight,
+    activeIndex: shown.findIndex((tree) => tree.path === highlightedPath),
     rowKey: (w) => w.path,
     rowAttr: "data-wt-page-path",
-    onActivate: (_, index) => setHighlight(index),
+    onActivate: (tree) => setHighlightedPath(tree.path),
   });
   return (
     <section className="min-h-0 flex-1 overflow-y-auto">
@@ -187,7 +254,7 @@ export function RepoWorktreesPage({ repoPath }: { repoPath: string }) {
             placeholder="Search branch or path"
             onChange={(e) => {
               setSearch(e.target.value);
-              setHighlight(-1);
+              setHighlightedPath(null);
               setLimit(PAGE_SIZE);
             }}
           />
@@ -207,17 +274,26 @@ export function RepoWorktreesPage({ repoPath }: { repoPath: string }) {
             <span className="min-w-40">Actions</span>
           </div>
           <ul onKeyDown={keyNav}>
-            {shown.map((tree, i) => (
+            {shown.map((tree) => (
               <WorktreeEntry
                 key={tree.path}
                 tree={tree}
                 repoPath={repoPath}
-                onFocus={() => setHighlight(i)}
+                onFocus={() => setHighlightedPath(tree.path)}
                 onOpen={() =>
                   void openWorktree(tree.path, undefined, {
                     tab: "worktrees",
                   })
                 }
+                activity={activity.filter((event) =>
+                  sameCheckout(event.worktreePath, tree.path),
+                )}
+                onShowChanges={() => {
+                  if (sameCheckout(repoPath, tree.path))
+                    useUiStore.getState().setRepoTab("changes");
+                  else
+                    void openWorktree(tree.path, undefined, { tab: "changes" });
+                }}
                 onRemove={() => setDeleting(tree)}
               />
             ))}

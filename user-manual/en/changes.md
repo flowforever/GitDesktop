@@ -12,3 +12,9 @@ The **Tools** dropdown, commit controls, and clean-state shortcuts use the same 
 4. **Discard** changes working files; it does not just unstage them. Confirm the selection and available recovery options first. Save edits you may need.
 
 A file can have both staged and unstaged changes. Select the right side. With **All files** on, select an unchanged file to open a read-only worktree preview. Code and Markdown source have syntax highlighting; PNG, JPEG, GIF, WebP, and SVG display as images. Unknown text formats are still readable; unsupported binary files and oversized files show a message. Changed files still open their diff. To inspect a past commit without switching branches, use [History](history.md).
+
+## Local agent activity
+
+For repositories opted in under **Settings → Agent integrations**, Changes labels files that Codex or Claude Code is editing. An edit may appear in the activity strip before it reaches Git. **Agent reported · Git change** means a matching hook event and a Git change are both present; it does not prove who authored the entire diff. Overlapping or uncertain events are not attributed to a single agent. File actions are still based on actual Git status.
+
+Expand **Recent activity** to open a file with a confirmed Git diff. **Follow latest** is off by default. When enabled, only a newly confirmed change can switch the selection; using the mouse, scroll wheel or keyboard pauses following.

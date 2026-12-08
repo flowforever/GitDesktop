@@ -1,0 +1,1 @@
+- Prevent accidental closes in the collapsed vertical tab bar. Click to switch tabs, or close a repository or Review tab from its context menu or with the existing keyboard shortcut.
