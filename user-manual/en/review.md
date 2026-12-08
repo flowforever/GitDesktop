@@ -4,6 +4,8 @@
 
 ![Conversation timeline, context, and LGTM in Review Page](../assets/screenshots/core-conversation.webp)
 
+![An inline discussion expanded inside the Changes diff](../assets/screenshots/review-discussion-01543.webp)
+
 ![Merge, split Checkout and Conversation actions](../assets/screenshots/review-action-buttons.webp)
 
 ![Provider/model pickers and AI review actions](../assets/screenshots/review-ai-pickers.webp)
