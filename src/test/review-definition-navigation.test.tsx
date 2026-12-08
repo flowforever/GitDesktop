@@ -149,9 +149,9 @@ describe("go to definition in a Review tab", () => {
         );
       } else {
         const event = createEvent.click(code);
-        vi.spyOn(event, "getModifierState").mockImplementation(
-          (key) => key === (isMac ? "Meta" : "Control"),
-        );
+        Object.defineProperty(event, "getModifierState", {
+          value: (key: string) => key === (isMac ? "Meta" : "Control"),
+        });
         fireEvent(code, event);
       }
       const view = await screen.findByRole("region", { name: "Definition" });
