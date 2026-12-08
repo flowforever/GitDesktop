@@ -16,6 +16,7 @@ import { MyWorkScreen, WorkQueuesFlyout } from "@/features/mywork/MyWorkScreen";
 import { useClipboardMergeRequest } from "@/features/mywork/useClipboardMergeRequest";
 import {
   closeDocumentTab,
+  useCloseActiveWorkTabShortcut,
   useWorkTabNavigation,
   VerticalWorkTitleBar,
   WorkDocumentBar,
@@ -43,7 +44,6 @@ import { appDisplayName } from "@/lib/app-display-name";
 import { useBackgroundPrSync } from "@/lib/automations/useBackgroundPrSync";
 import { refreshRepoOnFocus, useGitInstalled } from "@/lib/git/queries";
 import { useGitLabWorkBackground } from "@/lib/git/queries/gitlab-work";
-import { useCloseReviewTabAction } from "@/lib/hotkeys/close-review-tab";
 import {
   useEffectiveBindings,
   useHotkeyAction,
@@ -136,13 +136,9 @@ function App() {
   const dialogOpen = cloneOpen || createOpen || screenModalOpen;
   const { detach, dragActive, moving } = useReviewWindows();
   const titleBar = isTauri() && /Mac/.test(navigator.platform);
-  useCloseReviewTabAction(
-    focusedDocument
-      ? () => {
-          void closeDocumentTab(focusedDocument);
-        }
-      : null,
-    !dialogOpen && (!moving || moving !== focusedDocument),
+  useCloseActiveWorkTabShortcut(
+    focusedTab,
+    !dialogOpen && moving !== focusedTab,
   );
   useClipboardMergeRequest(
     gitInstalled.isSuccess &&

@@ -44,6 +44,7 @@ import { TitleBarUpdateReminder } from "@/features/updates/PreviewUpdateNotice";
 import { copyText } from "@/lib/clipboard";
 import { repoOriginPath } from "@/lib/git/api/repo";
 import { formatBinding, hasChordModifier, isMac } from "@/lib/hotkeys/binding";
+import { useCloseReviewTabAction } from "@/lib/hotkeys/close-review-tab";
 import { effectiveBindings } from "@/lib/hotkeys/default-binding";
 import { shortcutAria, shortcutTitle } from "@/lib/hotkeys/hint";
 import { dispatchAction, useHotkeyAction } from "@/lib/hotkeys/hotkeys";
@@ -109,6 +110,14 @@ export async function closeDocumentTab(id: string) {
   )
     await closeMrDocument(id);
   else useUiStore.getState().closeWorkDocument(id);
+}
+
+export function useCloseActiveWorkTabShortcut(
+  id: string | null,
+  enabled = true,
+) {
+  // Keep the established action ID so existing keyboard overrides still work.
+  useCloseReviewTabAction(id ? () => void closeDocumentTab(id) : null, enabled);
 }
 
 const FIXED_TABS = [
@@ -1004,20 +1013,17 @@ export function WorkDocumentBar({
                   aria-label={closeLabel}
                   title={shortcutTitle(
                     closeLabel,
-                    tab.kind === "mr" && selected === id
+                    selected === id
                       ? bindings.get("work-close-review")
                       : undefined,
                   )}
                   aria-keyshortcuts={
-                    tab.kind === "mr" && selected === id
+                    selected === id
                       ? shortcutAria(bindings.get("work-close-review"))
                       : undefined
                   }
                   onClick={() => void closeDocumentTab(id)}
-                  className={cn(
-                    "mr-1 shrink-0 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
-                    vertical && collapsed && "hidden",
-                  )}
+                  className="mr-1 shrink-0 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   <XIcon className="size-3" />
                 </button>

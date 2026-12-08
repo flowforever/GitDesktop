@@ -18,6 +18,8 @@
 
 ## 排列工作标签
 
+侧栏收起时，悬停或聚焦仓库标签或评审标签即可显示关闭按钮。macOS 按 **⌘W**、Windows/Linux 按 **Ctrl+W** 可关闭当前仓库或评审标签。
+
 ![竖排标签与左栏中的 My Works 队列](../assets/screenshots/vertical-tabs-my-works.webp)
 
 ![收起竖排左栏后，标题栏仍显示当前 MR](../assets/screenshots/vertical-tabs-review-compact.webp)

@@ -16,6 +16,8 @@ On macOS, drag the blank space in the title bar to move the main window, even wh
 
 ## Arrange work tabs
 
+In the collapsed rail, hover or focus a repository or Review tab to reveal its close button. Press **⌘W** on macOS or **Ctrl+W** on Windows/Linux to close the active repository or Review tab.
+
 ![Vertical tabs with the My Works queues in the sidebar](../assets/screenshots/vertical-tabs-my-works.webp)
 
 ![Collapsed vertical tabs with the current MR in the title bar](../assets/screenshots/vertical-tabs-review-compact.webp)

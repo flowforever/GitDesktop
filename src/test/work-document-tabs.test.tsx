@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
   fireEvent,
@@ -9,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MR_WINDOW_DRAG_TYPE,
+  useCloseActiveWorkTabShortcut,
   useWorkTabNavigation,
   VerticalWorkTitleBar,
   WorkDocumentBar,
@@ -17,9 +19,15 @@ import { workTabColor } from "@/features/mywork/work-tab-color";
 import { useWorkTabLayout } from "@/features/mywork/work-tab-layout";
 import { repoOriginPath, validateRepo } from "@/lib/git/api/repo";
 import { hasLiveHandler } from "@/lib/hotkeys/handler-registry";
-import { dispatchAction } from "@/lib/hotkeys/hotkeys";
+import { dispatchAction, useHotkeysListener } from "@/lib/hotkeys/hotkeys";
+import { DEFAULT_SETTINGS } from "@/lib/settings/heal";
+import { settingsKeys } from "@/lib/settings/queries";
 import { useUiStore } from "@/lib/stores/ui";
-import { documentId } from "@/lib/stores/work-documents";
+import {
+  documentId,
+  focusedRepositoryDocument,
+  focusedWorkDocument,
+} from "@/lib/stores/work-documents";
 
 const dragMainWindow = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock("@tauri-apps/api/window", async (original) => ({
@@ -599,6 +607,51 @@ it("shows the uppercase repository initial only in the compact rail", async () =
   rerender(<WorkDocumentBar vertical />);
   expect(repo.querySelector('span[aria-hidden="true"]')).toBeNull();
 });
+
+it("closes a compact repository tab without changing the active review", async () => {
+  store().openRepo({ root: "/demo/storefront", name: "storefront" });
+  openDocuments();
+  render(<WorkDocumentBar vertical collapsed />);
+  const close = screen.getByRole("button", {
+    name: "Close repository storefront",
+  });
+  expect(close).not.toHaveClass("hidden");
+  await userEvent.click(close);
+  expect(screen.queryByRole("tab", { name: /^storefront$/ })).toBeNull();
+  expect(tab(/Second merge request/)).toHaveAttribute("aria-selected", "true");
+});
+
+it.each([{ metaKey: true }, { ctrlKey: true }])(
+  "closes a selected repository tab with %o",
+  async (modifier) => {
+    function Host() {
+      const mr = useUiStore(focusedWorkDocument);
+      const repo = useUiStore(focusedRepositoryDocument);
+      useHotkeysListener();
+      useCloseActiveWorkTabShortcut(mr ?? repo);
+      return <WorkDocumentBar vertical collapsed />;
+    }
+    const client = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity } },
+    });
+    client.setQueryData(settingsKeys.settings, DEFAULT_SETTINGS);
+    store().openRepo({ root: "/demo/storefront", name: "storefront" });
+    render(
+      <QueryClientProvider client={client}>
+        <Host />
+      </QueryClientProvider>,
+    );
+    const repo = tab(/^storefront$/);
+    expect(repo).toHaveAttribute("aria-selected", "true");
+    expect(
+      fireEvent.keyDown(repo, { key: "w", code: "KeyW", ...modifier }),
+    ).toBe(false);
+    await waitFor(() =>
+      expect(screen.queryByRole("tab", { name: /^storefront$/ })).toBeNull(),
+    );
+    expect(tab("Repositories")).toBeVisible();
+  },
+);
 
 it("keeps one remote project color across clones, MR numbers, and layouts", async () => {
   const namespace = "group/subgroup/renderer";
