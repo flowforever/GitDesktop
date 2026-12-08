@@ -1,6 +1,5 @@
 import { GearIcon, QuestionIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
-import { BranchCiBadge } from "@/features/actions/BranchCiBadge";
 import { BranchJiraBadge } from "@/features/actions/BranchJiraBadge";
 import { ActivityDock } from "@/features/activity/ActivityDock";
 import { useUserWorktreesPeek } from "@/lib/git/queries/worktrees";
@@ -47,7 +46,6 @@ export function RepoHeader({ repoPath }: { repoPath: string }) {
         repoPath={repoPath}
         canSwitchBranch={canSwitchBranch}
       />
-      <BranchCiBadge repoPath={repoPath} />
       <BranchJiraBadge repoPath={repoPath} />
       <div className="flex-1" />
       <SyncControls repoPath={repoPath} />

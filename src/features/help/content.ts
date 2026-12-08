@@ -3565,8 +3565,7 @@ Actions workflow runs (needs \`gh\` + a GitHub remote). **GitLab pipelines** sho
 Point the app at a **GitLab** repo and the same tab lists its **pipelines** (newest first,
 filterable by **event, status, branch, or actor** from the funnel, optionally scoped to
 the current branch; there is no workflow filter, since GitLab has one pipeline
-configuration per project), with the header CI badge tracking the
-latest one. Open a pipeline to see its **jobs** (status + durations, counting up live while
+configuration per project). Open a pipeline to see its **jobs** (status + durations, counting up live while
 a job runs); expand a job for its **log** (copyable from its corner). The pipeline actions
 work here too: **Cancel** a running pipeline, **Retry** a failed or canceled one (GitLab
 restarts its failed and canceled jobs), **Retry job** on a failed job's row to retry just
@@ -3588,8 +3587,8 @@ likely **root cause**, a concrete **fix**, and — at the end — a ready-to-pas
 prompt** you can hand to a coding agent to implement the fix. Copy just that prompt with
 **Copy fix prompt**.
 
-{{/ai}}A small **CI badge** in the header tracks the current branch's latest run; click it
-to jump to that run. You can also get an OS **notification** when a run finishes:
+{{/ai}}Check the **Actions** tab for the current branch's runs. CI progress and failures
+do not mark Push. You can also get an OS **notification** when a run finishes:
 successes and failures, only the failures, or only the successes
 (**Settings → Notifications**).`,
   },

@@ -200,6 +200,8 @@ export const zhCN = {
   "Remove worktree": "移除工作树",
   "Add worktree": "添加工作树",
   Fetch: "获取",
+  "Checking…": "正在检查…",
+  "Checking before push": "正在进行推送前检查",
   Pull: "拉取",
   Push: "推送",
   "Publish branch": "发布分支",

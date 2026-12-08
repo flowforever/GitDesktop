@@ -40,6 +40,7 @@ import {
   gitRemoteUrl,
   gitStatus,
 } from "@/lib/git/api";
+import { useFetchStatusStore } from "@/lib/git/auto-fetch";
 import { BRANCH_PUSH_ELSEWHERE_MESSAGE, usePush } from "@/lib/git/queries";
 import { repoIdentityQueryOptions } from "@/lib/git/repo-identity-query";
 import type {
@@ -388,6 +389,52 @@ describe("the force-push confirm", () => {
     await user.click(force);
     await settle();
     expect(pushSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("push progress in the repo toolbar", () => {
+  it("shows no Push spinner during a background fetch", async () => {
+    useFetchStatusStore.setState({ lastFetchedAt: {} });
+    vi.mocked(gitFetch).mockImplementation(() => new Promise(() => undefined));
+    await renderBar();
+    const fetch = await screen.findByRole("button", { name: "Fetch" });
+    await within(fetch).findByRole("status");
+    expect(within(pushButton()).queryByRole("status")).not.toBeInTheDocument();
+    expect(pushButton()).not.toHaveAttribute("aria-busy");
+    expect(pushSpy).not.toHaveBeenCalled();
+  });
+
+  it("separates a read-only fork check from an actual push mutation", async () => {
+    reads.head = unpublished("feat");
+    reads.remoteBranches = [
+      { remote: "origin", name: "feat" } as unknown as RemoteBranch,
+    ];
+    let finishCheck: () => void = () => undefined;
+    vi.mocked(forgeDetectForkPrForBranch).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishCheck = () => resolve(null);
+        }),
+    );
+    const { user } = await renderBar();
+    const publish = await screen.findByRole("button", {
+      name: "Publish branch",
+    });
+    await user.click(publish);
+    const checking = await screen.findByRole("button", {
+      name: "Checking before push",
+    });
+    expect(checking).toHaveTextContent("Checking…");
+    expect(checking).toHaveAttribute("aria-disabled", "true");
+    expect(checking).not.toHaveAttribute("aria-busy");
+    expect(within(checking).queryByRole("status")).not.toBeInTheDocument();
+    expect(pushSpy).not.toHaveBeenCalled();
+
+    await act(async () => finishCheck());
+    await waitFor(() => expect(pushSpy).toHaveBeenCalledTimes(1));
+    const pushing = pushButton();
+    expect(pushing).toHaveAttribute("aria-busy", "true");
+    expect(within(pushing).getByRole("status")).toBeInTheDocument();
   });
 });
 

@@ -6,6 +6,8 @@
 - **Pull** integrates the remote changes into your current branch. Follow the repo's merge or rebase convention and check uncommitted changes first.
 - **Push / Publish branch** sends local commits to the displayed remote and branch. Verify the repository and destination; a fork's origin is not its upstream.
 
+**Checking…** on Push means a read-only check before publishing. A spinner on Push means a push is in progress. See **Actions** for CI progress or failures.
+
 ## Conflicts
 
 Open affected files from the conflict notice. Compare both sides, save your resolution and stage the resolved files. Continue the merge or rebase, or abort it. Avoid force-pushing over changes you have not verified. Resolving local conflicts does not bypass server rules.

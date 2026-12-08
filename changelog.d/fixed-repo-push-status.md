@@ -1,0 +1,1 @@
+- Keep CI progress and failures out of the repository sync toolbar. Push shows a spinner only when a push is in progress, with a separate label for the pre-publish check.
