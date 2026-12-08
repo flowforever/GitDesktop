@@ -89,6 +89,8 @@ the views you use most. Unpinned views stay in Tools.
 
 The sidebar can still be collapsed in list-and-detail views with the button
 at the end of the toolbar or {{kbd:toggle-sidebar}}. The tabs stay visible.
+Drag the divider to adjust the sidebar width, or focus it and use the Left
+and Right arrow keys. Full-width views have no divider.
 In **Changes**, use **Flat** or **Tree** independently of **All files**.
 Turn All files on to browse tracked and unignored untracked files alongside
 the current Git status. Select unchanged files for read-only syntax-highlighted
