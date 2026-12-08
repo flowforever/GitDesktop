@@ -2211,6 +2211,10 @@ things follow from that (**GitHub** only — the fork model here is GitHub's):
 
 ## Review comments
 
+Conversation highlights code in supported diff excerpts and suggested changes,
+keeping the addition and deletion markers. For a Markdown code block in a
+comment, put the language after the opening backticks to highlight it.
+
 Line-anchored review comments — left by humans or bots like **Copilot** and
 **CodeRabbit** — surface in the **Conversation** tab and the **Changes** tab. On
 **GitHub**, each review's comments render **inline under that review** in the

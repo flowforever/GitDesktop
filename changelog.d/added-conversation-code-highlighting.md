@@ -1,0 +1,1 @@
+- Syntax-highlight inline diff excerpts and suggested changes in Review Conversation for supported file types, with addition and deletion markers still visible.
