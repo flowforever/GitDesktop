@@ -180,9 +180,18 @@ it("uses the same checkout update time for display and order", () => {
   const unknown = { path: "/worktree/c", lastActivityMs: null };
   const older = { ...patch, worktreePath: tree.path, timestamp: 10 };
   const newer = { ...patch, worktreePath: tree.path, timestamp: 90 };
-  const unrelated = { ...patch, worktreePath: "/worktree/other", timestamp: 100 };
+  const unrelated = {
+    ...patch,
+    worktreePath: "/worktree/other",
+    timestamp: 100,
+  };
   expect(latestWorktreeActivityMs(tree, [older, unrelated])).toBe(40);
   expect(latestWorktreeActivityMs(tree, [older, unrelated, newer])).toBe(90);
-  expect(latestWorktreeActivityMs(unknown, [older, unrelated, newer])).toBeNull();
-  expect(recentWorktreesFirst([unknown, tree], [newer])).toEqual([tree, unknown]);
+  expect(
+    latestWorktreeActivityMs(unknown, [older, unrelated, newer]),
+  ).toBeNull();
+  expect(recentWorktreesFirst([unknown, tree], [newer])).toEqual([
+    tree,
+    unknown,
+  ]);
 });
