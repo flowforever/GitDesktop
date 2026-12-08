@@ -52,11 +52,9 @@ describe("Commit form disclosure", () => {
   it("starts compact and never commits just by expanding", async () => {
     const user = userEvent.setup();
     render(<CommitBox repoPath="/demo/repo" />);
-    const disclosure = screen.getByRole("button", {
-      name: /^Commit 2 staged files/i,
-    });
+    const disclosure = screen.getByRole("button", { name: "Commit" });
     expect(disclosure).toHaveAttribute("aria-expanded", "false");
-    expect(disclosure).toHaveTextContent("2 staged files");
+    expect(disclosure).toHaveAccessibleDescription("2 staged files");
     expect(screen.queryByPlaceholderText("Commit title")).toBeNull();
     await user.click(disclosure);
     expect(disclosure).toHaveAttribute("aria-expanded", "true");
@@ -67,15 +65,16 @@ describe("Commit form disclosure", () => {
   it("keeps the draft when collapsed and starts closed in a different worktree", async () => {
     const user = userEvent.setup();
     const view = render(<CommitBox repoPath="/demo/a" />);
-    const disclosure = () =>
-      screen.getByRole("button", { name: /^Commit 2 staged files/i });
+    const disclosure = () => screen.getByRole("button", { name: "Commit" });
     await user.click(disclosure());
     await user.type(
       screen.getByPlaceholderText("Commit title"),
       "A real draft",
     );
     await user.click(disclosure());
-    expect(disclosure()).toHaveTextContent("Commit draft");
+    expect(disclosure()).toHaveAccessibleDescription(
+      "2 staged files Commit draft",
+    );
     await user.click(disclosure());
     expect(screen.getByPlaceholderText("Commit title")).toHaveValue(
       "A real draft",

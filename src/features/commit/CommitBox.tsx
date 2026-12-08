@@ -99,7 +99,13 @@ function CommitBoxContent({ repoPath }: { repoPath: string }) {
           variant="ghost"
           size="xs"
           type="button"
+          aria-label={t("Commit")}
           aria-expanded={expanded}
+          aria-describedby={
+            activityLabel
+              ? `${contentId}-count ${contentId}-status`
+              : `${contentId}-count`
+          }
           aria-controls={contentId}
           className="min-w-0 flex-1 justify-start gap-1.5"
           onClick={() => setRequestedOpen(!expanded)}
@@ -111,7 +117,10 @@ function CommitBoxContent({ repoPath }: { repoPath: string }) {
           )}
           <GitCommitIcon aria-hidden />
           <span className="font-medium">{t("Commit")}</span>
-          <span className="ml-auto truncate text-[11px] font-normal text-muted-foreground">
+          <span
+            id={`${contentId}-count`}
+            className="ml-auto truncate text-[11px] font-normal text-muted-foreground"
+          >
             {stagedCount === 1
               ? t("1 staged file")
               : t("{count} staged files").replace(
@@ -120,7 +129,10 @@ function CommitBoxContent({ repoPath }: { repoPath: string }) {
                 )}
           </span>
           {activityLabel && (
-            <span className="shrink-0 rounded border px-1 text-[10px] text-muted-foreground">
+            <span
+              id={`${contentId}-status`}
+              className="shrink-0 rounded border px-1 text-[10px] text-muted-foreground"
+            >
               {activityLabel}
             </span>
           )}
