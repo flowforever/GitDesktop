@@ -8,6 +8,8 @@ A Git worktree is an additional checkout directory, with its own working files a
 2. Select the desired checkout, or use the worktree picker at the top of the repo. Uncommitted changes stay in the old directory.
 3. Confirm the active worktree before editing or committing. Its branch is displayed in the header without a dropdown. To change branches or check out a commit/tag, return to the main workspace.
 
+The Worktrees table uses the full width of the repository content area.
+
 For a long list, scroll within the **Worktrees** tab. Select **Show more worktrees** at the bottom to show more rows.
 
 ## Remove an unused checkout
