@@ -1,0 +1,1 @@
+- Find editor, terminal, and history actions in the repository Tools menu even when your worktree has uncommitted changes.

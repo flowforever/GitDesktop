@@ -2,9 +2,12 @@ import {
   CaretDownIcon,
   ClockIcon,
   FilesIcon,
+  FolderOpenIcon,
   GitPullRequestIcon,
   GridFourIcon,
+  PencilSimpleIcon,
   SlidersHorizontalIcon,
+  TerminalIcon,
   TreeStructureIcon,
 } from "@phosphor-icons/react";
 import { type ReactNode, useState } from "react";
@@ -31,11 +34,18 @@ import { BranchCiBadge } from "@/features/actions/BranchCiBadge";
 import { useAutomationHistoryDialog } from "@/features/automations/AutomationHistoryDialog";
 import { RepoAutomationsDialog } from "@/features/automations/RepoAutomationsDialog";
 import {
+  openInTerminal,
+  openWithDefault,
+  openWithProgram,
+} from "@/lib/git/api";
+import {
   bindingToAriaKeyshortcuts,
   formatBinding,
 } from "@/lib/hotkeys/binding";
 import { useT } from "@/lib/i18n/runtime";
+import { useSettings } from "@/lib/settings/queries";
 import type { RepoTab } from "@/lib/stores/ui";
+import { toastError } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 const CORE = [
@@ -95,6 +105,7 @@ export function RepoWorkbenchTabs({
   taskRunning: boolean;
 }) {
   const t = useT();
+  const { data: settings } = useSettings();
   const [pins, setPins] = useState(readRepoWorkbenchPins);
   const [findTool, setFindTool] = useState("");
   const [customize, setCustomize] = useState(false);
@@ -103,11 +114,50 @@ export function RepoWorkbenchTabs({
   const pinned = pins.flatMap((p) => tools.filter((t) => t.tab === p));
   const toolActive = tools.some((t) => t.tab === tab) && !pins.includes(tab);
   const toolQuery = findTool.trim().toLowerCase();
-  const visibleTools = tools.filter(
-    (tool) =>
-      tool.label.toLowerCase().includes(toolQuery) ||
-      t(tool.label).toLowerCase().includes(toolQuery),
-  );
+  const matchesTool = (label: string) =>
+    label.toLowerCase().includes(toolQuery) ||
+    t(label).toLowerCase().includes(toolQuery);
+  const visibleTools = tools.filter((tool) => matchesTool(tool.label));
+  const editorPath = settings?.externalEditor?.trim();
+  const editorName = settings?.externalEditorName?.trim() || t("editor");
+  const editorLabel = t("Open in {editor}").replace("{editor}", editorName);
+  const checkoutActions = [
+    {
+      key: "open-editor",
+      label: editorPath ? editorLabel : t("Show in Explorer"),
+      icon: editorPath ? PencilSimpleIcon : FolderOpenIcon,
+      matches:
+        matchesTool(editorPath ? "Open in editor" : "Show in Explorer") ||
+        (editorPath && editorLabel.toLowerCase().includes(toolQuery)),
+      run: () => {
+        const open = editorPath
+          ? openWithProgram(editorPath, repoPath)
+          : openWithDefault(repoPath);
+        void open.catch((error: unknown) => toastError(error));
+      },
+    },
+    {
+      key: "open-terminal",
+      label: t("Open in terminal"),
+      icon: TerminalIcon,
+      matches: matchesTool("Open in terminal"),
+      run: () => {
+        void openInTerminal(
+          repoPath,
+          settings?.terminal,
+          settings?.terminalPath,
+          settings?.terminalCommand,
+        ).catch((error: unknown) => toastError(error));
+      },
+    },
+    {
+      key: "view-history",
+      label: t("View history"),
+      icon: ClockIcon,
+      matches: matchesTool("View history"),
+      run: () => onSelect("history"),
+    },
+  ].filter((action) => action.matches);
   const findsAutomation = "automations".includes(toolQuery);
   const findsHistory = "automation history".includes(toolQuery);
   function updatePins(next: RepoTab[]) {
@@ -195,8 +245,11 @@ export function RepoWorkbenchTabs({
               const rows = visibleTools.filter((t) =>
                 (group.tabs as readonly string[]).includes(t.tab),
               );
+              const actions =
+                group.label === "Code & history" ? checkoutActions : [];
               if (
                 !rows.length &&
+                !actions.length &&
                 !(
                   showAutomation &&
                   group.label === "CI & operations" &&
@@ -226,6 +279,12 @@ export function RepoWorkbenchTabs({
                           {formatBinding(binding)}
                         </DropdownMenuShortcut>
                       )}
+                    </DropdownMenuItem>
+                  ))}
+                  {actions.map(({ key, label, icon: Icon, run }) => (
+                    <DropdownMenuItem key={key} onClick={run}>
+                      <Icon aria-hidden />
+                      {label}
                     </DropdownMenuItem>
                   ))}
                   {showAutomation && group.label === "CI & operations" && (
