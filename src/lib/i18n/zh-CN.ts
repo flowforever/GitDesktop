@@ -1,3 +1,4 @@
+Checked 1 file in 7ms. Fixed 1 file.
 // App-owned strings only. Keep the English key stable when editing a translation.
 export const zhCN = {
   "Interface language": "界面语言",
@@ -274,6 +275,14 @@ export const zhCN = {
   Later: "稍后",
   "Downloading…": "正在下载…",
   Version: "版本",
+  "Commit form": "提交表单",
+  "1 staged file": "1 个已暂存文件",
+  "{count} staged files": "{count} 个已暂存文件",
+  "Committing…": "正在提交…",
+  "Generating…": "正在生成…",
+  Amending: "正在修订提交",
+  "Protected branch": "受保护分支",
+  "Commit draft": "有提交草稿",
   "App version": "应用版本",
   "Operating system": "操作系统",
   Components: "组件",

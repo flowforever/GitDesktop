@@ -743,6 +743,8 @@ the last list up, with a line above it saying it couldn't refresh.
 
 ## Committing
 
+The inline **Commit form** starts collapsed at the bottom of Changes and shows the staged-file count. Expand it to edit your message. Collapsing keeps your draft; the adjacent pop-out button still opens the full commit dialog.
+
 Write a **summary** (there's a 72-character budget indicator) and an optional
 **description**, then **Commit** ({{kbd:commit}}).
 

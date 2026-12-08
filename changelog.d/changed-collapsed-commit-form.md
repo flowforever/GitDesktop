@@ -1,0 +1,1 @@
+- Keep the Changes list roomy by collapsing the commit form by default. The footer shows staged files, and your draft stays intact when you collapse it.

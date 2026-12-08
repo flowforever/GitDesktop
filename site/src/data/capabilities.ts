@@ -1,3 +1,4 @@
+Checked 1 file in 11ms. Fixed 1 file.
 // Single source of truth for the capability catalog. The /features page renders
 // every entry, grouped by `group`; the home page renders the `highlight` subset
 // as "everything else you'd reach for". `ai: true` entries are the hide-AI set —
@@ -139,7 +140,8 @@ export const capabilities: Capability[] = [
   },
   {
     group: "Diffs & staging",
-    label: "Commit with co-authors suggested from history; amend, undo, revert",
+    label:
+      "Collapsed commit composer with a staged-file count and preserved drafts; co-authors, amend, undo, revert",
   },
   {
     group: "Diffs & staging",
