@@ -48,15 +48,20 @@ describe("branch CI status tooltip", () => {
       );
       const badge = screen.getByRole("button", { name: `Pipeline: ${label}` });
       expect(badge).not.toHaveAttribute("title");
+      expect(badge).not.toHaveAttribute("aria-describedby");
       if (input === "keyboard focus") {
         await user.tab();
         expect(badge).toHaveFocus();
       } else {
         await user.hover(badge);
       }
-      expect(await screen.findByRole("tooltip")).toHaveTextContent(
-        `Pipeline: ${label} · View in Actions`,
-      );
+      const tip = await screen.findByRole("tooltip");
+      const description = `Pipeline: ${label} · View in Actions`;
+      expect(tip).toHaveTextContent(description);
+      expect(badge).toHaveAttribute("aria-describedby", tip.id);
+      expect(badge).toHaveAccessibleDescription(description);
+      await user.keyboard("{Escape}");
+      expect(badge).not.toHaveAttribute("aria-describedby");
       await user.click(badge);
       expect(useUiStore.getState().repoTab).toBe("actions");
       expect(useUiStore.getState().selectedRunId).toBe(123);

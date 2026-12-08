@@ -1,3 +1,4 @@
+import { useId, useState } from "react";
 import {
   Tooltip,
   TooltipContent,
@@ -24,6 +25,8 @@ import {
  */
 export function BranchCiBadge({ repoPath }: { repoPath: string }) {
   const t = useT();
+  const tooltipId = useId();
+  const [tooltipOpen, setTooltipOpen] = useState(false);
   const gh = useForgeStatus(repoPath);
   // Renders for any provider with CI read implemented — GitHub Actions or GitLab
   // pipelines; useLatestRun routes through the provider-neutral forge_ci_run_list.
@@ -61,11 +64,12 @@ export function BranchCiBadge({ repoPath }: { repoPath: string }) {
   const label = `${kind}: ${t(statusLabel(run.status, run.conclusion))}`;
 
   return (
-    <Tooltip>
+    <Tooltip onOpenChange={setTooltipOpen}>
       <TooltipTrigger
         type="button"
         className="grid size-7 shrink-0 place-items-center rounded-md border text-muted-foreground outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50"
         aria-label={label}
+        aria-describedby={tooltipOpen ? tooltipId : undefined}
         onClick={() => {
           markLinkHop();
           selectRun(run.id);
@@ -80,7 +84,12 @@ export function BranchCiBadge({ repoPath }: { repoPath: string }) {
           />
         </span>
       </TooltipTrigger>
-      <TooltipContent side="bottom" className="rounded-md">
+      <TooltipContent
+        id={tooltipId}
+        role="tooltip"
+        side="bottom"
+        className="rounded-md"
+      >
         {label} · {t("View in Actions")}
       </TooltipContent>
     </Tooltip>
