@@ -80,9 +80,9 @@ describe("Conversation code highlighting", () => {
         },
       ],
     });
-    expect(view.querySelector(".markdown-body .hljs-keyword")).toHaveTextContent(
-      "const",
-    );
+    expect(
+      view.querySelector(".markdown-body .hljs-keyword"),
+    ).toHaveTextContent("const");
     const strings = view.querySelectorAll(".gd-code .hljs-string");
     expect(Array.from(strings, (token) => token.textContent)).toContain(
       '"replacement"',

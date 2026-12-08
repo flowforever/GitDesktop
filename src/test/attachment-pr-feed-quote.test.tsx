@@ -182,9 +182,14 @@ describe("Discussion timeline", () => {
     const before = within(timeline).getAllByRole("listitem");
     expect(before).toHaveLength(4);
     expect(before[0]).toHaveTextContent("Please test the discount.");
-    expect(within(before[0]).getByText(/return subtotal/)).toBeVisible();
-    expect(within(before[0]).getByText(/sumItems/)).toBeVisible();
-    const excerpt = within(before[0]).getByText(/return withDiscount/);
+    // A highlighted line splits into tokens; check its complete visible text.
+    expect(before[0]).toHaveTextContent("return subtotal;");
+    expect(before[0]).toHaveTextContent("sumItems(items);");
+    const excerpt = within(before[0]).getByText(
+      (_, node) =>
+        node?.classList.contains("gd-code") === true &&
+        node.textContent === "return withDiscount(subtotal);",
+    );
     const body = within(before[0]).getByText("Please test the discount.");
     expect(
       excerpt.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -217,6 +222,8 @@ describe("Discussion timeline", () => {
     );
     expect(screen.getByText("Please test the discount.")).toBeVisible();
     expect(screen.getByText("Outdated")).toBeVisible();
-    expect(screen.queryByText(/return withDiscount/)).toBeNull();
+    expect(
+      screen.getByRole("list", { name: "Discussion timeline" }),
+    ).not.toHaveTextContent("return withDiscount");
   });
 });
