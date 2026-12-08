@@ -10,6 +10,7 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { diffLang } from "@/features/diff/diff-lang";
 import { HighlightedLine } from "@/features/diff/HighlightedLine";
+import { isModClick } from "@/lib/hotkeys/binding";
 import {
   type ReviewDefinitionPosition,
   readReviewDefinitionPosition,
@@ -184,7 +185,7 @@ export function ReviewDefinitionNavigation({
     const host = contentRef.current;
     if (!host || !scope.enabled || navigation.preview || event.defaultPrevented)
       return;
-    if (!contextMenu && !(event.metaKey || event.ctrlKey)) return;
+    if (!contextMenu && !isModClick(event)) return;
     if (
       !(event.target instanceof Element) ||
       event.target.closest("a,button,[inert]")

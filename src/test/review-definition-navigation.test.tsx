@@ -1,10 +1,17 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ReviewDefinitionNavigation } from "@/features/pulls/definition/ReviewDefinitionNavigation";
 import { resolveReviewDefinition } from "@/features/pulls/definition/review-definition-engine";
 import type { ReviewDefinitionInput } from "@/features/pulls/definition/review-definition-types";
+import { isMac } from "@/lib/hotkeys/binding";
 import { installTransport } from "@/lib/transport";
 
 const HEAD = "a".repeat(40);
@@ -140,7 +147,13 @@ describe("go to definition in a Review tab", () => {
         fireEvent.click(
           screen.getByRole("button", { name: "Go to definition" }),
         );
-      } else fireEvent.click(code, { metaKey: true });
+      } else {
+        const event = createEvent.click(code);
+        vi.spyOn(event, "getModifierState").mockImplementation(
+          (key) => key === (isMac ? "Meta" : "Control"),
+        );
+        fireEvent(code, event);
+      }
       const view = await screen.findByRole("region", { name: "Definition" });
       const commit = side === "old" ? BASE : HEAD;
       expect(view).toHaveTextContent(`${targetPath}:${side === "old" ? 3 : 1}`);
