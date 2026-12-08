@@ -12,7 +12,7 @@
 | Git 与工具链 | **Accounts**、**Git**、**Syntax**、**External editor**、**Terminal** |
 | 通知、版本与诊断 | **Notifications**、**About**；打开 About 会自动检查更新 |
 
-![应用内快捷键速查面板](../assets/screenshots/core-shortcuts.webp)
+![应用内快捷键速查面板](../assets/screenshots/shortcuts-readable.webp)
 
 ## 界面语言
 
@@ -21,6 +21,8 @@
 ![Appearance 外观设置，修改立即生效](../assets/screenshots/core-settings-appearance.webp)
 
 ## 快捷键
+
+快捷键速查窗口会调暗背景，不再模糊背景；操作名称与键位采用不同的字形，便于扫读。
 
 ![Keyboard 页面：查看和修改绑定](../assets/screenshots/core-settings-keyboard.webp)
 

@@ -1,0 +1,1 @@
+- Restore the clearer shortcut popup, with a dimmed backdrop instead of blur, stronger key contrast, and no zoom animation. The active-tab shortcut still closes repository and Review tabs.
