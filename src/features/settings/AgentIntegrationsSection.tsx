@@ -242,7 +242,7 @@ export function AgentIntegrationsSection() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>
+            <DialogTitle className="pr-8">
               {t(
                 intent === "install"
                   ? "Install local hooks"

@@ -2822,10 +2822,11 @@ export function ChangesPanel({
 
   function openActivityDiff(path: string) {
     if (statusRefreshFailed || readFailed || mutating) return;
-    const entry = entries.find((entry) => entry.path === path);
-    if (!entry || (entry.staged === null && entry.unstaged === null)) return;
+    const unstagedEntry = rowEntry(entries, path, false);
+    const entry = unstagedEntry ?? rowEntry(entries, path, true);
+    if (!entry) return;
     onPreview?.(null);
-    handleSelect(entry, !entry.unstaged && Boolean(entry.staged), {
+    handleSelect(entry, !unstagedEntry, {
       ctrlOrMeta: false,
       shift: false,
     });
