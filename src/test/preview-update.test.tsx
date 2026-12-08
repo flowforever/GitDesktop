@@ -65,6 +65,9 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   window.localStorage.removeItem("giteverything.updater.stable.lastSuccessAt");
+  window.localStorage.removeItem(
+    "giteverything.updater.stable.checkIntervalHours",
+  );
   vi.resetAllMocks();
   platform.isMac = false;
   getIdentifier.mockResolvedValue("com.thebguy.gitdesktop.preview");
@@ -360,6 +363,92 @@ describe("GitEverything stable title-bar updates", () => {
     getIdentifier.mockResolvedValue("io.github.flowforever.gitdesktop");
     focusChanged.mockResolvedValue(vi.fn());
   }
+
+  it("saves the About frequency selection and restores it on the next launch", async () => {
+    enableStable();
+    check.mockResolvedValue(null);
+    const user = userEvent.setup();
+    const setting = { name: "Automatic update check frequency" };
+    const first = render(<StableUpdateHarness />);
+    const trigger = await screen.findByRole("combobox", setting);
+    expect(trigger).toHaveTextContent("Every 4 hours");
+    await user.click(trigger);
+    await user.click(
+      await screen.findByRole("option", { name: "Every 2 hours" }),
+    );
+    expect(trigger).toHaveTextContent("Every 2 hours");
+    expect(check).toHaveBeenCalledOnce();
+    expect(focusChanged).toHaveBeenCalledOnce();
+    expect(
+      window.localStorage.getItem(
+        "giteverything.updater.stable.checkIntervalHours",
+      ),
+    ).toBe("2");
+
+    const lastSuccess = Number(
+      window.localStorage.getItem("giteverything.updater.stable.lastSuccessAt"),
+    );
+    const dateNow = vi
+      .spyOn(Date, "now")
+      .mockReturnValue(lastSuccess + 2 * 60 * 60 * 1000);
+    try {
+      await act(async () => {
+        window.dispatchEvent(new Event("focus"));
+      });
+      expect(check).toHaveBeenCalledTimes(2);
+    } finally {
+      dateNow.mockRestore();
+    }
+
+    first.unmount();
+    render(<StableUpdateHarness />);
+    expect(await screen.findByRole("combobox", setting)).toHaveTextContent(
+      "Every 2 hours",
+    );
+  });
+
+  it("uses the saved interval for the background check after wake", async () => {
+    enableStable();
+    vi.useFakeTimers();
+    const start = new Date("2026-12-05T08:00:00Z").getTime();
+    const interval = 8 * 60 * 60 * 1000;
+    vi.setSystemTime(start);
+    window.localStorage.setItem(
+      "giteverything.updater.stable.checkIntervalHours",
+      "8",
+    );
+    check.mockResolvedValue(null);
+    render(<StableUpdateHarness />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(check).toHaveBeenCalledOnce();
+
+    vi.setSystemTime(start + interval - 1);
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    expect(check).toHaveBeenCalledOnce();
+    vi.setSystemTime(start + interval);
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(check).toHaveBeenCalledTimes(2);
+  });
+
+  it("falls back to the default for an invalid saved frequency", async () => {
+    enableStable();
+    check.mockResolvedValue(null);
+    window.localStorage.setItem(
+      "giteverything.updater.stable.checkIntervalHours",
+      "0",
+    );
+    render(<StableUpdateHarness />);
+    expect(
+      await screen.findByRole("combobox", {
+        name: "Automatic update check frequency",
+      }),
+    ).toHaveTextContent("Every 4 hours");
+  });
 
   it("reveals a passive reminder at four hours, handles offline checks, and clears its timer", async () => {
     enableStable();
