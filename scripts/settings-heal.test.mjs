@@ -67,6 +67,27 @@ test("team labels default empty and heal saved label lists without duplicates", 
   );
 });
 
+test("saved custom queues preserve Team and discard malformed or duplicate queues", () => {
+  const settings = healLoadedSettings({
+    myWorkTeamLabels: ["team::legacy"],
+    myWorkCustomFilters: [
+      {
+        id: "custom:frontend",
+        name: " Frontend ",
+        labels: ["ui", " ui ", "Any", 2],
+      },
+      { id: "custom:frontend", name: "Duplicate", labels: ["other"] },
+      { id: "team", name: "Reserved id", labels: ["ui"] },
+      { id: "custom:empty", name: "Bad labels", labels: ["None", "has,comma"] },
+    ],
+  });
+  assert.deepEqual(settings.myWorkTeamLabels, ["team::legacy"]);
+  assert.deepEqual(settings.myWorkCustomFilters, [
+    { id: "custom:frontend", name: "Frontend", labels: ["ui"] },
+  ]);
+  assertIdempotent(healLoadedSettings, settings);
+});
+
 test("watched merge requests default empty and trim and deduplicate saved links", () => {
   const url = "https://git.example.test/group/repo/-/merge_requests/7";
   assert.deepEqual(

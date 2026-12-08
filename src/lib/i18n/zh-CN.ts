@@ -124,6 +124,16 @@ export const zhCN = {
   Reviewers: "评审者",
   "My Merge Requests": "我的合并请求",
   "Team Merge Requests": "团队合并请求",
+  "Add filter": "添加筛选项",
+  "Edit filter": "编辑筛选项",
+  "Filter name": "筛选项名称",
+  "Choose a different filter name.": "请选择其他筛选项名称。",
+  "Show merge requests with any of these labels across your GitLab instances.":
+    "显示所有 GitLab 实例中命中任一标签的合并请求。",
+  "Enter up to six labels, one per line. Commas, Any, and None are not allowed.":
+    "每行输入一个标签，最多六个。不允许逗号、Any 或 None。",
+  "Remove filter": "删除筛选项",
+  "Save filter": "保存筛选项",
   "Mentioned Me": "提到我的",
   Todos: "待办",
   Issues: "议题",

@@ -113,6 +113,55 @@ function WorkTabsHost() {
 }
 
 describe("GitLab work home", () => {
+  it("creates, edits, and removes a custom queue without changing Team labels", async () => {
+    settings.myWorkTeamLabels = ["team::platform"];
+    show();
+    await screen.findByText("No open items in this category.");
+    fireEvent.click(screen.getByRole("button", { name: "Add filter" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Filter name" }), {
+      target: { value: "Frontend" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "Labels" }), {
+      target: { value: "team::frontend\nneeds-review" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save filter" }));
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: /^Frontend/ })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      expect(
+        calls.some(
+          ({ command, args }) =>
+            command === "gitlab_work_items" &&
+            args?.section === "team" &&
+            JSON.stringify(args.labels) ===
+              JSON.stringify(["needs-review", "team::frontend"]),
+        ),
+      ).toBe(true);
+    });
+    expect(settings.myWorkTeamLabels).toEqual(["team::platform"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit filter" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Filter name" }), {
+      target: { value: "Frontend review" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save filter" }));
+    await screen.findByRole("tab", { name: /^Frontend review/ });
+    fireEvent.click(screen.getByRole("button", { name: "Edit filter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove filter" }));
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("tab", { name: /^Frontend review/ }),
+      ).toBeNull();
+      expect(
+        screen.getByRole("tab", { name: /^Team Merge Requests/ }),
+      ).toHaveAttribute("aria-selected", "true");
+    });
+    expect(settings.myWorkCustomFilters).toEqual([]);
+    expect(settings.myWorkTeamLabels).toEqual(["team::platform"]);
+  });
+
   it("loads connected GitLab queues without showing a connection footer", async () => {
     show();
     await screen.findByText("No open items in this category.");

@@ -54,7 +54,7 @@ import { useNavHistoryActions } from "@/lib/hotkeys/nav-history-actions";
 import { useSideButtonNavigation } from "@/lib/hotkeys/side-buttons";
 import "@/lib/last-checkout/subscribe";
 import { ConnectWorkRepoDialog } from "@/features/mywork/ConnectWorkRepoDialog";
-import type { MrListStatus, WorkCategory } from "@/lib/git/types/gitlab-work";
+import type { MrListStatus, WorkQueueId } from "@/lib/git/types/gitlab-work";
 import { MCP_WRITABLE_STORES } from "@/lib/mcp-writable-stores";
 import {
   notificationsDraftOutOfSync,
@@ -339,7 +339,7 @@ function App() {
   useHotkeyAction("show-help", openHelp);
   useHotkeyAction("open-explore", openExplore);
   useHotkeyAction("open-my-work", openMyWork);
-  const openWorkCategory = (category: WorkCategory) => {
+  const openWorkCategory = (category: WorkQueueId) => {
     useUiStore.getState().setWorkCategory(category);
     openMyWork();
   };

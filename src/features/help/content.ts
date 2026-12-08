@@ -279,7 +279,7 @@ repository. Open it at any time with {{kbd:open-my-work}} or the command palette
 Use **Repositories** to open the repository list, clone a project or create a repo.
 **Settings** and **Help** remain available from the home header.
 
-## Five categories
+## Work queues
 
 Choose a category in the left sidebar. Request rows are grouped by repository.
 The title is the primary line; labels, author, state and time help scan each row.
@@ -289,6 +289,9 @@ The title is the primary line; labels, author, state and time help scan each row
 - **Team Merge Requests** finds MRs matching any configured label across all
   accessible projects. Choose **Configure labels** and enter up to six names, one
   per line. The labels are shared across your GitLab instances and saved locally.
+  Team is the built-in custom queue. Use **Add filter** to name another queue
+  and give it its own labels. Select a custom queue and choose **Edit filter** to
+  rename it, change its labels, or remove it.
 - **Mentioned Me** lists MRs with retained GitLab mention records. It includes
   completed mention records and excludes MRs currently assigned to you or listing
   you as a reviewer.
