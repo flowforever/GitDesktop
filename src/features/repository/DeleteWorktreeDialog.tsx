@@ -299,7 +299,7 @@ export function DeleteWorktreeDialog({
                   {entries.map((entry) => (
                     <li
                       key={entry.path}
-                      className="flex flex-wrap items-start gap-x-2 gap-y-1 border-b px-1 py-1.5 text-xs last:border-b-0"
+                      className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 border-b px-1 py-1.5 text-xs last:border-b-0"
                     >
                       <span className="min-w-0 flex-1 font-mono break-all">
                         {entry.origPath && entry.origPath !== entry.path
