@@ -1,0 +1,1 @@
+- Refresh Repository Tools → Customize Tabs with a clearer pinned order, grouped choices, and a fixed Done button. Existing pins are kept.

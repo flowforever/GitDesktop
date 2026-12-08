@@ -2,7 +2,10 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { RepoWorkbenchTabs } from "@/features/repository/RepoWorkbenchTabs";
+import {
+  RepoWorkbenchTabs,
+  readRepoWorkbenchPins,
+} from "@/features/repository/RepoWorkbenchTabs";
 
 const launch = vi.hoisted(() => ({
   editor: vi.fn().mockResolvedValue(undefined),
@@ -31,16 +34,20 @@ vi.mock("@/lib/settings/queries", async (importOriginal) => ({
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  localStorage.clear();
   launch.settings.externalEditor = "/tools/code";
 });
 
 const checkout = "/demo/worktrees/review";
-function renderTabs(onSelect = vi.fn()) {
+function renderTabs(
+  onSelect = vi.fn(),
+  tools: React.ComponentProps<typeof RepoWorkbenchTabs>["tools"] = [],
+) {
   render(
     <RepoWorkbenchTabs
       repoPath={checkout}
       tab="changes"
-      tools={[]}
+      tools={tools}
       onSelect={onSelect}
       showAutomation={false}
       taskRunning={false}
@@ -92,5 +99,52 @@ describe("checkout actions in repository Tools", () => {
       await screen.findByRole("menuitem", { name: "Show in Explorer" }),
     );
     expect(launch.reveal).toHaveBeenCalledWith(checkout);
+  });
+});
+
+describe("Customize repository tabs", () => {
+  it("reorders and unpins visible views without losing the stored preference", async () => {
+    const tools = [
+      { tab: "compare", label: "Compare", binding: null },
+      { tab: "actions", label: "Actions", binding: null },
+      { tab: "issues", label: "Issues", binding: null },
+    ] as const;
+    renderTabs(vi.fn(), [...tools]);
+    const user = userEvent.setup();
+    const open = async () => {
+      await user.click(
+        screen.getByRole("button", { name: "Repository tools" }),
+      );
+      await user.click(
+        await screen.findByRole("menuitem", { name: "Customize Tabs" }),
+      );
+      return screen.findByRole("dialog", { name: "Customize repository tabs" });
+    };
+    await open();
+    expect(screen.queryByText("Analysis & agents")).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Compare" })).toBeChecked();
+    expect(
+      screen.getByRole("button", { name: "Move Compare up" }),
+    ).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Move Actions up" }));
+    expect(readRepoWorkbenchPins()).toEqual(["actions", "compare"]);
+
+    await user.click(screen.getByRole("checkbox", { name: "Compare" }));
+    await user.click(screen.getByRole("checkbox", { name: "Actions" }));
+    expect(screen.getByText(/No extra tabs pinned/)).toBeInTheDocument();
+    const issues = screen.getByRole("checkbox", { name: "Issues" });
+    issues.focus();
+    await user.keyboard(" ");
+    expect(issues).toBeChecked();
+    expect(readRepoWorkbenchPins()).toEqual(["issues"]);
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(
+      await screen.findByRole("tab", { name: "Issues" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("tab", { name: "Compare" }),
+    ).not.toBeInTheDocument();
+    await open();
+    expect(screen.getByRole("checkbox", { name: "Issues" })).toBeChecked();
   });
 });

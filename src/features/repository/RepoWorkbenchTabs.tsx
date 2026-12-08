@@ -1,4 +1,6 @@
 import {
+  ArrowDownIcon,
+  ArrowUpIcon,
   CaretDownIcon,
   ClockIcon,
   FilesIcon,
@@ -6,12 +8,14 @@ import {
   GitPullRequestIcon,
   GridFourIcon,
   PencilSimpleIcon,
+  PushPinIcon,
   SlidersHorizontalIcon,
   TerminalIcon,
   TreeStructureIcon,
 } from "@phosphor-icons/react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -317,88 +321,134 @@ export function RepoWorkbenchTabs({
       <div className="flex-1" />
       {sidebarToggle}
       <Dialog open={customize} onOpenChange={setCustomize}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle>Customize repository tabs</DialogTitle>
+        <DialogContent className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden rounded-xl p-0 sm:max-w-[42rem]">
+          <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12">
+            <DialogTitle className="pr-8">
+              {t("Customize repository tabs")}
+            </DialogTitle>
             <DialogDescription>
-              Pin common views to the toolbar. Unpinned views stay in Tools.
+              {t(
+                "Pin common views to the toolbar. Unpinned views stay in Tools.",
+              )}
             </DialogDescription>
           </DialogHeader>
-          <section className="space-y-1">
-            <h3 className="text-xs font-semibold">Pinned tabs</h3>
-            {pinned.map((item, i) => (
-              <div
-                key={item.tab}
-                className="flex items-center gap-2 rounded-md border px-2 py-1 text-xs"
-              >
-                <span className="flex-1">{t(item.label)}</span>
-                {[-1, 1].map((step) => {
-                  const peer = pinned[i + step];
-                  return (
-                    <Button
-                      key={step}
-                      size="xs"
-                      variant="ghost"
-                      disabled={!peer}
-                      aria-label={`Move ${t(item.label)} ${step < 0 ? "left" : "right"}`}
-                      onClick={() => {
-                        if (!peer) return;
-                        const a = pins.indexOf(item.tab),
-                          b = pins.indexOf(peer.tab);
-                        const next = [...pins];
-                        [next[a], next[b]] = [next[b], next[a]];
-                        updatePins(next);
-                      }}
-                    >
-                      {step < 0 ? "↑" : "↓"}
-                    </Button>
-                  );
-                })}
-              </div>
-            ))}
-          </section>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {GROUPS.map((group) => (
-              <fieldset key={group.label} className="rounded-md border p-2">
-                <legend className="px-1 text-xs text-muted-foreground">
-                  {t(group.label)}
-                </legend>
-                {tools
-                  .filter((t) =>
-                    (group.tabs as readonly string[]).includes(t.tab),
-                  )
-                  .map((item) => (
-                    <label
+          <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
+            <section className="rounded-lg border bg-muted/20 p-3">
+              <h3 className="flex items-center gap-2 text-sm font-semibold">
+                <PushPinIcon aria-hidden className="size-4 text-primary" />
+                {t("Pinned tabs")}
+              </h3>
+              {pinned.length === 0 ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {t("No extra tabs pinned. Choose a view below to pin it.")}
+                </p>
+              ) : (
+                <ol className="mt-2 space-y-1.5">
+                  {pinned.map((item, i) => (
+                    <li
                       key={item.tab}
-                      className={cn(
-                        "flex cursor-pointer items-center gap-2 rounded-sm p-1.5 text-xs",
-                        pins.includes(item.tab) && "bg-primary/10",
-                      )}
+                      className="flex min-w-0 items-center gap-2 rounded-md border bg-background px-2.5 py-1 text-sm"
                     >
-                      <input
-                        type="checkbox"
-                        className="accent-primary"
-                        checked={pins.includes(item.tab)}
-                        onChange={(e) =>
-                          updatePins(
-                            e.currentTarget.checked
-                              ? [...pins, item.tab]
-                              : pins.filter((p) => p !== item.tab),
-                          )
-                        }
-                      />
-                      {t(item.label)}
-                    </label>
+                      <span
+                        aria-hidden
+                        className="w-5 shrink-0 text-center text-xs text-muted-foreground tabular-nums"
+                      >
+                        {i + 1}
+                      </span>
+                      <span className="min-w-0 flex-1 break-words">
+                        {t(item.label)}
+                      </span>
+                      <div className="flex shrink-0 gap-1">
+                        {[-1, 1].map((step) => {
+                          const peer = pinned[i + step];
+                          const Icon = step < 0 ? ArrowUpIcon : ArrowDownIcon;
+                          const label = t(
+                            step < 0 ? "Move {tab} up" : "Move {tab} down",
+                          ).replace("{tab}", t(item.label));
+                          return (
+                            <Button
+                              key={step}
+                              size="icon-sm"
+                              variant="ghost"
+                              className="rounded-md"
+                              disabled={!peer}
+                              aria-label={label}
+                              title={label}
+                              onClick={() => {
+                                if (!peer) return;
+                                const a = pins.indexOf(item.tab);
+                                const b = pins.indexOf(peer.tab);
+                                const next = [...pins];
+                                [next[a], next[b]] = [next[b], next[a]];
+                                updatePins(next);
+                              }}
+                            >
+                              <Icon aria-hidden className="size-4" />
+                            </Button>
+                          );
+                        })}
+                      </div>
+                    </li>
                   ))}
-              </fieldset>
-            ))}
+                </ol>
+              )}
+            </section>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {GROUPS.map((group) => {
+                const choices = tools.filter((item) =>
+                  (group.tabs as readonly string[]).includes(item.tab),
+                );
+                if (choices.length === 0) return null;
+                return (
+                  <fieldset
+                    key={group.label}
+                    className="min-w-0 rounded-lg border bg-card px-2 pt-1 pb-2"
+                  >
+                    <legend className="px-1.5 text-xs font-medium text-muted-foreground">
+                      {t(group.label)}
+                    </legend>
+                    {choices.map((item) => {
+                      const selected = pins.includes(item.tab);
+                      return (
+                        <label
+                          key={item.tab}
+                          className={cn(
+                            "flex min-w-0 cursor-pointer items-center gap-2.5 rounded-md px-2 py-2 text-sm hover:bg-muted/70",
+                            selected &&
+                              "bg-primary/10 text-primary hover:bg-primary/15",
+                          )}
+                        >
+                          <Checkbox
+                            aria-label={t(item.label)}
+                            className="rounded-sm after:inset-0"
+                            checked={selected}
+                            onCheckedChange={(checked) =>
+                              updatePins(
+                                checked
+                                  ? [...pins, item.tab]
+                                  : pins.filter((p) => p !== item.tab),
+                              )
+                            }
+                          />
+                          <span className="min-w-0 flex-1 break-words">
+                            {t(item.label)}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </fieldset>
+                );
+              })}
+            </div>
           </div>
-          <Button
-            className="justify-self-end"
-            onClick={() => setCustomize(false)}
-          >
-            {t("Done")}
-          </Button>
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t bg-background px-5 py-3">
+            <p className="text-xs text-muted-foreground">
+              {t("Changes are saved automatically.")}
+            </p>
+            <Button className="shrink-0" onClick={() => setCustomize(false)}>
+              {t("Done")}
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
       {showAutomation && automations && (

@@ -8,4 +8,6 @@ Open a repo from **Repositories**. The fixed repo bar exposes **Changes**, **His
 
 Open **Tools** to search the available secondary tabs. Use **Customize Tabs** to pin, unpin, or reorder commonly used entries. Availability depends on the selected forge, repository, and AI settings. The app shows your configured shortcut where applicable.
 
+In the dialog, **Pinned tabs** lists extra tabs in toolbar order. Use the up and down buttons to reorder them, or toggle a view in its Tools category to pin or unpin it. Changes apply immediately; **Done** closes the dialog.
+
 For patch and commit workflows, see [Changes](changes.md) and [History](history.md). For comparing instead of switching branches, see [Branches and Compare](branches.md). For checkout management, see [Worktrees](worktrees.md). For reviews, see [Merge Requests](merge-requests.md).
