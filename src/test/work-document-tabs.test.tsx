@@ -621,7 +621,7 @@ it("closes a compact repository tab without changing the active review", async (
   expect(tab(/Second merge request/)).toHaveAttribute("aria-selected", "true");
 });
 
-it.each([{ metaKey: true }, { ctrlKey: true }])(
+it.each(["Meta", "Control"])(
   "closes a selected repository tab with %o",
   async (modifier) => {
     function Host() {
@@ -643,9 +643,8 @@ it.each([{ metaKey: true }, { ctrlKey: true }])(
     );
     const repo = tab(/^storefront$/);
     expect(repo).toHaveAttribute("aria-selected", "true");
-    expect(
-      fireEvent.keyDown(repo, { key: "w", code: "KeyW", ...modifier }),
-    ).toBe(false);
+    repo.focus();
+    await userEvent.keyboard(`{${modifier}>}w{/${modifier}}`);
     await waitFor(() =>
       expect(screen.queryByRole("tab", { name: /^storefront$/ })).toBeNull(),
     );
