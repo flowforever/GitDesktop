@@ -306,13 +306,15 @@ GitLab background colors with readable text. The author appears below. Todo targ
 show metadata when available. The current application tab has an accent highlight,
 while category tabs use a subtle neutral selection.
 
-Choose **Open / Merged** before the search field to filter any MR category. Both
-states preload; Issues and Todos keep their own scopes.
+Choose **Open / Merged / Closed** before the search field to filter any MR
+category. **Closed** only shows MRs closed without merging and loads on
+selection. Issues and Todos keep their own scopes.
 
 **Watch MR** accepts a link from a GitLab host you are signed in to. It saves the
 watch locally and includes that MR in My Merge Requests, even when you are not
-assigned or reviewing it. Merged requests remain in Merged; Closed requests leave
-the list on refresh. Watched lists refresh every minute while the app is active.
+assigned or reviewing it. Merged requests appear under **Merged**; requests
+closed without merging appear under **Closed**. Watched lists refresh every
+minute while the app is active.
 Open **Watched merge requests** in the dialog to stop watching a saved link.
 
 The filter narrows the loaded title, repository or number. Use the arrow keys and
