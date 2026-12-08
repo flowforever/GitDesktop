@@ -110,7 +110,7 @@ function CommitBoxContent({ repoPath }: { repoPath: string }) {
             <CaretRightIcon aria-hidden />
           )}
           <GitCommitIcon aria-hidden />
-          <span className="font-medium">{t("Commit form")}</span>
+          <span className="font-medium">{t("Commit")}</span>
           <span className="ml-auto truncate text-[11px] font-normal text-muted-foreground">
             {stagedCount === 1
               ? t("1 staged file")

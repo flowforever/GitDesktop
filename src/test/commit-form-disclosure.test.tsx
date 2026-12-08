@@ -52,7 +52,9 @@ describe("Commit form disclosure", () => {
   it("starts compact and never commits just by expanding", async () => {
     const user = userEvent.setup();
     render(<CommitBox repoPath="/demo/repo" />);
-    const disclosure = screen.getByRole("button", { name: /commit form/i });
+    const disclosure = screen.getByRole("button", {
+      name: /^Commit 2 staged files/i,
+    });
     expect(disclosure).toHaveAttribute("aria-expanded", "false");
     expect(disclosure).toHaveTextContent("2 staged files");
     expect(screen.queryByPlaceholderText("Commit title")).toBeNull();
@@ -66,7 +68,7 @@ describe("Commit form disclosure", () => {
     const user = userEvent.setup();
     const view = render(<CommitBox repoPath="/demo/a" />);
     const disclosure = () =>
-      screen.getByRole("button", { name: /commit form/i });
+      screen.getByRole("button", { name: /^Commit 2 staged files/i });
     await user.click(disclosure());
     await user.type(
       screen.getByPlaceholderText("Commit title"),
