@@ -10,6 +10,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -30,10 +31,42 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { isMac } from "@/lib/hotkeys/binding";
 import { useT } from "@/lib/i18n/runtime";
 
-const STABLE_CHECK_INTERVAL = 4 * 60 * 60 * 1000;
+const UPDATE_FREQUENCY_LABELS = {
+  "1": "Every hour",
+  "2": "Every 2 hours",
+  "4": "Every 4 hours",
+  "8": "Every 8 hours",
+  "24": "Every 24 hours",
+} as const;
+type UpdateFrequency = keyof typeof UPDATE_FREQUENCY_LABELS;
+const DEFAULT_UPDATE_FREQUENCY: UpdateFrequency = "4";
+const UPDATE_FREQUENCY_KEY = "giteverything.updater.stable.checkIntervalHours";
+
+function isUpdateFrequency(value: unknown): value is UpdateFrequency {
+  return (
+    typeof value === "string" && Object.hasOwn(UPDATE_FREQUENCY_LABELS, value)
+  );
+}
+
+function readUpdateFrequency(): UpdateFrequency {
+  try {
+    const value = window.localStorage.getItem(UPDATE_FREQUENCY_KEY);
+    if (isUpdateFrequency(value)) return value;
+  } catch {
+    // Use the default when storage is unavailable.
+  }
+  return DEFAULT_UPDATE_FREQUENCY;
+}
 const STABLE_CLOCK_POLL_INTERVAL = 60 * 1000;
 const STABLE_RETRY_INTERVAL = 5 * 60 * 1000;
 const STABLE_LAST_SUCCESS_KEY = "giteverything.updater.stable.lastSuccessAt";
@@ -82,6 +115,10 @@ type TitleBarUpdate = {
 const UpdateCheckContext = createContext<{
   check: () => void;
   checkOnOpen?: () => void;
+  frequency?: {
+    value: UpdateFrequency;
+    set: (value: UpdateFrequency) => void;
+  };
   checking: boolean;
   message: string;
   button: RefObject<HTMLButtonElement | null>;
@@ -102,19 +139,76 @@ export function CheckForUpdates({
   }, [checkOnMount, checkOnOpen]);
   if (!update) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button
-        ref={update.button}
-        variant="outline"
-        size="sm"
-        disabled={update.checking}
-        onClick={update.check}
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          ref={update.button}
+          variant="outline"
+          size="sm"
+          disabled={update.checking}
+          onClick={update.check}
+        >
+          {t(update.checking ? "Checking for updates…" : "Check for updates")}
+        </Button>
+        <span role="status" className="text-xs text-muted-foreground">
+          {t(update.message)}
+        </span>
+      </div>
+      {update.frequency && <UpdateFrequencyControl {...update.frequency} />}
+    </div>
+  );
+}
+
+function UpdateFrequencyControl({
+  value,
+  set,
+}: {
+  value: UpdateFrequency;
+  set: (value: UpdateFrequency) => void;
+}) {
+  const t = useT();
+  const label = useId();
+  const description = useId();
+  const items = Object.entries(UPDATE_FREQUENCY_LABELS).map(
+    ([value, text]) => ({
+      value,
+      label: t(text),
+    }),
+  );
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+      <div>
+        <p className="text-sm font-medium" id={label}>
+          {t("Automatic update check frequency")}
+        </p>
+        <p className="text-xs text-muted-foreground" id={description}>
+          {t(
+            "Applies while GitEverything is running. Opening About still checks immediately.",
+          )}
+        </p>
+      </div>
+      <Select
+        value={value}
+        items={items}
+        onValueChange={(next) => {
+          if (isUpdateFrequency(next)) set(next);
+        }}
       >
-        {t(update.checking ? "Checking for updates…" : "Check for updates")}
-      </Button>
-      <span role="status" className="text-xs text-muted-foreground">
-        {t(update.message)}
-      </span>
+        <SelectTrigger
+          className="w-36 rounded-lg"
+          aria-labelledby={label}
+          aria-describedby={description}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }
@@ -224,6 +318,18 @@ export function PreviewUpdateNotice({
   const mounted = useRef(false);
   const pending = useRef(false);
   const showCheckResult = useRef(false);
+  const [frequency, setFrequency] = useState(readUpdateFrequency);
+  // The same poll and native focus listener remain running when the preference changes.
+  const frequencyRef = useRef(frequency);
+  const changeFrequency = useCallback((value: UpdateFrequency) => {
+    frequencyRef.current = value;
+    setFrequency(value);
+    try {
+      window.localStorage.setItem(UPDATE_FREQUENCY_KEY, value);
+    } catch {
+      // The selection still applies for this window when persistence is unavailable.
+    }
+  }, []);
   const lastSuccess = useRef<number | null>(null);
   const lastAttempt = useRef<number | null>(null);
   const resource = useRef<Update | null>(null);
@@ -318,7 +424,11 @@ export function PreviewUpdateNotice({
       const now = Date.now();
       if (
         active &&
-        !isRecent(lastSuccess.current, now, STABLE_CHECK_INTERVAL) &&
+        !isRecent(
+          lastSuccess.current,
+          now,
+          Number(frequencyRef.current) * 60 * 60 * 1000,
+        ) &&
         !isRecent(lastAttempt.current, now, STABLE_RETRY_INTERVAL)
       ) {
         void checkForUpdate("background");
@@ -427,6 +537,9 @@ export function PreviewUpdateNotice({
           ? {
               check: () => void checkForUpdate("manual"),
               checkOnOpen: forkStable ? checkOnOpen : undefined,
+              frequency: forkStable
+                ? { value: frequency, set: changeFrequency }
+                : undefined,
               checking,
               message,
               button: checkButton,

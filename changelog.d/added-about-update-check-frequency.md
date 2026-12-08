@@ -1,0 +1,1 @@
+- Choose how often GitEverything checks for updates in Settings → About. The default remains every four hours.

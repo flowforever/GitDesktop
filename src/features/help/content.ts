@@ -4713,11 +4713,12 @@ Sections:
 ## Staying up to date
 
 Install newer versions using your package manager or the installer from GitHub Releases.
-GitEverything's stable build checks at launch and again four hours after its
-last successful check. If the computer was asleep or you switched away, the
+GitEverything's stable build checks at launch and whenever the selected interval
+has elapsed since its last successful check. Change **Automatic update check
+frequency** in **Settings → About** (default: every four hours). If the computer was asleep or you switched away, the
 running app catches up when a check is overdue. When a new version is available,
 choose **Update available** in the title bar to download it. **Later** closes the panel and leaves the
-reminder in the title bar. **Settings → About** also offers a manual check.
+reminder in the title bar. Opening **Settings → About** also checks immediately; use **Check for updates** to retry.
 
 **Settings → About** shows the installed app and component versions. **What's new**
 shows the changelog for the version you have installed.`,
