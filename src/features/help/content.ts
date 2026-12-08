@@ -363,8 +363,9 @@ On macOS, work tabs share the title bar with the window controls. My Works and
 Repositories stay fixed while the page scrolls; the selected MR widens and
 scrolls into view without moving those entries. Click a pinned tab to switch pages, or drag it to move
 the main window. {{kbd:work-close-review}} closes the selected repository or
-Review tab, or the standalone Review window. In the collapsed rail, hover or
-focus a tab to reveal its close button. Change the shortcut in **Settings → Keyboard**.
+Review tab, or the standalone Review window. In the collapsed rail, right-click
+a repository or Review tab and choose **Close Tab**. A normal click only switches
+tabs. Change the shortcut in **Settings → Keyboard**.
 
 In all three layouts, a repository name and MR numbers for the same remote
 share a path-based color. The current tab also shows a tinted background and

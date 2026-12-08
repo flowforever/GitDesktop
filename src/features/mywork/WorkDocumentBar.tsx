@@ -872,6 +872,7 @@ export function WorkDocumentBar({
               tab.kind === "repository"
                 ? `Close repository ${tab.document.repoName}`
                 : `Close ${tab.document.repoFullName} !${tab.document.number}`;
+            const compact = vertical && collapsed;
             const detach = tab.kind === "mr" && onDetachMr;
             const pill = (
               <div
@@ -1007,26 +1008,27 @@ export function WorkDocumentBar({
                     </button>
                   }
                 />
-                <button
-                  type="button"
-                  data-close-document
-                  aria-label={closeLabel}
-                  title={shortcutTitle(
-                    closeLabel,
-                    selected === id
-                      ? bindings.get("work-close-review")
-                      : undefined,
-                  )}
-                  aria-keyshortcuts={
-                    selected === id
-                      ? shortcutAria(bindings.get("work-close-review"))
-                      : undefined
-                  }
-                  onClick={() => void closeDocumentTab(id)}
-                  className="mr-1 shrink-0 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  <XIcon className="size-3" />
-                </button>
+                {!compact && (
+                  <button
+                    type="button"
+                    aria-label={closeLabel}
+                    title={shortcutTitle(
+                      closeLabel,
+                      selected === id
+                        ? bindings.get("work-close-review")
+                        : undefined,
+                    )}
+                    aria-keyshortcuts={
+                      selected === id
+                        ? shortcutAria(bindings.get("work-close-review"))
+                        : undefined
+                    }
+                    onClick={() => void closeDocumentTab(id)}
+                    className="mr-1 shrink-0 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    <XIcon className="size-3" />
+                  </button>
+                )}
               </div>
             );
             const sectionHeading =
@@ -1039,7 +1041,7 @@ export function WorkDocumentBar({
                   )}
                 </p>
               ) : null;
-            if (!detach || tab.kind !== "mr") {
+            if (!compact && !detach) {
               return (
                 <div key={id} className="contents">
                   {sectionHeading}
@@ -1047,7 +1049,7 @@ export function WorkDocumentBar({
                 </div>
               );
             }
-            const url = tab.document.url;
+            const url = tab.kind === "mr" ? tab.document.url : undefined;
             return (
               <div key={id} className="contents">
                 {sectionHeading}
@@ -1057,10 +1059,12 @@ export function WorkDocumentBar({
                     side="bottom"
                     className="min-w-48 rounded-lg p-1"
                   >
-                    <ContextMenuItem onClick={() => detach(id)}>
-                      <ArrowSquareOutIcon />
-                      {t("Open in New Window")}
-                    </ContextMenuItem>
+                    {detach && (
+                      <ContextMenuItem onClick={() => detach(id)}>
+                        <ArrowSquareOutIcon />
+                        {t("Open in New Window")}
+                      </ContextMenuItem>
+                    )}
                     {url && (
                       <ContextMenuItem
                         onClick={() => void copyText(url, "MR link copied")}
@@ -1069,9 +1073,9 @@ export function WorkDocumentBar({
                         {t("Copy MR Link")}
                       </ContextMenuItem>
                     )}
-                    <ContextMenuSeparator />
+                    {(detach || url) && <ContextMenuSeparator />}
                     <ContextMenuItem onClick={() => void closeDocumentTab(id)}>
-                      <XIcon /> Close Tab
+                      <XIcon /> {t("Close Tab")}
                     </ContextMenuItem>
                   </ContextMenuContent>
                 </ContextMenu>
