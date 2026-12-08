@@ -38,3 +38,6 @@ CLI 未登录会影响对应远端操作，但 GitEverything 正式版检查更�
 
 点击顶栏键盘图标，或按 Mac 的 **⌘/**、Windows/Linux 的 **Ctrl+/**，打开快捷键速查。悬停标签或关闭按钮可查看当前键位。用 **⌘/Ctrl+Shift+[ / ]** 切换标签，选中的标签会滚到可见；当焦点在标签上时也可用 **← / →**。**⌘/Ctrl+Shift+M** 打开 **My Works**，**⌘/Ctrl+T** 打开 **Repositories**。仓库内原有的 **⌘/Ctrl+数字** 不变。
 
+## 本地 Agent 集成
+
+在 **Settings → Agent 集成** 为 Codex 或 Claude Code 选择 **连接**。确认前可查看配置文件路径和新增 Hook，已有 Hook 不会被覆盖。Codex 需要在桌面的 **Settings → Hooks** 或 CLI 的 `/hooks` 审核并信任；如果使用自定义 Codex Home，可指定对应目录。在 **跟踪的仓库** 里选择要观察的仓库后再运行一次编辑；只有收到真实事件才显示上次事件。**断开**只移除 GitEverything 添加的条目。自动安装支持 macOS 和 Linux，Agent 和 GitEverything 需在同一台机器上运行。

@@ -40,9 +40,14 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  providerName,
+  useActiveAgentEdits,
+} from "@/features/agent-progress/activity";
 import { TitleBarUpdateReminder } from "@/features/updates/PreviewUpdateNotice";
 import { copyText } from "@/lib/clipboard";
 import { repoOriginPath } from "@/lib/git/api/repo";
+import { sameCheckout } from "@/lib/git/worktree-default-path";
 import { formatBinding, hasChordModifier, isMac } from "@/lib/hotkeys/binding";
 import { useCloseReviewTabAction } from "@/lib/hotkeys/close-review-tab";
 import { effectiveBindings } from "@/lib/hotkeys/default-binding";
@@ -222,12 +227,14 @@ function WorkTabPreview({
   control,
   label,
   detail,
+  activity,
   vertical,
   disabled = false,
 }: {
   control: ReactElement;
   label: string;
   detail?: string | null;
+  activity?: string;
   vertical: boolean;
   disabled?: boolean;
 }) {
@@ -248,6 +255,11 @@ function WorkTabPreview({
         {detail && (
           <span className="min-w-0 max-w-full wrap-anywhere font-mono text-[10px] opacity-80">
             {detail}
+          </span>
+        )}
+        {activity && (
+          <span className="min-w-0 max-w-full break-words text-[10px]">
+            {activity}
           </span>
         )}
       </TooltipContent>
@@ -315,6 +327,7 @@ export function WorkDocumentBar({
   const checkoutPaths = tabs.flatMap((tab) =>
     tab.kind === "repository" ? [tab.document.repoPath] : [],
   );
+  const activeEdits = useActiveAgentEdits(checkoutPaths.length > 0);
   // Only open repository tabs need a local git-config read. MR tabs already
   // carry their authoritative project path, including GitLab subgroups.
   const origins = useQueries(
@@ -864,6 +877,27 @@ export function WorkDocumentBar({
               tab.kind === "repository"
                 ? tab.document.repoName
                 : tab.document.title;
+            const tabEdits =
+              tab.kind === "repository"
+                ? activeEdits.filter((event) =>
+                    sameCheckout(event.worktreePath, tab.document.repoPath),
+                  )
+                : [];
+            const fileCount = new Set(tabEdits.flatMap((event) => event.paths))
+              .size;
+            const providers = Array.from(
+              new Set(tabEdits.map((event) => providerName(event.provider))),
+            ).join(" + ");
+            const activity = providers
+              ? `${providers} · ${
+                  fileCount === 1
+                    ? t("1 file being edited")
+                    : t("{count} files being edited").replace(
+                        "{count}",
+                        String(fileCount),
+                      )
+                }`
+              : undefined;
             const tooltip =
               tab.kind === "repository"
                 ? tab.document.repoPath
@@ -892,6 +926,7 @@ export function WorkDocumentBar({
                   vertical={vertical}
                   label={title}
                   detail={tooltip}
+                  activity={activity}
                   control={
                     <button
                       type="button"
@@ -942,7 +977,7 @@ export function WorkDocumentBar({
                           : undefined
                       }
                       className={cn(
-                        "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-sm px-2 text-left text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                        "relative flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-sm px-2 text-left text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                         selected === id
                           ? "font-semibold"
                           : "text-muted-foreground hover:text-foreground",
@@ -1005,6 +1040,19 @@ export function WorkDocumentBar({
                       >
                         {title}
                       </span>
+                      {activity && (
+                        <span
+                          aria-hidden="true"
+                          data-agent-tab-activity
+                          className={cn(
+                            "inline-flex shrink-0 items-center gap-1 text-[10px] font-medium tabular-nums text-primary",
+                            vertical && collapsed && "absolute start-1 top-1",
+                          )}
+                        >
+                          <span className="size-1.5 rounded-full bg-current" />
+                          {!(vertical && collapsed) && fileCount}
+                        </span>
+                      )}
                     </button>
                   }
                 />

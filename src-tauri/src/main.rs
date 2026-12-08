@@ -15,5 +15,12 @@ fn main() {
         gitdesktop_lib::run_mcp_server();
         return;
     }
+    let mut args = std::env::args().skip(1);
+    if args.next().as_deref() == Some("agent-progress") {
+        let provider = args.next();
+        let marker = args.next();
+        gitdesktop_lib::run_agent_progress_hook(provider.as_deref(), marker.as_deref());
+        return;
+    }
     gitdesktop_lib::run()
 }

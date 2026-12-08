@@ -38,3 +38,6 @@ A missing CLI login affects its forge features, but the GitEverything stable upd
 
 Click the keyboard icon in the title bar, or press **Cmd+/ / Ctrl+/**, to see current shortcuts. Hover a tab or its close button to see its assigned key. Use **Cmd+Shift+[ / ]** on Mac or **Ctrl+Shift+[ / ]** on Windows/Linux to switch work tabs. With focus on a tab, use **← / →**. The app scrolls the selected tab into view. **Cmd+Shift+M / Ctrl+Shift+M** opens **My Works**; **Cmd+T / Ctrl+T** opens **Repositories**. Repository-level **Cmd/Ctrl+number** shortcuts are unchanged.
 
+## Local agent integrations
+
+In **Settings → Agent integrations**, choose **Connect** for Codex or Claude Code. Review the configuration path and the proposed hooks before confirming. Existing hooks are kept. In Codex, review and trust the installed hook in **Settings → Hooks** (desktop) or `/hooks` (CLI). You can specify a custom Codex Home if the agent uses one. The connection shows the last event only after an opted-in local repository receives real activity. Select repositories under **Tracked repositories** before running an edit; **Disconnect** removes only the GitEverything hook entries. Setup is available on macOS and Linux and requires the agent and GitEverything on the same machine.

@@ -74,7 +74,8 @@ jobs:
 
   signed-macos-dmg-fixture:
     runs-on: macos-26-intel
-    timeout-minutes: 30
+    # Cold Rust caches can require two builds on the Intel runner.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
