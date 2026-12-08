@@ -138,27 +138,27 @@ describe("the user guide's Go back token", () => {
   });
 });
 
-describe("Settings → Keyboard Review tab shortcut", () => {
+describe("Settings → Keyboard active tab shortcut", () => {
   it("shows the platform's close shortcut without sharing it with navigation", () => {
     render(<Host />);
-    expect(shortcut("Close Review tab")).toHaveAccessibleName(
-      `Shortcut for Close Review tab: ${formatBinding("mod+w")}. Click to change.`,
+    expect(shortcut("Close active tab")).toHaveAccessibleName(
+      `Shortcut for Close active tab: ${formatBinding("mod+w")}. Click to change.`,
     );
     expect(shortcut("Back to My works")).toHaveAccessibleName(
       "Shortcut for Back to My works: unbound. Click to change.",
     );
   });
 
-  it("allows unbinding and restoring Close Review tab", async () => {
+  it("allows unbinding and restoring Close active tab", async () => {
     const user = userEvent.setup();
     render(<Host />);
-    await user.click(shortcut("Close Review tab"));
+    await user.click(shortcut("Close active tab"));
     await user.keyboard("{Backspace}");
     expect(hotkeys()).toEqual({ ...OVERRIDE, "work-close-review": null });
-    await user.click(reset("Close Review tab"));
+    await user.click(reset("Close active tab"));
     expect(hotkeys()).toEqual(OVERRIDE);
-    expect(shortcut("Close Review tab")).toHaveAccessibleName(
-      `Shortcut for Close Review tab: ${formatBinding("mod+w")}. Click to change.`,
+    expect(shortcut("Close active tab")).toHaveAccessibleName(
+      `Shortcut for Close active tab: ${formatBinding("mod+w")}. Click to change.`,
     );
   });
 });

@@ -148,7 +148,7 @@ export const ACTIONS = [
   },
   {
     id: "work-close-review",
-    label: "Close Review tab",
+    label: "Close active tab",
     category: "Navigation",
     defaultBinding: "mod+w",
   },

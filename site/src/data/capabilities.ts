@@ -40,6 +40,11 @@ export const capabilities: Capability[] = [
     group: "Pull requests & review",
     label: "Open MR reviews in separate windows and dock them back as tabs",
   },
+  {
+    group: "Pull requests & review",
+    label:
+      "Consistent project colors for repository and MR tabs across all layouts",
+  },
   // — Diffs & staging —
   {
     group: "Diffs & staging",

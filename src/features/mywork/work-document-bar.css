@@ -371,3 +371,106 @@
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
+
+/* Project hue supplements, rather than replaces, the label and selection. */
+.work-titlebar-document[data-repo-color="blue"] {
+  --work-tab-project-light: #2059a0;
+  --work-tab-project-dark: #9dc6ff;
+}
+
+.work-titlebar-document[data-repo-color="teal"] {
+  --work-tab-project-light: #0f6460;
+  --work-tab-project-dark: #83e1d8;
+}
+
+.work-titlebar-document[data-repo-color="violet"] {
+  --work-tab-project-light: #5f339a;
+  --work-tab-project-dark: #c9b2f8;
+}
+
+.work-titlebar-document[data-repo-color="ochre"] {
+  --work-tab-project-light: #805308;
+  --work-tab-project-dark: #edca84;
+}
+
+.work-titlebar-document[data-repo-color="rose"] {
+  --work-tab-project-light: #922b4f;
+  --work-tab-project-dark: #f0a8bd;
+}
+
+.work-titlebar-document[data-repo-color="indigo"] {
+  --work-tab-project-light: #4349a1;
+  --work-tab-project-dark: #b7b9fb;
+}
+
+.work-titlebar-document[data-repo-color="green"] {
+  --work-tab-project-light: #37632e;
+  --work-tab-project-dark: #b3d79f;
+}
+
+.work-titlebar-document[data-repo-color="plum"] {
+  --work-tab-project-light: #75367a;
+  --work-tab-project-dark: #e6afe8;
+}
+
+.work-titlebar-document[data-repo-color] {
+  --work-tab-project: var(--work-tab-project-light);
+}
+
+.dark .work-titlebar-document[data-repo-color] {
+  --work-tab-project: var(--work-tab-project-dark);
+}
+
+.work-titlebar-document[data-repo-color] .work-tab-project-key,
+.work-titlebar-document[data-repo-color] .work-compact-mr-id {
+  color: var(--work-tab-project);
+}
+
+.work-titlebar-document.is-current[data-repo-color] {
+  border-color: color-mix(in oklab, var(--work-tab-project) 52%, var(--border));
+  background: color-mix(
+    in oklab,
+    var(--work-tab-project) 12%,
+    var(--background)
+  );
+  color: var(--foreground);
+}
+
+/* The compact rail keeps the icon centered; the close action lives in its corner
+   and is still in the tab order when it is not hovered. */
+.work-vertical-tabs[data-collapsed] .work-titlebar-document {
+  position: relative;
+}
+
+.work-vertical-tabs[data-collapsed] [data-close-document] {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: grid;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  place-items: center;
+  background: var(--popover);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.work-vertical-tabs[data-collapsed]
+  .work-titlebar-document:hover
+  [data-close-document],
+.work-vertical-tabs[data-collapsed]
+  .work-titlebar-document:focus-within
+  [data-close-document] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .work-vertical-tabs[data-collapsed] [data-close-document] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

@@ -111,6 +111,9 @@ its own release signatures. See [build from source](#development) for developmen
   strip. The macOS title bar shows more of the active MR title. Click My Works
   or Repositories to switch pages, or drag either pinned tab to move the window.
 
+  Repository names and MR keys share a remote-path color in all tab layouts;
+  the selected project tab adds a matching outline and tint.
+
 ## Features
 
 GitEverything stable checks for updates at launch and about every four hours.

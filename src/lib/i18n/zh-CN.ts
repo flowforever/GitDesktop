@@ -338,6 +338,7 @@ export const zhCN = {
   "Previous work tab": "上一个工作标签页",
   "Next work tab": "下一个工作标签页",
   "Close Review tab": "关闭评审标签页",
+  "Close active tab": "关闭当前标签页",
   "Focus the filter": "聚焦筛选框",
   "Refresh My Works": "刷新我的工作",
   "Review: Changes": "评审：更改",

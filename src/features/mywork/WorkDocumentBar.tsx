@@ -9,6 +9,7 @@ import {
   TrayIcon,
   XIcon,
 } from "@phosphor-icons/react";
+import { useQueries } from "@tanstack/react-query";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   type CSSProperties,
@@ -41,7 +42,9 @@ import {
 } from "@/components/ui/tooltip";
 import { TitleBarUpdateReminder } from "@/features/updates/PreviewUpdateNotice";
 import { copyText } from "@/lib/clipboard";
+import { repoOriginPath } from "@/lib/git/api/repo";
 import { formatBinding, hasChordModifier, isMac } from "@/lib/hotkeys/binding";
+import { useCloseReviewTabAction } from "@/lib/hotkeys/close-review-tab";
 import { effectiveBindings } from "@/lib/hotkeys/default-binding";
 import { shortcutAria, shortcutTitle } from "@/lib/hotkeys/hint";
 import { dispatchAction, useHotkeyAction } from "@/lib/hotkeys/hotkeys";
@@ -59,6 +62,7 @@ import {
   workDocumentTabs,
 } from "@/lib/stores/work-documents";
 import { cn } from "@/lib/utils";
+import { workTabColor } from "./work-tab-color";
 import {
   clampWorkRailWidth,
   DEFAULT_WORK_RAIL_WIDTH,
@@ -106,6 +110,14 @@ export async function closeDocumentTab(id: string) {
   )
     await closeMrDocument(id);
   else useUiStore.getState().closeWorkDocument(id);
+}
+
+export function useCloseActiveWorkTabShortcut(
+  id: string | null,
+  enabled = true,
+) {
+  // Keep the established action ID so existing keyboard overrides still work.
+  useCloseReviewTabAction(id ? () => void closeDocumentTab(id) : null, enabled);
 }
 
 const FIXED_TABS = [
@@ -300,6 +312,26 @@ export function WorkDocumentBar({
   const selected = useUiStore(selectedWorkTab);
   const ids = workTabIds(documents, vertical);
   const tabs = displayDocuments(documents, vertical);
+  const checkoutPaths = tabs.flatMap((tab) =>
+    tab.kind === "repository" ? [tab.document.repoPath] : [],
+  );
+  // Only open repository tabs need a local git-config read. MR tabs already
+  // carry their authoritative project path, including GitLab subgroups.
+  const origins = useQueries(
+    {
+      queries: checkoutPaths.map((path) => ({
+        queryKey: ["repo", path, "work-tab-origin"] as const,
+        queryFn: () => repoOriginPath(path),
+        staleTime: 60_000,
+        networkMode: "always" as const,
+        retry: false,
+      })),
+    },
+    queryClient,
+  );
+  const originByCheckout = new Map(
+    checkoutPaths.map((path, index) => [path, origins[index]?.data?.path]),
+  );
   const stripRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{
@@ -845,6 +877,11 @@ export function WorkDocumentBar({
               <div
                 data-work-document={id}
                 data-document-kind={tab.kind}
+                data-repo-color={workTabColor(
+                  tab.kind === "repository"
+                    ? originByCheckout.get(tab.document.repoPath)
+                    : tab.document.repoFullName,
+                )}
                 className={cn(
                   "work-document-pill work-titlebar-document flex h-8 shrink-0 items-center rounded-sm border border-transparent",
                   selected === id ? "is-current" : "hover:bg-muted/60",
@@ -910,7 +947,7 @@ export function WorkDocumentBar({
                           : "text-muted-foreground hover:text-foreground",
                       )}
                     >
-                      <span className="flex shrink-0 items-center gap-1.5 font-mono text-muted-foreground">
+                      <span className="work-tab-project-key flex shrink-0 items-center gap-1.5 font-mono text-muted-foreground">
                         {tab.kind === "repository" ? (
                           vertical && collapsed ? (
                             <span aria-hidden className="inline-flex">
@@ -957,6 +994,7 @@ export function WorkDocumentBar({
                       </span>
                       <span
                         className={cn(
+                          tab.kind === "repository" && "work-tab-project-key",
                           vertical && collapsed
                             ? "sr-only"
                             : vertical && selected === id
@@ -975,20 +1013,17 @@ export function WorkDocumentBar({
                   aria-label={closeLabel}
                   title={shortcutTitle(
                     closeLabel,
-                    tab.kind === "mr" && selected === id
+                    selected === id
                       ? bindings.get("work-close-review")
                       : undefined,
                   )}
                   aria-keyshortcuts={
-                    tab.kind === "mr" && selected === id
+                    selected === id
                       ? shortcutAria(bindings.get("work-close-review"))
                       : undefined
                   }
                   onClick={() => void closeDocumentTab(id)}
-                  className={cn(
-                    "mr-1 shrink-0 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
-                    vertical && collapsed && "hidden",
-                  )}
+                  className="mr-1 shrink-0 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   <XIcon className="size-3" />
                 </button>

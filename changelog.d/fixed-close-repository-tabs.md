@@ -1,0 +1,1 @@
+- Close repository tabs with the close button in the compact vertical layout, or with Cmd+W on macOS and Ctrl+W on Windows and Linux.

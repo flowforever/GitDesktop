@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
   fireEvent,
@@ -9,16 +10,24 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MR_WINDOW_DRAG_TYPE,
+  useCloseActiveWorkTabShortcut,
   useWorkTabNavigation,
   VerticalWorkTitleBar,
   WorkDocumentBar,
 } from "@/features/mywork/WorkDocumentBar";
+import { workTabColor } from "@/features/mywork/work-tab-color";
 import { useWorkTabLayout } from "@/features/mywork/work-tab-layout";
 import { repoOriginPath, validateRepo } from "@/lib/git/api/repo";
 import { hasLiveHandler } from "@/lib/hotkeys/handler-registry";
-import { dispatchAction } from "@/lib/hotkeys/hotkeys";
+import { dispatchAction, useHotkeysListener } from "@/lib/hotkeys/hotkeys";
+import { DEFAULT_SETTINGS } from "@/lib/settings/heal";
+import { settingsKeys } from "@/lib/settings/queries";
 import { useUiStore } from "@/lib/stores/ui";
-import { documentId } from "@/lib/stores/work-documents";
+import {
+  documentId,
+  focusedRepositoryDocument,
+  focusedWorkDocument,
+} from "@/lib/stores/work-documents";
 
 const dragMainWindow = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock("@tauri-apps/api/window", async (original) => ({
@@ -597,6 +606,109 @@ it("shows the uppercase repository initial only in the compact rail", async () =
   ).toHaveTextContent("S");
   rerender(<WorkDocumentBar vertical />);
   expect(repo.querySelector('span[aria-hidden="true"]')).toBeNull();
+});
+
+it("closes a compact repository tab without changing the active review", async () => {
+  store().openRepo({ root: "/demo/storefront", name: "storefront" });
+  openDocuments();
+  render(<WorkDocumentBar vertical collapsed />);
+  const close = screen.getByRole("button", {
+    name: "Close repository storefront",
+  });
+  expect(close).not.toHaveClass("hidden");
+  await userEvent.click(close);
+  expect(screen.queryByRole("tab", { name: /^storefront$/ })).toBeNull();
+  expect(tab(/Second merge request/)).toHaveAttribute("aria-selected", "true");
+});
+
+it.each(["Meta", "Control"])(
+  "closes a selected repository tab with %o",
+  async (modifier) => {
+    function Host() {
+      const mr = useUiStore(focusedWorkDocument);
+      const repo = useUiStore(focusedRepositoryDocument);
+      useHotkeysListener();
+      useCloseActiveWorkTabShortcut(mr ?? repo);
+      return <WorkDocumentBar vertical collapsed />;
+    }
+    const client = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity } },
+    });
+    client.setQueryData(settingsKeys.settings, DEFAULT_SETTINGS);
+    store().openRepo({ root: "/demo/storefront", name: "storefront" });
+    render(
+      <QueryClientProvider client={client}>
+        <Host />
+      </QueryClientProvider>,
+    );
+    const repo = tab(/^storefront$/);
+    expect(repo).toHaveAttribute("aria-selected", "true");
+    repo.focus();
+    await userEvent.keyboard(`{${modifier}>}w{/${modifier}}`);
+    await waitFor(() =>
+      expect(screen.queryByRole("tab", { name: /^storefront$/ })).toBeNull(),
+    );
+    expect(tab("Repositories")).toBeVisible();
+  },
+);
+
+it("keeps one remote project color across clones, MR numbers, and layouts", async () => {
+  const namespace = "group/subgroup/renderer";
+  const color = workTabColor(namespace);
+  expect(color).toBeDefined();
+  expect(workTabColor("/group/subgroup/renderer.git/")).toBe(color);
+  expect(workTabColor("group/another/renderer")).not.toBe(color);
+  expect(workTabColor(null)).toBeUndefined();
+  vi.mocked(repoOriginPath).mockImplementation(async (path) => ({
+    host: FIRST.host,
+    authority: FIRST.host,
+    provider: "gitlab",
+    path: path.endsWith("/no-remote") ? "" : namespace,
+  }));
+  store().openRepo({ root: "/clones/one", name: "First checkout" });
+  store().openRepo({ root: "/elsewhere/two", name: "Second checkout" });
+  store().openRepo({ root: "/clones/no-remote", name: "Local only" });
+  for (const number of [41, 23000]) {
+    store().openPr({
+      kind: "remote",
+      ref: String(number),
+      repoPath: "/clones/one",
+      repoName: "renderer",
+      section: "conversation",
+      document: {
+        ...FIRST,
+        repoFullName: namespace,
+        repoPath: "/clones/one",
+        repoName: "renderer",
+        number,
+        title: `Review ${number}`,
+      },
+    });
+  }
+  const { rerender } = render(<WorkDocumentBar />);
+  const chip = (name: string | RegExp) =>
+    tab(name).closest("[data-work-document]");
+  for (const layout of ["horizontal", "vertical", "compact"] as const) {
+    rerender(
+      <WorkDocumentBar
+        vertical={layout !== "horizontal"}
+        collapsed={layout === "compact"}
+      />,
+    );
+    await waitFor(() => {
+      for (const name of [
+        "First checkout",
+        "Second checkout",
+        /Review 41/,
+        /Review 23000/,
+      ])
+        expect(chip(name)).toHaveAttribute("data-repo-color", color);
+    });
+    expect(chip("Local only")).not.toHaveAttribute("data-repo-color");
+    expect(chip(/Review 23000/)).toHaveClass("is-current");
+    expect(chip(/Review 41/)).not.toHaveClass("is-current");
+    expect(tab(/Review 23000/)).toHaveAttribute("aria-selected", "true");
+  }
 });
 
 describe("vertical work tabs", () => {
