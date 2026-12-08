@@ -363,8 +363,9 @@ On macOS, work tabs share the title bar with the window controls. My Works and
 Repositories stay fixed while the page scrolls; the selected MR widens and
 scrolls into view without moving those entries. Click a pinned tab to switch pages, or drag it to move
 the main window. {{kbd:work-close-review}} closes the selected repository or
-Review tab, or the standalone Review window. In the collapsed rail, hover or
-focus a tab to reveal its close button. Change the shortcut in **Settings → Keyboard**.
+Review tab, or the standalone Review window. In the collapsed rail, right-click
+a repository or Review tab and choose **Close Tab**. A normal click only switches
+tabs. Change the shortcut in **Settings → Keyboard**.
 
 In all three layouts, a repository name and MR numbers for the same remote
 share a path-based color. The current tab also shows a tinted background and
@@ -4717,11 +4718,12 @@ In **Settings → Agent integrations**, connect Codex or Claude Code and select 
 ## Staying up to date
 
 Install newer versions using your package manager or the installer from GitHub Releases.
-GitEverything's stable build checks at launch and again four hours after its
-last successful check. If the computer was asleep or you switched away, the
+GitEverything's stable build checks at launch and whenever the selected interval
+has elapsed since its last successful check. Change **Automatic update check
+frequency** in **Settings → About** (default: every four hours). If the computer was asleep or you switched away, the
 running app catches up when a check is overdue. When a new version is available,
 choose **Update available** in the title bar to download it. **Later** closes the panel and leaves the
-reminder in the title bar. **Settings → About** also offers a manual check.
+reminder in the title bar. Opening **Settings → About** also checks immediately; use **Check for updates** to retry.
 
 **Settings → About** shows the installed app and component versions. **What's new**
 shows the changelog for the version you have installed.`,

@@ -264,6 +264,14 @@ export const zhCN = {
   "Read-only here. Reopen this MR from the original checkout to continue.":
     "此处仅供查看。请从原检出目录重新打开此 MR 以继续会话。",
   "Check for updates": "检查更新",
+  "Automatic update check frequency": "自动检查更新频率",
+  "Applies while GitEverything is running. Opening About still checks immediately.":
+    "仅在 GitEverything 运行时生效。打开 About 页面仍会立即检查。",
+  "Every hour": "每小时",
+  "Every 2 hours": "每 2 小时",
+  "Every 4 hours": "每 4 小时",
+  "Every 8 hours": "每 8 小时",
+  "Every 24 hours": "每 24 小时",
   "Checking for updates…": "正在检查更新…",
   "No update is available.": "当前已是最新版本。",
   "No preview update is available.": "没有可用的预览版更新。",
@@ -400,6 +408,7 @@ export const zhCN = {
   "Next work tab": "下一个工作标签页",
   "Close Review tab": "关闭评审标签页",
   "Close active tab": "关闭当前标签页",
+  "Close Tab": "关闭标签页",
   "Focus the filter": "聚焦筛选框",
   "Refresh My Works": "刷新我的工作",
   "Review: Changes": "评审：更改",

@@ -16,7 +16,7 @@ On macOS, drag the blank space in the title bar to move the main window, even wh
 
 ## Arrange work tabs
 
-In the collapsed rail, hover or focus a repository or Review tab to reveal its close button. Press **⌘W** on macOS or **Ctrl+W** on Windows/Linux to close the active repository or Review tab.
+In the collapsed rail, right-click a repository or Review tab and choose **Close Tab**. A normal click only switches tabs. Press **⌘W** on macOS or **Ctrl+W** on Windows/Linux to close the active repository or Review tab.
 
 ![Vertical tabs with the My Works queues in the sidebar](../assets/screenshots/vertical-tabs-my-works.webp)
 
@@ -54,6 +54,6 @@ When a vertical tab group has keyboard focus, use Up/Down or Home/End to switch 
 
 ## Update the stable app
 
-The stable app checks at launch. While it runs, the next check is due four hours after the last successful one. If the computer sleeps, the app catches up after it wakes or when you return to GitEverything, but it never wakes the computer just to check. A failed check does not reset the four-hour window. Look for **Update available** in the title bar, or use **Settings → About → Check for updates**.
+The stable app checks at launch. While it runs, the next check is due after the selected interval has elapsed since the last successful one (four hours by default; change it in **Settings → About**). If the computer sleeps, the app catches up after it wakes or when you return to GitEverything, but it never wakes the computer just to check. A failed check does not reset that interval. Look for **Update available** in the title bar, or use **Settings → About → Check for updates**.
 
 The updater verifies the signed download. On macOS, it opens the DMG and quits the current instance. Drag the new app to Applications and reopen it from there. Verify the version in **About**. Preview and stable use different update channels.

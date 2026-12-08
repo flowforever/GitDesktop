@@ -12,7 +12,7 @@
 | Git 与工具链 | **Accounts**、**Git**、**Syntax**、**External editor**、**Terminal** |
 | 通知、版本与诊断 | **Notifications**、**About**；打开 About 会自动检查更新 |
 
-![应用内快捷键速查面板](../assets/screenshots/core-shortcuts.webp)
+![应用内快捷键速查面板](../assets/screenshots/shortcuts-readable.webp)
 
 ## 界面语言
 
@@ -22,11 +22,17 @@
 
 ## 快捷键
 
+快捷键速查窗口会调暗背景，不再模糊背景；操作名称与键位采用不同的字形，便于扫读。
+
 ![Keyboard 页面：查看和修改绑定](../assets/screenshots/core-settings-keyboard.webp)
 
 在 **Settings → Keyboard** 看当前绑定；默认键在不同平台可能不同，也允许重绑定。macOS 用 **⌘W**、Windows/Linux 用 **Ctrl+W** 关闭当前仓库标签或 Review Tab。打开命令面板搜索可用操作时，优先看应用展示的绑定。
 
-**About** 显示应用版本和工具链安装/登录状态。打开此页时，GitEverything 会立即检查更新；如果已有检查在进行，会等待同一次检查的结果。也可以点 **检查更新** 重试。CLI 未登录会影响对应远端操作，但 GitEverything 正式版检查更新不依赖 `gh` 登录。见[常见问题](troubleshooting.md)。
+**About** 显示应用版本和工具链安装/登录状态。打开此页时，GitEverything 会立即检查更新；如果已有检查在进行，会等待同一次检查的结果。也可以点 **检查更新** 重试。
+
+正式版可在此页的 **自动检查更新频率** 选择每 1、2、4、8 或 24 小时检查，默认每 4 小时。修改即时保存，只影响应用运行时的后台检查；打开 About 仍会立即检查。
+
+CLI 未登录会影响对应远端操作，但 GitEverything 正式版检查更新不依赖 `gh` 登录。见[常见问题](troubleshooting.md)。
 
 ## 顶栏标签页导航
 
