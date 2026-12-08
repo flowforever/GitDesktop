@@ -152,19 +152,34 @@ export function providerName(provider: AgentProvider) {
   return provider === "codex" ? "Codex" : "Claude Code";
 }
 
-export function recentWorktreesFirst<
-  T extends { path: string; lastActivityMs: number | null },
->(worktrees: readonly T[], events: readonly AgentFileEvent[]): T[] {
-  const latest = (tree: T) =>
-    events.reduce(
-      (time, event) =>
-        sameCheckout(event.worktreePath, tree.path)
-          ? Math.max(time, event.timestamp)
-          : time,
-      tree.lastActivityMs ?? Number.NEGATIVE_INFINITY,
-    );
+type TimedCheckout = { path: string; lastActivityMs: number | null };
+
+export function latestWorktreeActivityMs(
+  tree: TimedCheckout,
+  events: readonly AgentFileEvent[],
+): number | null {
+  let latest = tree.lastActivityMs;
+  for (const event of events) {
+    if (
+      sameCheckout(event.worktreePath, tree.path) &&
+      (latest === null || event.timestamp > latest)
+    ) {
+      latest = event.timestamp;
+    }
+  }
+  return latest;
+}
+
+export function recentWorktreesFirst<T extends TimedCheckout>(
+  worktrees: readonly T[],
+  events: readonly AgentFileEvent[],
+): T[] {
   return worktrees
-    .map((tree) => ({ tree, latestMs: latest(tree) }))
+    .map((tree) => ({
+      tree,
+      latestMs:
+        latestWorktreeActivityMs(tree, events) ?? Number.NEGATIVE_INFINITY,
+    }))
     .sort(
       (a, b) =>
         b.latestMs - a.latestMs || a.tree.path.localeCompare(b.tree.path),

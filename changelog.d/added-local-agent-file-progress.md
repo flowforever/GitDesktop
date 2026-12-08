@@ -1,1 +1,1 @@
-- Connect local Codex or Claude Code to see what files are being edited in opted-in repositories. Worktrees, repository tabs and Changes show current edit activity, and Changes can optionally follow newly confirmed edits.
+- Connect local Codex or Claude Code to see what files are being edited in opted-in repositories. Worktrees, repository tabs and Changes show current edit activity, and Changes can optionally follow newly confirmed edits. Each worktree shows when it was last updated.

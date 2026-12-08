@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { ActiveEditDot } from "@/features/agent-progress/ActivityIndicators";
 import {
   type AgentFileEvent,
+  latestWorktreeActivityMs,
   providerName,
   recentWorktreesFirst,
   useWorktreeActivity,
@@ -22,7 +23,7 @@ import { useUserWorktrees } from "@/lib/git/queries";
 import { repoStatusOptions } from "@/lib/git/queries/status";
 import type { UserWorktree } from "@/lib/git/worktree";
 import { isBareMainRow, sameCheckout } from "@/lib/git/worktree-default-path";
-import { useT } from "@/lib/i18n/runtime";
+import { useLanguage, useT } from "@/lib/i18n/runtime";
 import { listKeyboardNav } from "@/lib/list-keyboard-nav";
 import { repoNameFromPath } from "@/lib/stores/notifications";
 import { useUiStore } from "@/lib/stores/ui";
@@ -85,6 +86,9 @@ function WorktreeEntry({
   onShowChanges: () => void;
 }) {
   const t = useT();
+  const language = useLanguage();
+  const updatedMs = latestWorktreeActivityMs(tree, activity);
+  const updatedAt = updatedMs === null ? null : new Date(updatedMs);
   const current = sameCheckout(repoPath, tree.path);
   const bare = isBareMainRow(tree);
   const removing = useIsRemovingWorktree(repoPath, tree.path);
@@ -124,10 +128,26 @@ function WorktreeEntry({
           {current ? "Current" : tree.isMain ? "Primary" : "Linked"}
         </Badge>
       </div>
-      <PathText
-        path={tree.path}
-        className="min-w-0 truncate font-mono text-muted-foreground"
-      />
+      <div className="min-w-0 space-y-1">
+        <PathText
+          path={tree.path}
+          className="block truncate font-mono text-muted-foreground"
+        />
+        <p className="text-2xs text-muted-foreground">
+          {t("Last updated")}
+          {": "}
+          {updatedAt ? (
+            <time className="tabular-nums" dateTime={updatedAt.toISOString()}>
+              {updatedAt.toLocaleString(language, {
+                dateStyle: "medium",
+                timeStyle: "short",
+              })}
+            </time>
+          ) : (
+            t("Unavailable")
+          )}
+        </p>
+      </div>
       <div className="min-w-0 space-y-1">
         <WorktreeStatus path={tree.path} enabled={!bare && !busy} />
         {!!sources.length && !bare && (

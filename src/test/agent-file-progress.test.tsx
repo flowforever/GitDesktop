@@ -11,6 +11,7 @@ import {
   type AgentFileEvent,
   fileActivityMarks,
   latestFollowableFile,
+  latestWorktreeActivityMs,
   recentWorktreesFirst,
 } from "@/features/agent-progress/activity";
 import { AgentIntegrationsSection } from "@/features/settings/AgentIntegrationsSection";
@@ -172,4 +173,16 @@ it("keeps Follow latest off and opens only diff-confirmed history rows", async (
   expect(onFollowChange).toHaveBeenCalledWith(true);
   await user.click(screen.getByRole("button", { name: "src/app.ts" }));
   expect(onOpenDiff).toHaveBeenCalledExactlyOnceWith("src/app.ts");
+});
+
+it("uses the same checkout update time for display and order", () => {
+  const tree = { path: "/worktree/a", lastActivityMs: 40 };
+  const unknown = { path: "/worktree/c", lastActivityMs: null };
+  const older = { ...patch, worktreePath: tree.path, timestamp: 10 };
+  const newer = { ...patch, worktreePath: tree.path, timestamp: 90 };
+  const unrelated = { ...patch, worktreePath: "/worktree/other", timestamp: 100 };
+  expect(latestWorktreeActivityMs(tree, [older, unrelated])).toBe(40);
+  expect(latestWorktreeActivityMs(tree, [older, unrelated, newer])).toBe(90);
+  expect(latestWorktreeActivityMs(unknown, [older, unrelated, newer])).toBeNull();
+  expect(recentWorktreesFirst([unknown, tree], [newer])).toEqual([tree, unknown]);
 });

@@ -286,6 +286,8 @@ export const zhCN = {
   "Review and trust the hook in Codex Settings → Hooks or /hooks.":
     "请在 Codex 的 Settings → Hooks 或 /hooks 中审核并信任 Hook。",
   "Last event": "上次收到事件",
+  "Last updated": "上次更新",
+  Unavailable: "无记录",
   "Custom Codex Home": "自定义 Codex Home",
   "Optional. Leave blank to use the detected Codex Home.":
     "可选。留空使用检测到的 Codex Home。",
