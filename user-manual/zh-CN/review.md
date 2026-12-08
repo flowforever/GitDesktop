@@ -4,6 +4,8 @@
 
 ![Review Page 的 Conversation 时间线、上下文和 LGTM](../assets/screenshots/core-conversation.webp)
 
+![在 Changes 的 diff 中展开行内讨论](../assets/screenshots/review-discussion-01543.webp)
+
 ![合并、检出组合按钮与讨论操作](../assets/screenshots/review-action-buttons.webp)
 
 ![提供方、模型选择器与 AI 评审操作](../assets/screenshots/review-ai-pickers.webp)

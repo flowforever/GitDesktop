@@ -1,8 +1,8 @@
 # GitEverything User Manual
 
-GitEverything is a desktop Git workbench derived from [GitDesktop](https://github.com/theBGuy/GitDesktop). Work with local repositories and worktrees, review GitLab merge requests across projects, or use AI Chat with the current MR. AI is optional.
+GitEverything is a desktop AI workbench for GitLab reviews and Git worktrees. Open cross-project queues in My Works, keep AI Chat with its merge request, and watch local Codex and Claude Code edits per worktree. AI is optional. GitEverything is a fork of [GitDesktop](https://github.com/theBGuy/GitDesktop).
 
-This guide uses **GitEverything 0.15.12** as its baseline. Screenshots show the application's real interface with sample data; they do not show a connected personal account.
+This guide covers **GitEverything 0.15.43**. Screenshots show the actual application interface with sample data, not private repositories or accounts.
 
 - **Start here:** [Install, sign in and update](quick-start.md) or [open a repository](repositories.md).
 - **Daily Git:** [Repository workbench](repository.md), [Changes](changes.md), [History](history.md), [Branches](branches.md), [Sync](syncing.md), [Worktrees](worktrees.md), and [Hooks](hooks.md).

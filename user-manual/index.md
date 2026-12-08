@@ -1,10 +1,8 @@
 # GitEverything 用户手册
 
-GitEverything 是一个桌面 Git 工作台，基于 [GitDesktop](https://github.com/theBGuy/GitDesktop) 开发。你可以在同一个应用里管理本地改动和 worktree、集中审查 GitLab 合并请求，也可以打开与 MR 对应的 AI Chat 会话。AI 功能可以关闭。
+GitEverything 是一个面向 GitLab 评审和 Git worktree 的桌面 AI 工作台，基于 [GitDesktop](https://github.com/theBGuy/GitDesktop) 开发。用 My Works 集中处理跨项目 MR，在评审中打开该 MR 的 AI Chat，或按 worktree 看 Codex 和 Claude Code 的本地改动。AI 功能可以关闭。
 
-本手册以 **GitEverything 0.15.12** 为起点。下文保留应用中的英文按钮名称，方便你对照界面。
-
-截图来自实际应用界面，使用示例数据，不包含私人仓库或账号信息。
+本手册按 **GitEverything 0.15.43** 更新。截图来自实际应用界面，使用示例数据，不包含私人仓库或账号信息。部分按钮保留英文标注，方便对照。
 
 - **第一次使用**：[安装与升级](zh-CN/quick-start.md) · [仓库列表与发现](zh-CN/repositories.md)
 - **日常开发**：[Repo 工作台](zh-CN/repository.md) · [Changes](zh-CN/changes.md) · [History](zh-CN/history.md) · [分支](zh-CN/branches.md) · [同步](zh-CN/syncing.md) · [Worktrees](zh-CN/worktrees.md) · [Hooks](zh-CN/hooks.md)

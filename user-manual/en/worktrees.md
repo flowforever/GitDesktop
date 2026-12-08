@@ -1,6 +1,6 @@
 # Worktrees: switch and remove
 
-![Current and linked checkouts in Worktrees](../assets/screenshots/core-worktrees.webp)
+![Worktrees showing last updated times and live Codex and Claude Code activity](../assets/screenshots/core-worktrees.webp)
 
 A Git worktree is an additional checkout directory, with its own working files and index. You can keep local edits in one checkout while working on a branch in another.
 

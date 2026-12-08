@@ -1,6 +1,8 @@
 # Changes、Diff 与提交
 
-![Changes 中打开全部文件并只读预览 README](../assets/screenshots/core-changes.webp)
+![Changes 中的代码差异和收起的提交表单](../assets/screenshots/core-changes.webp)
+
+![Tools 中的编辑器、终端和历史入口](../assets/screenshots/changes-tools-01543.webp)
 
 在 **工具 → 代码与历史** 可以用已配置的编辑器打开当前工作树、在终端打开，或选择 **查看历史**。未配置编辑器时会显示 **在文件管理器中显示**。即使有未提交的改动，这些操作也能使用，且始终针对当前标签页的工作树。
 
@@ -16,3 +18,5 @@
 在 **Settings → Agent 集成** 启用的仓库中，Changes 会标记 Codex 或 Claude Code 正在编辑的文件；尚未反映在 Git 状态里的文件会先出现在活动栏。**Agent 已报告 · Git 有改动**表示同时观测到工具事件和 Git 改动，不代表整个 diff 都由这个 Agent 编写。若多个会话重叠或无法验证来源，不将改动归给某一个 Agent。文件操作仍以实际 Git 状态为准。
 
 展开 **近期活动** 可点开已确认有 Git 改动的文件。**跟随最新改动**默认关闭；开启后仅跟随刚确认的改动，手动点击、滚动或按键时暂停。
+
+![Changes 中工作树的 Codex 编辑状态](../assets/screenshots/agent-working-changes-01543.webp)

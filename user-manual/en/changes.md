@@ -1,6 +1,8 @@
 # Changes, diffs and commits
 
-![Changes with All files on and a read-only README preview](../assets/screenshots/core-changes.webp)
+![Changes with a code diff and the collapsed Commit footer](../assets/screenshots/core-changes.webp)
+
+![Editor, terminal and history shortcuts in the Tools menu](../assets/screenshots/changes-tools-01543.webp)
 
 Under **Tools → Code & history**, open the current checkout in your configured editor or terminal, or select **View history**. With no editor configured, choose **Show in Explorer** instead. These actions are available even when the current worktree has local changes.
 
@@ -16,3 +18,5 @@ A file can have both staged and unstaged changes. Select the right side. With **
 For repositories opted in under **Settings → Agent integrations**, Changes labels files that Codex or Claude Code is editing. An edit may appear in the activity strip before it reaches Git. **Agent reported · Git change** means a matching hook event and a Git change are both present; it does not prove who authored the entire diff. Overlapping or uncertain events are not attributed to a single agent. File actions are still based on actual Git status.
 
 Expand **Recent activity** to open a file with a confirmed Git diff. **Follow latest** is off by default. When enabled, only a newly confirmed change can switch the selection; using the mouse, scroll wheel or keyboard pauses following.
+
+![Active Codex edits shown in the worktree’s Changes list](../assets/screenshots/agent-working-changes-01543.webp)

@@ -30,6 +30,8 @@
 
 **About** 显示应用版本和工具链安装/登录状态。打开此页时，GitEverything 会立即检查更新；如果已有检查在进行，会等待同一次检查的结果。也可以点 **检查更新** 重试。
 
+![About 的自动检查更新间隔和已安装版本](../assets/screenshots/core-settings-about.webp)
+
 正式版可在此页的 **自动检查更新频率** 选择每 1、2、4、8 或 24 小时检查，默认每 4 小时。修改即时保存，只影响应用运行时的后台检查；打开 About 仍会立即检查。
 
 CLI 未登录会影响对应远端操作，但 GitEverything 正式版检查更新不依赖 `gh` 登录。见[常见问题](troubleshooting.md)。
@@ -39,5 +41,7 @@ CLI 未登录会影响对应远端操作，但 GitEverything 正式版检查更�
 点击顶栏键盘图标，或按 Mac 的 **⌘/**、Windows/Linux 的 **Ctrl+/**，打开快捷键速查。悬停标签或关闭按钮可查看当前键位。用 **⌘/Ctrl+Shift+[ / ]** 切换标签，选中的标签会滚到可见；当焦点在标签上时也可用 **← / →**。**⌘/Ctrl+Shift+M** 打开 **My Works**，**⌘/Ctrl+T** 打开 **Repositories**。仓库内原有的 **⌘/Ctrl+数字** 不变。
 
 ## 本地 Agent 集成
+
+![Agent 集成中已连接的工具及启用跟踪的仓库](../assets/screenshots/settings-agent-01543.webp)
 
 在 **Settings → Agent 集成** 为 Codex 或 Claude Code 选择 **连接**。确认前可查看配置文件路径和新增 Hook，已有 Hook 不会被覆盖。Codex 需要在桌面的 **Settings → Hooks** 或 CLI 的 `/hooks` 审核并信任；如果使用自定义 Codex Home，可指定对应目录。在 **跟踪的仓库** 里选择要观察的仓库后再运行一次编辑；只有收到真实事件才显示上次事件。**断开**只移除 GitEverything 添加的条目。自动安装支持 macOS 和 Linux，Agent 和 GitEverything 需在同一台机器上运行。
