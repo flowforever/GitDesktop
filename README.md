@@ -641,8 +641,9 @@ in one click.
   and **Retry** on GitLab (offered as soon as the job fails) retries
   just that job.
 - **Line-anchored review comments**, from Copilot, CodeRabbit, or humans:
-  appear in the Conversation timeline with short code excerpts when the
-  revision can be verified, and at their exact line in the Changes diff. Use
+  appear in the Conversation timeline with syntax-highlighted code excerpts
+  for supported file types when the revision can be verified, and at their
+  exact line in the Changes diff. Use
   **Discussion only** to hide system activity and **LGTM** to append or post
   a comment. Threads support reply-in-thread, resolve/unresolve, and edit/delete
   of your own. A reviewer's **suggested change** can be applied straight to

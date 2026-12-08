@@ -21,6 +21,8 @@ import { DegradedListNotice } from "@/features/conversations/ConversationListPan
 import { reviewCommentsNotice } from "@/features/conversations/remote-section-state";
 import { AuthorAvatar, Thread } from "@/features/conversations/Thread";
 import type { MentionSource } from "@/features/conversations/useMentionCandidates";
+import { diffLang } from "@/features/diff/diff-lang";
+import { HighlightedLine } from "@/features/diff/HighlightedLine";
 import type { PendingThreadWrites } from "@/lib/git/queries";
 import type {
   ApplyLinesResult,
@@ -310,6 +312,15 @@ function parseHunk(hunk: string): HunkLine[] | null {
   return out;
 }
 
+// Excerpts are short, isolated rows. Use the base grammar for JSX-bearing
+// files here; the full Changes view still uses its whole-file JSX/TSX grammar.
+function excerptLanguage(path: string) {
+  const language = diffLang(path);
+  if (language === "tsx") return "typescript";
+  if (language === "jsx") return "javascript";
+  return language;
+}
+
 /**
  * One rendered diff row — the shared shape behind {@link HunkExcerpt} and
  * {@link SuggestionBlock}: a fixed-width gutter (new-side line number, or a +/-
@@ -320,11 +331,15 @@ function DiffRow({
   kind,
   gutter,
   text,
+  language,
+  marker,
 }: {
   kind: "add" | "del" | "context";
   /** The new-side line number (HunkExcerpt) or the +/- marker (SuggestionBlock). */
   gutter: ReactNode;
   text: string;
+  language?: string;
+  marker?: string;
 }) {
   return (
     <div
@@ -338,27 +353,38 @@ function DiffRow({
       <span className="w-10 shrink-0 select-none px-2 text-right tabular-nums text-muted-foreground/70">
         {gutter}
       </span>
-      <span className="whitespace-pre-wrap break-all pr-2">{text || " "}</span>
+      <span className="whitespace-pre-wrap break-all pr-2">
+        {marker}
+        {text || !marker ? (
+          <HighlightedLine
+            content={text}
+            language={language}
+            className="px-0"
+          />
+        ) : null}
+      </span>
     </div>
   );
 }
 
 /**
  * The anchored code context above a thread's comments — GitHub's "Comment on
- * lines …" excerpt. Mono + diff +/- coloring via semantic tokens (the +/-
- * characters carry the meaning), no syntax highlighting (the fragment lacks
- * full-file context). Capped height, scrolled to the bottom on mount (the anchored
+ * lines …" excerpt. Syntax colors code tokens while the +/- characters and
+ * row backgrounds distinguish additions and deletions. The height is capped,
+ * and it scrolls to the bottom on mount (the anchored
  * line is the hunk's tail). `ph-no-capture` because the Conversation ScrollArea is
  * NOT redacted (only the diff pane is) and this shows user code.
  */
 function HunkExcerpt({
   hunk,
   label,
+  path,
   centered = false,
   useOldSide = false,
 }: {
   hunk: string;
   label: string;
+  path: string;
   centered?: boolean;
   useOldSide?: boolean;
 }) {
@@ -378,19 +404,24 @@ function HunkExcerpt({
         </div>
       )}
       <div ref={scrollRef} className="max-h-40 overflow-y-auto font-mono">
-        {parsed.map((ln, i) => (
-          <DiffRow
-            key={`${i}-${ln.number ?? "d"}`}
-            kind={ln.kind}
-            gutter={
-              (useOldSide
-                ? (ln.oldNumber ?? ln.number)
-                : (ln.number ?? ln.oldNumber)) ?? ""
-            }
-            // Keep the leading +/-/space marker so the meaning isn't color-alone.
-            text={ln.text}
-          />
-        ))}
+        {parsed.map((ln, i) => {
+          // Keep the diff marker outside the language grammar, but visible.
+          const marker = ln.text.match(/^[ +-]/)?.[0] ?? "";
+          return (
+            <DiffRow
+              key={`${i}-${ln.number ?? "d"}`}
+              kind={ln.kind}
+              gutter={
+                (useOldSide
+                  ? (ln.oldNumber ?? ln.number)
+                  : (ln.number ?? ln.oldNumber)) ?? ""
+              }
+              text={ln.text.slice(marker.length)}
+              marker={marker}
+              language={excerptLanguage(path)}
+            />
+          );
+        })}
       </div>
     </div>
   );
@@ -445,6 +476,7 @@ function SuggestionBlock({
 }) {
   const [pending, setPending] = useState(false);
   const originals = recoverOriginals(thread, parsed, segment.glRange, provider);
+  const language = excerptLanguage(thread.path);
 
   async function runApply() {
     if (!apply || !originals || pending) return;
@@ -508,11 +540,23 @@ function SuggestionBlock({
       <div className="font-mono">
         {/* Originals as `-` rows (destructive) — omitted when not recovered. */}
         {originals?.lines.map((l, i) => (
-          <DiffRow key={`o-${i}`} kind="del" gutter="-" text={l} />
+          <DiffRow
+            key={`o-${i}`}
+            kind="del"
+            gutter="-"
+            text={l}
+            language={language}
+          />
         ))}
         {/* Replacement as `+` rows (success). An empty suggestion = pure deletion. */}
         {segment.replacement.map((l, i) => (
-          <DiffRow key={`r-${i}`} kind="add" gutter="+" text={l} />
+          <DiffRow
+            key={`r-${i}`}
+            kind="add"
+            gutter="+"
+            text={l}
+            language={language}
+          />
         ))}
       </div>
     </div>
@@ -751,6 +795,7 @@ export function ReviewThreadCard({
           {showExcerpt && (
             <HunkExcerpt
               hunk={excerptHunk}
+              path={thread.path}
               centered={centeredHunk !== null}
               useOldSide={thread.side === "old"}
               label={
