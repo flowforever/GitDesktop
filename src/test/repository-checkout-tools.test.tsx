@@ -124,14 +124,15 @@ describe("Customize repository tabs", () => {
     expect(screen.queryByText("Analysis & agents")).not.toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Compare" })).toBeChecked();
     expect(
-      screen.getByRole("button", { name: "Move Compare up" }),
+      screen.getByRole("button", { name: "Move View history up" }),
     ).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Move Actions up" }));
-    expect(readRepoWorkbenchPins()).toEqual(["actions", "compare"]);
+    expect(readRepoWorkbenchPins()).toEqual(["history", "actions", "compare"]);
 
     await user.click(screen.getByRole("checkbox", { name: "Compare" }));
     await user.click(screen.getByRole("checkbox", { name: "Actions" }));
-    expect(screen.getByText(/No extra tabs pinned/)).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "View history" }));
+    expect(screen.getByText(/No tools pinned/)).toBeInTheDocument();
     const issues = screen.getByRole("checkbox", { name: "Issues" });
     issues.focus();
     await user.keyboard(" ");
@@ -147,4 +148,51 @@ describe("Customize repository tabs", () => {
     await open();
     expect(screen.getByRole("checkbox", { name: "Issues" })).toBeChecked();
   });
+});
+
+it("uses the same checkout tools in the menu and dialog and reuses the worktree actions when pinned", async () => {
+  const onSelect = renderTabs();
+  const user = userEvent.setup();
+  const menu = screen.getByRole("button", { name: "Repository tools" });
+  const labels = [
+    "Open in Visual Studio Code",
+    "Open in terminal",
+    "View history",
+  ];
+  await user.click(menu);
+  for (const name of labels)
+    expect(await screen.findByRole("menuitem", { name })).toBeVisible();
+  await user.click(screen.getByRole("menuitem", { name: "Customize Tabs" }));
+  for (const name of labels.slice(0, 2))
+    await user.click(await screen.findByRole("checkbox", { name }));
+  expect(screen.getByRole("checkbox", { name: "View history" })).toBeChecked();
+  await user.click(screen.getByRole("button", { name: "Done" }));
+  expect(screen.getAllByRole("tab", { name: "View history" })).toHaveLength(1);
+  await user.click(screen.getByRole("tab", { name: "View history" }));
+  expect(onSelect).toHaveBeenCalledWith("history");
+  await user.click(screen.getByRole("button", { name: labels[0] }));
+  await user.click(screen.getByRole("button", { name: labels[1] }));
+  expect(launch.editor).toHaveBeenCalledWith("/tools/code", checkout);
+  expect(launch.terminal.mock.calls[0]?.[0]).toBe(checkout);
+  cleanup();
+  renderTabs();
+  expect(screen.getByRole("button", { name: labels[0] })).toBeVisible();
+  expect(screen.getByRole("button", { name: labels[1] })).toBeVisible();
+});
+
+it("uses the same file-manager fallback when no editor is configured", async () => {
+  launch.settings.externalEditor = "";
+  renderTabs();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Repository tools" }));
+  expect(
+    await screen.findByRole("menuitem", { name: "Show in Explorer" }),
+  ).toBeVisible();
+  await user.click(screen.getByRole("menuitem", { name: "Customize Tabs" }));
+  await user.click(
+    await screen.findByRole("checkbox", { name: "Show in Explorer" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Done" }));
+  await user.click(screen.getByRole("button", { name: "Show in Explorer" }));
+  expect(launch.reveal).toHaveBeenCalledWith(checkout);
 });

@@ -1,1 +1,1 @@
-- Refresh Repository Tools → Customize Tabs with a clearer pinned order, grouped choices, and a fixed Done button. Existing pins are kept.
+- Tools and Customize Tabs now share one list. Pin the editor, terminal, and history directly to the repository toolbar, and reorder pinned tools in the grouped dialog.

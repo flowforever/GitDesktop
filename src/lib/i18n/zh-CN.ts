@@ -159,15 +159,17 @@ export const zhCN = {
   "Find a tool": "查找工具",
   "Find a tool…": "查找工具…",
   "Customize Tabs": "自定义标签页",
-  "Customize repository tabs": "自定义仓库标签页",
-  "Pin common views to the toolbar. Unpinned views stay in Tools.":
-    "将常用视图固定到工具栏。未固定的视图仍在 Tools 中。",
-  "Pinned tabs": "已固定的标签页",
-  "No extra tabs pinned. Choose a view below to pin it.":
-    "尚未固定额外视图。勾选下方视图即可固定。",
-  "Move {tab} up": "向上移动 {tab}",
-  "Move {tab} down": "向下移动 {tab}",
-  "Changes are saved automatically.": "改动会自动保存。",
+  "Customize repository tabs": "自定义仓库工具栏",
+  "Pin views and actions to the toolbar. Unpinned tools stay in Tools.":
+    "将视图和操作固定到工具栏。未固定的工具仍可从「工具」打开。",
+  "Pinned tools": "已固定的工具",
+  "No tools pinned. Choose a tool below to pin it.":
+    "还没有固定的工具。请在下方勾选。",
+  "Move {tab} up": "上移 {tab}",
+  "Move {tab} down": "下移 {tab}",
+  "Changes are saved automatically.": "更改会自动保存。",
+  "Automations…": "自动化…",
+  "Automation history…": "自动化历史…",
   "Customize tabs": "自定义标签页",
   "Code & history": "代码与历史",
   "Open in {editor}": "在 {editor} 中打开",

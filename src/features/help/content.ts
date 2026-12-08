@@ -85,7 +85,9 @@ an **Open Recent** list of your last ten repos, with **Settings…** in the
 Once a repo is open, its toolbar keeps **Changes**, **History**, **Merge
 Requests**, and **Worktrees** above the content. **Tools** groups additional
 views and shows their shortcuts. Open **Customize Tabs** to pin and reorder
-the views you use most. Unpinned views stay in Tools.
+views and actions you use most. The same Code & history group lets you pin
+**Open in editor**, **Open in terminal**, and **View history**. Unpinned tools
+stay in Tools.
 
 The sidebar can still be collapsed in list-and-detail views with the button
 at the end of the toolbar or {{kbd:toggle-sidebar}}. The tabs stay visible.
