@@ -3,7 +3,14 @@ import {
   QueryClient,
   QueryClientProvider,
 } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RecentWorktreesPanel } from "@/features/welcome/RecentWorktreesPanel";
@@ -163,6 +170,46 @@ describe("All worktrees panel", () => {
     );
     expect(screen.getByText(/Main workspace$/)).toBeInTheDocument();
     expect(screen.queryByText("GD/Session/hidden")).toBeNull();
+  });
+
+  it("renders large result sets in scroll batches without changing global order", async () => {
+    pages.set(
+      REPOS[0].path,
+      Array.from({ length: 320 }, (_, i) =>
+        worktree(`branch-${i + 1}`, ACTIVITY + i),
+      ),
+    );
+    const user = userEvent.setup();
+    show([REPOS[0]]);
+    await screen.findByText("branch-320");
+    const list = screen.getByRole("listbox", { name: "All worktrees" });
+    expect(within(list).getAllByRole("option")).toHaveLength(150);
+    expect(screen.queryByText("branch-170")).toBeNull();
+    const viewport = list.closest<HTMLElement>(
+      '[data-slot="scroll-area-viewport"]',
+    );
+    if (!viewport) throw new Error("missing worktree viewport");
+    Object.defineProperties(viewport, {
+      clientHeight: { value: 300 },
+      scrollHeight: { value: 3000 },
+      scrollTop: { value: 2400, writable: true },
+    });
+    fireEvent.scroll(viewport);
+    expect(within(list).getAllByRole("option")).toHaveLength(150);
+    viewport.scrollTop = 2700;
+    fireEvent.scroll(viewport);
+    expect(within(list).getAllByRole("option")).toHaveLength(300);
+    expect(screen.getByText("branch-170")).toBeVisible();
+    await user.click(
+      screen.getByRole("button", { name: "Show more worktrees" }),
+    );
+    const options = within(list).getAllByRole("option");
+    expect(options).toHaveLength(320);
+    expect(options[300]).toHaveFocus();
+    expect(options[319]).toHaveTextContent("branch-1");
+    expect(
+      screen.queryByRole("button", { name: "Show more worktrees" }),
+    ).toBeNull();
   });
 
   it("keeps timestamp ties stable and puts unknown commit times last without inventing dates", async () => {

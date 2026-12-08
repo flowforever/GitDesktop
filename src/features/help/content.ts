@@ -121,7 +121,9 @@ and your MR tabs remain available as you switch between repositories.
 including main and linked checkouts. It fills the remaining sidebar height and
 scrolls independently in a wide window. It sorts by the worktree HEAD's commit
 time, newest first; staging files or agent edits do not change that order.
-Unknown commit times are shown last. Select a row to open that checkout.
+Unknown commit times are shown last. In long lists, scroll to the bottom or
+select **Show more worktrees** to reveal the next batch without changing the order.
+Select a row to open that checkout.
 Internal agent-session worktrees stay hidden, and the list does not prune.
 
 ## Switching repos

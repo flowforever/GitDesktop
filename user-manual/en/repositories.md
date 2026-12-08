@@ -10,6 +10,8 @@
 
 The sidebar lists all user worktrees in your added local repositories, including main and linked checkouts, with no 20-row cap. It fills the available height and scrolls independently in a wide window. Rows are sorted by their HEAD commit’s committer time, newest first, with unavailable times last. Staged files or agent activity do not affect the order. Open a row to open that exact checkout. Internal agent-session worktrees stay hidden.
 
+For long lists, scroll to the bottom or select **Show more worktrees** to reveal the next batch. The sort order stays the same.
+
 ## Default checkout for code review
 
 When the same remote has more than one local clone, open the row menu and choose **Use as default Review clone**. The **Review default** badge marks the clone used when opening a new review from **My Works** or from a GitLab MR link on the clipboard. If you haven't chosen one, the first matching clone in recent-open order is used. Choose **Reset Review clone to automatic** to clear your choice. Existing review tabs keep their checkout. Opening a review from inside a particular repository instead uses that repository.

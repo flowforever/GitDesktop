@@ -144,6 +144,7 @@ export const zhCN = {
   "All checkouts in your local repositories, newest HEAD commit first.":
     "列出本地仓库的工作树，按 HEAD 提交时间从新到旧排列。",
   "Worktree shortcuts": "工作树快捷入口",
+  "Show more worktrees": "显示更多工作树",
   "No worktrees to show.": "暂无工作树。",
   "Loading more worktrees…": "正在加载更多工作树…",
   "Couldn't load some worktrees. Showing available worktrees.":

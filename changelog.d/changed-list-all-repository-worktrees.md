@@ -1,1 +1,1 @@
-- Repositories now shows all local user worktrees in a full-height sidebar, newest HEAD commit first.
+- Repositories now shows all local user worktrees in a full-height sidebar, newest HEAD commit first; long lists reveal more worktrees as you scroll.
