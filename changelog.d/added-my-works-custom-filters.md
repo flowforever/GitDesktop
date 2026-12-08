@@ -1,0 +1,1 @@
+- Add named GitLab label filters to My Works. Keep Team Merge Requests and its existing labels as the default custom queue.

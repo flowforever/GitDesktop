@@ -10,6 +10,7 @@ export type SettingsDraft = Omit<
   AppSettings,
   | "recentRepos"
   | "myWorkTeamLabels"
+  | "myWorkCustomFilters"
   | "myWorkWatchedMergeRequests"
   | "diffViewMode"
   | "diffHideWhitespace"
@@ -31,6 +32,7 @@ export function toDraft(settings: AppSettings): SettingsDraft {
   const {
     recentRepos,
     myWorkTeamLabels,
+    myWorkCustomFilters,
     myWorkWatchedMergeRequests,
     diffViewMode,
     diffHideWhitespace,

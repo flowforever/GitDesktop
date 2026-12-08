@@ -3,7 +3,7 @@ import { focusDetachedReview } from "@/features/review-windows/bridge";
 import { repoOriginPath, validateRepo } from "@/lib/git/api/repo";
 import { normPath } from "@/lib/git/path";
 import type { CommitAuthor, RemoteLens, RepoInfo } from "@/lib/git/types";
-import type { WorkCategory } from "@/lib/git/types/gitlab-work";
+import type { WorkQueueId } from "@/lib/git/types/gitlab-work";
 import type { PrSection } from "@/lib/pulls/pr-section";
 import { retargetAmendPin } from "@/lib/stores/draft-pin";
 import {
@@ -320,8 +320,8 @@ export interface UiState {
     closeDocumentId?: string;
   } | null;
   clearWorkDocumentConnection: () => void;
-  workCategory: WorkCategory;
-  setWorkCategory: (category: WorkCategory) => void;
+  workCategory: WorkQueueId;
+  setWorkCategory: (category: WorkQueueId) => void;
   openRepositories: () => void;
   activateWorkDocument: (
     target: string | MrDocument,

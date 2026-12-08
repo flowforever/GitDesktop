@@ -91,7 +91,12 @@ import {
   providerLabel,
   type RepoInfo,
 } from "@/lib/git/types";
-import type { MrListStatus, WorkCategory } from "@/lib/git/types/gitlab-work";
+import type {
+  MrListStatus,
+  WorkCategory,
+  WorkCustomFilter,
+  WorkQueueId,
+} from "@/lib/git/types/gitlab-work";
 import { listUserWorktrees, type UserWorktree } from "@/lib/git/worktree";
 import {
   bindingToAriaKeyshortcuts,
@@ -112,6 +117,7 @@ import { parseableDate } from "@/lib/time";
 import { toastError } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { ConnectWorkRepoDialog } from "./ConnectWorkRepoDialog";
+import { CustomWorkFilterDialog } from "./CustomWorkFilterDialog";
 import {
   filterMyWork,
   groupMyWorkByRepository,
@@ -125,7 +131,7 @@ import { WatchMrDialog } from "./WatchMrDialog";
 import type { WorkQueueFlyoutHost } from "./WorkDocumentBar";
 import { WorkItemAuthor, WorkItemLabels } from "./WorkItemMetadata";
 import { WorkTodosList } from "./WorkTodosList";
-import { WORK_CATEGORIES } from "./work-categories";
+import { NO_CUSTOM_WORK_FILTERS, workQueueItems } from "./work-categories";
 import {
   proveWorkRepoCheckout,
   reviewRepoCandidates,
@@ -520,6 +526,9 @@ export function MyWorkScreen({
   const category = useUiStore((s) => s.workCategory);
   const setCategory = useUiStore((s) => s.setWorkCategory);
   const [labelsOpen, setLabelsOpen] = useState(false);
+  const [customFilter, setCustomFilter] = useState<
+    WorkCustomFilter | "new" | null
+  >(null);
   const [watchOpen, setWatchOpen] = useState(false);
   const [defaultMrStatus, setDefaultMrStatus] = useState<MrListStatus>("open");
   const mrStatus = controlledMrStatus ?? defaultMrStatus;
@@ -594,15 +603,29 @@ export function MyWorkScreen({
   const gitlabOn = sources.data?.gitlab === true;
   const accounts = useGitLabWorkAccounts(active && gitlabOn);
   const teamLabels = settings.data?.myWorkTeamLabels ?? NO_LABELS;
+  const customFilters =
+    settings.data?.myWorkCustomFilters ?? NO_CUSTOM_WORK_FILTERS;
+  const queueItems = workQueueItems(customFilters);
+  const selectedFilter = customFilters.find((filter) => filter.id === category);
+  const section =
+    selectedFilter || category.startsWith("custom:")
+      ? "team"
+      : (category as WorkCategory);
+  const queueLabels = selectedFilter?.labels ?? teamLabels;
+  useEffect(() => {
+    if (settings.data && category.startsWith("custom:") && !selectedFilter)
+      setCategory("team");
+  }, [settings.data, category, selectedFilter, setCategory]);
   const watchedUrls = settings.data?.myWorkWatchedMergeRequests ?? NO_LABELS;
   const categoryCounts = useGitLabWorkCategoryCounts(
     teamLabels,
     mrStatus,
     watchedUrls,
+    customFilters,
   );
   const gitlab = useGitLabWorkItems(
-    category === "todos" ? "mine" : category,
-    teamLabels,
+    section === "todos" ? "mine" : section,
+    queueLabels,
     active && gitlabOn && category !== "todos",
     mrStatus,
     watchedUrls,
@@ -615,7 +638,7 @@ export function MyWorkScreen({
       enabled:
         gitlabOn &&
         category !== "todos" &&
-        (category !== "team" || teamLabels.length > 0),
+        (section !== "team" || queueLabels.length > 0),
       query: gitlab,
     },
   ];
@@ -1090,7 +1113,7 @@ export function MyWorkScreen({
       <Tabs
         orientation="vertical"
         value={category}
-        onValueChange={(v) => setCategory(v as WorkCategory)}
+        onValueChange={(v) => setCategory(v as WorkQueueId)}
         className="w-full"
       >
         <TabsList
@@ -1098,8 +1121,8 @@ export function MyWorkScreen({
           aria-orientation="vertical"
           className="w-full gap-1 bg-transparent p-0"
         >
-          {WORK_CATEGORIES.map(({ value, label }) => {
-            const Icon = WORK_CATEGORY_ICONS[value];
+          {queueItems.map(({ value, label, icon, custom }) => {
+            const Icon = WORK_CATEGORY_ICONS[icon];
             return (
               <TabsTrigger
                 key={value}
@@ -1107,13 +1130,22 @@ export function MyWorkScreen({
                 className="work-queue-button min-h-9 flex-none rounded-sm border-0 px-2.5 text-left whitespace-normal lg:min-h-[38px] lg:text-[13px]"
               >
                 <Icon className="size-3.5" aria-hidden />
-                <span className="flex-1">{t(label)}</span>
+                <span className="flex-1">{custom ? label : t(label)}</span>
                 <Count n={gitlabOn ? categoryCounts[value] : null} />
               </TabsTrigger>
             );
           })}
         </TabsList>
       </Tabs>
+      <Button
+        size="sm"
+        variant="ghost"
+        className="mt-2 w-full justify-start"
+        onClick={() => setCustomFilter("new")}
+        disabled={settings.isPending}
+      >
+        {t("Add filter")}
+      </Button>
     </aside>
   );
 
@@ -1139,12 +1171,12 @@ export function MyWorkScreen({
                 className="h-[34px] max-w-full rounded-md border bg-background px-2 text-xs font-medium"
                 value={category}
                 onChange={(event) =>
-                  setCategory(event.currentTarget.value as WorkCategory)
+                  setCategory(event.currentTarget.value as WorkQueueId)
                 }
               >
-                {WORK_CATEGORIES.map(({ value, label }) => (
+                {queueItems.map(({ value, label, custom }) => (
                   <option key={value} value={value}>
-                    {t(label)}
+                    {custom ? label : t(label)}
                     {gitlabOn && categoryCounts[value] !== null
                       ? ` (${categoryCounts[value]})`
                       : ""}
@@ -1262,6 +1294,25 @@ export function MyWorkScreen({
                   onChange={setLabel}
                 />
               </div>
+            )}
+            {verticalTabs && queuePicker && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setCustomFilter("new")}
+                disabled={settings.isPending}
+              >
+                {t("Add filter")}
+              </Button>
+            )}
+            {selectedFilter && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setCustomFilter(selectedFilter)}
+              >
+                {t("Edit filter")}
+              </Button>
             )}
             {category === "team" && (
               <Button
@@ -1394,6 +1445,17 @@ export function MyWorkScreen({
           />
         )}
       </section>
+      {customFilter && (
+        <CustomWorkFilterDialog
+          filter={customFilter === "new" ? undefined : customFilter}
+          filters={customFilters}
+          onClose={() => setCustomFilter(null)}
+          onComplete={(id) => {
+            setCategory(id);
+            setCustomFilter(null);
+          }}
+        />
+      )}
       {labelsOpen && (
         <TeamLabelsDialog
           labels={teamLabels}
@@ -2081,16 +2143,20 @@ export function WorkQueuesFlyout({
 }: {
   host: WorkQueueFlyoutHost;
   status: MrListStatus;
-  onSelect: (category: WorkCategory) => void;
+  onSelect: (category: WorkQueueId) => void;
 }) {
   const t = useT();
   const settings = useSettings();
   const hosts = useGitLabWorkHosts(false);
   const category = useUiStore((state) => state.workCategory);
+  const customFilters =
+    settings.data?.myWorkCustomFilters ?? NO_CUSTOM_WORK_FILTERS;
+  const queueItems = workQueueItems(customFilters);
   const counts = useGitLabWorkCategoryCounts(
     settings.data?.myWorkTeamLabels ?? NO_LABELS,
     status,
     settings.data?.myWorkWatchedMergeRequests ?? NO_LABELS,
+    customFilters,
   );
   return createPortal(
     <div
@@ -2133,8 +2199,8 @@ export function WorkQueuesFlyout({
       }}
     >
       <p className="work-queue-flyout-title">{t("My works")}</p>
-      {WORK_CATEGORIES.map(({ value, label }) => {
-        const Icon = WORK_CATEGORY_ICONS[value];
+      {queueItems.map(({ value, label, icon, custom }) => {
+        const Icon = WORK_CATEGORY_ICONS[icon];
         return (
           <button
             key={value}
@@ -2149,7 +2215,7 @@ export function WorkQueuesFlyout({
             }}
           >
             <Icon className="size-3.5 shrink-0" aria-hidden />
-            <span className="flex-1">{t(label)}</span>
+            <span className="flex-1">{custom ? label : t(label)}</span>
             <Count n={hosts.data?.length ? counts[value] : null} />
           </button>
         );

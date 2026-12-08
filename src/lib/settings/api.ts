@@ -4,6 +4,7 @@ import type { ReviewTimeout } from "@/lib/ai/review-timeout";
 import type { AiSettings, ReviewMode } from "@/lib/ai/types";
 import { withAppStoreLock } from "@/lib/app-store-lock";
 import { repoIdentity } from "@/lib/git/repo-identity";
+import type { WorkCustomFilter } from "@/lib/git/types/gitlab-work";
 import type { LanguagePreference } from "@/lib/i18n/locale";
 import {
   memoizedStoreLoader,
@@ -392,6 +393,8 @@ export interface AppSettings {
   recentRepos: RecentRepo[];
   /** App-wide OR filter for the GitLab Team Merge Requests home category. */
   myWorkTeamLabels: string[];
+  /** User-named GitLab MR queues; the default Team queue keeps its existing labels. */
+  myWorkCustomFilters: WorkCustomFilter[];
   /** Canonical GitLab MR links watched in Mine; merged MRs remain in Merged. */
   myWorkWatchedMergeRequests: string[];
   /** Color theme (Settings → Appearance). "system" follows the OS scheme; "slate" is a
@@ -927,6 +930,8 @@ export function saveSettingsMerged(
       bitbucketTokenExpiresAt: fresh.bitbucketTokenExpiresAt,
       diffHideWhitespace: fresh.diffHideWhitespace,
       uiLanguage: fresh.uiLanguage,
+      myWorkTeamLabels: fresh.myWorkTeamLabels,
+      myWorkCustomFilters: fresh.myWorkCustomFilters,
       myWorkWatchedMergeRequests: fresh.myWorkWatchedMergeRequests,
     };
     await saveSettings(committed);
