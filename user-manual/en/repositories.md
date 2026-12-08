@@ -15,6 +15,7 @@ When the same remote has more than one local clone, open the row menu and choose
 Check the path in **Repositories**, especially when several checkouts have the same name. The toolbar inside a project no longer has a project switcher. An alias changes the app display, not the folder or remote. You can open a submodule as a separate repository. Before committing or pushing, confirm whether you are in the parent or the submodule.
 
 ## Find repositories in a folder
+![Auto Scan results for an example folder](../assets/screenshots/repository-auto-scan.webp)
 
 Click **Auto Scan** at the top of **Repositories** and pick a local folder. GitEverything searches that folder and its subfolders for Git repositories. Results show the repository name and local path. Choose **Open** next to a working checkout to open it and add it to Repositories. Bare repositories are shown but cannot be opened as working checkouts.
 
