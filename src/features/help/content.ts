@@ -1775,6 +1775,12 @@ outside the request's repository cannot be opened here. An unresolved import
 leaves the current file open and shows a message. Finish an open line-comment
 draft before following an import.
 
+For TS, JS, TSX and JSX in Review, Cmd-click on macOS or Ctrl-click on
+Windows/Linux on a code symbol, or use **Go to definition** from its context
+menu. It reads the selected revision, not your checkout. Old-side lookup
+requires a verified GitLab comparison. Use **Back to review** to close the
+definition and return to the original diff.
+
 What you can *do* here follows your access on the repository: when you lack the access an
 action needs — push access to **merge** or to flip a pull request between **draft** and
 **ready for review**, a lighter tier (GitHub's triage, GitLab's Reporter) for **labels**,
