@@ -4,6 +4,8 @@
 
 **My Works** is the cross-project GitLab inbox. It groups your MRs, team-label matches, mentions, To-dos, and issues. Use **Author** or **Label** on the loaded list. **Watch MR** explicitly adds an MR link from a configured host to your watch list.
 
+Before the search box, choose **Open**, **Merged**, or **Closed** to filter an MR queue. **Closed** lists MRs closed without merging, including watched MRs in your personal queue. It does not change the Issues or To-dos queues.
+
 **Repo → Merge Requests** is scoped to the selected project. Filter by state, title/number, author, label, or available remote/local scope. **Mine** here means assigned to you or requesting your review, not authored by you. GitHub-only review filters and genuine-fork controls appear only where supported.
 
 ![Full-width repository MR list and filters](../assets/screenshots/core-merge-requests.webp)

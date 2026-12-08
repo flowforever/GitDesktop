@@ -1,7 +1,7 @@
 import type { MyWorkItem } from "./forge-repos";
 
 export type GitLabWorkSection = "mine" | "team" | "mentioned" | "issues";
-export type MrListStatus = "open" | "merged";
+export type MrListStatus = "open" | "merged" | "closed";
 export type WorkCategory = GitLabWorkSection | "todos";
 export type WorkQueueId = WorkCategory | `custom:${string}`;
 
