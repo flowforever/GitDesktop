@@ -72,7 +72,9 @@ export function CustomWorkFilterDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t(filter ? "Edit filter" : "Add filter")}</DialogTitle>
+          <DialogTitle className="pr-8">
+            {t(filter ? "Edit filter" : "Add filter")}
+          </DialogTitle>
           <DialogDescription>
             {t(
               "Show merge requests with any of these labels across your GitLab instances.",
