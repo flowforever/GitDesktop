@@ -1,0 +1,1 @@
+- Jump to TypeScript, JavaScript, TSX, and JSX definitions from Review while staying on the selected MR revision and preserving your place in the diff.

@@ -534,6 +534,9 @@ in one click.
   in Vue/Svelte and Astro frontmatter. Paths and project configuration resolve
   from that snapshot. Packages with several source files offer a file chooser;
   unchanged targets open in **All files**.
+- **Go to definition** in TS/JS/TSX/JSX Review code using Cmd/Ctrl-click or
+  the context menu. Definitions open at the exact MR-side revision without
+  changing your checkout. Old-side lookup uses a verified GitLab comparison.
 - **Open, edit, merge**: review, comment, approve, edit, and merge (merge &
   squash on all three; rebase on GitHub, fast-forward on Bitbucket) without
   the browser. Labels and assignees on GitHub & GitLab (set them when you

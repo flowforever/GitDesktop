@@ -12,7 +12,8 @@ import * as api from "../api/gitlab-work";
 import type {
   GitLabWorkSection,
   MrListStatus,
-  WorkCategory,
+  WorkCustomFilter,
+  WorkQueueId,
   WorkTodoPage,
 } from "../types/gitlab-work";
 
@@ -57,23 +58,44 @@ export function useGitLabWorkCategoryCounts(
   labels: readonly string[],
   status: MrListStatus = "open",
   watchedUrls: readonly string[] = [],
+  filters: readonly WorkCustomFilter[] = [],
 ) {
-  const pages = useQueries({
-    queries: WORK_SECTIONS.map((section) => ({
-      ...gitlabWorkItemsOptions(section, labels, status, watchedUrls),
-      enabled: false,
+  const queues = [
+    ...WORK_SECTIONS.map((section) => ({ id: section, section, labels })),
+    ...filters.map((filter) => ({
+      id: filter.id,
+      section: "team" as const,
+      labels: filter.labels,
     })),
+  ];
+  // A custom queue can intentionally use the same label set as Team or another
+  // queue. Share the cached page without duplicating observers within useQueries.
+  const options = queues.map((queue) => ({
+    ...gitlabWorkItemsOptions(queue.section, queue.labels, status, watchedUrls),
+    enabled: false,
+  }));
+  const lookup = new Map<string, number>();
+  const unique = options.filter((option) => {
+    const key = JSON.stringify(option.queryKey);
+    if (lookup.has(key)) return false;
+    lookup.set(key, lookup.size);
+    return true;
   });
+  const pages = useQueries({ queries: unique });
   const todos = useGitLabWorkTodos(false);
   return Object.fromEntries([
-    ...WORK_SECTIONS.map((section, index) => [
-      section,
-      section === "team" && labels.length === 0
-        ? null
-        : (pages[index].data?.items.length ?? null),
-    ]),
+    ...queues.map((queue, index) => {
+      const position = lookup.get(JSON.stringify(options[index].queryKey));
+      return [
+        queue.id,
+        (queue.section === "team" && queue.labels.length === 0) ||
+        position === undefined
+          ? null
+          : (pages[position].data?.items.length ?? null),
+      ];
+    }),
     ["todos", todos.data?.items.length ?? null],
-  ]) as Record<WorkCategory, number | null>;
+  ]) as Record<WorkQueueId, number | null>;
 }
 
 export function useGitLabWorkAccounts(enabled: boolean) {

@@ -33,6 +33,8 @@ Works** to reveal its queues. Select a queue to open My Works without expanding
 the sidebar. Use the arrow keys and Enter to select. Press Escape, click
 outside the menu, or open an MR to close it.
 
+**Team Merge Requests** is the default label-based custom filter. Its existing labels carry over. In **Work queues**, choose **Add filter**, name it, and enter up to six GitLab labels (one per line). A request matches if it has any of those labels. Select a custom queue and choose **Edit filter** to rename, update, or remove it. When the queues are collapsed, **Add filter** is next to the queue picker in My Works.
+
 Page zoom only scales the page content. It does not change the size of the title bar or the vertical sidebar.
 
 When a vertical tab group has keyboard focus, use Up/Down or Home/End to switch tabs in that group. App-wide next/previous tab shortcuts and **Open in New Window** work in either layout.

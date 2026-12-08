@@ -1,0 +1,161 @@
+import ts from "typescript";
+import {
+  DEFINITION_FILE_RE,
+  type ReviewDefinitionInput,
+  type ReviewDefinitionResult,
+} from "./review-definition-types";
+
+const root = "/snapshot/";
+const absolute = (path: string) => root + path;
+const relative = (path: string) =>
+  path.startsWith(root) ? path.slice(root.length) : null;
+
+function isImportAlias(file: ts.SourceFile, offset: number) {
+  function visit(node: ts.Node): boolean {
+    if (offset < node.getFullStart() || offset >= node.getEnd()) return false;
+    if (
+      ts.isImportDeclaration(node) ||
+      ts.isImportEqualsDeclaration(node) ||
+      ts.isExportDeclaration(node)
+    )
+      return true;
+    return node.forEachChild((child) => visit(child) || undefined) === true;
+  }
+  return visit(file);
+}
+
+export function resolveReviewDefinition(
+  input: ReviewDefinitionInput,
+): ReviewDefinitionResult {
+  const read = new Set<string>();
+  const targets: ReviewDefinitionResult["targets"] = [];
+  const paths = new Set(input.paths);
+  const directories = new Set(["/", "/snapshot"]);
+  for (const file of paths) {
+    for (let i = file.indexOf("/"); i !== -1; i = file.indexOf("/", i + 1))
+      directories.add(absolute(file.slice(0, i)));
+  }
+  function load(path: string) {
+    const name = relative(path);
+    if (name === null || !paths.has(name)) return undefined;
+    if (!Object.hasOwn(input.files, name)) read.add(name);
+    return input.files[name] ?? undefined;
+  }
+  const fileExists = (path: string) => {
+    const name = relative(path);
+    return name !== null && paths.has(name);
+  };
+  if (!DEFINITION_FILE_RE.test(input.path)) return { read: [], targets };
+  const source = load(absolute(input.path));
+  if (source === undefined) return { read: [...read], targets };
+  const sourceFile = ts.createSourceFile(
+    input.path,
+    source,
+    ts.ScriptTarget.Latest,
+  );
+  const starts = sourceFile.getLineStarts();
+  if (input.line < 1 || input.line > starts.length || input.column < 0)
+    return { read: [], targets };
+  const start = starts[input.line - 1];
+  const end = starts[input.line] ?? source.length;
+  const line = source.slice(start, end).replace(/\r?\n$/, "");
+  if (line !== input.lineText || input.column >= line.length)
+    return { read: [], targets };
+
+  const defaults: ts.CompilerOptions = {
+    allowJs: true,
+    jsx: ts.JsxEmit.Preserve,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    target: ts.ScriptTarget.ESNext,
+  };
+  let configPath: string | undefined;
+  for (
+    let dir = input.path.lastIndexOf("/");
+    ;
+    dir = input.path.lastIndexOf("/", dir - 1)
+  ) {
+    const prefix = dir < 0 ? "" : input.path.slice(0, dir + 1);
+    configPath = [`${prefix}tsconfig.json`, `${prefix}jsconfig.json`].find(
+      (name) => paths.has(name),
+    );
+    if (configPath || dir < 0) break;
+  }
+  let options = defaults;
+  if (configPath !== undefined) {
+    const config = absolute(configPath);
+    const text = load(config);
+    if (text !== undefined) {
+      const parsed = ts.parseConfigFileTextToJson(config, text);
+      if (parsed.error) return { read: [...read], targets };
+      const result = ts.parseJsonConfigFileContent(
+        parsed.config,
+        {
+          readFile: load,
+          fileExists,
+          readDirectory: () => [],
+          useCaseSensitiveFileNames: true,
+        },
+        config.slice(0, config.lastIndexOf("/")),
+        defaults,
+        config,
+      );
+      options = result.options;
+    }
+  }
+  // This is a read-only in-memory project. Do not load plugins, typings from the
+  // developer machine, or default-library files not tracked in this snapshot.
+  const compilerOptions = {
+    ...options,
+    allowJs: true,
+    noLib: true,
+    types: [],
+    plugins: [],
+    noEmit: true,
+  };
+  const service = ts.createLanguageService({
+    getCompilationSettings: () => compilerOptions,
+    getScriptFileNames: () => [absolute(input.path)],
+    getScriptVersion: () => "0",
+    getScriptSnapshot: (path) => {
+      const text = load(path);
+      return text === undefined
+        ? undefined
+        : ts.ScriptSnapshot.fromString(text);
+    },
+    getCurrentDirectory: () => root,
+    getDefaultLibFileName: () => "/lib.d.ts",
+    useCaseSensitiveFileNames: () => true,
+    directoryExists: (path) => directories.has(path.replace(/\/$/, "") || "/"),
+    fileExists,
+    readFile: load,
+  });
+  try {
+    const definitions =
+      service.getDefinitionAtPosition(
+        absolute(input.path),
+        start + input.column,
+      ) ?? [];
+    for (const def of definitions) {
+      const path = relative(def.fileName);
+      if (path === null || !paths.has(path)) continue;
+      const text = load(def.fileName);
+      if (text === undefined) continue;
+      const document = ts.createSourceFile(path, text, ts.ScriptTarget.Latest);
+      // For unresolved imports, TS may return the local import binding itself.
+      // Do not present that fallback stub as a definition.
+      if (isImportAlias(document, def.textSpan.start)) continue;
+      const pos = document.getLineAndCharacterOfPosition(def.textSpan.start);
+      targets.push({
+        path,
+        line: pos.line + 1,
+        column: pos.character,
+        name: def.name,
+      });
+    }
+  } finally {
+    service.dispose();
+  }
+  // Retry with missing immutable blobs before using any provisional answer.
+  return { read: [...read], targets: read.size ? [] : targets };
+}

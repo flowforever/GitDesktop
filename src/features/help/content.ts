@@ -279,7 +279,7 @@ repository. Open it at any time with {{kbd:open-my-work}} or the command palette
 Use **Repositories** to open the repository list, clone a project or create a repo.
 **Settings** and **Help** remain available from the home header.
 
-## Five categories
+## Work queues
 
 Choose a category in the left sidebar. Request rows are grouped by repository.
 The title is the primary line; labels, author, state and time help scan each row.
@@ -289,6 +289,9 @@ The title is the primary line; labels, author, state and time help scan each row
 - **Team Merge Requests** finds MRs matching any configured label across all
   accessible projects. Choose **Configure labels** and enter up to six names, one
   per line. The labels are shared across your GitLab instances and saved locally.
+  Team is the built-in custom queue. Use **Add filter** to name another queue
+  and give it its own labels. Select a custom queue and choose **Edit filter** to
+  rename it, change its labels, or remove it.
 - **Mentioned Me** lists MRs with retained GitLab mention records. It includes
   completed mention records and excludes MRs currently assigned to you or listing
   you as a reviewer.
@@ -1774,6 +1777,12 @@ targets switch the sidebar to **All files**. Standard libraries and dependencies
 outside the request's repository cannot be opened here. An unresolved import
 leaves the current file open and shows a message. Finish an open line-comment
 draft before following an import.
+
+For TS, JS, TSX and JSX in Review, Cmd-click on macOS or Ctrl-click on
+Windows/Linux on a code symbol, or use **Go to definition** from its context
+menu. It reads the selected revision, not your checkout. Old-side lookup
+requires a verified GitLab comparison. Use **Back to review** to close the
+definition and return to the original diff.
 
 What you can *do* here follows your access on the repository: when you lack the access an
 action needs — push access to **merge** or to flip a pull request between **draft** and

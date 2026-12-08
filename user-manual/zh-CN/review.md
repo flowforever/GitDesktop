@@ -24,6 +24,8 @@ Review Page 顶部的分组标签可直接切换。**Changes（更改）**原名
 
 要配置评审 prompt、粘贴附件或从原 checkout 继续会话，见 [MR AI Chat](ai-chat.md)。
 
+在 TypeScript、JavaScript、TSX 或 JSX 文件中，按住 **⌘**（macOS）或 **Ctrl**（Windows / Linux）点击符号，也可以右键选择 **Go to definition**。定义会在 Review 内按对应版本打开并定位到行，不切换本地分支；点 **Back to review** 返回原来的 diff。旧侧只在 GitLab 对比版本已验证时支持，缺少的依赖不会用当前工作区猜测。
+
 行内讨论会显示在 **Diff** 或 **Full file** 中原本对应的代码行下方。收起后不插入空行，点击行号旁的作者头像可展开；悬停或聚焦可识别参与者。展开后，每条评论和回复优先显示平台头像。切换 Diff / Full file 会保留展开状态和未发出的回复草稿。过期的评论仍可在 **Conversation** 查看，不会被挪到其他行。
 
 ## 评审页键盘操作

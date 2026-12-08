@@ -7,6 +7,7 @@ import { REVIEW_CONTEXT_SIZES } from "@/lib/ai/review-context-size";
 import { EFFORT_LEVELS, REVIEW_EFFORTS } from "@/lib/ai/review-effort";
 import { REVIEW_TIMEOUTS } from "@/lib/ai/review-timeout";
 import type { AiSettings } from "@/lib/ai/types";
+import type { WorkCustomFilter } from "@/lib/git/types/gitlab-work";
 import type { LanguagePreference } from "@/lib/i18n/locale";
 import type { ThemeSetting } from "@/lib/theme";
 import { healZoom, ZOOM_DEFAULT } from "@/lib/zoom/steps";
@@ -130,6 +131,7 @@ export const EDIT_HISTORY_ORDERS = ["newest-first", "oldest-first"] as const;
 
 export const DEFAULT_SETTINGS: AppSettings = {
   myWorkTeamLabels: [],
+  myWorkCustomFilters: [],
   myWorkWatchedMergeRequests: [],
   ai: {
     provider: "anthropic",
@@ -519,6 +521,36 @@ function withoutUndefined<T>(value: T): T {
  *  membership-checked by {@link healEnumerated}. One transform for the load path
  *  and the post-write cache seed, so a seed is stableStringify-equal to what a
  *  re-read returns. */
+function healWorkCustomFilters(input: unknown): WorkCustomFilter[] {
+  if (!Array.isArray(input)) return [];
+  const seen = new Set<string>();
+  return input.flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+    const { id, name, labels } = entry as Partial<WorkCustomFilter>;
+    if (
+      typeof id !== "string" ||
+      !/^custom:[a-zA-Z0-9-]+$/.test(id) ||
+      seen.has(id) ||
+      typeof name !== "string" ||
+      !name.trim() ||
+      !Array.isArray(labels)
+    )
+      return [];
+    const unique = [
+      ...new Set(
+        labels
+          .filter((label) => typeof label === "string")
+          .map((label) => label.trim()),
+      ),
+    ].filter(
+      (label) => label && !label.includes(",") && !/^(any|none)$/i.test(label),
+    );
+    if (!unique.length || unique.length > 6) return [];
+    seen.add(id);
+    return [{ id, name: name.trim(), labels: unique }];
+  });
+}
+
 export function healLoadedSettings(
   saved: Partial<AppSettings> | null | undefined,
 ): AppSettings {
@@ -553,6 +585,7 @@ export function healLoadedSettings(
           ),
         ]
       : [],
+    myWorkCustomFilters: healWorkCustomFilters(stored?.myWorkCustomFilters),
     myWorkWatchedMergeRequests: Array.isArray(
       stored?.myWorkWatchedMergeRequests,
     )

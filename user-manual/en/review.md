@@ -22,6 +22,8 @@ Click a GitLab MR link in Conversation or elsewhere in the app to open its Revie
 
 Use [MR AI Chat](ai-chat.md) for review prompts, attachments and saved conversation history.
 
+In a TypeScript, JavaScript, TSX or JSX file, **Cmd-click** (macOS), **Ctrl-click** (Windows or Linux), or use **Go to definition** from the code context menu. The definition opens to its line inside Review without changing your checkout. **Back to review** restores the original diff. The selected side supplies the revision; old-side jumps require a verified GitLab comparison. Files or dependencies missing from that revision cannot be resolved.
+
 Inline discussions appear under the matching code line in **Diff** and **Full file** when the comparison is available. A collapsed discussion adds no row; click the participant avatars by the line number to reopen it. Hover or focus the control to identify the participants. Expanded comments and replies use the provider’s avatar when available. Switching Diff / Full file retains expansion and draft replies. Older, outdated anchors remain in **Conversation** instead of being moved to a different line.
 
 ## Review keyboard controls
