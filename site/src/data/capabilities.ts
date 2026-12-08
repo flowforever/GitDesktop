@@ -671,7 +671,7 @@ export const capabilities: Capability[] = [
   {
     group: "Repository & workspace",
     label:
-      "Worktrees tab and quick switcher, with checkout paths, working status, safe removal, and a manager for rename, lock and promote",
+      "Worktrees tab and quick switcher, with checkout paths, working status, a changed-file preview before removal, and a manager for rename, lock and promote",
     highlight: true,
   },
   {

@@ -616,19 +616,22 @@ pub async fn git_worktree_remove(
     branch: Option<String>,
     force: bool,
     expected_branch_tip: Option<String>,
+    require_linked_unlocked: Option<bool>,
 ) -> AppResult<WorktreeRemoveOutcome> {
-    remove_worktree(
+    remove_worktree_with_policy(
         &state,
         &repo_path,
         &path,
         branch,
         force,
         expected_branch_tip,
+        require_linked_unlocked.unwrap_or(false),
     )
     .await
 }
 
-/// The body of `git_worktree_remove`, callable without a Tauri `State`.
+/// Exercise the legacy removal policy without constructing a Tauri `State`.
+#[cfg(test)]
 pub(crate) async fn remove_worktree(
     state: &AppState,
     repo_path: &str,
@@ -636,6 +639,27 @@ pub(crate) async fn remove_worktree(
     branch: Option<String>,
     force: bool,
     expected_branch_tip: Option<String>,
+) -> AppResult<WorktreeRemoveOutcome> {
+    remove_worktree_with_policy(
+        state,
+        repo_path,
+        path,
+        branch,
+        force,
+        expected_branch_tip,
+        false,
+    )
+    .await
+}
+
+async fn remove_worktree_with_policy(
+    state: &AppState,
+    repo_path: &str,
+    path: &str,
+    branch: Option<String>,
+    force: bool,
+    expected_branch_tip: Option<String>,
+    require_linked_unlocked: bool,
 ) -> AppResult<WorktreeRemoveOutcome> {
     let pin = expected_branch_tip
         .as_deref()
@@ -653,11 +677,12 @@ pub(crate) async fn remove_worktree(
     }
     let mut args = vec!["worktree", "remove"];
     if force {
-        // Doubled deliberately: git requires `--force` TWICE to remove a LOCKED
-        // worktree ("use 'remove -f -f'"); the second flag is a no-op for a
-        // merely-dirty one.
         args.push("--force");
-        args.push("--force");
+        // The Worktrees tab confirms discarding changes, not bypassing a lock.
+        // A single flag leaves git's lock check active at removal time.
+        if !require_linked_unlocked {
+            args.push("--force");
+        }
     }
     args.push(path);
 
@@ -668,6 +693,20 @@ pub(crate) async fn remove_worktree(
     // Nothing may error out of the wait: the removal IS the long operation.
     let domain = state.worktree_admin_lock(repo_path).await;
     let _guard = acquire_repo_lock_unbounded(&domain, "a worktree removal").await;
+
+    if require_linked_unlocked {
+        // A stale row may point to a directory that was deregistered and reused.
+        // Do not let that path reach the legacy half-removal recovery fallback.
+        let entry = registered_worktree(repo_path, path).await?.ok_or_else(|| {
+            AppError::InvalidArgument("This path is no longer a linked worktree.".into())
+        })?;
+        refuse_main_worktree(Some(&entry), path)?;
+        if entry.branch.starts_with("gd/session/") {
+            return Err(AppError::InvalidArgument(
+                "Session worktrees are managed by the session.".into(),
+            ));
+        }
+    }
 
     // The branch delete is decided from the tip read BEFORE the removal: the delete's
     // guards refuse a branch checked out in any worktree, and its compare-and-delete at
@@ -2792,6 +2831,36 @@ prunable gitdir file points to non-existent location
                 .is_empty(),
             "the branch survives a removal that wasn't asked to delete it"
         );
+    }
+
+    #[tokio::test]
+    async fn confirmed_dirty_removal_cannot_bypass_a_lock_or_delete_an_unregistered_path() {
+        let (base, repo) = setup_repo("confirmed-dirty").await;
+        let wt = base.path().join("linked");
+        let wt_s = wt.to_string_lossy().into_owned();
+        run(&repo, &["worktree", "add", "-b", "feat-keep", &wt_s, "HEAD"]).await;
+        std::fs::write(wt.join("scratch.txt"), "uncommitted\n").unwrap();
+        run(&repo, &["worktree", "lock", &wt_s]).await;
+        let state = AppState::default();
+
+        assert!(remove_worktree_with_policy(&state, &repo, &wt_s, None, true, None, true)
+            .await
+            .is_err());
+        assert!(wt.join("scratch.txt").is_file());
+        run(&repo, &["worktree", "unlock", &wt_s]).await;
+        remove_worktree_with_policy(&state, &repo, &wt_s, None, true, None, true)
+            .await
+            .unwrap();
+
+        assert!(!wt.exists());
+        assert!(!run(&repo, &["branch", "--list", "feat-keep"]).await.trim().is_empty());
+
+        std::fs::create_dir(&wt).unwrap();
+        std::fs::write(wt.join("keep.txt"), "unrelated\n").unwrap();
+        assert!(remove_worktree_with_policy(&state, &repo, &wt_s, None, true, None, true)
+            .await
+            .is_err());
+        assert!(wt.join("keep.txt").exists());
     }
 
     /// A non-forced removal git refuses over uncommitted work must surface git's

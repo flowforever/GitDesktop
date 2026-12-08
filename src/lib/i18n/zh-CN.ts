@@ -210,6 +210,17 @@ export const zhCN = {
   Worktree: "工作树",
   "Open worktree": "打开工作树",
   "Remove worktree": "移除工作树",
+  "Force remove": "强制移除",
+  "Removing the folder also deletes ignored files, which are not listed here.":
+    "删除目录也会删除未在此列出的 Git 忽略文件。",
+  "Worktree status changed. Review the updated list before removing.":
+    "工作树状态已变化，请核对更新后的文件列表再移除。",
+  "Force-removing permanently discards these uncommitted changes.":
+    "强制移除会永久丢弃以下未提交改动。",
+  "Files with uncommitted changes": "有未提交改动的文件",
+  Untracked: "未跟踪",
+  "Couldn’t verify the checkout’s status.": "无法确认检出目录的状态。",
+  "Checking for uncommitted changes…": "正在检查未提交的改动…",
   "Add worktree": "添加工作树",
   Fetch: "获取",
   "Checking…": "正在检查…",

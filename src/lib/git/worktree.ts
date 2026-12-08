@@ -139,13 +139,16 @@ export const removeWorktree = async (
   branch: string | null,
   force: boolean,
   expectedBranchTip?: string | null,
+  requireLinkedUnlocked = false,
 ): Promise<WorktreeRemoveOutcome> => {
-  const out = await invoke<WorktreeRemoveOutcome>(
-    "git_worktree_remove",
-    typeof expectedBranchTip === "string"
-      ? { repoPath, path, branch, force, expectedBranchTip }
-      : { repoPath, path, branch, force },
-  );
+  const out = await invoke<WorktreeRemoveOutcome>("git_worktree_remove", {
+    repoPath,
+    path,
+    branch,
+    force,
+    ...(typeof expectedBranchTip === "string" ? { expectedBranchTip } : {}),
+    ...(requireLinkedUnlocked ? { requireLinkedUnlocked } : {}),
+  });
   const facts = deleteFactsOf({
     keptLocal: out.branchKeptLocal,
     upstream: out.branchUpstream,

@@ -91,6 +91,7 @@ interface WorktreeRemovalState {
     /** Archive `branch` when the removal succeeds. */
     archiveWhenDone: boolean;
     force: boolean;
+    requireLinkedUnlocked?: boolean;
   }) => string | null;
   /** Starts a promote — remove the worktree to free its branch, then check that
    *  branch out in the main workspace — and keeps its removal step visible the
@@ -242,6 +243,7 @@ export const useWorktreeRemovalStore = create<WorktreeRemovalState>()(
       branch,
       archiveWhenDone,
       force,
+      requireLinkedUnlocked,
     }) => {
       // Matched on the directory, not the string or the viewer: the same folder
       // can arrive in either spelling, from any checkout of the repo.
@@ -250,7 +252,14 @@ export const useWorktreeRemovalStore = create<WorktreeRemovalState>()(
       if (promotingWorktrees.has(normPath(path)))
         return WORKTREE_PROMOTING_MESSAGE;
       markRemoval({ repoPath, path, name, branch, archiveWhenDone });
-      void run({ repoPath, path, force, branch, archiveWhenDone });
+      void run({
+        repoPath,
+        path,
+        force,
+        branch,
+        archiveWhenDone,
+        requireLinkedUnlocked,
+      });
       return null;
     },
 
@@ -477,18 +486,22 @@ async function run({
   force,
   branch,
   archiveWhenDone,
+  requireLinkedUnlocked,
 }: {
   repoPath: string;
   path: string;
   force: boolean;
   branch: string | null;
   archiveWhenDone: boolean;
+  requireLinkedUnlocked?: boolean;
 }) {
   let failure: { error: unknown } | null = null;
   try {
     // branch=null: removing a worktree leaves its branch intact (deleting a
     // user's branch is a separate, more destructive action).
-    await removeWorktree(repoPath, path, null, force);
+    if (requireLinkedUnlocked)
+      await removeWorktree(repoPath, path, null, force, undefined, true);
+    else await removeWorktree(repoPath, path, null, force);
     // Best-effort cleanup; a clean remove already drops its own admin entry.
     await pruneWorktrees(repoPath).catch(() => undefined);
   } catch (error) {
