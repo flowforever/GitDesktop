@@ -23,6 +23,7 @@ import { useSaveSettings, useSettings } from "@/lib/settings/queries";
 import { useUiStore } from "@/lib/stores/ui";
 import { RecentRepoList } from "./RecentRepoList";
 import { RecentWorktreesPanel } from "./RecentWorktreesPanel";
+import { RepositoryAutoScan } from "./RepositoryAutoScan";
 import "./repositories-workbench.css";
 
 const ACTIONS = [
@@ -93,6 +94,7 @@ export function WelcomeScreen() {
                   </Button>
                 );
               })}
+              <RepositoryAutoScan />
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={

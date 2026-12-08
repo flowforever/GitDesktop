@@ -124,6 +124,15 @@ either place to open that exact checkout in its own tab; reopening it selects th
 existing tab. Main workspaces and agent-session worktrees stay out of the recent
 worktree list. The list is read-only and does not prune worktrees.
 
+## Scan a local folder
+
+In **Repositories**, choose **Auto Scan** and pick a folder. The scan checks
+that folder and its subfolders, then lists Git repositories with their paths.
+Choose **Open** next to a working checkout to add it to Repositories as usual.
+Bare repositories are marked but cannot be opened as checkouts. The scan skips
+linked folders, does not modify repositories, and warns if a limit or unreadable
+path prevents complete results. Choose a smaller folder if it reaches a limit.
+
 ## Switching repos
 
 Select an open repository tab or open **Repositories** ({{kbd:show-repositories}})
