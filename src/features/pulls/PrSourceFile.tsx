@@ -103,6 +103,7 @@ export function PrSourceFile({
   reportRead,
   lens = "origin",
   statusLabel = "No MR changes",
+  hideHeading = false,
   onOpenImport,
   importDisabled,
 }: {
@@ -112,6 +113,7 @@ export function PrSourceFile({
   reportRead: (read: SlotRead) => void;
   lens?: RemoteLens;
   statusLabel?: string;
+  hideHeading?: boolean;
   onOpenImport?: ComponentProps<typeof PrCodeImportLinks>["onOpen"];
   importDisabled?: boolean;
 }) {
@@ -202,19 +204,21 @@ export function PrSourceFile({
       aria-label={`Source of ${path}`}
       className="ph-no-capture flex h-full min-h-0 flex-col outline-none"
     >
-      <div className="flex min-w-0 shrink-0 items-center gap-3 border-b px-3 py-1.5">
-        <div
-          role="group"
-          aria-label="File path"
-          tabIndex={0}
-          className="min-w-0 flex-1 overflow-x-auto font-mono text-xs whitespace-nowrap text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/50"
-        >
-          {path}
+      {!hideHeading && (
+        <div className="flex min-w-0 shrink-0 items-center gap-3 border-b px-3 py-1.5">
+          <div
+            role="group"
+            aria-label="File path"
+            tabIndex={0}
+            className="min-w-0 flex-1 overflow-x-auto font-mono text-xs whitespace-nowrap text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/50"
+          >
+            {path}
+          </div>
+          <span className="shrink-0 text-[11px] whitespace-nowrap text-muted-foreground">
+            {statusLabel}
+          </span>
         </div>
-        <span className="shrink-0 text-[11px] whitespace-nowrap text-muted-foreground">
-          {statusLabel}
-        </span>
-      </div>
+      )}
       <DegradedListNotice
         noun="file source"
         degraded={hasHead && pane === "content-degraded"}

@@ -37,4 +37,8 @@ Inline discussions appear under the matching code line in **Diff** and **Full fi
 
 Use **Search MR changes** in the Review toolbar, or **Cmd+Shift+F** on Mac (**Ctrl+Shift+F** on Windows/Linux with the default shortcuts), to search across changed files from any Review section. It is separate from **Find**, which searches only the current section or file.
 
+In **Changes**, scroll into the next file or click a path in the file list to jump there. The active file header stays near the top and hands off to the next header. Short files fill the viewport by default. Turn on **Follow file content** between **MR Link** and the chat button to use each file’s natural height with space between files. In **All files**, opening an unchanged file inserts a read-only preview; close it from its header. It does not become part of the MR or its global search.
+
+![Continuous Changes with Follow file content and a temporary source preview](../assets/screenshots/review-continuous-changes.webp)
+
 ![Search matches inside the current Review section](../assets/screenshots/review-keyboard-search.webp)

@@ -1749,6 +1749,13 @@ incomplete file list or missing diffs are called out. Results show the first
 more. **Find in diff** and **Search MR changes** also appear in the command
 palette, and can have separate bindings under **Settings → Keyboard**.
 
+**Changes** scrolls continuously between files. The filename stays near the
+top while you read. **Follow file content**, beside **MR Link**, uses each
+file's natural height with a gap between files. Leave it off to give short
+files a full viewport. In **All files**, opening an unchanged file inserts a
+read-only preview; close it from its header. It isn't part of the MR patch or
+MR-wide search.
+
 {{ai}}The right-hand chat sidebar stays available across Conversation, Changes and
 Review. Choose the **Harness CLI** in its header, then choose a model and thinking
 effort beside the composer. A new CLI session receives the **MR link**. Every
