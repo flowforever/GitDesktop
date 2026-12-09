@@ -8,39 +8,35 @@ export interface RecentWorktree {
   key: string;
   repo: RecentRepo;
   worktree: UserWorktree;
-  activityMs: number | null;
+  commitMs: number | null;
 }
 
-export function recentWorktrees(
+export function listedWorktrees(
   sources: readonly { repo: RecentRepo; worktrees: readonly UserWorktree[] }[],
 ): RecentWorktree[] {
   const ordered = sources.flatMap(({ repo, worktrees }) =>
     worktrees
-      .filter(
-        (worktree) => !worktree.isMain && !isSessionBranchName(worktree.branch),
-      )
+      .filter((worktree) => !isSessionBranchName(worktree.branch))
       .map((worktree) => ({
         key: normPath(worktree.path),
         repo,
         worktree,
-        activityMs:
-          typeof worktree.lastActivityMs === "number" &&
-          validEpochMs(worktree.lastActivityMs)
-            ? worktree.lastActivityMs
+        commitMs:
+          typeof worktree.headCommitMs === "number" &&
+          validEpochMs(worktree.headCommitMs)
+            ? worktree.headCommitMs
             : null,
       })),
   );
   ordered.sort((left, right) => {
-    if (left.activityMs === null) return right.activityMs === null ? 0 : 1;
-    if (right.activityMs === null) return -1;
-    return right.activityMs - left.activityMs;
+    if (left.commitMs === null) return right.commitMs === null ? 0 : 1;
+    if (right.commitMs === null) return -1;
+    return right.commitMs - left.commitMs;
   });
   const seen = new Set<string>();
-  return ordered
-    .filter((entry) => {
-      if (seen.has(entry.key)) return false;
-      seen.add(entry.key);
-      return true;
-    })
-    .slice(0, 20);
+  return ordered.filter((entry) => {
+    if (seen.has(entry.key)) return false;
+    seen.add(entry.key);
+    return true;
+  });
 }

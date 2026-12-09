@@ -1,10 +1,16 @@
 # Repositories and discovery
 
-![Repository list, search, and recent worktrees](../assets/screenshots/core-repositories.webp)
+![Repository list and All worktrees sorted by commit time](../assets/screenshots/core-repositories.webp)
 
 **Repositories** is the entry point for local repositories and does not close open review pages. Open a directory, clone a remote, or create a repo from the top of the list. Search by name, owner, or path. Removing an entry from the recent list does not delete it from disk.
 
 **Recently opened** shows up to five repositories, newest first. The remaining rows in each group sort alphabetically by repository name, then local path, ignoring case.
+
+## All worktrees
+
+The sidebar lists all user worktrees in your added local repositories, including main and linked checkouts, with no 20-row cap. It fills the available height and scrolls independently in a wide window. Rows are sorted by their HEAD commit’s committer time, newest first, with unavailable times last. Staged files or agent activity do not affect the order. Open a row to open that exact checkout. Internal agent-session worktrees stay hidden.
+
+For long lists, scroll to the bottom or select **Show more worktrees** to reveal the next batch. The sort order stays the same.
 
 ## Default checkout for code review
 
@@ -13,6 +19,13 @@ When the same remote has more than one local clone, open the row menu and choose
 ## Switching, aliases and submodules
 
 Check the path in **Repositories**, especially when several checkouts have the same name. The toolbar inside a project no longer has a project switcher. An alias changes the app display, not the folder or remote. You can open a submodule as a separate repository. Before committing or pushing, confirm whether you are in the parent or the submodule.
+
+## Find repositories in a folder
+![Auto Scan results for an example folder](../assets/screenshots/repository-auto-scan.webp)
+
+Click **Auto Scan** at the top of **Repositories** and pick a local folder. GitEverything searches that folder and its subfolders for Git repositories. Results show the repository name and local path. Choose **Open** next to a working checkout to open it and add it to Repositories. Bare repositories are shown but cannot be opened as working checkouts.
+
+Scanning is local and read-only. It skips symbolic links and Git's internal storage. If paths cannot be read or the scan reaches a limit, results are marked as incomplete. Choose a smaller folder to continue.
 
 ## Explore
 

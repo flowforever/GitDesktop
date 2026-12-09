@@ -2,6 +2,7 @@
 //! happens in an isolated branch checkout OUTSIDE the repo, so the user's working
 //! tree, index, and current branch are never touched no matter what the agent does.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 use serde::Serialize;
@@ -14,8 +15,9 @@ use crate::git::branches::{
 };
 use crate::git::runner::{
     acquire_repo_lock, acquire_repo_lock_unbounded, config_lock_busy, is_config_lock_contention,
-    run_git, run_git_raw, run_git_raw_input, run_git_worktree_admin, try_acquire_repo_lock,
-    with_config_write_lock, DEFAULT_TIMEOUT, LOCK_WAIT_TIMEOUT, WORKTREE_OP_TIMEOUT,
+    run_git, run_git_raw, run_git_raw_input, run_git_raw_input_env, run_git_worktree_admin,
+    try_acquire_repo_lock, with_config_write_lock, DEFAULT_TIMEOUT, LOCK_WAIT_TIMEOUT,
+    WORKTREE_OP_TIMEOUT,
 };
 use crate::state::AppState;
 
@@ -56,6 +58,8 @@ pub struct UserWorktree {
     /// Epoch ms of the worktree's last git activity, probed from its index
     /// file's mtime with HEAD as the fallback. `None` when neither is readable.
     pub last_activity_ms: Option<i64>,
+    /// Committer time of the worktree HEAD, independent of index activity.
+    pub head_commit_ms: Option<i64>,
 }
 
 /// Normalizes a worktree path for cross-source comparison: git prints forward
@@ -256,14 +260,19 @@ async fn list_user_worktrees_impl(
     .await?;
     let raw = parse_worktree_porcelain(&out.stdout_lossy());
 
-    let user = raw
+    let visible: Vec<_> = raw
         .into_iter()
         .enumerate()
         .filter(|(_, w)| !w.prunable)
         // The main worktree (index 0) is never a session worktree; keep it
         // unconditionally so the user can always switch back to it.
         .filter(|(i, w)| *i == 0 || !is_session_worktree(w, session_paths, app_data_root))
+        .collect();
+    let commit_times = worktree_head_commit_times(repo_path, &visible).await;
+    let user = visible
+        .into_iter()
         .map(|(i, w)| UserWorktree {
+            head_commit_ms: commit_times.get(&w.head.to_ascii_lowercase()).copied(),
             is_main: i == 0,
             is_detached: w.detached,
             is_locked: w.locked.is_some(),
@@ -275,6 +284,49 @@ async fn list_user_worktrees_impl(
         })
         .collect();
     Ok(user)
+}
+
+// The checkouts share an object database. Query the visible HEADs together,
+// including detached HEADs, without walking history or refreshing the index.
+async fn worktree_head_commit_times(
+    repo_path: &str,
+    worktrees: &[(usize, RawWorktree)],
+) -> HashMap<String, i64> {
+    let heads = worktrees
+        .iter()
+        .filter_map(|(_, worktree)| full_object_id(&worktree.head).ok())
+        .collect::<Vec<_>>();
+    if heads.is_empty() {
+        return HashMap::new();
+    }
+    let input = heads.join("\n");
+    let Ok(out) = run_git_raw_input_env(
+        Some(repo_path),
+        &[
+            "log",
+            "--no-walk=unsorted",
+            "--ignore-missing",
+            "--no-show-signature",
+            "--no-decorate",
+            "--format=%H%x09%ct",
+            "--stdin",
+        ],
+        Some(&input),
+        &[("GIT_NO_LAZY_FETCH", "1")],
+        DEFAULT_TIMEOUT,
+    )
+    .await
+    else {
+        return HashMap::new();
+    };
+    out.stdout_lossy()
+        .lines()
+        .filter_map(|line| {
+            let (sha, time) = line.split_once('\t')?;
+            let ms = time.parse::<i64>().ok()?.checked_mul(1000)?;
+            Some((full_object_id(sha).ok()?, ms))
+        })
+        .collect()
 }
 
 /// Creates a **user** worktree at `path`. With `new_branch`, branches `branch` off
@@ -3339,6 +3391,15 @@ prunable gitdir file points to non-existent location
             ],
             "main first; session, app-data and prunable entries filtered"
         );
+        let expected = run(&repo_s, &["log", "-1", "--format=%ct"])
+            .await
+            .trim()
+            .parse::<i64>()
+            .expect("HEAD committer time")
+            * 1000;
+        // All three checkouts start at HEAD; the locked path is offline, so
+        // its date must come from the shared object database.
+        assert!(peek.iter().all(|w| w.head_commit_ms == Some(expected)));
         assert!(admin_entry.exists(), "a passive read prunes nothing");
         assert!(registry(&repo_s).await.contains("/stale-wt"));
 

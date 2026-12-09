@@ -3,7 +3,14 @@ import {
   QueryClient,
   QueryClientProvider,
 } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RecentWorktreesPanel } from "@/features/welcome/RecentWorktreesPanel";
@@ -48,7 +55,7 @@ const ACTIVITY = 1_800_000_000_000;
 
 function worktree(
   branch: string,
-  lastActivityMs: number | null = ACTIVITY,
+  headCommitMs: number | null = ACTIVITY,
   extra: Partial<UserWorktree> = {},
 ): UserWorktree {
   return {
@@ -59,7 +66,8 @@ function worktree(
     isDetached: false,
     isLocked: false,
     lockReason: "",
-    lastActivityMs,
+    headCommitMs,
+    lastActivityMs: ACTIVITY + 100_000,
     ...extra,
   };
 }
@@ -120,18 +128,28 @@ function show(
 }
 
 const rowLabels = () =>
-  within(screen.getByRole("listbox", { name: "Recent worktrees" }))
+  within(screen.getByRole("listbox", { name: "All worktrees" }))
     .getAllByRole("option")
     .map((row) => row.textContent);
 
-describe("Recent worktrees panel", () => {
-  it("shows the latest 20 unique linked worktrees, excluding main and session workspaces", async () => {
+describe("All worktrees panel", () => {
+  it("lists all unique local worktrees across repositories by HEAD commit, excluding internal sessions", async () => {
     pages.set(REPOS[0].path, [
       ...Array.from({ length: 23 }, (_, index) =>
         worktree(`branch-${index + 1}`, ACTIVITY + index),
       ),
-      worktree("main-workspace", ACTIVITY + 500, { isMain: true }),
+      worktree("main-workspace", ACTIVITY + 500, {
+        isMain: true,
+        lastActivityMs: 0,
+      }),
       worktree("GD/Session/hidden", ACTIVITY + 600),
+    ]);
+    pages.set(REPOS[1].path, [
+      worktree("", ACTIVITY + 300, {
+        path: "/worktrees/detached-checkout",
+        isDetached: true,
+        lastActivityMs: 0,
+      }),
     ]);
     pages.set(REPOS[2].path, [
       worktree("branch-23", ACTIVITY + 22, {
@@ -144,15 +162,57 @@ describe("Recent worktrees panel", () => {
     await waitFor(() => expect(listUserWorktrees).toHaveBeenCalledTimes(3));
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
     expect(rowLabels()).toEqual(
-      Array.from({ length: 20 }, (_, index) =>
-        expect.stringContaining(`branch-${23 - index}`),
-      ),
+      [
+        "main-workspace",
+        "detached-checkout",
+        ...Array.from({ length: 23 }, (_, index) => `branch-${23 - index}`),
+      ].map((branch) => expect.stringContaining(branch)),
     );
-    expect(screen.queryByText("main-workspace")).toBeNull();
+    expect(screen.getByText(/Main workspace$/)).toBeInTheDocument();
     expect(screen.queryByText("GD/Session/hidden")).toBeNull();
   });
 
-  it("keeps timestamp ties stable and puts unknown activity last without inventing dates", async () => {
+  it("renders large result sets in scroll batches without changing global order", async () => {
+    pages.set(
+      REPOS[0].path,
+      Array.from({ length: 320 }, (_, i) =>
+        worktree(`branch-${i + 1}`, ACTIVITY + i),
+      ),
+    );
+    const user = userEvent.setup();
+    show([REPOS[0]]);
+    await screen.findByText("branch-320");
+    const list = screen.getByRole("listbox", { name: "All worktrees" });
+    expect(within(list).getAllByRole("option")).toHaveLength(150);
+    expect(screen.queryByText("branch-170")).toBeNull();
+    const viewport = list.closest<HTMLElement>(
+      '[data-slot="scroll-area-viewport"]',
+    );
+    if (!viewport) throw new Error("missing worktree viewport");
+    Object.defineProperties(viewport, {
+      clientHeight: { value: 300 },
+      scrollHeight: { value: 3000 },
+      scrollTop: { value: 2400, writable: true },
+    });
+    fireEvent.scroll(viewport);
+    expect(within(list).getAllByRole("option")).toHaveLength(150);
+    viewport.scrollTop = 2700;
+    fireEvent.scroll(viewport);
+    expect(within(list).getAllByRole("option")).toHaveLength(300);
+    expect(screen.getByText("branch-170")).toBeVisible();
+    await user.click(
+      screen.getByRole("button", { name: "Show more worktrees" }),
+    );
+    const options = within(list).getAllByRole("option");
+    expect(options).toHaveLength(320);
+    expect(options[300]).toHaveFocus();
+    expect(options[319]).toHaveTextContent("branch-1");
+    expect(
+      screen.queryByRole("button", { name: "Show more worktrees" }),
+    ).toBeNull();
+  });
+
+  it("keeps timestamp ties stable and puts unknown commit times last without inventing dates", async () => {
     pages.set(REPOS[0].path, [
       worktree("same-first"),
       worktree("unknown-first", null),
@@ -225,7 +285,7 @@ describe("Recent worktrees panel", () => {
     await screen.findByText(/couldn.t load.*worktrees/i);
     expect(screen.getByText("cached")).toBeVisible();
     expect(screen.getByText("available")).toBeVisible();
-    expect(screen.queryByText(/No linked worktrees/i)).toBeNull();
+    expect(screen.queryByText(/No worktrees to show/i)).toBeNull();
     pages.set(REPOS[0].path, [worktree("recovered")]);
     await user.click(screen.getByRole("button", { name: "Retry" }));
 
@@ -244,11 +304,9 @@ describe("Recent worktrees panel", () => {
     );
     show([REPOS[0]]);
 
-    expect(screen.getByRole("status")).toHaveTextContent(
-      /Loading recent worktrees/i,
-    );
-    expect(screen.queryByText(/No linked worktrees/i)).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(/Loading worktrees/i);
+    expect(screen.queryByText(/No worktrees to show/i)).toBeNull();
     await act(async () => finish([]));
-    expect(await screen.findByText(/No linked worktrees/i)).toBeVisible();
+    expect(await screen.findByText(/No worktrees to show/i)).toBeVisible();
   });
 });

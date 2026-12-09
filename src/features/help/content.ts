@@ -85,7 +85,9 @@ an **Open Recent** list of your last ten repos, with **Settings…** in the
 Once a repo is open, its toolbar keeps **Changes**, **History**, **Merge
 Requests**, and **Worktrees** above the content. **Tools** groups additional
 views and shows their shortcuts. Open **Customize Tabs** to pin and reorder
-the views you use most. Unpinned views stay in Tools.
+views and actions you use most. The same Code & history group lets you pin
+**Open in editor**, **Open in terminal**, and **View history**. Unpinned tools
+stay in Tools.
 
 The sidebar can still be collapsed in list-and-detail views with the button
 at the end of the toolbar or {{kbd:toggle-sidebar}}. The tabs stay visible.
@@ -119,12 +121,23 @@ the actions follow the list. Opening a repository creates its own application ta
 opening the same checkout again selects its existing tab. My works, Repositories
 and your MR tabs remain available as you switch between repositories.
 
-**Recent worktrees** below the action panel lists up to 20 linked worktrees across
-your known repositories, newest Git activity first. It scrolls within the remaining
-space. Each repository row also has a **Worktrees** menu. Select a worktree in
-either place to open that exact checkout in its own tab; reopening it selects the
-existing tab. Main workspaces and agent-session worktrees stay out of the recent
-worktree list. The list is read-only and does not prune worktrees.
+**All worktrees** lists every user worktree in your local repository list,
+including main and linked checkouts. It fills the remaining sidebar height and
+scrolls independently in a wide window. It sorts by the worktree HEAD's commit
+time, newest first; staging files or agent edits do not change that order.
+Unknown commit times are shown last. In long lists, scroll to the bottom or
+select **Show more worktrees** to reveal the next batch without changing the order.
+Select a row to open that checkout.
+Internal agent-session worktrees stay hidden, and the list does not prune.
+
+## Scan a local folder
+
+In **Repositories**, choose **Auto Scan** and pick a folder. The scan checks
+that folder and its subfolders, then lists Git repositories with their paths.
+Choose **Open** next to a working checkout to add it to Repositories as usual.
+Bare repositories are marked but cannot be opened as checkouts. The scan skips
+linked folders, does not modify repositories, and warns if a limit or unreadable
+path prevents complete results. Choose a smaller folder if it reaches a limit.
 
 ## Switching repos
 
@@ -352,8 +365,7 @@ clipboard**.
 **Repositories** keeps Open repository, Clone, and Create at the top. Use
 {{kbd:focus-filter}} to search by name, owner, or local path. The most recently
 opened repositories sit above the owner groups, and the row's action menu
-also opens its worktrees. **Recent worktrees** reopens a linked checkout
-without switching the main checkout's branch.
+also opens its worktrees. **All worktrees** opens a checkout directly, without switching the main checkout's branch.
 
 The first section shows up to five recently opened repositories. The rest are
 sorted within each group by name, then path, ignoring case. From a row menu,

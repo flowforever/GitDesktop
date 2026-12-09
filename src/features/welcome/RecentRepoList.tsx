@@ -19,6 +19,7 @@ export function RecentRepoList() {
     >
       <RepoList
         workbench
+        fillHeight
         showWorktrees
         currentPath={currentPath}
         onAliasRepo={setAliasTarget}

@@ -72,7 +72,7 @@ function show(recents: RecentRepo[] = RECENTS) {
 }
 
 describe("Repositories workbench", () => {
-  it("puts primary actions in the header, with the repository list before recent worktrees", async () => {
+  it("puts primary actions in the header, with the repository list before all worktrees", async () => {
     const user = show();
     expect(
       screen.getByRole("heading", { level: 1, name: "Repositories" }),
@@ -82,7 +82,7 @@ describe("Repositories workbench", () => {
       expect(within(actions).getByRole("button", { name })).toBeVisible();
     }
     const library = screen.getByRole("region", { name: "Local repositories" });
-    const worktrees = screen.getByRole("region", { name: "Recent worktrees" });
+    const worktrees = screen.getByRole("region", { name: "All worktrees" });
     expect(
       actions.compareDocumentPosition(library) &
         Node.DOCUMENT_POSITION_FOLLOWING,
