@@ -402,7 +402,9 @@ export function RepoList({
 
   // Recent shortcut (only when not filtering). Excluded from the owner groups
   // below so a repo is never listed twice.
-  const recent = q ? [] : filtered.slice(0, RECENT_COUNT);
+  const recent = q
+    ? []
+    : filtered.filter((r) => r.lastOpenedAt !== "").slice(0, RECENT_COUNT);
   const recentPaths = new Set(recent.map((r) => r.path));
 
   // Group the remaining repos by owner; "Other" (no remote) sorts last.

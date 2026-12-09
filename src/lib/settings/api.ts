@@ -3,6 +3,7 @@ import type { ReviewEffort } from "@/lib/ai/review-effort";
 import type { ReviewTimeout } from "@/lib/ai/review-timeout";
 import type { AiSettings, ReviewMode } from "@/lib/ai/types";
 import { withAppStoreLock } from "@/lib/app-store-lock";
+import { normPath } from "@/lib/git/path";
 import { repoIdentity } from "@/lib/git/repo-identity";
 import type { WorkCustomFilter } from "@/lib/git/types/gitlab-work";
 import type { LanguagePreference } from "@/lib/i18n/locale";
@@ -452,7 +453,7 @@ export function effectiveReviewAi(
     : settings.reviewAi;
 }
 
-const MAX_RECENT_REPOS = 200;
+export const MAX_RECENT_REPOS = 200;
 
 const getStore = memoizedStoreLoader("settings.json");
 
@@ -590,6 +591,37 @@ export function addRecentRepo(repo: {
       ...settings.recentRepos.filter((r) => !samePath(r.path, repo.path)),
     ].slice(0, MAX_RECENT_REPOS);
     const committed = { ...settings, recentRepos };
+    await saveSettings(committed);
+    return healLoadedSettings(committed);
+  });
+}
+
+/** Adds validated checkouts without refreshing recency or evicting an existing row.
+ * The locked re-read is authoritative if another window registered a checkout
+ * or used a remaining slot after the scan dialog opened. */
+export function registerScannedRepos(
+  repos: readonly { path: string; name: string }[],
+): Promise<AppSettings> {
+  return serializedRecentRepoWrite(async () => {
+    const settings = await loadSettings();
+    const known = new Set(
+      settings.recentRepos.map(({ path }) => normPath(path)),
+    );
+    const additions: RecentRepo[] = [];
+    for (const repo of repos) {
+      const key = normPath(repo.path);
+      if (known.has(key)) continue;
+      known.add(key);
+      additions.push({ ...repo, lastOpenedAt: "" });
+    }
+    if (additions.length === 0) return settings;
+    if (settings.recentRepos.length + additions.length > MAX_RECENT_REPOS) {
+      throw new Error("The repository list does not have enough room.");
+    }
+    const committed = {
+      ...settings,
+      recentRepos: [...settings.recentRepos, ...additions],
+    };
     await saveSettings(committed);
     return healLoadedSettings(committed);
   });

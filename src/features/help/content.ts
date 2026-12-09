@@ -132,8 +132,9 @@ Internal agent-session worktrees stay hidden, and the list does not prune.
 
 In **Repositories**, choose **Auto Scan** and pick a folder. The scan checks
 that folder and its subfolders, then lists Git repositories with their paths.
-Choose **Open** next to a working checkout to add it to Repositories as usual.
-Bare repositories are marked but cannot be opened as checkouts. The scan skips
+Choose **Add all** or select the checkouts you want and choose **Add selected**.
+Already registered checkouts are hidden, and bare repositories cannot be selected.
+Adding updates Repositories without opening any tabs. Failed items stay selected for retry. The scan skips
 linked folders, does not modify repositories, and warns if a limit or unreadable
 path prevents complete results. Choose a smaller folder if it reaches a limit.
 

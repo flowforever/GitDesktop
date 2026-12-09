@@ -140,6 +140,22 @@ export const zhCN = {
   "Open repository": "打开仓库",
   "Auto Scan": "自动扫描",
   "Open {name}": "打开 {name}",
+  "Select all available repositories": "全选可加入的仓库",
+  "Available to add: {count}": "可加入 {count} 个仓库",
+  "Could not add": "加入失败",
+  "Ready to add": "可加入",
+  "No new repositories to add.": "没有新的仓库可加入。",
+  "Adds to Repositories without opening tabs.":
+    "加入 Repositories，不打开项目标签页。",
+  "Adding repositories…": "正在加入仓库…",
+  "{count} selected": "已选 {count} 个",
+  "Repositories added: {count}.": "已加入 {count} 个仓库。",
+  "Could not add: {count}. You can retry.":
+    "有 {count} 个仓库加入失败，可以重试。",
+  "Repository list has room for {count} more. Choose fewer to continue.":
+    "仓库列表还能加入 {count} 个，请减少选中数量。",
+  "Add all ({count})": "全部加入（{count}）",
+  "Add selected ({count})": "加入所选（{count}）",
   "Auto Scan results": "自动扫描结果",
   "Choose a folder to scan for Git repositories": "选择要扫描 Git 仓库的文件夹",
   "Scanning for Git repositories…": "正在扫描 Git 仓库…",

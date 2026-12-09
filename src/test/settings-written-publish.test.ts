@@ -6,6 +6,8 @@ import {
   type AppSettings,
   addRecentRepo,
   loadSettings,
+  MAX_RECENT_REPOS,
+  registerScannedRepos,
   saveSettingsMerged,
   setBitbucketTokenExpiresAt,
   setDefaultReviewCheckout,
@@ -152,5 +154,38 @@ describe("default Review checkout persistence", () => {
       ["/old", undefined],
       ["/other", other],
     ]);
+  });
+});
+
+describe("registerScannedRepos", () => {
+  it("appends new paths without refreshing matching entries or dropping local clones", async () => {
+    const existing = {
+      path: "C:/work/checkout",
+      name: "workspace",
+      alias: "Keep this",
+      lastOpenedAt: "2026-12-01",
+    };
+    disk.settings = { ...base(), recentRepos: [existing] };
+    const next = await registerScannedRepos([
+      { path: "c:\\work\\checkout", name: "duplicate" },
+      { path: "/another/checkout", name: "checkout" },
+    ]);
+    expect(next.recentRepos).toEqual([
+      existing,
+      { path: "/another/checkout", name: "checkout", lastOpenedAt: "" },
+    ]);
+  });
+
+  it("rejects a batch that would exceed the limit without evicting an existing row", async () => {
+    const recentRepos = Array.from({ length: MAX_RECENT_REPOS }, (_, i) => ({
+      path: "/repo/" + i,
+      name: "repo " + i,
+      lastOpenedAt: "2026-12-01",
+    }));
+    disk.settings = { ...base(), recentRepos };
+    await expect(
+      registerScannedRepos([{ path: "/new", name: "new" }]),
+    ).rejects.toThrow("not have enough room");
+    expect((await loadSettings()).recentRepos).toEqual(recentRepos);
   });
 });
