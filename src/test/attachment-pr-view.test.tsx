@@ -642,18 +642,17 @@ describe("RemotePrView header disclosure", () => {
     });
     const header = heading.closest("header")!;
     const actions = screen.getByRole("group", { name: "MR actions" });
-    for (const name of [
-      "Convert to draft",
-      "Close",
-      "Merge",
-      "Search MR changes",
-    ]) {
+    for (const name of ["Convert to draft", "Close", "Merge"]) {
       const control = button(name);
       expect(actions).toContainElement(control);
       expect(header).not.toContainElement(control);
     }
     expect(header).toContainElement(button("GitLab"));
     expect(actions).not.toContainElement(button("GitLab"));
+    expect(actions).not.toContainElement(button("Search MR changes"));
+    expect(
+      screen.getByRole("navigation", { name: "Review sections" }),
+    ).toContainElement(button("Search MR changes"));
   });
 
   it("keeps the reopen action in the Conversation action strip of a closed MR", async () => {
