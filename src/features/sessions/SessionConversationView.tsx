@@ -202,6 +202,14 @@ function TurnView({
           {turn.prompt}
         </div>
       </div>
+      {turn.followUps?.map(({ id, prompt }) => (
+        <div key={id} className="flex flex-col gap-1.5">
+          <RoleLabel>You</RoleLabel>
+          <div className="bg-muted/50 px-3 py-2 text-xs leading-relaxed break-words whitespace-pre-wrap">
+            {prompt}
+          </div>
+        </div>
+      ))}
       <div className="flex flex-col gap-1.5">
         <RoleLabel agent>Agent</RoleLabel>
         {turn.segments?.length ? (

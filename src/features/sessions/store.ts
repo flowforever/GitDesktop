@@ -59,6 +59,8 @@ export type TurnStatus = "running" | "committing" | "done" | "error";
  *  the per-turn checkpoint commit it produced. */
 export interface SessionTurn {
   prompt: string;
+  /** Follow-ups acknowledged by the agent during this same turn. */
+  followUps?: { id: string; prompt: string }[];
   /** Streamed assistant narration for this turn. */
   narration: string;
   status: TurnStatus;

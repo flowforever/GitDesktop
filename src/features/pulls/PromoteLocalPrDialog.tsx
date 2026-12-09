@@ -102,7 +102,6 @@ export function PromoteLocalPrDialog({
       void openUrl(url);
   }
 
-  const selectPr = useUiStore((s) => s.selectPr);
   const setLens = useSetRepoLens(repoPath);
   const forge = useForgeStatus(repoPath);
   const isGitLab = forge.data?.provider === "gitlab";
@@ -354,8 +353,17 @@ export function PromoteLocalPrDialog({
         // renders while open, or the twins retain the re-entry hint through the
         // fade.
         flushSync(() => onOpenChange(false));
-        setLens("origin");
-        selectPr({ kind: "remote", id: String(number) });
+        const state = useUiStore.getState();
+        void state.openRepoReview({
+          kind: "remote",
+          repoPath,
+          repoName: state.repoName ?? repoPath,
+          ref: String(number),
+          title: pr.title,
+          section: null,
+          expectGitLab: isGitLab,
+          beforeSelect: () => setLens("origin"),
+        });
       }
     } catch (e) {
       if (created === null) {

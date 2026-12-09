@@ -227,7 +227,7 @@ export function RepoWorktreesPage({ repoPath }: { repoPath: string }) {
   });
   return (
     <section className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-6xl space-y-3 px-5 py-4 sm:px-7">
+      <div className="w-full space-y-3 px-5 py-4 sm:px-7">
         <header className="flex flex-wrap items-center gap-2">
           <div className="min-w-0 flex-1">
             <div className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">

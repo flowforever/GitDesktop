@@ -4,6 +4,7 @@ import { repoOriginPath, validateRepo } from "@/lib/git/api/repo";
 import { normPath } from "@/lib/git/path";
 import type { CommitAuthor, RemoteLens, RepoInfo } from "@/lib/git/types";
 import type { WorkQueueId } from "@/lib/git/types/gitlab-work";
+import { gitLabReviewDocument } from "@/lib/pulls/gitlab-review-document";
 import type { PrSection } from "@/lib/pulls/pr-section";
 import { retargetAmendPin } from "@/lib/stores/draft-pin";
 import {
@@ -118,8 +119,8 @@ const CREATE_TAB: Record<CreateKind, RepoTab> = {
   tag: "tags",
   discussion: "discussions",
 };
-/** A Settings section to open directly (matches SettingsScreen's panel ids). */
-export type SettingsTarget =
+/** A Settings section, matching the sidebar panel IDs. */
+export type SettingsPanel =
   | "general"
   | "ai"
   | "mcp-servers"
@@ -130,7 +131,13 @@ export type SettingsTarget =
   | "git"
   | "editor"
   | "terminal"
-  | "updates";
+  | "appearance"
+  | "syntax"
+  | "commands"
+  | "agent-integrations"
+  | "about";
+
+export type SettingsTarget = SettingsPanel | "updates";
 
 export interface SelectedPr {
   kind: "local" | "remote";
@@ -331,7 +338,10 @@ export interface UiState {
   updateWorkDocument: (
     id: string,
     patch: Partial<
-      Pick<MrDocument, "section" | "selectedPath" | "selectedCommitOid">
+      Pick<
+        MrDocument,
+        "section" | "selectedPath" | "selectedCommitOid" | "title" | "url"
+      >
     >,
   ) => void;
   /** Underlying view to return to when an overlay (settings, help, explore, my
@@ -340,6 +350,8 @@ export interface UiState {
   /** Settings section to jump to when opening Settings; null = leave as-is.
    *  Consumed (and cleared) by SettingsScreen once applied. */
   settingsTarget: SettingsTarget | null;
+  settingsTabOpen: boolean;
+  settingsPanel: SettingsPanel;
   /** Whether the MCP-registry browser (Settings → MCP servers) is open. In the store so the
    *  command palette can deep-link to it in one atomic navigation, whether or not the panel
    *  is mounted yet. */
@@ -564,6 +576,13 @@ export interface UiState {
      *  counted the move. */
     onApplied?: () => void;
   }) => void;
+  /** Resolve the checkout first so number-only MR links land in a Review tab. */
+  openRepoReview: (
+    target: Parameters<UiState["openPr"]>[0] & {
+      title?: string;
+      expectGitLab?: boolean;
+    },
+  ) => Promise<void>;
   /** Open a repo (if not already open) and select one of its issues — the
    *  cross-repo path the work inbox navigates by. ONE atomic update: a repo
    *  switch landing apart from its selection pairs the new repo with the old
@@ -618,6 +637,8 @@ export interface UiState {
   openCommit: (hash: string) => void;
   openSettings: (target?: SettingsTarget) => void;
   clearSettingsTarget: () => void;
+  selectSettingsPanel: (panel: SettingsPanel) => void;
+  requestCloseSettingsTab: () => void;
   /** Navigate to Settings → MCP servers and open the registry browser, atomically. */
   openMcpBrowse: () => void;
   setMcpBrowseOpen: (open: boolean) => void;
@@ -1015,7 +1036,8 @@ export const useUiStore = create<UiState>()((set, get) => {
         const origin = await repoOriginPath(doc.repoPath);
         if (!claimed()) return;
         if (
-          origin.host.toLowerCase() !== doc.host.toLowerCase() ||
+          (origin.authority || origin.host).toLowerCase() !==
+            doc.host.toLowerCase() ||
           origin.path.toLowerCase() !== doc.repoFullName.toLowerCase() ||
           origin.provider !== "gitlab"
         )
@@ -1075,6 +1097,8 @@ export const useUiStore = create<UiState>()((set, get) => {
       );
     },
     settingsTarget: null,
+    settingsTabOpen: false,
+    settingsPanel: "general",
     mcpBrowseOpen: false,
     activityOpen: false,
     reconnectTarget: null,
@@ -1200,6 +1224,31 @@ export const useUiStore = create<UiState>()((set, get) => {
         }),
       );
     },
+    openRepoReview: async (target) => {
+      if (interceptSettingsLeave(() => get().openRepoReview(target))) return;
+      if (target.kind === "local" || target.document) {
+        get().openPr(target);
+        return;
+      }
+      const claimed = claimRepoOpen();
+      try {
+        const origin = await repoOriginPath(target.repoPath);
+        if (!claimed()) return;
+        if (origin?.provider === "gitlab" || target.expectGitLab) {
+          const document = gitLabReviewDocument(origin, target);
+          if (!document)
+            throw new Error("Could not identify this GitLab merge request.");
+          const existing = get().workDocuments.documents.find(
+            (entry) => documentId(entry) === documentId(document),
+          );
+          get().openPr({ ...target, document: existing ?? document });
+          return;
+        }
+        get().openPr(target);
+      } catch (error) {
+        if (claimed()) toastError(error);
+      }
+    },
     openPr: (target) => {
       if (interceptSettingsLeave(() => get().openPr(target))) return;
       const epochAtRequest = bumpEpochNow();
@@ -1217,6 +1266,16 @@ export const useUiStore = create<UiState>()((set, get) => {
             focusDetachedReview(
               documentId(target.document),
               target.returningWindowLabel,
+              target.section === null && !target.reviewId && !target.onApplied
+                ? undefined
+                : {
+                    section: target.section,
+                    reviewId: target.reviewId ?? null,
+                    isCurrent: () =>
+                      get().interactionEpoch === epochAtRequest &&
+                      target.stillValid?.(epochAtRequest) !== false,
+                    onApplied: target.onApplied,
+                  },
             )
           )
             return;
@@ -1543,17 +1602,20 @@ export const useUiStore = create<UiState>()((set, get) => {
         interactionEpoch: s.interactionEpoch + 1,
       })),
     openSettings: (target) => {
+      if (!target && get().view === "settings" && get().settingsTabOpen) return;
       bumpEpochNow();
       startViewTransition(() => {
         const { view } = get();
         set({
           view: "settings",
           settingsTarget: target ?? null,
+          settingsTabOpen: true,
           previousView: isOverlayView(view) ? get().previousView : view,
         });
       });
     },
     clearSettingsTarget: () => set({ settingsTarget: null }),
+    selectSettingsPanel: (settingsPanel) => set({ settingsPanel }),
     // One atomic update (inside the view transition) so the browse flag isn't
     // clobbered by the deferred set the transition schedules.
     openMcpBrowse: () => {
@@ -1563,6 +1625,7 @@ export const useUiStore = create<UiState>()((set, get) => {
         set({
           view: "settings",
           settingsTarget: "mcp-servers",
+          settingsTabOpen: true,
           mcpBrowseOpen: true,
           previousView: isOverlayView(view) ? get().previousView : view,
         });
@@ -1585,9 +1648,21 @@ export const useUiStore = create<UiState>()((set, get) => {
         const { [key]: _gone, ...rest } = s.queuedMerges;
         return { queuedMerges: rest };
       }),
+    requestCloseSettingsTab: () => {
+      if (interceptSettingsLeave(() => get().requestCloseSettingsTab())) return;
+      get().closeSettings();
+    },
     closeSettings: () => {
       bumpEpochNow();
-      startViewTransition(() => set({ view: get().previousView }));
+      startViewTransition(() =>
+        set((state) => ({
+          view: state.view === "settings" ? state.previousView : state.view,
+          settingsTabOpen: false,
+          settingsTarget: null,
+          settingsPanel: "general",
+          mcpBrowseOpen: false,
+        })),
+      );
     },
     openHelp: () => {
       if (interceptSettingsLeave(() => get().openHelp())) return;

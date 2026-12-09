@@ -469,7 +469,7 @@ function AutomationHistoryBody({
   const aiEnabled = useAiEnabled();
   const queryClient = useQueryClient();
   const reviewTasks = useReviewTasks();
-  const openPr = useUiStore((s) => s.openPr);
+  const openPr = useUiStore((s) => s.openRepoReview);
   const openSettings = useUiStore((s) => s.openSettings);
   const automations = useAutomations();
   // Worktree-stable identity, so a worktree checkout reads the same overrides as

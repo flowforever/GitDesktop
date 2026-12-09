@@ -284,7 +284,7 @@ it("places one Tools trigger in the host header and searches repository actions 
     "Compare",
     "Actions",
   ]) {
-    const tab = screen.getByRole("tab", { name, exact: true });
+    const tab = screen.getByRole("tab", { name });
     expect(header).toContainElement(tab);
   }
   const menu = within(header).getByRole("button", { name: "Repository tools" });

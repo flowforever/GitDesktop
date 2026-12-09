@@ -37,7 +37,7 @@ export function RepoHeader({
 
   return (
     // The named container drives the compact layout of the branch and badges.
-    <header className="@container/repo-header flex min-w-0 shrink-0 items-center gap-2 border-b px-3 py-2">
+    <header className="gd-workspace-toolbar @container/repo-header flex min-w-0 shrink-0 items-center gap-2 border-b px-3 py-2">
       <RepoWorktreeMenu
         compactHeaderLabel={navigation != null}
         repoPath={repoPath}
