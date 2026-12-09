@@ -1,5 +1,7 @@
 # Settings、键盘与导航
 
+从齿轮、命令面板或快捷键 **⌘,**（macOS）／**Ctrl+,**（Windows 和 Linux）打开 **设置**。各个入口共用同一个设置标签页；有分区链接时会直接定位。切到其他工作标签后，设置标签保留并记住所处分区。可从标签关闭，也可以在它激活时按 **⌘W／Ctrl+W**。有未保存更改时，切走或关闭仍会提示。
+
 左侧固定导航按「应用」「Git 与工具」「AI 与自动化」「帮助」分组。隐藏 AI 功能后，AI 分组也会隐藏。外观设置（主题、界面语言、缩放）立即生效；快捷键等需要保存的更改会在底部显示「保存更改 / 放弃」操作栏。
 
 ![General 设置及设置侧栏入口](../assets/screenshots/core-settings-general.webp)
@@ -26,7 +28,7 @@
 
 ![Keyboard 页面：查看和修改绑定](../assets/screenshots/core-settings-keyboard.webp)
 
-在 **Settings → Keyboard** 看当前绑定；默认键在不同平台可能不同，也允许重绑定。macOS 用 **⌘W**、Windows/Linux 用 **Ctrl+W** 关闭当前仓库标签或 Review Tab。打开命令面板搜索可用操作时，优先看应用展示的绑定。
+在 **Settings → Keyboard** 看当前绑定；默认键在不同平台可能不同，也允许重绑定。macOS 用 **⌘W**、Windows/Linux 用 **Ctrl+W** 关闭当前仓库、Review 或设置标签。打开命令面板搜索可用操作时，优先看应用展示的绑定。
 
 **About** 显示应用版本和工具链安装/登录状态。打开此页时，GitEverything 会立即检查更新；如果已有检查在进行，会等待同一次检查的结果。也可以点 **检查更新** 重试。
 

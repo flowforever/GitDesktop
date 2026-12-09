@@ -3,6 +3,7 @@ import {
   CaretDownIcon,
   DotsThreeIcon,
   FolderIcon,
+  GearIcon,
   GitBranchIcon,
   KeyboardIcon,
   LinkIcon,
@@ -107,7 +108,13 @@ export async function closeMrDocument(id: string) {
   useUiStore.getState().closeWorkDocument(id);
 }
 
+export const SETTINGS_WORK_TAB_ID = "settings";
+
 export async function closeDocumentTab(id: string) {
+  if (id === SETTINGS_WORK_TAB_ID) {
+    useUiStore.getState().requestCloseSettingsTab();
+    return;
+  }
   if (
     useUiStore
       .getState()
@@ -144,12 +151,18 @@ function displayDocuments(documents: WorkDocuments, vertical = false) {
     : tabs;
 }
 
-const workTabIds = (documents: WorkDocuments, vertical = false) => [
+const workTabIds = (
+  documents: WorkDocuments,
+  vertical: boolean,
+  settingsTabOpen: boolean,
+) => [
   ...FIXED_TABS.map((tab) => tab.id),
   ...displayDocuments(documents, vertical).map((tab) => tab.id),
+  ...(settingsTabOpen ? [SETTINGS_WORK_TAB_ID] : []),
 ];
 
 function selectedWorkTab(state: UiState): string {
+  if (state.view === "settings") return SETTINGS_WORK_TAB_ID;
   return state.view === "mywork"
     ? "home"
     : (focusedWorkDocument(state) ??
@@ -161,12 +174,13 @@ function activateWorkTab(id: string) {
   const state = useUiStore.getState();
   if (id === "home") state.openMyWork();
   else if (id === "repositories") state.openRepositories();
+  else if (id === SETTINGS_WORK_TAB_ID) state.openSettings();
   else void state.activateWorkDocument(id);
 }
 
 function cycleWorkTab(direction: 1 | -1, vertical: boolean) {
   const state = useUiStore.getState();
-  const ids = workTabIds(state.workDocuments, vertical);
+  const ids = workTabIds(state.workDocuments, vertical, state.settingsTabOpen);
   const index = Math.max(0, ids.indexOf(selectedWorkTab(state)));
   activateWorkTab(ids[(index + direction + ids.length) % ids.length]);
 }
@@ -322,7 +336,8 @@ export function WorkDocumentBar({
     .join(" / ");
   const documents = useUiStore((state) => state.workDocuments);
   const selected = useUiStore(selectedWorkTab);
-  const ids = workTabIds(documents, vertical);
+  const settingsTabOpen = useUiStore((state) => state.settingsTabOpen);
+  const ids = workTabIds(documents, vertical, settingsTabOpen);
   const tabs = displayDocuments(documents, vertical);
   const checkoutPaths = tabs.flatMap((tab) =>
     tab.kind === "repository" ? [tab.document.repoPath] : [],
@@ -405,8 +420,13 @@ export function WorkDocumentBar({
   const previousSelected = useRef(selected);
   useLayoutEffect(() => {
     if (previousSelected.current === selected) return;
+    const leftSettings = previousSelected.current === SETTINGS_WORK_TAB_ID;
     previousSelected.current = selected;
     dismissFlyout();
+    if (leftSettings && document.activeElement === document.body)
+      document
+        .getElementById(`work-tab-${encodeURIComponent(selected)}`)
+        ?.focus({ preventScroll: true });
   }, [selected, dismissFlyout]);
   useEffect(() => {
     if (!flyoutAvailable || !queuesOpen) return;
@@ -443,8 +463,18 @@ export function WorkDocumentBar({
     const control = document.getElementById(
       `work-tab-${encodeURIComponent(selected)}`,
     );
-    const tab = control?.closest<HTMLElement>("[data-work-document]");
-    if (!rail || !tab || !rail.contains(tab) || !documents.activeId) return;
+    const tab = control?.closest<HTMLElement>(
+      "[data-work-document], [data-settings-work-tab]",
+    );
+    if (
+      !rail ||
+      !tab ||
+      !rail.contains(tab) ||
+      (selected === SETTINGS_WORK_TAB_ID
+        ? !settingsTabOpen
+        : !documents.activeId)
+    )
+      return;
     const sync = () => revealTab(rail, tab, vertical);
     sync();
     if (typeof ResizeObserver === "undefined") return;
@@ -456,7 +486,7 @@ export function WorkDocumentBar({
       : null;
     if (queueHost) observer.observe(queueHost);
     return () => observer.disconnect();
-  }, [selected, documents, vertical]);
+  }, [selected, documents, vertical, settingsTabOpen]);
 
   useLayoutEffect(() => {
     const cancel = (event: KeyboardEvent) => {
@@ -945,6 +975,7 @@ export function WorkDocumentBar({
                         selected === id ||
                         (vertical &&
                           index === 0 &&
+                          selected !== SETTINGS_WORK_TAB_ID &&
                           !tabs.some((doc) => doc.id === selected))
                           ? 0
                           : -1
@@ -1130,6 +1161,15 @@ export function WorkDocumentBar({
               </div>
             );
           })}
+          {settingsTabOpen && (
+            <SettingsWorkTab
+              selected={selected === SETTINGS_WORK_TAB_ID}
+              vertical={vertical}
+              compact={vertical && collapsed}
+              railEntry={vertical && tabs.length === 0}
+              closeBinding={bindings.get("work-close-review")}
+            />
+          )}
           {titleBar && (
             <div
               className="work-titlebar-empty"
@@ -1211,7 +1251,7 @@ export function WorkDocumentBar({
           <KeyboardIcon className="size-4" aria-hidden />
         </button>
       )}
-      {!vertical && tabs.length > 0 && (
+      {!vertical && (tabs.length > 0 || settingsTabOpen) && (
         <DropdownMenu>
           <DropdownMenuTrigger
             className="work-titlebar-more"
@@ -1238,10 +1278,99 @@ export function WorkDocumentBar({
                 </span>
               </DropdownMenuItem>
             ))}
+            {settingsTabOpen && (
+              <DropdownMenuItem
+                aria-current={selected === SETTINGS_WORK_TAB_ID || undefined}
+                onClick={() => activateWorkTab(SETTINGS_WORK_TAB_ID)}
+              >
+                <GearIcon /> {t("Settings")}
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       )}
     </div>
+  );
+}
+
+function SettingsWorkTab({
+  selected,
+  vertical,
+  compact,
+  railEntry,
+  closeBinding,
+}: {
+  selected: boolean;
+  vertical: boolean;
+  compact: boolean;
+  railEntry: boolean;
+  closeBinding: string | null | undefined;
+}) {
+  const t = useT();
+  const label = t("Settings");
+  const closeLabel = t("Close Settings tab");
+  const close = () => void closeDocumentTab(SETTINGS_WORK_TAB_ID);
+  const pill = (
+    <div
+      data-settings-work-tab=""
+      data-document-kind="settings"
+      className={cn(
+        "work-document-pill work-titlebar-document flex h-8 shrink-0 items-center rounded-sm border border-transparent",
+        selected ? "is-current bg-muted" : "hover:bg-muted/60",
+      )}
+    >
+      <WorkTabPreview
+        vertical={vertical}
+        label={label}
+        detail={t("Application settings")}
+        control={
+          <button
+            type="button"
+            role="tab"
+            id="work-tab-settings"
+            data-work-tab={SETTINGS_WORK_TAB_ID}
+            aria-label={label}
+            aria-selected={selected}
+            aria-controls={selected ? "work-settings-panel" : undefined}
+            tabIndex={selected || railEntry ? 0 : -1}
+            onClick={() => activateWorkTab(SETTINGS_WORK_TAB_ID)}
+            className={cn(
+              "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-sm px-2 text-left text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+              selected
+                ? "font-semibold"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <GearIcon aria-hidden className="size-4 shrink-0" />
+            <span className={compact ? "sr-only" : "truncate"}>{label}</span>
+          </button>
+        }
+      />
+      {!compact && (
+        <button
+          type="button"
+          aria-label={closeLabel}
+          title={shortcutTitle(closeLabel, selected ? closeBinding : undefined)}
+          aria-keyshortcuts={selected ? shortcutAria(closeBinding) : undefined}
+          className="mr-1 shrink-0 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          onClick={close}
+        >
+          <XIcon className="size-3" />
+        </button>
+      )}
+    </div>
+  );
+  return compact ? (
+    <ContextMenu>
+      <ContextMenuTrigger render={pill} />
+      <ContextMenuContent side="bottom" className="min-w-48 rounded-lg p-1">
+        <ContextMenuItem onClick={close}>
+          <XIcon /> {t("Close Tab")}
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  ) : (
+    pill
   );
 }
 

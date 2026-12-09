@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { WorkDocumentBar } from "@/features/mywork/WorkDocumentBar";
 import { SettingsScreen } from "@/features/settings/SettingsScreen";
 import {
   type AppSettings,
@@ -44,7 +45,12 @@ function deferred<T>() {
 /** Mirrors the app's view switch, so leaving Settings unmounts the screen. */
 function Host() {
   const view = useUiStore((s) => s.view);
-  return view === "settings" ? <SettingsScreen /> : null;
+  return (
+    <>
+      <WorkDocumentBar />
+      {view === "settings" && <SettingsScreen />}
+    </>
+  );
 }
 
 const view = () => useUiStore.getState().view;
@@ -93,6 +99,43 @@ async function makeDirty(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("Settings leave guard", () => {
+  it("remembers the Settings section across work tabs and retargets the same tab from a deep link", async () => {
+    const user = await openSettings();
+    const rail = screen.getByRole("navigation", { name: "Settings sections" });
+    await user.click(within(rail).getByRole("button", { name: "Appearance" }));
+    await user.click(screen.getByRole("tab", { name: "My works" }));
+    await user.click(screen.getByRole("tab", { name: "Settings" }));
+    expect(
+      screen.getByRole("heading", { name: "Appearance", level: 1 }),
+    ).toBeVisible();
+    act(() => useUiStore.getState().openSettings("notifications"));
+    expect(
+      await screen.findByRole("heading", { name: "Notifications", level: 2 }),
+    ).toBeVisible();
+    expect(screen.getAllByRole("tab", { name: "Settings" })).toHaveLength(1);
+  });
+
+  it("leaves the tab open after switching with confirmed discard, and guards the tab close again", async () => {
+    const user = await openSettings();
+    await makeDirty(user);
+    await user.click(screen.getByRole("tab", { name: "Repositories" }));
+    await prompt();
+    await user.click(screen.getByRole("button", { name: "Discard and close" }));
+    await waitFor(() => expect(view()).toBe("welcome"));
+    const settingsTab = screen.getByRole("tab", { name: "Settings" });
+    await user.click(settingsTab);
+    await makeDirty(user);
+    await user.click(
+      screen.getByRole("button", { name: "Close Settings tab" }),
+    );
+    await prompt();
+    await user.click(screen.getByRole("button", { name: "Discard and close" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("tab", { name: "Settings" })).toBeNull(),
+    );
+    expect(view()).toBe("welcome");
+  });
+
   it("groups navigation and keeps the save bar hidden until a switch changes", async () => {
     const user = await openSettings();
     const rail = screen.getByRole("navigation", { name: "Settings sections" });

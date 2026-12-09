@@ -1,5 +1,7 @@
 # Settings, keyboard and navigation
 
+Open **Settings** from the gear, the command palette, or **⌘,** on macOS / **Ctrl+,** on Windows and Linux. All entry points share one Settings tab, including links that go directly to a section. When you switch work tabs, Settings stays open and remembers its section. Close it from the tab or with **⌘W / Ctrl+W** while it is active. Switching away or closing still prompts if there are unsaved changes.
+
 The fixed sidebar groups all sections under **Application**, **Git & tools**, **AI & automation**, and **Help**. If AI features are hidden, the AI group is hidden too. Appearance changes (theme, language, and zoom) apply immediately; staged changes such as keyboard bindings show a bottom **Save changes** / **Discard** bar.
 
 ![General settings and the settings sidebar](../assets/screenshots/core-settings-general.webp)
@@ -26,7 +28,7 @@ The shortcuts reference uses a dimmed backdrop and keeps shortcut keys visually 
 
 ![Keyboard settings for viewing and editing bindings](../assets/screenshots/core-settings-keyboard.webp)
 
-See **Settings → Keyboard** for current bindings. Defaults vary by platform and can be remapped. **⌘W** on macOS and **Ctrl+W** on Windows/Linux close the active repository or Review tab by default. The command palette can find an available action and show its current binding.
+See **Settings → Keyboard** for current bindings. Defaults vary by platform and can be remapped. **⌘W** on macOS and **Ctrl+W** on Windows/Linux close the active repository, Review, or Settings tab by default. The command palette can find an available action and show its current binding.
 
 **About** shows your version and tooling status. GitEverything checks for updates immediately when you open this page, reusing any check already running. **Check for updates** remains available to retry.
 
