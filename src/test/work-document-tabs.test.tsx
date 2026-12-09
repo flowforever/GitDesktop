@@ -124,6 +124,23 @@ describe("Settings work tab", () => {
     expect(tab("Repositories")).toHaveAttribute("aria-selected", "true");
   });
 
+  it("restores keyboard focus when the inactive Settings close button is removed", async () => {
+    const user = userEvent.setup();
+    render(<WorkTabsHost />);
+    act(() => store().openSettings());
+    await user.click(tab("Repositories"));
+
+    await user.tab();
+    expect(
+      screen.getByRole("button", { name: "Close Settings tab" }),
+    ).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    expect(screen.queryByRole("tab", { name: "Settings" })).toBeNull();
+    expect(tab("Repositories")).toHaveAttribute("aria-selected", "true");
+    expect(tab("Repositories")).toHaveFocus();
+  });
+
   it("appears as a focusable icon in the compact rail", async () => {
     const user = userEvent.setup();
     store().openSettings("accounts");

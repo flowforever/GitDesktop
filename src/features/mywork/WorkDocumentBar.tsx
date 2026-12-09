@@ -418,16 +418,24 @@ export function WorkDocumentBar({
   }, [vertical, collapsed, dismissFlyout]);
   const flyoutAvailable = vertical && collapsed && Boolean(onQueueFlyoutHost);
   const previousSelected = useRef(selected);
+  const returnFocusFromSettingsClose = useRef(false);
   useLayoutEffect(() => {
-    if (previousSelected.current === selected) return;
-    const leftSettings = previousSelected.current === SETTINGS_WORK_TAB_ID;
+    const selectionChanged = previousSelected.current !== selected;
+    const leftSettings =
+      selectionChanged && previousSelected.current === SETTINGS_WORK_TAB_ID;
+    const removedFocusedClose =
+      !settingsTabOpen && returnFocusFromSettingsClose.current;
     previousSelected.current = selected;
-    dismissFlyout();
-    if (leftSettings && document.activeElement === document.body)
+    if (selectionChanged) dismissFlyout();
+    if (removedFocusedClose) returnFocusFromSettingsClose.current = false;
+    if (
+      (leftSettings || removedFocusedClose) &&
+      document.activeElement === document.body
+    )
       document
         .getElementById(`work-tab-${encodeURIComponent(selected)}`)
         ?.focus({ preventScroll: true });
-  }, [selected, dismissFlyout]);
+  }, [selected, settingsTabOpen, dismissFlyout]);
   useEffect(() => {
     if (!flyoutAvailable || !queuesOpen) return;
     const onOutsidePointer = (event: globalThis.PointerEvent) => {
@@ -1168,6 +1176,9 @@ export function WorkDocumentBar({
               compact={vertical && collapsed}
               railEntry={vertical && tabs.length === 0}
               closeBinding={bindings.get("work-close-review")}
+              onFocusedClose={() => {
+                returnFocusFromSettingsClose.current = true;
+              }}
             />
           )}
           {titleBar && (
@@ -1299,12 +1310,14 @@ function SettingsWorkTab({
   compact,
   railEntry,
   closeBinding,
+  onFocusedClose,
 }: {
   selected: boolean;
   vertical: boolean;
   compact: boolean;
   railEntry: boolean;
   closeBinding: string | null | undefined;
+  onFocusedClose: () => void;
 }) {
   const t = useT();
   const label = t("Settings");
@@ -1353,7 +1366,12 @@ function SettingsWorkTab({
           title={shortcutTitle(closeLabel, selected ? closeBinding : undefined)}
           aria-keyshortcuts={selected ? shortcutAria(closeBinding) : undefined}
           className="mr-1 shrink-0 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-          onClick={close}
+          onClick={(event) => {
+            if (!selected && event.currentTarget === document.activeElement) {
+              onFocusedClose();
+            }
+            close();
+          }}
         >
           <XIcon className="size-3" />
         </button>
