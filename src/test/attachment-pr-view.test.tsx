@@ -23,6 +23,7 @@ import {
   forgeIssueView,
   forgePrApprovals,
   forgePrComment,
+  forgePrDiff,
   forgePrEdit,
   forgePrRequestChanges,
   forgePrSetDraft,
@@ -68,6 +69,7 @@ vi.mock("@/lib/git/api", async (importOriginal) => ({
   forgePrView: vi.fn(),
   forgePrApprovals: vi.fn(),
   forgePrComment: vi.fn(),
+  forgePrDiff: vi.fn(),
   forgePrRequestChanges: vi.fn(async () => undefined),
   forgePrEdit: vi.fn(),
   forgePrSetDraft: vi.fn(async () => undefined),
@@ -213,6 +215,7 @@ beforeEach(() => {
     path: "owner/repo",
   });
   vi.mocked(forgePrView).mockImplementation(async () => pr());
+  vi.mocked(forgePrDiff).mockResolvedValue("");
   vi.mocked(forgePrApprovals).mockResolvedValue({
     viewerHasApproved: false,
     approvedBy: [],
@@ -370,6 +373,68 @@ describe("RemotePrView LGTM comment shortcut", () => {
     expect(box()).toHaveValue("Reviewed the tests.\nLGTM");
     expect(box()).toHaveFocus();
     expect(forgePrComment).not.toHaveBeenCalled();
+  });
+});
+
+describe("RemotePrView MR-wide search", () => {
+  it("keeps the same search available on Changes and Commits", async () => {
+    const before = useUiStore.getState();
+    const first = "src/first.ts";
+    const second = "src/second.ts";
+    vi.mocked(forgePrView).mockResolvedValue({
+      ...pr(),
+      headSha: "1".repeat(40),
+      files: [first, second].map((path) => ({
+        path,
+        additions: 1,
+        deletions: 0,
+      })),
+    });
+    vi.mocked(forgePrDiff).mockResolvedValue(
+      [first, second]
+        .map(
+          (path) =>
+            `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -0,0 +1 @@\n+global-review-needle\n`,
+        )
+        .join(""),
+    );
+    try {
+      useUiStore.setState({
+        repoTab: "pulls",
+        selectedPr: { kind: "remote", id: "7" },
+      });
+      mount();
+      const user = userEvent.setup();
+      await screen.findByRole("heading", { name: /Merge request seven/ });
+      const nav = within(
+        screen.getByRole("navigation", { name: "Review sections" }),
+      );
+      await user.click(nav.getByRole("button", { name: /^Changes/ }));
+      const trigger = nav.getByRole("button", { name: "Search MR changes" });
+      await user.click(trigger);
+      const modal = await screen.findByRole("dialog", {
+        name: "Search MR changes",
+      });
+      await user.type(
+        within(modal).getByRole("searchbox"),
+        "global-review-needle",
+      );
+      expect(
+        await within(modal).findByText("2 matching lines in 2 files"),
+      ).toBeVisible();
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(modal).not.toBeInTheDocument());
+      await user.click(nav.getByRole("button", { name: /^Commits/ }));
+      expect(trigger).toBeVisible();
+      act(() => {
+        expect(dispatchAction("search-pr-changes")).toBe(true);
+      });
+      expect(
+        await screen.findByRole("dialog", { name: "Search MR changes" }),
+      ).toBeVisible();
+    } finally {
+      useUiStore.setState(before, true);
+    }
   });
 });
 
