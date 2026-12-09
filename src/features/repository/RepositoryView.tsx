@@ -314,7 +314,7 @@ export function RepositoryView({
   const fullPanel =
     repoTab === "worktrees" || repoTab === "projects" || repoTab === "insights";
   const hasSidebar = !detailOnly && !fullPanel && !listOnly;
-  const canResize = hasSidebar && !sidebarCollapsed;
+  const canResize = !detailOnly && !fullPanel && !listOnly && !sidebarCollapsed;
   const sidebarRef = useRef<HTMLElement>(null);
   const [splitRef, splitWidth] = useContainerWidth<HTMLDivElement>();
   const [preferredSidebarWidth, setSidebarWidth] = useState<number | null>(
@@ -653,7 +653,7 @@ export function RepositoryView({
       <div ref={splitRef} className="repo-workbench-split flex min-h-0 flex-1">
         <aside
           ref={sidebarRef}
-          data-repository-split-rail={hasSidebar ? "" : undefined}
+          data-repository-split-rail={canResize ? "" : undefined}
           style={canResize ? { width: sidebarWidth } : undefined}
           className={cn(
             "relative shrink-0 flex-col border-r",

@@ -1787,7 +1787,9 @@ export function SyncControls({
         >
           <DialogContent finalFocus={toolsTriggerRef}>
             <DialogHeader>
-              <DialogTitle>{t("Push destination")}</DialogTitle>
+              <DialogTitle className="pr-8">
+                {t("Push destination")}
+              </DialogTitle>
               <DialogDescription>{pinnedMenu?.groupLabel}</DialogDescription>
             </DialogHeader>
             {trackedRow && (
