@@ -85,7 +85,8 @@ an **Open Recent** list of your last ten repos, with **Settings…** in the
 
 Once a repo is open, its toolbar keeps **Changes**, **History**, **Merge
 Requests**, and **Worktrees** above the content. **Tools** groups additional
-views and shows their shortcuts. Open **Customize Tabs** to pin and reorder
+views and shows their shortcuts. Every command is directly clickable; searching
+filters across all groups. Use **Customize…** in the fixed footer to pin and reorder
 views and actions you use most. The same Code & history group lets you pin
 **Open in editor**, **Open in terminal**, and **View history**. Unpinned tools
 stay in Tools.
