@@ -374,7 +374,7 @@ function App() {
   useHotkeyAction("cycle-theme", () => {
     const current = settingsRef.current;
     if (!current) return;
-    // Step System → Light → Dark → Slate. Shares useApplyTheme with the
+    // Step System → light palettes → dark palettes. Shares useApplyTheme with the
     // Appearance picker so both paths apply optimistically + persist identically.
     const next = nextTheme(current.theme);
     applyTheme(current, next);

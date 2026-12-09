@@ -205,6 +205,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   mcpServers: [],
   recentRepos: [],
   theme: "system",
+  lightTheme: "light",
+  darkTheme: "dark",
   uiLanguage: "system",
   zoom: ZOOM_DEFAULT,
   diffViewMode: "unified",
@@ -222,13 +224,45 @@ export const DEFAULT_SETTINGS: AppSettings = {
  *  use-is-dark.ts, which loads react and calls `window.matchMedia` at import time;
  *  `satisfies` pins it to {@link ThemeSetting} both ways, so a member missing from
  *  either side fails to compile. */
-const THEME_MEMBERS = {
-  system: true,
+const LIGHT_THEME_MEMBERS = {
   light: true,
+  "warm-paper": true,
+  "mist-blue": true,
+  sage: true,
+  "soft-lavender": true,
+} satisfies Record<AppSettings["lightTheme"], true>;
+const DARK_THEME_MEMBERS = {
   dark: true,
   slate: true,
-} satisfies Record<ThemeSetting, true>;
-const THEMES = Object.keys(THEME_MEMBERS) as ThemeSetting[];
+  "warm-graphite": true,
+  "deep-ocean": true,
+  "smoked-violet": true,
+} satisfies Record<AppSettings["darkTheme"], true>;
+const LIGHT_THEMES = Object.keys(
+  LIGHT_THEME_MEMBERS,
+) as AppSettings["lightTheme"][];
+const DARK_THEMES = Object.keys(
+  DARK_THEME_MEMBERS,
+) as AppSettings["darkTheme"][];
+const THEMES: ThemeSetting[] = ["system", ...LIGHT_THEMES, ...DARK_THEMES];
+
+function healTheme(settings: Partial<AppSettings>) {
+  const theme = pick(settings.theme, THEMES, DEFAULT_SETTINGS.theme);
+  return {
+    theme,
+    lightTheme: pick(
+      theme in LIGHT_THEME_MEMBERS ? theme : settings.lightTheme,
+      LIGHT_THEMES,
+      DEFAULT_SETTINGS.lightTheme,
+    ),
+    darkTheme: pick(
+      theme in DARK_THEME_MEMBERS ? theme : settings.darkTheme,
+      DARK_THEMES,
+      DEFAULT_SETTINGS.darkTheme,
+    ),
+  };
+}
+
 const LANGUAGE_MEMBERS = {
   system: true,
   en: true,
@@ -464,7 +498,7 @@ function healEnumerated(settings: AppSettings): AppSettings {
       AUTO_FETCH_INTERVALS,
       DEFAULT_SETTINGS.autoFetchInterval,
     ),
-    theme: pick(settings.theme, THEMES, DEFAULT_SETTINGS.theme),
+    ...healTheme(settings),
     uiLanguage: pick(
       settings.uiLanguage,
       UI_LANGUAGES,

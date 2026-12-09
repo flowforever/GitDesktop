@@ -1,0 +1,1 @@
+- Choose from five light and five dark themes in Appearance. Follow system now remembers your last selection for each mode independently, defaulting to Classic White and Classic Black.

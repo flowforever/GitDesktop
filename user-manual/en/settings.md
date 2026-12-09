@@ -18,6 +18,8 @@ The fixed sidebar groups all sections under **Application**, **Git & tools**, **
 
 In **Settings → Appearance → Interface language**, select **System**, **English**, or **简体中文**. The interface updates once the preference saves; no restart is needed. System selects Simplified Chinese where supported and otherwise uses English. Untranslated app strings stay in English, and the app does not translate native system dialogs, code, branch names, comments, or tool output.
 
+Choose one of **five light and five dark themes**. **Follow system** uses **Classic White** or **Classic Black** until you select another theme of that kind. For example, choose **Warm Paper** and then **Deep Ocean**. After switching back to **Follow system**, a light OS uses Warm Paper and a dark OS uses Deep Ocean. Both choices persist across restarts. Brand accents and the meaning of diff additions/deletions stay the same.
+
 ![Appearance settings with immediate-apply controls](../assets/screenshots/core-settings-appearance.webp)
 
 ## Keyboard shortcuts

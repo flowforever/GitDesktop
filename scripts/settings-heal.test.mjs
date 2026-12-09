@@ -541,3 +541,27 @@ test("heal.ts names ./api and @/lib/theme only through import type declarations"
     assert.equal(themeAndApiImports(mutated).runtime.length, 1, to);
   }
 });
+
+test("theme memories heal by family and migrate an old explicit choice", () => {
+  const one = healLoadedSettings({ theme: "slate" });
+  assert.equal(one.theme, "slate");
+  assert.equal(one.lightTheme, "light");
+  assert.equal(one.darkTheme, "slate");
+  const saved = healLoadedSettings({
+    theme: "system",
+    lightTheme: "warm-paper",
+    darkTheme: "deep-ocean",
+  });
+  assert.equal(saved.theme, "system");
+  assert.equal(saved.lightTheme, "warm-paper");
+  assert.equal(saved.darkTheme, "deep-ocean");
+  assertIdempotent(healLoadedSettings, saved);
+  const invalid = healLoadedSettings({
+    theme: "no",
+    lightTheme: "deep-ocean",
+    darkTheme: "warm-paper",
+  });
+  assert.equal(invalid.theme, "system");
+  assert.equal(invalid.lightTheme, "light");
+  assert.equal(invalid.darkTheme, "dark");
+});

@@ -1,103 +1,244 @@
 import { darkQuery } from "@/lib/use-is-dark";
 
-/** Order the "Cycle theme" command steps through, and the picker's render order.
- *  `loadSettings` heals a stored theme against settings/heal.ts's THEME_MEMBERS,
- *  compile-pinned to this list both ways, so adding or removing a theme means
- *  editing both. */
-export const THEME_ORDER = ["system", "light", "dark", "slate"] as const;
+export const LIGHT_THEMES = [
+  "light",
+  "warm-paper",
+  "mist-blue",
+  "sage",
+  "soft-lavender",
+] as const;
+export const DARK_THEMES = [
+  "dark",
+  "slate",
+  "warm-graphite",
+  "deep-ocean",
+  "smoked-violet",
+] as const;
+export const THEME_ORDER = ["system", ...LIGHT_THEMES, ...DARK_THEMES] as const;
 
-/**
- * The user's theme preference (Settings → Appearance). `"system"` follows the OS
- * color scheme; `"light"` / `"dark"` force it; `"slate"` is a softer dark variant
- * (a lifted, cool blue-gray canvas with off-white ink instead of near-black on
- * near-white) that reduces the halation / eye-strain of the maximum-contrast
- * default. Persisted in {@link AppSettings}; mirrored to `localStorage` so the
- * very first paint on a cold boot reflects a saved override with no flash before
- * the async settings store resolves.
- */
+export type LightTheme = (typeof LIGHT_THEMES)[number];
+export type DarkTheme = (typeof DARK_THEMES)[number];
 export type ThemeSetting = (typeof THEME_ORDER)[number];
-
-/** Human labels for the picker (also the source for the palette `items` map). */
-export const THEME_LABELS: Record<ThemeSetting, string> = {
-  system: "System",
-  light: "Light",
-  dark: "Dark",
-  slate: "Slate",
+type PaletteTheme = LightTheme | DarkTheme;
+export type ThemePreferences = {
+  theme: ThemeSetting;
+  lightTheme: LightTheme;
+  darkTheme: DarkTheme;
 };
 
-/** The theme one step after `current` in {@link THEME_ORDER} (wraps around). */
+export const THEME_LABELS: Record<ThemeSetting, string> = {
+  system: "Follow system",
+  light: "Classic White",
+  "warm-paper": "Warm Paper",
+  "mist-blue": "Mist Blue",
+  sage: "Sage",
+  "soft-lavender": "Soft Lavender",
+  dark: "Classic Black",
+  slate: "Slate",
+  "warm-graphite": "Warm Graphite",
+  "deep-ocean": "Deep Ocean",
+  "smoked-violet": "Smoked Violet",
+};
+
+type Palette = {
+  bg: string;
+  rail: string;
+  border: string;
+  fg: string;
+  secondary: string;
+  muted: string;
+};
+
+// Existing themes keep the base CSS and their existing accent/diff tokens.
+const PALETTES: Record<
+  Exclude<PaletteTheme, "light" | "dark" | "slate">,
+  Palette
+> = {
+  "warm-paper": {
+    bg: "#F8F3EA",
+    rail: "#F0E7D8",
+    border: "#DBCDBA",
+    fg: "#2C2621",
+    secondary: "#655A4F",
+    muted: "#EDE1D0",
+  },
+  "mist-blue": {
+    bg: "#EFF5FC",
+    rail: "#E5EEF9",
+    border: "#C8D7E9",
+    fg: "#1D2938",
+    secondary: "#495E77",
+    muted: "#DEEAF8",
+  },
+  sage: {
+    bg: "#F1F5EE",
+    rail: "#E7EFE3",
+    border: "#CBD9C7",
+    fg: "#242E23",
+    secondary: "#4B604B",
+    muted: "#E0ECDD",
+  },
+  "soft-lavender": {
+    bg: "#F6F1FA",
+    rail: "#EDE4F5",
+    border: "#D8CBE4",
+    fg: "#2A2336",
+    secondary: "#605171",
+    muted: "#EAE0F3",
+  },
+  "warm-graphite": {
+    bg: "#251F1D",
+    rail: "#302724",
+    border: "#51413A",
+    fg: "#F2E8E1",
+    secondary: "#C8B3A6",
+    muted: "#3A2E2A",
+  },
+  "deep-ocean": {
+    bg: "#102234",
+    rail: "#172E43",
+    border: "#304C66",
+    fg: "#EDF4FB",
+    secondary: "#ACBED1",
+    muted: "#213B54",
+  },
+  "smoked-violet": {
+    bg: "#251D2E",
+    rail: "#30243C",
+    border: "#533E61",
+    fg: "#F1E8FA",
+    secondary: "#C7B3D5",
+    muted: "#3B2D48",
+  },
+};
+
+export const THEME_SWATCHES: Record<PaletteTheme, string> = {
+  light: "#FFFFFF",
+  dark: "#0A0A0A",
+  slate: "#1C2128",
+  "warm-paper": PALETTES["warm-paper"].bg,
+  "mist-blue": PALETTES["mist-blue"].bg,
+  sage: PALETTES.sage.bg,
+  "soft-lavender": PALETTES["soft-lavender"].bg,
+  "warm-graphite": PALETTES["warm-graphite"].bg,
+  "deep-ocean": PALETTES["deep-ocean"].bg,
+  "smoked-violet": PALETTES["smoked-violet"].bg,
+};
+
 export function nextTheme(current: ThemeSetting): ThemeSetting {
-  const i = THEME_ORDER.indexOf(current);
-  return THEME_ORDER[(i + 1) % THEME_ORDER.length];
+  return THEME_ORDER[(THEME_ORDER.indexOf(current) + 1) % THEME_ORDER.length];
+}
+function isLight(value: unknown): value is LightTheme {
+  return (LIGHT_THEMES as readonly unknown[]).includes(value);
+}
+function isDark(value: unknown): value is DarkTheme {
+  return (DARK_THEMES as readonly unknown[]).includes(value);
+}
+export function selectTheme(
+  current: ThemePreferences,
+  theme: ThemeSetting,
+): ThemePreferences {
+  return {
+    theme,
+    lightTheme: isLight(theme) ? theme : current.lightTheme,
+    darkTheme: isDark(theme) ? theme : current.darkTheme,
+  };
 }
 
 const LS_KEY = "gd-theme";
+const DEFAULTS: ThemePreferences = {
+  theme: "system",
+  lightTheme: "light",
+  darkTheme: "dark",
+};
+let active = DEFAULTS;
 
-/** Membership derived from {@link THEME_ORDER}, not re-enumerated: this gates the
- *  pre-paint boot read, the one theme path no type-check covers, so a hand-listed
- *  copy would reject a newly added theme and flash "system" until the store loads. */
-function isTheme(value: unknown): value is ThemeSetting {
-  return (
-    typeof value === "string" &&
-    (THEME_ORDER as readonly string[]).includes(value)
-  );
+function fromMirror(raw: string | null): ThemePreferences {
+  // Previous versions stored an unquoted ID, not a JSON object.
+  if (isLight(raw) || isDark(raw)) return selectTheme(DEFAULTS, raw);
+  if (!raw) return DEFAULTS;
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!value || typeof value !== "object") return DEFAULTS;
+    const prefs = value as Partial<ThemePreferences>;
+    const theme =
+      isLight(prefs.theme) || isDark(prefs.theme) ? prefs.theme : "system";
+    return selectTheme(
+      {
+        theme,
+        lightTheme: isLight(prefs.lightTheme) ? prefs.lightTheme : "light",
+        darkTheme: isDark(prefs.darkTheme) ? prefs.darkTheme : "dark",
+      },
+      theme,
+    );
+  } catch {
+    return DEFAULTS;
+  }
 }
 
-// The last applied preference. The OS-change listener re-reads it so a `"system"`
-// user keeps tracking the OS while an explicit override stays pinned.
-let active: ThemeSetting = "system";
+const SURFACE_TOKENS = {
+  "--background": "bg",
+  "--foreground": "fg",
+  "--card": "bg",
+  "--card-foreground": "fg",
+  "--popover": "rail",
+  "--popover-foreground": "fg",
+  "--secondary": "muted",
+  "--secondary-foreground": "fg",
+  "--muted": "muted",
+  "--muted-foreground": "secondary",
+  "--accent-foreground": "fg",
+  "--border": "border",
+  "--input": "border",
+  "--sidebar": "rail",
+  "--sidebar-foreground": "fg",
+  "--sidebar-accent-foreground": "fg",
+  "--sidebar-border": "border",
+} satisfies Record<string, keyof Palette>;
 
 function apply(): void {
-  const dark =
-    active === "dark" ||
-    active === "slate" ||
-    (active === "system" && darkQuery.matches);
+  const resolved =
+    active.theme === "system"
+      ? darkQuery.matches
+        ? active.darkTheme
+        : active.lightTheme
+      : active.theme;
   const root = document.documentElement;
-  root.classList.toggle("dark", dark);
+  root.classList.toggle("dark", isDark(resolved));
+  root.classList.toggle("slate", resolved === "slate");
+  root.dataset.theme = resolved;
   if (import.meta.env.VITE_GITDESKTOP_FORK_STABLE === "1") {
     root.dataset.appBrand = "giteverything";
   } else {
     delete root.dataset.appBrand;
   }
-  // `slate` only ever rides alongside `dark` (it forces dark above), so the
-  // cool-ramp override in App.css (`.dark.slate`) always has its base surface.
-  root.classList.toggle("slate", active === "slate");
+  const palette =
+    resolved === "light" || resolved === "dark" || resolved === "slate"
+      ? null
+      : PALETTES[resolved];
+  for (const [token, name] of Object.entries(SURFACE_TOKENS)) {
+    if (palette) root.style.setProperty(token, palette[name]);
+    else root.style.removeProperty(token);
+  }
 }
 
-/**
- * Apply a theme preference to the document, remember it as the source of truth
- * for boot + OS-change reconciliation, and mirror it to `localStorage` for a
- * flash-free next boot. Call on save (Settings picker, Cycle-theme command) and
- * whenever the persisted value resolves from the store.
- */
-export function commitTheme(theme: ThemeSetting): void {
-  active = theme;
+/** Apply the persisted preference and mirror all three choices before next paint. */
+export function commitTheme(preferences: ThemePreferences): void {
+  active = selectTheme(preferences, preferences.theme);
   try {
-    localStorage.setItem(LS_KEY, theme);
+    localStorage.setItem(LS_KEY, JSON.stringify(active));
   } catch {
-    // A locked-down webview can throw on localStorage; the class is still applied
-    // and the settings store stays the source of truth, so the only cost is a
-    // possible flash on the next cold boot.
+    // Even without the mirror, the settings store remains authoritative.
   }
   apply();
 }
 
-/**
- * Read the mirrored preference synchronously and apply it before first paint,
- * then keep `"system"` tracking the OS. Called once from `main.tsx`; the
- * authoritative value from the settings store reconciles via {@link commitTheme}
- * once it loads.
- */
 export function initTheme(): void {
-  let stored: string | null = null;
   try {
-    stored = localStorage.getItem(LS_KEY);
+    active = fromMirror(localStorage.getItem(LS_KEY));
   } catch {
-    // Some locked-down webviews throw on any localStorage access. initTheme runs
-    // before first paint, so an unguarded throw here would crash startup; fall
-    // back to "system" — the store still reconciles the real value via commitTheme.
+    active = DEFAULTS;
   }
-  active = isTheme(stored) ? stored : "system";
   apply();
   darkQuery.addEventListener("change", apply);
 }

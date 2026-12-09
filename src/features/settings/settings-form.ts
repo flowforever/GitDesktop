@@ -18,6 +18,8 @@ export type SettingsDraft = Omit<
   | "editHistoryOrder"
   | "defaultBranch"
   | "theme"
+  | "lightTheme"
+  | "darkTheme"
   | "uiLanguage"
   | "zoom"
   | "diffFileListCollapsed"
@@ -40,6 +42,8 @@ export function toDraft(settings: AppSettings): SettingsDraft {
     editHistoryOrder,
     defaultBranch,
     theme,
+    lightTheme,
+    darkTheme,
     uiLanguage,
     zoom,
     diffFileListCollapsed,

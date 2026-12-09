@@ -6,7 +6,9 @@ import { Kbd } from "@/components/ui/kbd";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -14,7 +16,14 @@ import { formatBinding } from "@/lib/hotkeys/binding";
 import { useEffectiveBindings } from "@/lib/hotkeys/hotkeys";
 import { useT } from "@/lib/i18n/runtime";
 import { useApplyTheme, useSettings } from "@/lib/settings/queries";
-import { THEME_LABELS, THEME_ORDER, type ThemeSetting } from "@/lib/theme";
+import {
+  DARK_THEMES,
+  LIGHT_THEMES,
+  THEME_LABELS,
+  THEME_ORDER,
+  THEME_SWATCHES,
+  type ThemeSetting,
+} from "@/lib/theme";
 import {
   formatZoom,
   ZOOM_DEFAULT,
@@ -59,7 +68,7 @@ export function AppearanceSection() {
       <SettingsGroup title={t("Theme")}>
         <SettingsRow
           control={
-            <div className="w-36">
+            <div className="w-44">
               <Select
                 items={THEME_ORDER.map((value) => ({
                   value,
@@ -75,10 +84,26 @@ export function AppearanceSection() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {THEME_ORDER.map((id) => (
-                    <SelectItem key={id} value={id}>
-                      {t(THEME_LABELS[id])}
-                    </SelectItem>
+                  <SelectItem value="system">
+                    {t(THEME_LABELS.system)}
+                  </SelectItem>
+                  {[
+                    { label: "Light themes", themes: LIGHT_THEMES },
+                    { label: "Dark themes", themes: DARK_THEMES },
+                  ].map(({ label, themes }) => (
+                    <SelectGroup key={label} className="border-t">
+                      <SelectLabel>{t(label)}</SelectLabel>
+                      {themes.map((id) => (
+                        <SelectItem key={id} value={id}>
+                          <span
+                            aria-hidden
+                            className="size-3.5 shrink-0 rounded-sm border border-foreground/25"
+                            style={{ backgroundColor: THEME_SWATCHES[id] }}
+                          />
+                          {t(THEME_LABELS[id])}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   ))}
                 </SelectContent>
               </Select>
@@ -89,13 +114,21 @@ export function AppearanceSection() {
             {t("Theme")}
           </span>
           <p className="text-xs text-muted-foreground">
-            <span className="font-medium text-foreground">{t("System")}</span>{" "}
-            follows your operating system's light/dark setting.{" "}
-            <span className="font-medium text-foreground">{t("Slate")}</span> is
-            a softer dark theme — a lifted, cool blue-gray canvas that eases eye
-            strain on long sessions. You can also cycle themes from the command
-            palette.
+            {t("Follow system uses your last selected light and dark themes.")}
           </p>
+          {theme === "system" && (
+            <p className="text-xs text-muted-foreground">
+              {t("Light: {light} · Dark: {dark}")
+                .replace(
+                  "{light}",
+                  t(THEME_LABELS[settings.data?.lightTheme ?? "light"]),
+                )
+                .replace(
+                  "{dark}",
+                  t(THEME_LABELS[settings.data?.darkTheme ?? "dark"]),
+                )}
+            </p>
+          )}
         </SettingsRow>
       </SettingsGroup>
       <SettingsGroup title={t("Interface")}>
