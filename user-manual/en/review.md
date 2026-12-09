@@ -35,4 +35,6 @@ Inline discussions appear under the matching code line in **Diff** and **Full fi
 **Cmd+F / Ctrl+F** searches loaded text in the current section; in Changes it searches the displayed diff, or opens MR change search when there is no text diff. **Option/Alt+↑ / ↓** moves to the previous/next loaded change in the selected file. **Cmd/Ctrl+Shift+L** toggles the file list. Focus **MR chat** and **Comment box** actions can be found in the command palette and assigned keys. These commands do not submit comments or change review state.
 
 
+Use **Search MR changes** in the Review toolbar, or **Cmd+Shift+F** on Mac (**Ctrl+Shift+F** on Windows/Linux with the default shortcuts), to search across changed files from any Review section. It is separate from **Find**, which searches only the current section or file.
+
 ![Search matches inside the current Review section](../assets/screenshots/review-keyboard-search.webp)
