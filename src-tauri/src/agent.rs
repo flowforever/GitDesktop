@@ -5282,7 +5282,7 @@ pub async fn agent_session_steer(
 
 /// Resolve only the live request displayed by that MR chat. No session-wide grants.
 #[tauri::command]
-pub fn agent_session_resolve_approval(session_id: String, approval_id: String, approved: bool) -> AppResult<()> {
+pub async fn agent_session_resolve_approval(session_id: String, approval_id: String, approved: bool) -> AppResult<()> {
     codex_live::resolve_approval(&session_id, &approval_id, approved)
 }
 
