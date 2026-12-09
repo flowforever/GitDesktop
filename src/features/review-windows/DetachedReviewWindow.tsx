@@ -28,9 +28,14 @@ import { useConfirm } from "@/lib/stores/confirm";
 import { useUiStore } from "@/lib/stores/ui";
 import { documentId, type MrDocument } from "@/lib/stores/work-documents";
 import { toastError } from "@/lib/toast";
-import { captureReview, type ReviewSnapshot } from "./bridge";
+import {
+  captureReview,
+  detachedReviewKey,
+  type ReviewSnapshot,
+} from "./bridge";
+import { listenForDetachedNavigation } from "./navigation-handoff";
 import { ReviewScrollScope } from "./ReviewScrollScope";
-import { landReview } from "./useReviewWindows";
+import { applyDetachedReviewDestination, landReview } from "./useReviewWindows";
 import "./review-windows.css";
 
 const pushParked = serializedMirror((parked: boolean) =>
@@ -44,6 +49,8 @@ export function DetachedReviewWindow() {
   const [moving, setMoving] = useState(false);
   const busy = useRef(false);
   const modal = useModalGateOpen();
+  const canNavigate = useRef(false);
+  canNavigate.current = !moving && !modal;
   const id = initial && documentId(initial.document);
   const doc = useUiStore((s) =>
     initial
@@ -87,8 +94,28 @@ export function DetachedReviewWindow() {
     };
   }, []);
   useEffect(() => {
-    if (applied) void invoke("review_window_ready").catch(toastError);
-  }, [applied]);
+    if (!applied || !id) return;
+    let live = true;
+    const label = getCurrentWindow().label;
+    const subscription = listenForDetachedNavigation(
+      label,
+      detachedReviewKey(id),
+      (destination) =>
+        live &&
+        !busy.current &&
+        canNavigate.current &&
+        applyDetachedReviewDestination(id, destination),
+    );
+    void subscription
+      .then(() => {
+        if (live) return invoke("review_window_ready");
+      })
+      .catch(toastError);
+    return () => {
+      live = false;
+      void subscription.then((off) => off()).catch(() => undefined);
+    };
+  }, [applied, id]);
 
   const latestDocument = useRef<MrDocument | null>(null);
   latestDocument.current = doc;

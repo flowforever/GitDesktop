@@ -4,6 +4,7 @@ import { repoOriginPath, validateRepo } from "@/lib/git/api/repo";
 import { normPath } from "@/lib/git/path";
 import type { CommitAuthor, RemoteLens, RepoInfo } from "@/lib/git/types";
 import type { WorkQueueId } from "@/lib/git/types/gitlab-work";
+import { gitLabReviewDocument } from "@/lib/pulls/gitlab-review-document";
 import type { PrSection } from "@/lib/pulls/pr-section";
 import { retargetAmendPin } from "@/lib/stores/draft-pin";
 import {
@@ -331,7 +332,10 @@ export interface UiState {
   updateWorkDocument: (
     id: string,
     patch: Partial<
-      Pick<MrDocument, "section" | "selectedPath" | "selectedCommitOid">
+      Pick<
+        MrDocument,
+        "section" | "selectedPath" | "selectedCommitOid" | "title" | "url"
+      >
     >,
   ) => void;
   /** Underlying view to return to when an overlay (settings, help, explore, my
@@ -564,6 +568,13 @@ export interface UiState {
      *  counted the move. */
     onApplied?: () => void;
   }) => void;
+  /** Resolve the checkout first so number-only MR links land in a Review tab. */
+  openRepoReview: (
+    target: Parameters<UiState["openPr"]>[0] & {
+      title?: string;
+      expectGitLab?: boolean;
+    },
+  ) => Promise<void>;
   /** Open a repo (if not already open) and select one of its issues — the
    *  cross-repo path the work inbox navigates by. ONE atomic update: a repo
    *  switch landing apart from its selection pairs the new repo with the old
@@ -1015,7 +1026,8 @@ export const useUiStore = create<UiState>()((set, get) => {
         const origin = await repoOriginPath(doc.repoPath);
         if (!claimed()) return;
         if (
-          origin.host.toLowerCase() !== doc.host.toLowerCase() ||
+          (origin.authority || origin.host).toLowerCase() !==
+            doc.host.toLowerCase() ||
           origin.path.toLowerCase() !== doc.repoFullName.toLowerCase() ||
           origin.provider !== "gitlab"
         )
@@ -1200,6 +1212,31 @@ export const useUiStore = create<UiState>()((set, get) => {
         }),
       );
     },
+    openRepoReview: async (target) => {
+      if (interceptSettingsLeave(() => get().openRepoReview(target))) return;
+      if (target.kind === "local" || target.document) {
+        get().openPr(target);
+        return;
+      }
+      const claimed = claimRepoOpen();
+      try {
+        const origin = await repoOriginPath(target.repoPath);
+        if (!claimed()) return;
+        if (origin?.provider === "gitlab" || target.expectGitLab) {
+          const document = gitLabReviewDocument(origin, target);
+          if (!document)
+            throw new Error("Could not identify this GitLab merge request.");
+          const existing = get().workDocuments.documents.find(
+            (entry) => documentId(entry) === documentId(document),
+          );
+          get().openPr({ ...target, document: existing ?? document });
+          return;
+        }
+        get().openPr(target);
+      } catch (error) {
+        if (claimed()) toastError(error);
+      }
+    },
     openPr: (target) => {
       if (interceptSettingsLeave(() => get().openPr(target))) return;
       const epochAtRequest = bumpEpochNow();
@@ -1217,6 +1254,16 @@ export const useUiStore = create<UiState>()((set, get) => {
             focusDetachedReview(
               documentId(target.document),
               target.returningWindowLabel,
+              target.section === null && !target.reviewId && !target.onApplied
+                ? undefined
+                : {
+                    section: target.section,
+                    reviewId: target.reviewId ?? null,
+                    isCurrent: () =>
+                      get().interactionEpoch === epochAtRequest &&
+                      target.stillValid?.(epochAtRequest) !== false,
+                    onApplied: target.onApplied,
+                  },
             )
           )
             return;

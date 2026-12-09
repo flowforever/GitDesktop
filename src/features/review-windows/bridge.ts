@@ -17,6 +17,10 @@ import { hasReviewDraftAttachments } from "@/lib/attachments/store";
 import { exportMrDrafts, importMrDrafts } from "@/lib/pulls/mr-document-drafts";
 import { useDiffLayoutStore } from "@/lib/stores/diff-layout";
 import { documentId, type MrDocument } from "@/lib/stores/work-documents";
+import {
+  navigateDetachedOwner,
+  type ReviewDestination,
+} from "./navigation-handoff";
 
 export const REVIEW_WINDOW_PREFIX = "mr-review-";
 export const REVIEW_LINK_DOCUMENT = "review-link-document";
@@ -113,9 +117,33 @@ export function forgetDetachedWindow(label: string) {
 }
 
 /** All paths (My Work, clipboard, keyboard, programmatic MR opens) reuse the owner. */
-export function focusDetachedReview(id: string, exceptLabel?: string): boolean {
-  const label = useDetachedReviews.getState().labels[detachedReviewKey(id)];
+export function focusDetachedReview(
+  id: string,
+  exceptLabel?: string,
+  navigation?: ReviewDestination & {
+    isCurrent: () => boolean;
+    onApplied?: () => void;
+  },
+): boolean {
+  const key = detachedReviewKey(id);
+  const label = useDetachedReviews.getState().labels[key];
   if (!label || label === exceptLabel || !isTauri()) return false;
+  if (navigation) {
+    const isCurrent = () =>
+      useDetachedReviews.getState().labels[key] === label &&
+      navigation.isCurrent();
+    void navigateDetachedOwner(
+      label,
+      key,
+      { section: navigation.section, reviewId: navigation.reviewId },
+      isCurrent,
+    )
+      .then((applied) => {
+        if (applied && isCurrent()) navigation.onApplied?.();
+      })
+      .catch(() => undefined);
+    return true;
+  }
   void invoke("review_window_show", { label }).catch(() => {
     // A native close may race this click. The destruction receipt removes the label.
   });

@@ -375,7 +375,7 @@ export function RemoteIssueView({
   const lockUnknownSuffix = lockSuffix || " — couldn't check lock state";
   const selectIssue = useUiStore((s) => s.selectIssue);
   const markLinkHop = useUiStore((s) => s.markLinkHop);
-  const openPr = useUiStore((s) => s.openPr);
+  const openPr = useUiStore((s) => s.openRepoReview);
   const repoName = useUiStore((s) => s.repoName);
   const liveRepoPath = useUiStore((s) => s.repoPath);
   const selectedIssue = useUiStore((s) => s.selectedIssue);

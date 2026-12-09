@@ -12,7 +12,7 @@ Before the search box, choose **Open**, **Merged**, or **Closed** to filter an M
 
 ## Open from a row or a link
 
-A GitLab MR row opens a separate **Review Page**, or focuses the existing one. Connect or clone the matching checkout when prompted. GitHub and Bitbucket PRs and local PRs use their respective in-repo details.
+A GitLab MR opens in a separate **Review Page** whether you select it from the repository list, **Notifications**, or a related issue or branch. An existing Review tab is focused instead of duplicated. The repository’s **Merge Requests** view stays a list for GitLab MRs. Connect or clone the matching checkout when prompted. GitHub and Bitbucket PRs and local PRs use their respective in-repo details.
 
 Switching back to the app with a copied GitLab MR link can open its review if the host is configured and clipboard access is allowed. This does **not** add it to **Watch MR**. Configure this behavior under **Settings → General**.
 
