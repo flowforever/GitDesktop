@@ -16,6 +16,7 @@ import { MyWorkScreen, WorkQueuesFlyout } from "@/features/mywork/MyWorkScreen";
 import { useClipboardMergeRequest } from "@/features/mywork/useClipboardMergeRequest";
 import {
   closeDocumentTab,
+  SETTINGS_WORK_TAB_ID,
   useCloseActiveWorkTabShortcut,
   useWorkTabNavigation,
   VerticalWorkTitleBar,
@@ -52,6 +53,7 @@ import {
 import { useModalGateOpen } from "@/lib/hotkeys/modal-gate";
 import { useNavHistoryActions } from "@/lib/hotkeys/nav-history-actions";
 import { useSideButtonNavigation } from "@/lib/hotkeys/side-buttons";
+import { useT } from "@/lib/i18n/runtime";
 import "@/lib/last-checkout/subscribe";
 import { ConnectWorkRepoDialog } from "@/features/mywork/ConnectWorkRepoDialog";
 import type { MrListStatus, WorkQueueId } from "@/lib/git/types/gitlab-work";
@@ -85,10 +87,12 @@ const AGENT_HIDDEN: readonly RepoTab[] = ["agent"];
 const NOTHING_HIDDEN: readonly RepoTab[] = [];
 
 function App() {
+  const t = useT();
   const view = useUiStore((s) => s.view);
   const focusedDocument = useUiStore(focusedWorkDocument);
   const focusedRepository = useUiStore(focusedRepositoryDocument);
   const focusedTab = focusedDocument ?? focusedRepository;
+  const closeableTab = view === "settings" ? SETTINGS_WORK_TAB_ID : focusedTab;
   const layout = useWorkTabLayout();
   const [queueHost, setQueueHost] = useState<HTMLDivElement | null>(null);
   const [queueFlyoutHost, setQueueFlyoutHost] =
@@ -137,8 +141,8 @@ function App() {
   const { detach, dragActive, moving } = useReviewWindows();
   const titleBar = isTauri() && /Mac/.test(navigator.platform);
   useCloseActiveWorkTabShortcut(
-    focusedTab,
-    !dialogOpen && moving !== focusedTab,
+    closeableTab,
+    !dialogOpen && moving !== closeableTab,
   );
   useClipboardMergeRequest(
     gitInstalled.isSuccess &&
@@ -342,7 +346,8 @@ function App() {
   useHotkeyAction(
     "show-repositories",
     () => useUiStore.getState().openRepositories(),
-    !dialogOpen && (view === "mywork" || focusedDocument !== null),
+    !dialogOpen &&
+      (view === "mywork" || view === "settings" || focusedDocument !== null),
   );
   useHotkeyAction("work-mine", () => openWorkCategory("mine"), !dialogOpen);
   useHotkeyAction("work-team", () => openWorkCategory("team"), !dialogOpen);
@@ -359,14 +364,17 @@ function App() {
     !dialogOpen,
   );
   const workTabsVisible =
-    view === "mywork" || view === "welcome" || view === "repo";
+    view === "mywork" ||
+    view === "welcome" ||
+    view === "repo" ||
+    view === "settings";
   useWorkTabNavigation(workTabsVisible && !dialogOpen, layout.vertical);
   useHotkeyAction(
     "work-close-document",
     () => {
-      if (focusedTab) void closeDocumentTab(focusedTab);
+      if (closeableTab) void closeDocumentTab(closeableTab);
     },
-    focusedTab !== null && !dialogOpen,
+    closeableTab !== null && !dialogOpen,
   );
   useHotkeyAction("toggle-notifications", toggleActivity);
   useHotkeyAction("show-shortcuts", () => setShortcutsOpen(true));
@@ -436,7 +444,10 @@ function App() {
           <VerticalWorkTitleBar
             native={titleBar}
             collapsed={layout.railCollapsed}
-            title={workTitle ?? appDisplayName}
+            title={
+              workTitle ??
+              (view === "settings" ? t("Settings") : appDisplayName)
+            }
             bindings={workTabBindings}
             onSwitchLayout={switchWorkTabLayout}
             dockDragActive={dragActive}
@@ -512,7 +523,16 @@ function App() {
                 </ReviewScrollScope>
               </div>
             )}
-            {view === "settings" && <SettingsScreen />}
+            {view === "settings" && (
+              <div
+                id="work-settings-panel"
+                role="tabpanel"
+                aria-labelledby="work-tab-settings"
+                className="flex min-h-0 flex-1 flex-col"
+              >
+                <SettingsScreen />
+              </div>
+            )}
             {view === "help" && <HelpScreen />}
             {view === "explore" && <ExploreScreen />}
             <TabPanel active={view === "mywork"}>

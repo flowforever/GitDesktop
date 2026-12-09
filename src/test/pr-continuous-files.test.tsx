@@ -4,9 +4,10 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import { useRef } from "react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import {
   continuousFileRows,
   PrContinuousFiles,
@@ -81,4 +82,59 @@ it("defaults to a viewport per file and remembers the content-height choice", ()
     "aria-pressed",
     "true",
   );
+});
+
+it("selects a short final card at the bottom and returns to the sticky threshold when scrolling up", async () => {
+  const files = [
+    { path: "first.ts" },
+    { path: "middle.ts" },
+    { path: "last.ts" },
+  ];
+  const onVisible = vi.fn();
+  function Fixture() {
+    const scroll = useRef<HTMLDivElement>(null);
+    return (
+      <PrContinuousFiles
+        rows={files}
+        active="middle.ts"
+        follow
+        enabled
+        jump={null}
+        scrollRef={scroll}
+        onVisible={onVisible}
+        onClosePreview={noOp}
+        renderFile={() => null}
+      />
+    );
+  }
+  render(<Fixture />);
+  const pane = screen.getByRole("region", { name: "Continuous file changes" });
+  let contentHeight = 1400;
+  Object.defineProperties(pane, {
+    clientHeight: { value: 700 },
+    scrollHeight: { get: () => contentHeight },
+  });
+  const tops = [-500, 120, 580];
+  Array.from(pane.children).forEach((card, index) => {
+    vi.spyOn(card, "getBoundingClientRect").mockImplementation(
+      () => new DOMRect(0, tops[index], 500, 100),
+    );
+  });
+  pane.scrollTop = 699.5;
+  fireEvent.scroll(pane);
+  await waitFor(() => expect(onVisible).toHaveBeenLastCalledWith("last.ts"));
+
+  pane.scrollTop = 515;
+  fireEvent.scroll(pane);
+  await waitFor(() => expect(onVisible).toHaveBeenLastCalledWith("first.ts"));
+
+  onVisible.mockClear();
+  contentHeight = 700;
+  pane.scrollTop = 0;
+  const afterScrollFrame = new Promise<void>((resolve) => {
+    fireEvent.scroll(pane);
+    requestAnimationFrame(() => resolve());
+  });
+  await act(async () => afterScrollFrame);
+  expect(onVisible).not.toHaveBeenCalled();
 });

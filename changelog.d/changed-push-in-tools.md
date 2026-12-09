@@ -1,0 +1,1 @@
+- Find branch pushes, publishing, and force push under Tools → Sync. Fetch and Pull stay visible, and Tools signals progress only when a push is actually running.

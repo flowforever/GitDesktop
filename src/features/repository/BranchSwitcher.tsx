@@ -1074,7 +1074,7 @@ export function BranchSwitcher({
     "origin",
   );
   const localPrs = useLocalPrs(repoPath);
-  const openPr = useUiStore((s) => s.openPr);
+  const openPr = useUiStore((s) => s.openRepoReview);
   const repoName = useUiStore((s) => s.repoName);
   const setLens = useSetRepoLens(repoPath);
 

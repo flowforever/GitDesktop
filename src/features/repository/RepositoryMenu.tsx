@@ -1,25 +1,19 @@
 import {
   ArrowSquareOutIcon,
   BellIcon,
-  ChartBarIcon,
-  ClockCounterClockwiseIcon,
   CodeIcon,
   CopyIcon,
   CubeIcon,
-  DotsThreeVerticalIcon,
   FilesIcon,
   FolderOpenIcon,
   GearSixIcon,
   GitForkIcon,
   KanbanIcon,
-  LightningIcon,
   LinkBreakIcon,
   LinkIcon,
-  PencilSimpleIcon,
   ShieldCheckIcon,
   StarIcon,
   TagSimpleIcon,
-  TerminalIcon,
   TrashIcon,
   TreeStructureIcon,
   WarningCircleIcon,
@@ -28,6 +22,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   lazy,
+  type ReactNode,
   Suspense,
   useEffect,
   useEffectEvent,
@@ -36,7 +31,6 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { DisabledReasonButton } from "@/components/disabled-reason-button";
-import { MENU_HELD_ROW_CLASS } from "@/components/menu-held-row";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -46,15 +40,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Radio, RadioGroup } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
 import { useAutomationHistoryDialog } from "@/features/automations/AutomationHistoryDialog";
@@ -104,6 +89,7 @@ import {
 import { isLocalRepoQuery } from "@/lib/git/queries/local-query-filter";
 import { knownProvider, providerLabel } from "@/lib/git/types";
 import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { useT } from "@/lib/i18n/runtime";
 import { useJiraLink } from "@/lib/jira/queries";
 import { useRepoNotificationsDialog } from "@/lib/notifications/matrix";
 import {
@@ -172,7 +158,40 @@ const STAR_CHECKING_ITEM_REASON = "checking";
 const STAR_RATE_LIMITED_ITEM_REASON = "rate limited";
 const STAR_FAILED_ITEM_REASON = "couldn't check";
 
-export function RepositoryMenu({ repoPath }: { repoPath: string }) {
+export interface RepositoryToolAction {
+  key: string;
+  label: string;
+  terms?: string[];
+  icon: typeof CopyIcon;
+  iconWeight?: "fill" | "regular";
+  run: () => void;
+  disabled?: boolean;
+  reason?: string;
+  destructive?: boolean;
+}
+
+export interface RepositoryToolGroup {
+  label: string;
+  entries: RepositoryToolAction[];
+}
+
+export interface RepositoryActions {
+  groups: RepositoryToolGroup[];
+  onToolsOpenChange: (open: boolean) => void;
+  openAutomations: () => void;
+  openAutomationHistory: () => void;
+}
+
+/** Owns the existing repository action handlers, hotkeys and dialog hosts.
+ * The searchable Tools menu consumes the actions; there is no second trigger. */
+export function RepositoryMenu({
+  repoPath,
+  children,
+}: {
+  repoPath: string;
+  children?: (actions: RepositoryActions) => ReactNode;
+}) {
+  const t = useT();
   const gh = useForgeStatus(repoPath);
   const forkIntentLabelId = useId();
   const settings = useSettings();
@@ -368,8 +387,6 @@ export function RepositoryMenu({ repoPath }: { repoPath: string }) {
         : SETTINGS_ACCESS_CHECKING_ITEM_REASON
       : undefined;
   const editor = (settings.data?.externalEditor ?? "").trim();
-  const editorName =
-    (settings.data?.externalEditorName ?? "").trim() || "editor";
 
   // Current branch name + HEAD OID, for the copy actions. The two go null
   // independently: a detached HEAD nulls only `name` (the OID is still a real
@@ -595,12 +612,10 @@ export function RepositoryMenu({ repoPath }: { repoPath: string }) {
   useHotkeyAction("repository-statistics", () => setRepoTab("insights"));
   useHotkeyAction("manage-files", () => openFiles("tracked"));
   useHotkeyAction("ai-excluded-files", () => openFiles("ai"), aiEnabled);
-  useHotkeyAction("automations", () => setAutomationsOpen(true), aiEnabled);
-  useHotkeyAction(
-    "automation-history",
-    () => openAutomationHistory(repoPath),
-    aiEnabled,
-  );
+  const openAutomations = () => setAutomationsOpen(true);
+  const openHistory = () => openAutomationHistory(repoPath);
+  useHotkeyAction("automations", openAutomations, aiEnabled);
+  useHotkeyAction("automation-history", openHistory, aiEnabled);
   // Run-now targets the PR open in the pulls tab, and only when this repo's
   // effective config enables a PR-lifecycle action — a palette entry whose only
   // possible outcome is a "nothing configured" toast would be worse than none.
@@ -663,251 +678,262 @@ export function RepositoryMenu({ repoPath }: { repoPath: string }) {
   );
   useHotkeyAction("remove-repository", () => setRemoveTarget(repoEntry));
 
-  return (
-    <DropdownMenu
-      onOpenChange={(open) => {
-        // Two sampling points, one predicate: the palette reads `canForkHere` live,
-        // while the menu renders the value it opened with, so a Bitbucket workspace
-        // read landing mid-open can't drop an item out from under the cursor (and out
-        // from under the arrow-key index).
-        setForkWhileOpen(open && canForkHere);
-        // Warm the repo-settings chunk while the menu is up, so the click that
-        // opens the dialog renders it directly instead of suspending on it.
-        // Gated like the item itself: a non-admin has nothing to open.
-        if (open && canOpenRepoSettings) {
-          warmRepoSettingsDialog((dialog) => setReadyDialog(() => dialog));
-        }
-        // Opening the menu is the Star row's retry: it has no room for one.
-        // Offline, a refetch would only park.
-        if (
-          open &&
-          canStar &&
-          starStatus.isError &&
-          !starStatus.isFetching &&
-          !starStatus.isPaused &&
-          !isOfflineNow()
-        ) {
-          void starStatus.refetch();
-        }
-      }}
-    >
-      <DropdownMenuTrigger
-        render={
-          <Button variant="outline" size="sm" aria-label="Repository actions" />
-        }
+  function onToolsOpenChange(open: boolean) {
+    // Snapshot the fork gate for this open menu so an arriving Bitbucket
+    // workspace result cannot move keyboard focus to another action.
+    setForkWhileOpen(open && canForkHere);
+    if (open && canOpenRepoSettings)
+      warmRepoSettingsDialog((dialog) => setReadyDialog(() => dialog));
+    if (
+      open &&
+      canStar &&
+      starStatus.isError &&
+      !starStatus.isFetching &&
+      !starStatus.isPaused &&
+      !isOfflineNow()
+    )
+      void starStatus.refetch();
+  }
+
+  function row(
+    key: string,
+    label: string,
+    icon: RepositoryToolAction["icon"],
+    run: () => void,
+    extra?: Partial<
+      Pick<
+        RepositoryToolAction,
+        "reason" | "disabled" | "destructive" | "terms" | "iconWeight"
       >
-        <DotsThreeVerticalIcon data-icon="inline-start" />
-        <span className="@max-[45rem]/repo-header:hidden">Repository</span>
-      </DropdownMenuTrigger>
-      {/* Sized for the held settings item's longest reason on one line, with
-          room for a vertical scrollbar when the menu outgrows the window. */}
-      <DropdownMenuContent className="w-96">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Remote repository</DropdownMenuLabel>
-          {canViewOnHost && (
-            <DropdownMenuItem onClick={() => openWeb()}>
-              <ArrowSquareOutIcon />
-              View on {viewLabel}
-            </DropdownMenuItem>
-          )}
-          {canGh && (
-            <>
-              {canStar &&
-                (starHeldReason === undefined ? (
-                  <DropdownMenuItem
-                    className={MENU_HELD_ROW_CLASS}
-                    disabled={setStar.isPending}
-                    onClick={doStar}
-                  >
-                    <StarIcon weight={starred ? "fill" : "regular"} />
-                    {starred ? "Unstar repository" : "Star repository"}
-                  </DropdownMenuItem>
-                ) : (
-                  <DropdownMenuItem className={MENU_HELD_ROW_CLASS} disabled>
-                    <StarIcon weight="regular" />
-                    Star or unstar repository ({starHeldReason})
-                  </DropdownMenuItem>
-                ))}
-              {canCreateHostIssue && (
-                <DropdownMenuItem
-                  onClick={() =>
-                    openWeb(isGitLab ? "/-/issues/new" : "/issues/new")
+    >,
+  ): RepositoryToolAction {
+    return { key, label: t(label), icon, run, terms: [label], ...extra };
+  }
+
+  const groups: RepositoryToolGroup[] = [
+    {
+      label: "Remote repository",
+      entries: [
+        ...(canViewOnHost
+          ? [
+              {
+                ...row(
+                  "view-remote",
+                  "View on {host}",
+                  ArrowSquareOutIcon,
+                  () => void openWeb(),
+                ),
+                label: t("View on {host}").replace("{host}", viewLabel),
+                terms: ["View on", viewLabel],
+              },
+            ]
+          : []),
+        ...(canStar
+          ? [
+              row(
+                "star",
+                starHeldReason !== undefined
+                  ? "Star or unstar repository"
+                  : starred
+                    ? "Unstar repository"
+                    : "Star repository",
+                StarIcon,
+                () => void doStar(),
+                {
+                  reason:
+                    starHeldReason === undefined
+                      ? undefined
+                      : t(starHeldReason),
+                  disabled: setStar.isPending,
+                  iconWeight: starred ? "fill" : "regular",
+                  terms: ["Star", "Unstar"],
+                },
+              ),
+            ]
+          : []),
+        ...(canCreateHostIssue
+          ? [
+              {
+                ...row(
+                  "create-remote-issue",
+                  "Create issue on {host}",
+                  WarningCircleIcon,
+                  () =>
+                    void openWeb(isGitLab ? "/-/issues/new" : "/issues/new"),
+                ),
+                label: t("Create issue on {host}").replace(
+                  "{host}",
+                  remoteLabel,
+                ),
+                terms: ["Create issue", remoteLabel],
+              },
+            ]
+          : []),
+        ...(forkWhileOpen
+          ? [
+              isGitLab || isBitbucket
+                ? {
+                    ...row(
+                      "fork",
+                      "Fork on {host}…",
+                      GitForkIcon,
+                      () => void forkAction(),
+                    ),
+                    label: t("Fork on {host}…").replace("{host}", remoteLabel),
+                    terms: ["Fork repository", remoteLabel],
                   }
-                >
-                  <WarningCircleIcon />
-                  Create issue on {remoteLabel}
-                </DropdownMenuItem>
-              )}
-              {forkWhileOpen &&
-                (isGitLab || isBitbucket ? (
-                  // The fork dialog's flow (fork + rewire remotes + set-default) is
-                  // GitHub-only; GitLab/Bitbucket fork from their web page instead of
-                  // hiding the affordance.
-                  <DropdownMenuItem onClick={forkAction}>
-                    <GitForkIcon />
-                    Fork on {remoteLabel}…
-                  </DropdownMenuItem>
-                ) : (
-                  <DropdownMenuItem onClick={() => setForkOpen(true)}>
-                    <GitForkIcon />
-                    Fork repository…
-                  </DropdownMenuItem>
-                ))}
-            </>
-          )}
-          {/* Closes the host group whenever it rendered anything — the view item's
-            gate subsumes `canGh`, so this can't outlive an empty group. */}
-        </DropdownMenuGroup>
-        {canViewOnHost && <DropdownMenuSeparator />}
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Open locally</DropdownMenuLabel>
-          <DropdownMenuItem
-            onClick={() =>
-              openInTerminal(
-                repoPath,
-                settings.data?.terminal,
-                settings.data?.terminalPath,
-                settings.data?.terminalCommand,
-              ).catch(onError)
-            }
-          >
-            <TerminalIcon />
-            Open in terminal
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() => openWithDefault(repoPath).catch(onError)}
-          >
-            <FolderOpenIcon />
-            Show in Explorer
-          </DropdownMenuItem>
-          {editor && (
-            <DropdownMenuItem
-              onClick={() => openWithProgram(editor, repoPath).catch(onError)}
-            >
-              <PencilSimpleIcon />
-              Open in {editorName}
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Tools & integrations</DropdownMenuLabel>
-          <DropdownMenuItem onClick={() => setRepoTab("insights")}>
-            <ChartBarIcon />
-            Insights…
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => openFiles("tracked")}>
-            <FilesIcon />
-            Manage files…
-          </DropdownMenuItem>
-          {aiEnabled && (
-            <DropdownMenuItem onClick={() => setAutomationsOpen(true)}>
-              <LightningIcon />
-              Automations…
-            </DropdownMenuItem>
-          )}
-          {aiEnabled && (
-            <DropdownMenuItem onClick={() => openAutomationHistory(repoPath)}>
-              <ClockCounterClockwiseIcon />
-              Automation history…
-            </DropdownMenuItem>
-          )}
-          {/* Deliberately OUTSIDE the aiEnabled gate above: notifications are not
-            an AI feature, so this repo's overrides stay reachable while the AI
-            surfaces are hidden. */}
-          <DropdownMenuItem onClick={() => openRepoNotifications(repoPath)}>
-            <BellIcon />
-            Notifications…
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setJiraOpen(true)}>
-            <KanbanIcon />
-            {jiraLink.data ? "Change Jira project…" : "Link Jira project…"}
-          </DropdownMenuItem>
-          {canOpenRepoSettings ? (
-            <DropdownMenuItem onClick={openRepoSettings}>
-              <GearSixIcon />
-              Repository settings…
-            </DropdownMenuItem>
-          ) : (
-            repoSettingsHeldReason !== undefined && (
-              <DropdownMenuItem disabled>
-                <GearSixIcon />
-                Repository settings… ({repoSettingsHeldReason})
-              </DropdownMenuItem>
-            )
-          )}
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Git configuration</DropdownMenuLabel>
-          <DropdownMenuItem onClick={() => setBranchRulesOpen(true)}>
-            <ShieldCheckIcon />
-            Branch rules…
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setHooksOpen(true)}>
-            <CodeIcon />
-            Git hooks…
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setSubmodulesMode("list")}>
-            <CubeIcon />
-            Submodules…
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setWorktreesOpen(true)}>
-            <TreeStructureIcon />
-            Worktrees…
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setRemoteUrlOpen(true)}>
-            <LinkIcon />
-            Change remote URL…
-          </DropdownMenuItem>
-          {hasUpstream && (
-            <DropdownMenuItem onClick={() => void confirmRemoveUpstream()}>
-              <LinkBreakIcon />
-              Remove upstream remote…
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Identity & references</DropdownMenuLabel>
-          <DropdownMenuItem onClick={() => setAliasTarget(repoEntry)}>
-            <TagSimpleIcon />
-            {repoEntry.alias ? "Change alias…" : "Create alias…"}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() => copyText(repoPath, "Repository path copied")}
-          >
-            <CopyIcon />
-            Copy repository path
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={!branchName}
-            title={branchName ? undefined : "Detached HEAD — no branch to copy"}
-            onClick={() =>
-              branchName && copyText(branchName, "Branch name copied")
-            }
-          >
-            <CopyIcon />
-            Copy branch name
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={!headOid}
-            title={headOid ? undefined : "No commits yet — nothing to copy"}
-            onClick={() => headOid && copyText(headOid, "HEAD SHA copied")}
-          >
-            <CopyIcon />
-            Copy HEAD SHA
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          variant="destructive"
-          onClick={() => setRemoveTarget(repoEntry)}
-        >
-          <TrashIcon />
-          Remove…
-        </DropdownMenuItem>
-      </DropdownMenuContent>
+                : row(
+                    "fork",
+                    "Fork repository…",
+                    GitForkIcon,
+                    () => void forkAction(),
+                  ),
+            ]
+          : []),
+      ],
+    },
+    {
+      label: "Code & history",
+      entries: editor
+        ? [
+            row(
+              "reveal-checkout",
+              "Show in Explorer",
+              FolderOpenIcon,
+              () => void openWithDefault(repoPath).catch(onError),
+              {
+                terms: [
+                  "Show in Explorer",
+                  "Finder",
+                  "file manager",
+                  "reveal worktree",
+                ],
+              },
+            ),
+          ]
+        : [],
+    },
+    {
+      label: "Tools & integrations",
+      entries: [
+        row("manage-files", "Manage files…", FilesIcon, () =>
+          openFiles("tracked"),
+        ),
+        row("notifications", "Notifications…", BellIcon, () =>
+          openRepoNotifications(repoPath),
+        ),
+        row(
+          "jira",
+          jiraLink.data ? "Change Jira project…" : "Link Jira project…",
+          KanbanIcon,
+          () => setJiraOpen(true),
+        ),
+        ...(canOpenRepoSettings || repoSettingsHeldReason !== undefined
+          ? [
+              row(
+                "repository-settings",
+                "Repository settings…",
+                GearSixIcon,
+                openRepoSettings,
+                {
+                  reason:
+                    repoSettingsHeldReason === undefined
+                      ? undefined
+                      : t(repoSettingsHeldReason),
+                },
+              ),
+            ]
+          : []),
+      ],
+    },
+    {
+      label: "Git configuration",
+      entries: [
+        row("branch-rules", "Branch rules…", ShieldCheckIcon, () =>
+          setBranchRulesOpen(true),
+        ),
+        row("git-hooks", "Git hooks…", CodeIcon, () => setHooksOpen(true)),
+        row("submodules", "Submodules…", CubeIcon, () =>
+          setSubmodulesMode("list"),
+        ),
+        row("worktrees", "Worktrees…", TreeStructureIcon, () =>
+          setWorktreesOpen(true),
+        ),
+        row("change-remote", "Change remote URL…", LinkIcon, () =>
+          setRemoteUrlOpen(true),
+        ),
+        ...(hasUpstream
+          ? [
+              row(
+                "remove-upstream",
+                "Remove upstream remote…",
+                LinkBreakIcon,
+                () => void confirmRemoveUpstream(),
+              ),
+            ]
+          : []),
+      ],
+    },
+    {
+      label: "Identity & references",
+      entries: [
+        row(
+          "repo-alias",
+          repoEntry.alias ? "Change alias…" : "Create alias…",
+          TagSimpleIcon,
+          () => setAliasTarget(repoEntry),
+        ),
+        row("copy-path", "Copy repository path", CopyIcon, () =>
+          copyText(repoPath, "Repository path copied"),
+        ),
+        row(
+          "copy-branch",
+          "Copy branch name",
+          CopyIcon,
+          () => {
+            if (branchName) copyText(branchName, "Branch name copied");
+          },
+          {
+            reason: branchName
+              ? undefined
+              : t("Detached HEAD — no branch to copy"),
+          },
+        ),
+        row(
+          "copy-head",
+          "Copy HEAD SHA",
+          CopyIcon,
+          () => {
+            if (headOid) copyText(headOid, "HEAD SHA copied");
+          },
+          {
+            reason: headOid ? undefined : t("No commits yet — nothing to copy"),
+          },
+        ),
+      ],
+    },
+    {
+      label: "Repository management",
+      entries: [
+        row(
+          "remove-repository",
+          "Remove…",
+          TrashIcon,
+          () => setRemoveTarget(repoEntry),
+          { destructive: true, terms: ["Remove repository"] },
+        ),
+      ],
+    },
+  ];
+
+  return (
+    <>
+      {children?.({
+        groups,
+        onToolsOpenChange,
+        openAutomations,
+        openAutomationHistory: openHistory,
+      })}
       <RepoAutomationsDialog
         repoPath={repoPath}
         open={automationsOpen}
@@ -1072,6 +1098,6 @@ export function RepositoryMenu({ repoPath }: { repoPath: string }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </DropdownMenu>
+    </>
   );
 }

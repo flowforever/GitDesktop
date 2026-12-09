@@ -1,0 +1,1 @@
+- After Auto Scan, add all eligible checkouts at once or choose specific repositories without opening tabs. Already registered checkouts are hidden, and failed additions can be retried.

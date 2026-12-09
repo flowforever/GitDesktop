@@ -23,7 +23,7 @@ Check the path in **Repositories**, especially when several checkouts have the s
 ## Find repositories in a folder
 ![Auto Scan results for an example folder](../assets/screenshots/repository-auto-scan.webp)
 
-Click **Auto Scan** at the top of **Repositories** and pick a local folder. GitEverything searches that folder and its subfolders for Git repositories. Results show the repository name and local path. Choose **Open** next to a working checkout to open it and add it to Repositories. Bare repositories are shown but cannot be opened as working checkouts.
+Click **Auto Scan** at the top of **Repositories** and pick a local folder. GitEverything searches that folder and its subfolders for Git repositories. Results show each new checkout’s name and path. Choose **Add all** to register all eligible results, or select specific rows and choose **Add selected**. Already registered checkouts are hidden. Separate local directories, including linked worktrees, stay separate. Bare repositories remain visible but cannot be selected. Adding does not open any repository tabs. If a checkout cannot be added, it remains selected for retry. When the list is almost full, choose a smaller batch so existing repositories are not removed.
 
 Scanning is local and read-only. It skips symbolic links and Git's internal storage. If paths cannot be read or the scan reaches a limit, results are marked as incomplete. Choose a smaller folder to continue.
 

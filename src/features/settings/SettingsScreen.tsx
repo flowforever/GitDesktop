@@ -188,10 +188,14 @@ export function SettingsScreen() {
   const queryClient = useQueryClient();
   const rootRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLElement>(null);
-  const [panel, setPanel] = useState<PanelId>(
-    // Honor a deep-link target on first render (e.g. "Set up AI" → AI panel).
-    (settingsTarget as PanelId | null) ?? "general",
-  );
+  const rememberedPanel = useUiStore((s) => s.settingsPanel);
+  const setPanel = useUiStore((s) => s.selectSettingsPanel);
+  // Deep links take effect on the first render, then become the tab's
+  // remembered panel when the transient target is consumed.
+  const panel =
+    settingsTarget === "updates"
+      ? "about"
+      : (settingsTarget ?? rememberedPanel);
   const [confirmClose, setConfirmClose] = useState(false);
   const confirmCloseRef = useLatestRef(confirmClose);
   // The move the Unsaved changes dialog holds for its answer (null: Back/Esc,
@@ -280,9 +284,9 @@ export function SettingsScreen() {
   // to the requested section; consume the target so it doesn't re-fire.
   useEffect(() => {
     if (!settingsTarget) return;
-    setPanel(settingsTarget as PanelId);
+    setPanel(settingsTarget === "updates" ? "about" : settingsTarget);
     clearSettingsTarget();
-  }, [settingsTarget, clearSettingsTarget]);
+  }, [settingsTarget, setPanel, clearSettingsTarget]);
 
   // Gating reflects SAVED settings (not the in-progress draft), so panels don't
   // vanish mid-edit while the user is still toggling "Hide AI features".

@@ -2,6 +2,8 @@
 
 ![My Works 的分类、Author、Label 和分组 MR](../assets/screenshots/core-my-works.webp)
 
+进入仓库的 Merge Requests 标签页后，可直接使用顶部的搜索和筛选。
+
 ## 先选入口
 
 - **My Works**：跨 GitLab 项目看自己的 MR、团队标签、提到我的内容、待办和 Issue。用 **Watch MR** 添加配置过的 GitLab 主机上的 MR 链接。My Works 可以用 **Author**、**Label** 筛选已加载的列表；没找到很早的 MR 时，可以从链接直接打开。
@@ -14,7 +16,7 @@ Repo 中的 **Mine** 是分配给我或请求我评审，不等于「我发起�
 
 ## 从列表进评审
 
-点 Repo 列表中的 GitLab MR，会打开 **Review Page**；已经打开时聚焦原标签，而不是再建一份编辑视图。若缺少该 MR 对应的本地仓库，应用会引导选择或克隆。GitHub、Bitbucket 和本地 PR 仍使用各自的仓库内详情流程。
+从 Repo 列表、**通知**、关联 Issue 或分支打开 GitLab MR，都会进入独立的 **Review Page**；已打开时聚焦原标签，不重复创建。仓库的 **Merge Requests** 保留列表，不再嵌入 GitLab MR 详情。若缺少该 MR 对应的本地仓库，应用会引导选择或克隆。GitHub、Bitbucket 和本地 PR 仍使用各自的仓库内详情流程。
 
 如果复制了来自已配置 GitLab 主机的 MR 链接，启动或切回应用时可自动打开，但**不会加入 Watch MR**。可在 **Settings → General** 关闭剪贴板自动打开。系统拒绝剪贴板访问时，可以从列表手动打开；只有需要持续关注时才用 **Watch MR**。
 

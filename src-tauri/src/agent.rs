@@ -24,6 +24,9 @@ use tokio::sync::Notify;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
+#[path = "codex_live.rs"]
+mod codex_live;
+
 pub(crate) const DETECT_TIMEOUT: Duration = Duration::from_secs(20);
 /// A warm `opencode models` returns in ~1.5s (measured); the catalog resolves
 /// from opencode's disk cache or its binary-bundled snapshot, so the sync HTTP
@@ -217,6 +220,12 @@ pub enum ReviewEvent {
     /// opencode `--session <id>`) instead of "continue last", which could grab a
     /// concurrent session sharing the CLI's home. Ignored for reviews / Claude / container.
     NativeSession { id: String },
+    /// The exact running Codex turn now accepts immediate user input.
+    SteeringReady { turn_id: String },
+    /// The current turn uses the legacy, one-shot Codex transport.
+    SteeringUnavailable,
+    ApprovalRequested { id: String, action: String, detail: String, turn_scope: bool },
+    ApprovalResolved { id: String },
 }
 
 impl ReviewEvent {
@@ -4773,6 +4782,8 @@ pub async fn agent_session(
     mcp_self: Option<bool>,
     mcp_self_remote: Option<String>,
     input_images: Option<Vec<AgentSessionImage>>,
+    live_steering: Option<bool>,
+    codex_approval: Option<String>,
     on_event: Channel<ReviewEvent>,
 ) -> AppResult<Option<ReviewEvent>> {
     if !valid_cancel_id(&session_id) {
@@ -4796,6 +4807,20 @@ pub async fn agent_session(
         }
     };
     validate_session_permission_mode(kind, permission_mode.as_deref(), read_only)?;
+    let codex_approval = match codex_approval.as_deref() {
+        None => None,
+        Some(mode) if kind == AgentKind::Codex
+            && isolation.as_deref() != Some("container")
+            && permission_mode.as_deref() != Some("full-access")
+            && live_steering == Some(true) => {
+                Some(match mode {
+                    "ask" => codex_live::ApprovalMode::Ask,
+                    "auto-review" => codex_live::ApprovalMode::AutoReview,
+                    _ => return Err(AppError::InvalidArgument("Unknown Codex approval mode.".into())),
+                })
+            }
+        Some(_) => return Err(AppError::InvalidArgument("This Codex session cannot change approval modes.".into())),
+    };
     let agent_name = match kind {
         AgentKind::Codex => "codex",
         AgentKind::Claude => "claude",
@@ -5172,6 +5197,36 @@ pub async fn agent_session(
             kind.label()
         ))
     })?;
+    if kind == AgentKind::Codex
+        && live_steering.unwrap_or(false)
+        && permission_mode.as_deref() != Some("full-access")
+    {
+        match codex_live::run(
+            &binary,
+            &inner,
+            &worktree_path,
+            &session_id,
+            native_session_id.as_deref().filter(|_| resume),
+            &model,
+            &effort,
+            read_only,
+            &stdin_text,
+            mcp_self,
+            codex_approval,
+            cancel.notify.clone(),
+            &on_event,
+        )
+        .await?
+        {
+            codex_live::Outcome::Finished(event) => return Ok(event),
+            codex_live::Outcome::UseExec => {
+                if codex_approval.is_some() {
+                    return Err(AppError::Command("This Codex setup cannot enforce the chosen approval mode. Update Codex or choose Checkout only.".into()));
+                }
+                EventSink::send(&on_event, ReviewEvent::SteeringUnavailable);
+            }
+        }
+    }
     // opencode has no config-file flag: it reads `OPENCODE_CONFIG`, and merges
     // config layers, so ours adds to the user's rather than replacing it.
     let host_extra_env: Vec<(&str, String)> = if kind == AgentKind::Opencode {
@@ -5206,6 +5261,29 @@ pub async fn agent_session(
         &on_event,
     )
     .await
+}
+
+/// Submit a follow-up only to an already-running opt-in Codex turn.
+#[tauri::command]
+pub async fn agent_session_steer(
+    session_id: String,
+    expected_turn_id: String,
+    user_prompt: String,
+    input_images: Option<Vec<AgentSessionImage>>,
+) -> AppResult<()> {
+    codex_live::steer(
+        session_id,
+        expected_turn_id,
+        user_prompt,
+        input_images.unwrap_or_default(),
+    )
+    .await
+}
+
+/// Resolve only the live request displayed by that MR chat. No session-wide grants.
+#[tauri::command]
+pub async fn agent_session_resolve_approval(session_id: String, approval_id: String, approved: bool) -> AppResult<()> {
+    codex_live::resolve_approval(&session_id, &approval_id, approved)
 }
 
 #[cfg(test)]

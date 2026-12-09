@@ -379,6 +379,10 @@ export function CloneRepoDialog({
                   selected={selected}
                   onSelect={setSelected}
                   onUseUrl={() => setTab("url")}
+                  onOpenAccounts={() => {
+                    onOpenChange(false);
+                    useUiStore.getState().openSettings("accounts");
+                  }}
                 />
               </div>
             </div>
@@ -484,6 +488,7 @@ function RepoBrowser({
   selected,
   onSelect,
   onUseUrl,
+  onOpenAccounts,
 }: {
   provider: ForgeProvider;
   repos: ReturnType<typeof useForgeRepos>;
@@ -491,8 +496,8 @@ function RepoBrowser({
   selected: ForgeRepo | null;
   onSelect: (repo: ForgeRepo) => void;
   onUseUrl: () => void;
+  onOpenAccounts: () => void;
 }) {
-  const openSettings = useUiStore((s) => s.openSettings);
   const parentRef = useRef<HTMLDivElement>(null);
   // The virtualizer keys its measurement projection on `getItemKey`'s IDENTITY,
   // so this is re-minted per row sequence rather than per render — `rows` is
@@ -561,7 +566,7 @@ function RepoBrowser({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => openSettings("accounts")}
+              onClick={onOpenAccounts}
             >
               Open Settings → Accounts
             </Button>

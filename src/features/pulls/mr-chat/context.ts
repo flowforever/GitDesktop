@@ -102,6 +102,7 @@ function bounded(text: string, limit: number): string {
 
 interface PriorMessage {
   prompt: string;
+  followUps?: { prompt: string }[];
   narration: string;
   status: string;
 }
@@ -120,7 +121,13 @@ function restoredMessages(history: PriorMessage[]): string {
   let size = 0;
   for (const turn of history.toReversed()) {
     const message = JSON.stringify({
-      user: bounded(turn.prompt, 12_000),
+      user: bounded(
+        [
+          turn.prompt,
+          ...(turn.followUps ?? []).map((followUp) => followUp.prompt),
+        ].join("\n\n"),
+        12_000,
+      ),
       assistant: bounded(turn.narration, 20_000),
       status: turn.status,
     });

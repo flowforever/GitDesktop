@@ -944,6 +944,21 @@ export function RemotePrView({
   // do nothing. Declared up here beside `details` because the gates that need it
   // (the update-branch derivation among them) run well before the strip does.
   const detailsStale = hold.holding || detailsPlaceholder;
+  useEffect(() => {
+    if (detailsStale || !details.data || details.data.number !== number) return;
+    const state = useUiStore.getState();
+    const doc = repoReviewDocument(
+      details.data,
+      repoPath,
+      state.repoName ?? repoPath,
+    );
+    if (doc && documentId(doc) === state.workDocuments.activeId) {
+      state.updateWorkDocument(documentId(doc), {
+        title: doc.title,
+        url: doc.url,
+      });
+    }
+  }, [detailsStale, details.data, number, repoPath]);
   const prDiff = usePrDiff(repoPath, shownNumber, lens);
   // The selected PR's late reads, warmed while the hold keeps the old one on
   // screen so they are cached when it swaps in, rather than filling it in after.

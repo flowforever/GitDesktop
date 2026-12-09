@@ -22,6 +22,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { RepoWorkbenchTabs } from "@/features/repository/RepoWorkbenchTabs";
 import { SyncControls } from "@/features/repository/SyncControls";
 import {
   keptLocalReason,
@@ -633,5 +634,150 @@ describe("a sibling worktree pushing the same branch", () => {
       expect(info).toHaveBeenCalledWith(BRANCH_PUSH_ELSEWHERE_MESSAGE),
     );
     expect(pushSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+function renderSyncInTools() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const user = userEvent.setup();
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RepoWorkbenchTabs
+        repoPath={REPO}
+        tab="changes"
+        tools={[]}
+        onSelect={vi.fn()}
+        showAutomation={false}
+        taskRunning={false}
+        repositoryActions={{
+          groups: [],
+          onToolsOpenChange: vi.fn(),
+          openAutomations: vi.fn(),
+          openAutomationHistory: vi.fn(),
+        }}
+        renderHeader={(renderTools, navigation) => (
+          <header>
+            {navigation}
+            <SyncControls repoPath={REPO} renderTools={renderTools} />
+          </header>
+        )}
+      />
+    </QueryClientProvider>,
+  );
+  const tools = screen.getByRole("button", { name: "Repository tools" });
+  return { user, tools, queryClient };
+}
+
+describe("Push inside Repository Tools", () => {
+  it("only exposes Push in the searchable Tools menu and reports real progress on its trigger", async () => {
+    const { user, tools } = renderSyncInTools();
+    const fetch = await screen.findByRole("button", { name: "Fetch" });
+    expect(fetch.closest("header")).toContainElement(tools);
+    expect(screen.getByRole("button", { name: "Pull" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Push/ })).toBeNull();
+
+    await user.click(tools);
+    const search = await screen.findByRole("textbox", { name: "Find a tool" });
+    await user.click(search);
+    await user.type(search, "push");
+    await user.click(await screen.findByRole("menuitem", { name: /^Push/ }));
+    await waitFor(() => expect(pushSpy).toHaveBeenCalledTimes(1));
+    expect(tools).toHaveAttribute("aria-busy", "true");
+    expect(tools).toHaveAttribute("title", "Push in progress");
+  });
+
+  it("lets a mismatched branch choose a named destination without pushing immediately", async () => {
+    reads.head = headOn("feat", {
+      upstream: "origin/feat-x",
+      upstreamBranch: "feat-x",
+      pushNameMismatch: true,
+      pushBranch: "feat-x",
+    });
+    const { user, tools } = renderSyncInTools();
+    await user.click(tools);
+    await user.click(await screen.findByRole("menuitem", { name: /^Push/ }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Push destination",
+    });
+    expect(pushSpy).not.toHaveBeenCalled();
+    await user.click(
+      within(dialog).getByRole("button", { name: /^Push to origin\/feat-x/ }),
+    );
+    await waitFor(() => expect(pushSpy).toHaveBeenCalledTimes(1));
+  });
+
+  it("refuses the chooser's named push while a sibling worktree is pushing that branch", async () => {
+    reads.head = headOn("feat", {
+      upstream: "origin/feat-x",
+      upstreamBranch: "feat-x",
+      pushNameMismatch: true,
+      pushBranch: "feat-x",
+    });
+    const { user, tools, queryClient } = renderSyncInTools();
+    await user.click(tools);
+    await user.click(await screen.findByRole("menuitem", { name: /^Push/ }));
+    const chooser = await screen.findByRole("dialog", {
+      name: "Push destination",
+    });
+    await startSiblingPush(queryClient, SIBLING, "feat");
+    await user.click(
+      within(chooser).getByRole("button", { name: /^Push to origin\/feat-x/ }),
+    );
+    await waitFor(() =>
+      expect(info).toHaveBeenCalledWith(BRANCH_PUSH_ELSEWHERE_MESSAGE),
+    );
+    await waitFor(() => expect(tools).toHaveFocus());
+    expect(pushSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes the mismatch shortcut to the chooser and returns focus to Tools on dismissal", async () => {
+    reads.head = headOn("feat", {
+      upstream: "origin/feat-x",
+      upstreamBranch: "feat-x",
+      pushNameMismatch: true,
+      pushBranch: "feat-x",
+    });
+    const { user, tools } = renderSyncInTools();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Fetch" })).not.toHaveAttribute(
+        "aria-disabled",
+        "true",
+      ),
+    );
+    act(() => expect(dispatchAction("push")).toBe(true));
+    const chooser = await screen.findByRole("dialog", {
+      name: "Push destination",
+    });
+    expect(chooser).toBeVisible();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(tools).toHaveFocus());
+    expect(pushSpy).not.toHaveBeenCalled();
+  });
+
+  it("names Publish branch in Tools and leaves its confirmation intact", async () => {
+    reads.head = unpublished("feat");
+    const { user, tools } = renderSyncInTools();
+    await user.click(tools);
+    await user.click(
+      await screen.findByRole("menuitem", { name: /^Publish branch/ }),
+    );
+    await waitFor(() => expect(useConfirm.getState().request).not.toBeNull());
+    expect(pushSpy).not.toHaveBeenCalled();
+  });
+
+  it("still asks before force pushing and does not run a push on cancel", async () => {
+    reads.head = headOn("feat", { ahead: 2, behind: 1 });
+    const { user, tools } = renderSyncInTools();
+    await user.click(tools);
+    await user.click(
+      await screen.findByRole("menuitem", { name: /^Force push/ }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Force push?" });
+    expect(pushSpy).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(tools).toHaveFocus());
+    expect(pushSpy).not.toHaveBeenCalled();
   });
 });

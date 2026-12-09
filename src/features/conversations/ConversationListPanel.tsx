@@ -761,14 +761,6 @@ export function ConversationListPanel<
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {fullWidth && (
-        <header className="border-b px-4 py-3">
-          <p className="text-2xs tracking-wider text-muted-foreground uppercase">
-            Repository / {remoteLabel}
-          </p>
-          <h2 className="text-lg font-semibold capitalize">{feature}</h2>
-        </header>
-      )}
       <div className={fullWidth ? "repo-pr-toolbar" : "contents"}>
         {/* The named container sits on this box because a container can't query
           itself, so the row below can't be its own. */}

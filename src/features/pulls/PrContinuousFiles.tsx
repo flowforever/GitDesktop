@@ -274,8 +274,19 @@ export function PrContinuousFiles({
     const read = () => {
       frame = 0;
       if (!host.clientHeight) return;
-      const top = host.getBoundingClientRect().top + STICKY_INSET + 1;
+      if (lock.current && performance.now() < lock.current.until) return;
+      const maxScroll = host.scrollHeight - host.clientHeight;
+      if (maxScroll <= 1) return;
       const nodes = host.children;
+      // A short final card never reaches the sticky line at the scroll end.
+      // A one-pixel tolerance accounts for fractional scrollTop values.
+      if (maxScroll - host.scrollTop <= 1) {
+        const last = host.lastElementChild as HTMLElement | null;
+        const path = last?.dataset.reviewFlowPath;
+        if (path) visible(path);
+        return;
+      }
+      const top = host.getBoundingClientRect().top + STICKY_INSET + 1;
       let lo = 0;
       let hi = nodes.length;
       while (lo < hi) {
@@ -285,9 +296,6 @@ export function PrContinuousFiles({
       }
       const node = nodes[Math.max(0, lo - 1)] as HTMLElement | undefined;
       const path = node?.dataset.reviewFlowPath;
-      if (lock.current && performance.now() < lock.current.until) {
-        return;
-      }
       if (path) visible(path);
     };
     const onScroll = () => {
