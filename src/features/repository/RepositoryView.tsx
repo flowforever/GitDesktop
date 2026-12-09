@@ -29,6 +29,7 @@ import { ActionsPanel } from "@/features/actions/ActionsPanel";
 import { RunDetailView } from "@/features/actions/RunDetailView";
 import { RunSlots } from "@/features/actions/run-slots";
 import { useRunNotifications } from "@/features/actions/useRunNotifications";
+import type { AgentFollowHighlight } from "@/features/agent-progress/use-follow-latest";
 import { CodeTodoDetailView } from "@/features/code-todos/CodeTodoDetailView";
 import { CodeTodosPanel } from "@/features/code-todos/CodeTodosPanel";
 import { CommitBox } from "@/features/commit/CommitBox";
@@ -233,6 +234,8 @@ export function RepositoryView({
     repo: string;
     path: string;
   } | null>(null);
+  const [followHighlight, setFollowHighlight] =
+    useState<AgentFollowHighlight | null>(null);
   const status = useRepoStatus(repoPath ?? "");
   const alias = useRepoAlias(repoPath);
   // The write-capable agent is an AI feature — hide its tab when AI is hidden.
@@ -692,6 +695,7 @@ export function RepositoryView({
               <ChangesPanel
                 repoPath={repoPath}
                 active={changesActive}
+                onFollowHighlight={setFollowHighlight}
                 previewPath={
                   filePreview?.repo === repoPath ? filePreview.path : null
                 }
@@ -820,7 +824,10 @@ export function RepositoryView({
                   path={filePreview.path}
                 />
               ) : (
-                <DiffViewer repoPath={repoPath} />
+                <DiffViewer
+                  repoPath={repoPath}
+                  followHighlight={followHighlight}
+                />
               )}
             </Suspense>
           </TabPanel>

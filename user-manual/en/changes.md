@@ -19,6 +19,6 @@ A file can have both staged and unstaged changes. Select the right side. With **
 
 For repositories opted in under **Settings → Agent integrations**, Changes labels files that Codex or Claude Code is editing. An edit may appear in the activity strip before it reaches Git. **Agent reported · Git change** means a matching hook event and a Git change are both present; it does not prove who authored the entire diff. Overlapping or uncertain events are not attributed to a single agent. File actions are still based on actual Git status.
 
-Expand **Recent activity** to open a file with a confirmed Git diff. **Follow latest** is off by default. When enabled, only a newly confirmed change can switch the selection; using the mouse, scroll wheel or keyboard pauses following.
+Expand **Recent activity** to open a file with a confirmed Git diff. **Follow latest** is on by default. It opens and briefly highlights each newly confirmed file, one at a time, with about 2.5 seconds between files. Added and deleted lines in the displayed Git diff briefly brighten; unchanged lines stay still. This highlights the displayed diff, not proof of which lines an individual Agent call authored. Reduced-motion settings disable the line animation. Clicking a file, scrolling or pressing a key stops the current sequence without turning off **Follow latest**. The next new batch follows automatically. Use the switch to turn it off.
 
 ![Active Codex edits shown in the worktree’s Changes list](../assets/screenshots/agent-working-changes-01543.webp)
