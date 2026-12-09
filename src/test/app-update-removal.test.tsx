@@ -95,6 +95,7 @@ vi.mock("@/features/mywork/MyWorkScreen", () => ({
   MyWorkScreen: () => null,
 }));
 vi.mock("@/features/mywork/WorkDocumentBar", () => ({
+  SETTINGS_WORK_TAB_ID: "settings",
   useCloseActiveWorkTabShortcut: vi.fn(),
   WorkDocumentBar: () => null,
   useWorkTabNavigation: () => undefined,

@@ -56,9 +56,10 @@ A few things worth knowing up front:
   API token** (created at id.atlassian.com, used with your Atlassian account email) —
   the token is stored in your OS keychain. Then browse & clone your repositories, and
   read and act on pull requests and Pipelines. (See **Bitbucket repositories** below.)
-- **Make it yours.** Pick a theme — **System**, **Light**, **Dark**, or a softer
-  **Slate** that's easier on the eyes — in **Settings → Appearance**, or cycle
-  themes anytime from the command palette ({{kbd:command-palette}}).
+- **Make it yours.** Choose from five light, five white workspace, and five dark themes in
+  **Settings → Appearance**. **Follow system** remembers your last selection in
+  each of the light and dark families. You can also cycle themes from the command palette
+  ({{kbd:command-palette}}).
 {{ai}}- **AI is optional.** Commit messages, PR descriptions, reviews, CI debugging, and
   agent sessions can use Anthropic, OpenAI, Google AI Studio, OpenRouter, Ollama
   (local or cloud), an OpenAI-compatible endpoint, or the Claude Code / Codex /
@@ -91,6 +92,8 @@ stay in Tools.
 
 The sidebar can still be collapsed in list-and-detail views with the button
 at the end of the toolbar or {{kbd:toggle-sidebar}}. The tabs stay visible.
+Drag the divider to adjust the sidebar width, or focus it and use the Left
+and Right arrow keys. Full-width views have no divider.
 In **Changes**, use **Flat** or **Tree** independently of **All files**.
 Turn All files on to browse tracked and unignored untracked files alongside
 the current Git status. Select unchanged files for read-only syntax-highlighted
@@ -1736,8 +1739,8 @@ the displayed code on both sides, check the match count, and use {{key:enter}} /
 case; {{key:escape}} closes the find bar. Expand nearby context or switch to
 **Full file** to search code beyond the partial patch.
 
-**Search MR changes** uses {{kbd:show-in-explorer}} inside the MR and is also the
-search button beside its actions. It searches added, removed and context lines
+**Search MR changes** uses {{kbd:show-in-explorer}} or the search button in the
+Review toolbar, from any Review section. It searches added, removed and context lines
 across the MR's loaded file diffs, grouping results by file. Choose a result to
 open that file, reveal it in the tree and scroll to its **Before** or **After**
 line. {{key:down}} / {{key:up}} select a result; {{key:enter}} opens it. An
@@ -2467,6 +2470,10 @@ GitLab works too**: sign \`glab\` in to your instance (with \`glab auth login --
 in a terminal) and the app recognizes repositories on that host
 automatically. Its issues, CI pipelines, and
 releases work too (see their sections below).
+
+Click a GitLab MR from **Notifications**, the repository’s **Merge Requests** list,
+or a related issue or branch to open its **Review Page**. If that review is already
+open, GitEverything focuses it. The repository’s GitLab MR list stays a list.
 
 ## Stacked pull requests
 
@@ -4590,7 +4597,11 @@ where there's an equivalent.`,
     label: "Settings",
     body: `# Settings
 
-Open **Settings** from the header gear (or {{kbd:open-settings}}). The sidebar groups
+Open **Settings** from the header gear (or {{kbd:open-settings}}). Settings uses one
+work tab. Links to specific settings sections focus that same tab. Switching to
+another work tab leaves Settings open, and closing or switching away still checks for
+unsaved changes. Close the active Settings tab with {{kbd:work-close-review}}.
+The sidebar groups
 sections into Application, Git & tools{{ai}}, AI & automation{{/ai}}, and Help. Appearance
 changes such as theme, language, and zoom apply immediately. Leaving Settings with
 unsaved changes asks to save or discard first, whether you leave through Back,
@@ -4624,9 +4635,14 @@ Sections:
   option off asks before discarding them.
 - **Appearance** — **Interface language** switches the desktop interface between
   **System**, **English**, and **简体中文** without a restart. Untranslated app strings
-  stay in English; repository data, comments, and tool output are unchanged. Pick a theme: **System** (follows your OS's light/dark setting),
-  **Light**, **Dark**, or **Slate** (a softer, blue-gray dark). Applies as you pick it,
-  and *Cycle theme* in the command palette steps through them. **Interface zoom**
+  stay in English; repository data, comments, and tool output are unchanged.
+  Pick from five light, five white workspace, and five dark themes. A white
+  workspace keeps the colored navigation but puts the content on white.
+  **Follow system** uses **Classic White**
+  or **Classic Black** until you choose a theme of that kind. It remembers the
+  last light and dark choices independently, including after restarting. Themes
+  apply immediately; *Cycle theme* in the command palette steps through them.
+  **Interface zoom**
   scales the whole app, diffs included, from 80% up to 200% (capped to what your
   display fits): step it with the − and + buttons, and **Reset** returns to 100%.
   {{kbd:app-zoom-in}} zooms in, {{kbd:app-zoom-out}} zooms out, {{kbd:app-zoom-reset}}

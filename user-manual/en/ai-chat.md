@@ -4,7 +4,7 @@
 
 In a GitLab **Review Page**, select **Review** to open that MR's AI Chat. Customize the review prompt, ask about the MR or selected code, and follow recognized file references back to the review. Collapse the right-hand chat to free the whole column.
 
-Use **/** at the start of the composer to choose commands for the selected harness (including your saved slash commands). In Codex, **$** offers installed skills. Use **@** to insert a path from the current checkout’s tracked files; AI exclusions apply and no file content is attached. Use the arrow keys to browse, **Enter** or **Tab** to insert, or **Escape** to dismiss. Press **Enter** again to send, or **Shift+Enter** for a new line.
+Use **/** at the start of the composer to choose commands for the selected harness (including your saved slash commands). In Codex, **$** offers installed skills. Use **@** to insert a path from the current checkout’s tracked files; AI exclusions apply and no file content is attached. Use the arrow keys to browse, **Enter** or **Tab** to insert, or **Escape** to dismiss. Press **Enter** again to send, or **Shift+Enter** for a new line. A draft with a command or skill stays in the composer until discovery completes. If the lookup fails, choose **Retry lookup**, then send when ready; the draft is not sent as plain text on failure.
 
 ## Sending follow-ups and attaching files
 

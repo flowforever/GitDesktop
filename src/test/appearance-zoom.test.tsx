@@ -51,7 +51,7 @@ async function renderSection(
       <AppearanceSection />
     </QueryClientProvider>,
   );
-  await screen.findByText("Light");
+  await screen.findByText("Classic White");
   return userEvent.setup();
 }
 

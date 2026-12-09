@@ -88,7 +88,7 @@ export function IssueDevelopment({
 }) {
   const dev = useIssueDevelopment(repoPath, number, lens);
   const createBranch = useCreateLinkedBranch(repoPath, lens);
-  const openPr = useUiStore((s) => s.openPr);
+  const openPr = useUiStore((s) => s.openRepoReview);
   const repoName = useUiStore((s) => s.repoName);
   const [branchOpen, setBranchOpen] = useState(false);
   // The issue the dialog was opened for, captured with the name it seeded.

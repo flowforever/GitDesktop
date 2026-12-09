@@ -69,6 +69,16 @@ function explicitSkillName(name: string): boolean {
   return /^[\w-]+$/.test(name);
 }
 
+function requestedSkills(message: string): string[] {
+  // Dollar amounts such as $20 aren't requests for a skill.
+  return Array.from(
+    message.matchAll(/(?:^|\s)\$([\w-]+)(?![\w/-])/g),
+    (match) => match[1],
+  )
+    .filter((name) => /[a-z_]/i.test(name))
+    .map((name) => name.toLowerCase());
+}
+
 function suggestiblePath(path: string): boolean {
   // File references are prompt text, not attachments. Do not surface unsuitable,
   // private credential-style paths, or path spellings that leave the checkout.
@@ -136,8 +146,8 @@ export function useMrChatCompletion({
       ? completionToken(value, cursor.start, cursor.end, agent)
       : null;
   const resolveAfterLookup =
-    /^\//.test(value.trimStart()) ||
-    (agent === "codex" && /(?:^|\s)\$[\w-]+/.test(value));
+    parseSlashInvocation(value.trim()) !== null ||
+    (agent === "codex" && requestedSkills(value).length > 0);
   const discovered = useAgentCommands(
     repoPath,
     agent,
@@ -147,6 +157,17 @@ export function useMrChatCompletion({
         token?.kind === "command" ||
         resolveAfterLookup),
   );
+  // Treat discovery as a separate submit gate even after the suggestion
+  // menu closes, the user pastes a complete invocation, or moves the caret.
+  const submissionLookup = !resolveAfterLookup
+    ? null
+    : discovered.isFetching && discovered.data === undefined
+      ? "loading"
+      : discovered.isError
+        ? "failed"
+        : discovered.data === undefined
+          ? "loading"
+          : null;
   const files = useQuery({
     queryKey: ["mr-chat-suggestible-files", repoPath, ignorePatterns] as const,
     enabled:
@@ -231,11 +252,7 @@ export function useMrChatCompletion({
       message = buildPrompt(command, invocation.args);
     }
     if (agent !== "codex") return message;
-    const requested = new Set(
-      Array.from(message.matchAll(/(?:^|\s)\$([\w-]+)(?![\w/-])/g), (match) =>
-        match[1].toLowerCase(),
-      ),
-    );
+    const requested = new Set(requestedSkills(message));
     const referenced = [
       ...new Set(
         skills
@@ -258,6 +275,8 @@ export function useMrChatCompletion({
         ? files.isFetching || ignorePatterns === undefined
         : discovered.isFetching,
     failed: token?.kind === "file" ? files.isError : discovered.isError,
+    submissionLookup,
+    retryLookup: () => void discovered.refetch(),
     sync,
     dismiss,
     pick,

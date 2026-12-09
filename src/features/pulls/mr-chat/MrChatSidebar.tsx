@@ -376,6 +376,12 @@ function ScopedMrChat({
     customCommands: settings.data?.customCommands ?? [],
     ignorePatterns: settings.data?.aiIgnorePatterns,
   });
+  const lookupReason =
+    completion.submissionLookup === "loading"
+      ? t("Loading installed commands and skills…")
+      : completion.submissionLookup === "failed"
+        ? t("Could not load commands and skills. Your draft was kept.")
+        : null;
   const insertedCaret = useRef<{
     key: string;
     text: string;
@@ -835,7 +841,8 @@ function ScopedMrChat({
       pendingApproval ||
       (session?.running && liveCodex && !canSteer) ||
       loadingFile ||
-      preparingContext
+      preparingContext ||
+      completion.submissionLookup !== null
     )
       return;
     const message = completion.resolve(text);
@@ -1024,7 +1031,7 @@ function ScopedMrChat({
                         : t("Waiting for this Codex turn to accept follow-ups.")
                       : !draft.value.trim()
                         ? "Type a message about this MR."
-                        : null;
+                        : lookupReason;
   const busyHintId = useId();
   const queuePaused =
     queued &&
@@ -1363,6 +1370,21 @@ function ScopedMrChat({
         </p>
       )}
       <div className="relative flex flex-col gap-1.5 rounded-2xl border border-input bg-background p-2.5 shadow-sm focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/40">
+        {lookupReason && (
+          <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
+            <span role="status">{lookupReason}</span>
+            {completion.submissionLookup === "failed" && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={completion.retryLookup}
+              >
+                {t("Retry lookup")}
+              </Button>
+            )}
+          </div>
+        )}
         <ComposerSuggestions menu={completion} onPick={insertChoice} />
         <textarea
           ref={composerRef}

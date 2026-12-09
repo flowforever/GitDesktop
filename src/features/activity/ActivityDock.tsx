@@ -347,7 +347,7 @@ function ActivityPanel({ onClose }: { onClose: () => void }) {
   const notifs = useNotifications();
   const repoPath = useUiStore((s) => s.repoPath);
   const queryClient = useQueryClient();
-  const openPr = useUiStore((s) => s.openPr);
+  const openPr = useUiStore((s) => s.openRepoReview);
   const openRun = useUiStore((s) => s.openRun);
   const openAgentTab = useUiStore((s) => s.openAgentTab);
   const openRepoView = useUiStore((s) => s.openRepoView);
@@ -490,6 +490,7 @@ function ActivityPanel({ onClose }: { onClose: () => void }) {
       }
       openPr({
         ...target,
+        title: n.subtitle,
         kind: t.kind,
         ref: t.ref,
         section: KIND_SECTION[n.kind as NotificationKind] ?? null,

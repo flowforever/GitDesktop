@@ -2457,6 +2457,106 @@ describe("MR chat composer completions", () => {
     scope: "project",
   });
 
+  it.each([
+    ["/clarify-review chosen file", "Clarify notes: chosen file"],
+    ["Use $code-audit on this diff", 'Use the "code-audit" skill.'],
+  ])(
+    "holds a complete cold invocation %s until lookup is ready",
+    async (text, expected) => {
+      const user = userEvent.setup();
+      let finish!: (value: ReturnType<typeof catalog>[]) => void;
+      external.commands.mockReturnValue(
+        new Promise<ReturnType<typeof catalog>[]>((resolve) => {
+          finish = resolve;
+        }),
+      );
+      mountSidebar();
+      const editor = await screen.findByRole("textbox", {
+        name: "Message about this MR",
+      });
+      await waitFor(() => expect(editor).not.toHaveAttribute("readonly"));
+      await user.click(editor);
+      await user.paste(text);
+      await screen.findByText("Loading installed commands and skills…", {
+        selector: "[role=status]",
+      });
+      const earlySend = screen.getByRole("button", { name: "Send message" });
+      expect(earlySend).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(earlySend);
+      await user.click(editor);
+      await user.keyboard("{Enter}");
+      expect(editor).toHaveValue(text);
+      expect(external.run).not.toHaveBeenCalled();
+      await act(async () => {
+        finish([
+          catalog("clarify-review", "command", "Clarify notes: $ARGUMENTS"),
+          catalog("code-audit", "skill"),
+        ]);
+      });
+      await waitFor(() =>
+        expect(
+          screen.queryByText("Loading installed commands and skills…", {
+            selector: "[role=status]",
+          }),
+        ).toBeNull(),
+      );
+      // Lookups never autonomously send or consume a newer draft.
+      expect(external.run).not.toHaveBeenCalled();
+      await user.click(screen.getByRole("button", { name: "Send message" }));
+      await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+      expect(external.run.mock.calls[0][0].userPrompt).toContain(expected);
+    },
+  );
+
+  it("does not block prose or dollar amounts while an earlier lookup is pending", async () => {
+    const user = userEvent.setup();
+    external.commands.mockReturnValue(new Promise(() => undefined));
+    mountSidebar();
+    const editor = await screen.findByRole("textbox", {
+      name: "Message about this MR",
+    });
+    await waitFor(() => expect(editor).not.toHaveAttribute("readonly"));
+    await user.click(editor);
+    await user.paste("/clarify-review an old draft");
+    await screen.findByText("Loading installed commands and skills…", {
+      selector: "[role=status]",
+    });
+    await user.clear(editor);
+    await user.paste("Review the $20 example.");
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    expect(external.run.mock.calls[0][0].userPrompt).toContain(
+      "Review the $20 example.",
+    );
+  });
+
+  it("preserves a failed lookup's draft until an explicit retry and send", async () => {
+    const user = userEvent.setup();
+    external.commands.mockRejectedValueOnce(new Error("lookup failed"));
+    external.commands.mockResolvedValueOnce([
+      catalog("clarify-review", "command", "Clarify notes: $ARGUMENTS"),
+    ]);
+    mountSidebar();
+    const editor = await screen.findByRole("textbox", {
+      name: "Message about this MR",
+    });
+    await waitFor(() => expect(editor).not.toHaveAttribute("readonly"));
+    await user.click(editor);
+    await user.paste("/clarify-review the diff");
+    const retry = await screen.findByRole("button", { name: "Retry lookup" });
+    await user.keyboard("{Enter}");
+    expect(external.run).not.toHaveBeenCalled();
+    expect(editor).toHaveValue("/clarify-review the diff");
+    await user.click(retry);
+    await waitFor(() => expect(retry).not.toBeInTheDocument());
+    expect(external.run).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    expect(external.run.mock.calls[0][0].userPrompt).toContain(
+      "Clarify notes: the diff",
+    );
+  });
+
   it("selects a Codex skill without sending and resolves it on the next Enter", async () => {
     const user = userEvent.setup();
     external.commands.mockImplementation(

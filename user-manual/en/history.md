@@ -2,6 +2,10 @@
 
 ![Selected commit, metadata, and changed paths in History](../assets/screenshots/core-history.webp)
 
+Repository tabs open directly into their content without a separate descriptive banner. Choose **History** for the commit list.
+
+For a repository tab that shows a list and detail side by side, drag the divider to adjust the list width. You can also focus the divider and use the Left and Right arrow keys. Full-width views do not show a divider.
+
 Select a branch and search commits in **History**. Open a commit to see its author, message, and files; select a file for that commit's diff. In supported file views, open **Blame** to trace a line back to its commit.
 
 ## Acting on commits

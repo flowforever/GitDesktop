@@ -33,7 +33,7 @@ import "./App.css";
 // at build time instead (see vite.config.ts), so no layering is needed.
 import "@git-diff-view/react/styles/diff-view.css";
 
-// Apply the saved theme (System / Light / Dark / Slate) before first paint,
+// Apply the saved appearance before first paint,
 // reading a localStorage mirror synchronously so a saved override doesn't flash
 // through the OS default; the authoritative store value reconciles below.
 const native = isTauri();
@@ -52,7 +52,7 @@ initZoom();
 loadSettings()
   .then((s) => {
     // Reconcile the flash-mirror against the authoritative persisted value.
-    commitTheme(s.theme);
+    commitTheme(s);
     applyLanguage(s.uiLanguage);
     if (!detachedReview) initAnalytics(s.analyticsEnabled, s.recordReplay);
   })
