@@ -12,6 +12,15 @@ export const checkGitInstalled = () => invoke<GitInfo>("check_git_installed");
 export const validateRepo = (path: string) =>
   invoke<RepoInfo>("validate_repo", { path });
 
+export type LocalRepoScan = {
+  repositories: { path: string; name: string; bare: boolean }[];
+  skipped: number;
+  limited: boolean;
+};
+
+export const scanLocalRepositories = (path: string) =>
+  invoke<LocalRepoScan>("scan_local_repositories", { path });
+
 /** Whether a path is still a directory on disk — a bare fs check, no git. Lets a
  *  deleted checkout be named as such instead of surfacing as whatever the
  *  repo-scoped read failed with. */

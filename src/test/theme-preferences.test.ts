@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   COLOR_LIGHT_THEMES,
@@ -52,6 +53,22 @@ describe("GitEverything themes", () => {
     expect(DARK_THEMES).toHaveLength(5);
     expect(new Set(THEME_ORDER).size).toBe(16);
     expect(nextTheme("smoked-violet")).toBe("system");
+  });
+
+  it("tints the real repository rail, not the full-width MR list", () => {
+    const appCss = readFileSync("src/App.css", "utf8");
+    const repoView = readFileSync(
+      "src/features/repository/RepositoryView.tsx",
+      "utf8",
+    );
+    expect(appCss).toContain("[data-repository-split-rail]");
+    expect(appCss).not.toContain(".repo-workbench-split > aside");
+    expect(repoView).toContain(
+      "const canResize = !detailOnly && !fullPanel && !listOnly && !sidebarCollapsed;",
+    );
+    expect(repoView).toContain(
+      'data-repository-split-rail={canResize ? "" : undefined}',
+    );
   });
 
   it("changes only the chosen family and does not overwrite either on Follow system", () => {

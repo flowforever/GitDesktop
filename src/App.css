@@ -220,7 +220,7 @@
     .work-titlebar-tabs,
     .gd-workspace-toolbar,
     .gd-workspace-list-rail,
-    .repo-workbench-split > aside,
+    [data-repository-split-rail],
     .my-work-queues
   ) {
   --background: var(--sidebar);
