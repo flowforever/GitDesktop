@@ -135,20 +135,21 @@ export function recentAgentFiles(
     }));
 }
 
-export function latestFollowableFile(
+export function followableFiles(
   events: readonly AgentFileEvent[],
   changed: ReadonlySet<string>,
   afterMs: number,
   confirmedAtMs: number,
-): { path: string; timestamp: number } | undefined {
-  const ready = recentAgentFiles(events, changed, 256).find(
-    (file) =>
-      file.hasDiff &&
-      file.mark === "reported" &&
-      file.timestamp > afterMs &&
-      file.timestamp <= confirmedAtMs,
-  );
-  return ready;
+): { path: string; timestamp: number }[] {
+  return recentAgentFiles(events, changed, 256)
+    .filter(
+      (file) =>
+        file.hasDiff &&
+        file.mark === "reported" &&
+        file.timestamp > afterMs &&
+        file.timestamp <= confirmedAtMs,
+    )
+    .sort((a, b) => a.timestamp - b.timestamp || a.path.localeCompare(b.path));
 }
 
 export const EMPTY_EVENTS: AgentFileEvent[] = [];

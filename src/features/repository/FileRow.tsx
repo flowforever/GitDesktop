@@ -53,6 +53,7 @@ export const FileRow = memo(function FileRow({
   tabStop,
   stat,
   agentMark,
+  agentFollowed = false,
   treeDisplay,
   indentPx,
   onSelect,
@@ -77,6 +78,7 @@ export const FileRow = memo(function FileRow({
    *  working tree vs index). Absent = a blank, still-reserved counts cell. */
   stat?: DiffStatEntry;
   agentMark?: FileActivityMark;
+  agentFollowed?: boolean;
   /** Tree mode: render only the basename(s); the row carries a static full-path title. */
   treeDisplay?: boolean;
   /** Tree mode: depth indent in px, applied as style paddingLeft on top of the row's base. */
@@ -143,11 +145,13 @@ export const FileRow = memo(function FileRow({
 
   return (
     <div
+      data-agent-followed={agentFollowed || undefined}
       data-row={`${staged ? "staged" : "unstaged"}:${entry.path}`}
       style={indentPx === undefined ? undefined : { paddingLeft: 8 + indentPx }}
       className={cn(
         "group flex w-full cursor-pointer items-center gap-2 px-2 py-1 text-left text-xs select-none",
         selected ? "bg-accent text-accent-foreground" : "hover:bg-muted/60",
+        agentFollowed && "ring-1 ring-primary/45 ring-inset",
       )}
       onClick={(e) => {
         const ctrlOrMeta = e.ctrlKey || e.metaKey;

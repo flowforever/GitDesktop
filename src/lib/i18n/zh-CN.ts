@@ -395,6 +395,7 @@ export const zhCN = {
   "Recent agent activity": "近期 Agent 活动",
   "Recent activity": "近期活动",
   "Follow latest": "跟随最新改动",
+  "Just followed": "刚刚跟随",
   "Git change": "已有 Git 改动",
   sessions: "个会话",
   session: "个会话",

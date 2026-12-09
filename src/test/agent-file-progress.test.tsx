@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
@@ -16,11 +18,12 @@ import {
 import {
   type AgentFileEvent,
   fileActivityMarks,
-  latestFollowableFile,
+  followableFiles,
   latestWorktreeActivityMs,
   recentWorktreesFirst,
   useWorktreeActivity,
 } from "@/features/agent-progress/activity";
+import { useFollowLatest } from "@/features/agent-progress/use-follow-latest";
 import { AgentIntegrationsSection } from "@/features/settings/AgentIntegrationsSection";
 
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
@@ -221,15 +224,15 @@ it("shows the edit pulse only until the tool is no longer editing", () => {
 it("follows only a fresh unambiguous event verified by a subsequent Git read", () => {
   const report = { ...patch, status: "reported" as const, timestamp: 200 };
   const changed = new Set(report.paths);
-  expect(latestFollowableFile([report], changed, 100, 199)).toBeUndefined();
-  expect(latestFollowableFile([report], changed, 200, 201)).toBeUndefined();
-  expect(latestFollowableFile([report], new Set(), 100, 201)).toBeUndefined();
-  expect(latestFollowableFile([report], changed, 100, 201)?.path).toBe(
+  expect(followableFiles([report], changed, 100, 199)).toEqual([]);
+  expect(followableFiles([report], changed, 200, 201)).toEqual([]);
+  expect(followableFiles([report], new Set(), 100, 201)).toEqual([]);
+  expect(followableFiles([report], changed, 100, 201)[0]?.path).toBe(
     "src/app.ts",
   );
 });
 
-it("keeps Follow latest off and opens only diff-confirmed history rows", async () => {
+it("can pause Follow latest and opens only diff-confirmed history rows", async () => {
   const onFollowChange = vi.fn();
   const onOpenDiff = vi.fn();
   const user = userEvent.setup();
@@ -240,19 +243,97 @@ it("keeps Follow latest off and opens only diff-confirmed history rows", async (
         { ...patch, toolUseId: "2", paths: ["src/wait.ts"] },
       ]}
       changed={new Set(["src/app.ts"])}
+      following
+      highlight={{ path: "src/app.ts", timestamp: 200 }}
       onFollowChange={onFollowChange}
       onOpenDiff={onOpenDiff}
     />,
   );
   await user.click(screen.getByText("Codex"));
   const follow = screen.getByRole("switch", { name: "Follow latest" });
-  expect(follow).toHaveAttribute("aria-checked", "false");
+  expect(follow).toHaveAttribute("aria-checked", "true");
+  expect(screen.getByText("Just followed:")).toBeVisible();
   expect(onOpenDiff).not.toHaveBeenCalled();
   expect(screen.queryByRole("button", { name: "src/wait.ts" })).toBeNull();
   await user.click(follow);
-  expect(onFollowChange).toHaveBeenCalledWith(true);
+  expect(onFollowChange).toHaveBeenCalledWith(false);
   await user.click(screen.getByRole("button", { name: "src/app.ts" }));
   expect(onOpenDiff).toHaveBeenCalledExactlyOnceWith("src/app.ts");
+});
+
+it("shows each confirmed file in a batch, waits before switching, and stops on manual scroll", () => {
+  const openDiff = vi.fn(() => true);
+  vi.useFakeTimers();
+  vi.setSystemTime(1000);
+  const changed = new Set(["src/a.ts", "src/z.ts"]);
+  const repoPath = patch.worktreePath;
+  const batch = (timestamp: number): AgentFileEvent => ({
+    ...patch,
+    status: "reported",
+    timestamp,
+    paths: ["src/z.ts", "src/a.ts"],
+  });
+  const view = (
+    events: AgentFileEvent[],
+    confirmedAt: number,
+    active = true,
+  ) => ({
+    repoPath,
+    active,
+    events,
+    changed,
+    confirmedAt,
+    blocked: false,
+    openDiff,
+  });
+  const { result, rerender, unmount } = renderHook(useFollowLatest, {
+    initialProps: view([batch(999)], 1000),
+  });
+  try {
+    expect(result.current.following).toBe(true);
+    expect(openDiff).not.toHaveBeenCalled();
+    rerender(view([batch(1010)], 1000));
+    expect(openDiff).not.toHaveBeenCalled();
+    rerender(view([batch(1010)], 1011));
+    expect(openDiff).toHaveBeenCalledExactlyOnceWith("src/a.ts");
+    expect(result.current.highlight?.path).toBe("src/a.ts");
+    rerender(view([batch(1010)], 1020));
+    act(() => vi.advanceTimersByTime(2499));
+    expect(openDiff).toHaveBeenCalledTimes(1);
+    act(() => vi.advanceTimersByTime(1));
+    expect(openDiff).toHaveBeenNthCalledWith(2, "src/z.ts");
+    expect(result.current.highlight?.path).toBe("src/z.ts");
+    act(() => vi.advanceTimersByTime(2500));
+    expect(openDiff).toHaveBeenCalledTimes(2);
+    expect(result.current.highlight).toBeUndefined();
+
+    // A second batch begins. Pausing after its first diff drops its queue.
+    rerender(view([batch(6010)], 6011));
+    expect(openDiff).toHaveBeenNthCalledWith(3, "src/a.ts");
+
+    // Browsing cancels follow; fetching updates while paused never steals it.
+    vi.setSystemTime(6030);
+    act(() => window.dispatchEvent(new Event("wheel")));
+    expect(result.current.following).toBe(false);
+    expect(result.current.highlight).toBeUndefined();
+    rerender(view([batch(6035)], 6036));
+    act(() => vi.advanceTimersByTime(2500));
+    expect(openDiff).toHaveBeenCalledTimes(3);
+
+    // Returning to the same checkout does not forget the user's pause.
+    rerender(view([batch(6035)], 6036, false));
+    rerender(view([batch(6035)], 6036));
+    expect(result.current.following).toBe(false);
+    vi.setSystemTime(8600);
+    act(() => result.current.setFollowing(true));
+    expect(result.current.following).toBe(true);
+    expect(openDiff).toHaveBeenCalledTimes(3);
+    rerender(view([batch(8601)], 8602));
+    expect(openDiff).toHaveBeenCalledTimes(4);
+  } finally {
+    unmount();
+    vi.useRealTimers();
+  }
 });
 
 it("uses the same checkout update time for display and order", () => {

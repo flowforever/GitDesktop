@@ -1117,7 +1117,6 @@ mod tests {
         symlink(&target, &file).unwrap();
         let invoke = || configure(
             &data,
-            None,
             Provider::Codex,
             ConfigureAction::Install,
             config.to_str(),

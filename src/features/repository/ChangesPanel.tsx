@@ -42,9 +42,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AgentActivityStrip } from "@/features/agent-progress/ActivityIndicators";
 import {
   fileActivityMarks,
-  latestFollowableFile,
   useWorktreeActivity,
 } from "@/features/agent-progress/activity";
+import { useFollowLatest } from "@/features/agent-progress/use-follow-latest";
 import { useRetryFocusRescue } from "@/features/conversations/ConversationListPanel";
 import { restingDiffMessage } from "@/features/diff/diff-resting-message";
 import { BlameDialog } from "@/features/history/BlameDialog";
@@ -569,12 +569,6 @@ export function ChangesPanel({
   const status = useRepoStatus(repoPath);
   const activity = useWorktreeActivity(repoPath, active);
   const queryClient = useQueryClient();
-  const [followSetting, setFollowSetting] = useState<{
-    repoPath: string;
-    since: number;
-  } | null>(null);
-  const following = Boolean(active && followSetting?.repoPath === repoPath);
-  const followedThrough = useRef(0);
   const stage = useStage(repoPath);
   const unstage = useUnstage(repoPath);
   const discardPaths = useDiscardPaths(repoPath);
@@ -2821,69 +2815,27 @@ export function ChangesPanel({
   );
 
   function openActivityDiff(path: string) {
-    if (statusRefreshFailed || readFailed || mutating) return;
+    if (statusRefreshFailed || readFailed || mutating) return false;
     const unstagedEntry = rowEntry(entries, path, false);
     const entry = unstagedEntry ?? rowEntry(entries, path, true);
-    if (!entry) return;
+    if (!entry) return false;
     onPreview?.(null);
     handleSelect(entry, !unstagedEntry, {
       ctrlOrMeta: false,
       shift: false,
     });
+    return true;
   }
 
-  // Each opt-in starts from now rather than jumping to old activity. Any
-  // pointer/scroll/key input in this window immediately disarms the follow.
-  // Merely receiving a hook event never moves focus or scrolls the document.
-  function changeFollow(value: boolean) {
-    const since = Date.now();
-    followedThrough.current = since;
-    setFollowSetting(value ? { repoPath, since } : null);
-  }
-  useEffect(() => {
-    if (!following) return;
-    const stop = (event: Event) => {
-      const target = event.target;
-      if (
-        target instanceof Element &&
-        target.closest("[data-agent-follow-control]")
-      )
-        return;
-      followedThrough.current = Date.now();
-      setFollowSetting(null);
-    };
-    window.addEventListener("pointerdown", stop, true);
-    window.addEventListener("wheel", stop, { capture: true, passive: true });
-    window.addEventListener("keydown", stop, true);
-    return () => {
-      window.removeEventListener("pointerdown", stop, true);
-      window.removeEventListener("wheel", stop, true);
-      window.removeEventListener("keydown", stop, true);
-    };
-  }, [following]);
-
-  const followTarget =
-    following &&
-    followSetting &&
-    !statusRefreshFailed &&
-    !readFailed &&
-    !mutating
-      ? latestFollowableFile(
-          checkoutEvents,
-          changedPaths,
-          followSetting.since,
-          status.dataUpdatedAt,
-        )
-      : undefined;
-  const followPath = followTarget?.path;
-  const followTimestamp = followTarget?.timestamp ?? 0;
-  const openFollowedDiff = useEffectEvent(openActivityDiff);
-  useEffect(() => {
-    // A new reported file must also appear in a successful local Git read.
-    if (!followPath || followTimestamp <= followedThrough.current) return;
-    followedThrough.current = followTimestamp;
-    openFollowedDiff(followPath);
-  }, [followPath, followTimestamp]);
+  const { following, setFollowing, highlight } = useFollowLatest({
+    repoPath,
+    active,
+    events: checkoutEvents,
+    changed: changedPaths,
+    confirmedAt: status.dataUpdatedAt,
+    blocked: statusRefreshFailed || readFailed || mutating,
+    openDiff: openActivityDiff,
+  });
 
   // First in every arm so the region stays mounted across them: it announces
   // only text that arrives after it is in the DOM. The content beside it is
@@ -3071,6 +3023,11 @@ export function ChangesPanel({
         checking={checking}
         stat={statFor(row.entry, row.staged)}
         agentMark={activityMarks.get(row.entry.path)}
+        agentFollowed={
+          highlight?.path === row.entry.path &&
+          selectedFile?.path === row.entry.path &&
+          selectedFile.staged === row.staged
+        }
         selected={selectedKeys.has(keyOf(row.entry.path, row.staged))}
         active={
           selectedFile?.path === row.entry.path &&
@@ -3154,7 +3111,8 @@ export function ChangesPanel({
           events={checkoutEvents}
           changed={changedPaths}
           following={following}
-          onFollowChange={changeFollow}
+          onFollowChange={setFollowing}
+          highlight={highlight}
           onOpenDiff={openActivityDiff}
         />
         {allFiles ? (

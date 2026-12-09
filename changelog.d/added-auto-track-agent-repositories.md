@@ -1,1 +1,2 @@
 - Automatically track local Codex and Claude Code edits in repositories already added to GitEverything with one optional switch. Linked worktrees are included without separate setup.
+- Changes follows confirmed Agent edits by default, opening and highlighting each affected file in turn. Manual browsing stops the sequence.
