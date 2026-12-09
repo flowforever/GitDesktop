@@ -1,0 +1,1 @@
+- Tools and Customize Tabs now share one list. Pin the editor, terminal, and history directly to the repository toolbar, and reorder pinned tools in the grouped dialog.

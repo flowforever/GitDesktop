@@ -156,7 +156,7 @@ function renderFailures(source) {
     const flat = body.replace(/\s+/g, " ");
     if (!flat.includes("<DropdownMenuItem "))
       failures.push(`map ${i}: no DropdownMenuItem`);
-    if (!flat.includes("({ tab: target, label, binding })"))
+    if (!/\(\{[^}]*\btab: target, label, binding\b[^}]*\}\)/.test(flat))
       failures.push(`map ${i}: the row's binding is not read`);
     if (
       !flat.includes(

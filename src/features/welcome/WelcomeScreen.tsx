@@ -64,7 +64,7 @@ export function WelcomeScreen() {
 
   return (
     <div className="repositories-workbench flex min-h-0 flex-1 flex-col">
-      <ScrollArea className="min-h-0 flex-1 overflow-hidden">
+      <ScrollArea className="repositories-outer min-h-0 flex-1 overflow-hidden">
         <main className="repositories-frame">
           <header className="repositories-header">
             <div>
@@ -145,7 +145,10 @@ export function WelcomeScreen() {
           )}
           <div className="repositories-layout" aria-busy={settings.isPending}>
             {!settings.isPending && <RecentRepoList />}
-            <aside aria-label="Worktree shortcuts">
+            <aside
+              className="repositories-side"
+              aria-label={t("Worktree shortcuts")}
+            >
               <RecentWorktreesPanel />
               <p className="repositories-drop-note">
                 <FolderOpenIcon aria-hidden className="size-3.5" />
