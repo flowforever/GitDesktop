@@ -106,7 +106,8 @@ describe("GitEverything themes", () => {
     osDark(false);
     expect(root.dataset.theme).toBe("warm-paper");
     expect(root.classList.contains("dark")).toBe(false);
-    expect(root.style.getPropertyValue("--background")).toBe("#F8F3EA");
+    expect(root.style.getPropertyValue("--background")).toBe("");
+    expect(root.style.getPropertyValue("--primary")).toBe("#86501E");
     initTheme();
     osDark(true);
     expect(root.dataset.theme).toBe("deep-ocean");
@@ -120,29 +121,46 @@ describe("GitEverything themes", () => {
     expect(root.classList.contains("dark")).toBe(true);
     commitTheme(selectTheme(defaults, "sage"));
     expect(root.classList.contains("slate")).toBe(false);
-    expect(root.style.getPropertyValue("--background")).toBe("#F1F5EE");
+    expect(root.style.getPropertyValue("--background")).toBe("");
+    expect(root.style.getPropertyValue("--primary")).toBe("#35634A");
     commitTheme(selectTheme(defaults, "light"));
     expect(root.style.getPropertyValue("--background")).toBe("");
   });
 
-  it("gives colored white-workspace presets a white canvas without repainting their rails", () => {
+  it("shares Classic White surfaces and changes only first-group accent tokens", () => {
     const root = document.documentElement;
-    for (const [colored, white] of COLOR_LIGHT_THEMES.map(
-      (base, i) => [base, WHITE_WORKSPACE_THEMES[i]] as const,
-    )) {
-      commitTheme(selectTheme(defaults, colored));
-      const rail = root.style.getPropertyValue("--sidebar");
-      const border = root.style.getPropertyValue("--border");
-      commitTheme(selectTheme(defaults, white));
-      expect(root.dataset.theme).toBe(white);
-      expect(root.style.getPropertyValue("--sidebar")).toBe(rail);
-      expect(root.style.getPropertyValue("--border")).toBe(border);
-      expect(root.style.getPropertyValue("--workbench-base")).toBe(
-        colored === "light" ? "" : "#FFFFFF",
-      );
-      expect(root.hasAttribute("data-white-workspace")).toBe(
-        colored !== "light",
-      );
+    const accents = ["", "#86501E", "#225D95", "#35634A", "#6D4691"];
+    for (const [i, theme] of COLOR_LIGHT_THEMES.entries()) {
+      commitTheme(selectTheme(defaults, theme));
+      for (const token of [
+        "--workbench-base",
+        "--background",
+        "--sidebar",
+        "--border",
+        "--destructive",
+        "--success",
+      ]) {
+        expect(root.style.getPropertyValue(token), `${theme} ${token}`).toBe(
+          "",
+        );
+      }
+      expect(root.style.getPropertyValue("--primary")).toBe(accents[i]);
+      expect(root.style.getPropertyValue("--sidebar-primary")).toBe(accents[i]);
+      expect(root.hasAttribute("data-white-workspace")).toBe(false);
+    }
+  });
+
+  it("uses white canvases and distinct tinted rails in the second light group", () => {
+    const root = document.documentElement;
+    const rails = ["#FAEDF0", "#F0E7D8", "#E5EEF9", "#E7EFE3", "#EDE4F5"];
+    for (const [i, theme] of WHITE_WORKSPACE_THEMES.entries()) {
+      commitTheme(selectTheme(defaults, "mist-blue"));
+      commitTheme(selectTheme(defaults, theme));
+      expect(root.dataset.theme).toBe(theme);
+      expect(root.style.getPropertyValue("--sidebar")).toBe(rails[i]);
+      expect(root.style.getPropertyValue("--workbench-base")).toBe("#FFFFFF");
+      expect(root.style.getPropertyValue("--primary")).toBe("");
+      expect(root.hasAttribute("data-white-workspace")).toBe(true);
     }
     commitTheme({
       theme: "system",

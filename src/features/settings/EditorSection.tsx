@@ -16,7 +16,6 @@ import {
 import { withForm } from "@/lib/form";
 import { detectEditors } from "@/lib/git/api";
 import { isWindows, type Platform, platform } from "@/lib/hotkeys/binding";
-import { useT } from "@/lib/i18n/runtime";
 import { settingsFormOpts } from "./settings-form";
 
 const CUSTOM = "__custom__";
@@ -32,7 +31,6 @@ const CUSTOM_PLACEHOLDER = CUSTOM_PLACEHOLDERS[platform];
 export const EditorSection = withForm({
   ...settingsFormOpts,
   render: function EditorSectionRender({ form }) {
-    const t = useT();
     const detected = useQuery({
       queryKey: ["detected-editors"],
       queryFn: detectEditors,

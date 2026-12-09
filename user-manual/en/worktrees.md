@@ -2,6 +2,8 @@
 
 ![Worktrees showing last updated times and live Codex and Claude Code activity](../assets/screenshots/core-worktrees.webp)
 
+Use the toolbar above the list to search, refresh, manage worktrees, or create one.
+
 A Git worktree is an additional checkout directory, with its own working files and index. You can keep local edits in one checkout while working on a branch in another.
 
 1. In **Worktrees**, confirm the target path and branch.

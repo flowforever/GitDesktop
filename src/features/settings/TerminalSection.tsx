@@ -16,7 +16,6 @@ import {
 import { withForm } from "@/lib/form";
 import { detectTerminals } from "@/lib/git/api";
 import { isWindows, type Platform, platform } from "@/lib/hotkeys/binding";
-import { useT } from "@/lib/i18n/runtime";
 import { settingsFormOpts } from "./settings-form";
 
 const DEFAULT = "__default__";
@@ -49,7 +48,6 @@ const CUSTOM_COMMAND_PLACEHOLDER = CUSTOM_COMMAND_PLACEHOLDERS[platform];
 export const TerminalSection = withForm({
   ...settingsFormOpts,
   render: function TerminalSectionRender({ form }) {
-    const t = useT();
     const detected = useQuery({
       queryKey: ["detected-terminals"],
       queryFn: detectTerminals,

@@ -20,7 +20,6 @@ import { clipTitleFromText } from "@/lib/clip-title";
 import { withForm } from "@/lib/form";
 import { repoIdentity } from "@/lib/git/repo-identity";
 import { hasChordModifier } from "@/lib/hotkeys/binding";
-import { useT } from "@/lib/i18n/runtime";
 import { listKeyboardNav } from "@/lib/list-keyboard-nav";
 import { asMcpServerArray, type McpServer } from "@/lib/settings/api";
 import {
@@ -58,7 +57,6 @@ export const McpServersSection = withForm({
     secrets: undefined as unknown as McpSecretsHandle,
   },
   render: function McpServersSectionRender({ form, secrets }) {
-    const t = useT();
     // The registry as an array whatever the stored container is: `loadSettings`
     // preserves a corrupt non-array rather than destroying it, so this section
     // renders empty and every edit below BUILDS FROM this guarded view — writing a

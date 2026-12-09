@@ -1,0 +1,1 @@
+- Browse repository commands directly in a compact Tools menu, with search at the top and toolbar customization always available at the bottom.

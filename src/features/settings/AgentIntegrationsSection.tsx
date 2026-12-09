@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import {
   type AgentConnection,
   type AgentProgressConfig,
@@ -89,11 +90,25 @@ export function AgentIntegrationsSection() {
     }
   };
 
+  const toggleAuto = async (enabled: boolean) => {
+    setPending(true);
+    setError("");
+    try {
+      await invoke("agent_progress_set_auto_tracking", { enabled });
+      await refresh();
+    } catch (err) {
+      setError(presentError(err).fullText);
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const auto = settings.data?.autoTrackRegistered === true;
   const roots = settings.data?.scopeRoots ?? [];
   const repos = Array.from(
     new Map([
-      ...(recentRepos ?? []).map((repo) => [repo.path, repo.name] as const),
       ...roots.map((path) => [path, undefined] as const),
+      ...(recentRepos ?? []).map((repo) => [repo.path, repo.name] as const),
     ]),
   );
 
@@ -189,41 +204,74 @@ export function AgentIntegrationsSection() {
         )}
       </SettingsGroup>
       <SettingsGroup title={t("Tracked repositories")}>
-        <p className="px-4 py-3 text-xs text-muted-foreground">
-          {t(
-            "Only selected repositories and their linked worktrees are tracked. Source code, prompts, and patch contents are not sent.",
-          )}
-        </p>
-        {repos.length === 0 && (
-          <p className="px-4 py-3 text-xs text-muted-foreground">
-            {t("Open a repository to make it available here.")}
+        <SettingsRow
+          control={
+            <Switch
+              id="agent-auto-track"
+              aria-describedby="agent-auto-track-hint"
+              checked={auto}
+              disabled={pending || !settings.data}
+              onCheckedChange={(checked) => void toggleAuto(checked)}
+            />
+          }
+        >
+          <label
+            htmlFor="agent-auto-track"
+            className="block cursor-pointer text-sm font-medium text-foreground"
+          >
+            {t("Automatically track added repositories")}
+          </label>
+          <p id="agent-auto-track-hint">
+            {t(
+              "Track local edits only in repositories already added to GitEverything and their linked worktrees. Turning this off restores your manual selections.",
+            )}
           </p>
-        )}
-        {repos.map(([path, name]) => {
-          const enabled = roots.includes(path);
-          return (
-            <SettingsRow
-              key={path}
-              control={
-                <Button
-                  size="sm"
-                  variant="outline"
-                  aria-pressed={enabled}
-                  aria-label={`${t(enabled ? "Stop tracking" : "Track repository")}: ${name ?? path}`}
-                  disabled={pending || !settings.data}
-                  onClick={() => void toggle(path, !enabled)}
-                >
-                  {t(enabled ? "Stop tracking" : "Track repository")}
-                </Button>
-              }
-            >
-              {name && (
-                <p className="text-sm font-medium text-foreground">{name}</p>
+        </SettingsRow>
+        {auto ? (
+          <p className="px-4 py-3 text-xs text-muted-foreground">
+            {t("Source code, prompts, and patch contents are not sent.")}
+          </p>
+        ) : (
+          <>
+            <p className="px-4 py-3 text-xs text-muted-foreground">
+              {t(
+                "Only selected repositories and their linked worktrees are tracked. Source code, prompts, and patch contents are not sent.",
               )}
-              <p className="break-all font-mono">{path}</p>
-            </SettingsRow>
-          );
-        })}
+            </p>
+            {repos.length === 0 && (
+              <p className="px-4 py-3 text-xs text-muted-foreground">
+                {t("Open a repository to make it available here.")}
+              </p>
+            )}
+            {repos.map(([path, name]) => {
+              const enabled = roots.includes(path);
+              return (
+                <SettingsRow
+                  key={path}
+                  control={
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-pressed={enabled}
+                      aria-label={`${t(enabled ? "Stop tracking" : "Track repository")}: ${name ?? path}`}
+                      disabled={pending || !settings.data}
+                      onClick={() => void toggle(path, !enabled)}
+                    >
+                      {t(enabled ? "Stop tracking" : "Track repository")}
+                    </Button>
+                  }
+                >
+                  {name && (
+                    <p className="text-sm font-medium text-foreground">
+                      {name}
+                    </p>
+                  )}
+                  <p className="break-all font-mono">{path}</p>
+                </SettingsRow>
+              );
+            })}
+          </>
+        )}
       </SettingsGroup>
       {error && !preview && (
         <p role="alert" className="text-xs text-destructive">

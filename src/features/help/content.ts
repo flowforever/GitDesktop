@@ -85,7 +85,8 @@ an **Open Recent** list of your last ten repos, with **Settings…** in the
 
 Once a repo is open, its toolbar keeps **Changes**, **History**, **Merge
 Requests**, and **Worktrees** above the content. **Tools** groups additional
-views and shows their shortcuts. Open **Customize Tabs** to pin and reorder
+views and shows their shortcuts. Every command is directly clickable; searching
+filters across all groups. Use **Customize…** in the fixed footer to pin and reorder
 views and actions you use most. The same Code & history group lets you pin
 **Open in editor**, **Open in terminal**, and **View history**. Unpinned tools
 stay in Tools.
@@ -135,8 +136,10 @@ Internal agent-session worktrees stay hidden, and the list does not prune.
 
 In **Repositories**, choose **Auto Scan** and pick a folder. The scan checks
 that folder and its subfolders, then lists Git repositories with their paths.
-Choose **Open** next to a working checkout to add it to Repositories as usual.
-Bare repositories are marked but cannot be opened as checkouts. The scan skips
+Choose **Add all** or select the checkouts you want and choose **Add selected**.
+Already registered checkouts are hidden. Separate checkout directories, including
+linked worktrees, stay separate. Bare repositories cannot be selected.
+Adding updates Repositories without opening any tabs. Failed items stay selected for retry. The scan skips
 linked folders, does not modify repositories, and warns if a limit or unreadable
 path prevents complete results. Choose a smaller folder if it reaches a limit.
 
@@ -151,6 +154,13 @@ If a repo's folder was moved or deleted, opening it offers to **Locate…** its 
 **Remove** it from the list. After you confirm the folder, the entry keeps its alias and
 settings, and its local PRs, issues, and review history follow along to the new
 location{{ai}}, as do its automations and MCP server settings{{/ai}}.
+
+## Repository tab controls
+
+**Merge Requests** opens directly to search and filters. In **Worktrees**,
+search or refresh the list, or choose **Manage** or **New worktree** in the
+same toolbar. **Tags** puts its filter beside **New**. In **Insights**, change
+the time range above the charts.
 
 ## Repository tools
 
@@ -1751,6 +1761,13 @@ incomplete file list or missing diffs are called out. Results show the first
 500 matching lines, with the full matching-line count; narrow the query to see
 more. **Find in diff** and **Search MR changes** also appear in the command
 palette, and can have separate bindings under **Settings → Keyboard**.
+
+**Changes** scrolls continuously between files. The filename stays near the
+top while you read. **Follow file content**, beside **MR Link**, uses each
+file's natural height with a gap between files. Leave it off to give short
+files a full viewport. In **All files**, opening an unchanged file inserts a
+read-only preview; close it from its header. It isn't part of the MR patch or
+MR-wide search.
 
 {{ai}}The right-hand chat sidebar stays available across Conversation, Changes and
 Review. Choose the **Harness CLI** in its header, then choose a model and thinking
@@ -4639,8 +4656,9 @@ Sections:
 - **Appearance** — **Interface language** switches the desktop interface between
   **System**, **English**, and **简体中文** without a restart. Untranslated app strings
   stay in English; repository data, comments, and tool output are unchanged.
-  Pick from five light, five white workspace, and five dark themes. A white
-  workspace keeps the colored navigation but puts the content on white.
+  The five **Light themes** share white surfaces and differ by accent color.
+  The five **Light themes with white workspace** keep tinted navigation on a
+  white canvas; **Classic White · White workspace** uses a pale red tint.
   **Follow system** uses **Classic White**
   or **Classic Black** until you choose a theme of that kind. It remembers the
   last light and dark choices independently, including after restarting. Themes
@@ -4760,7 +4778,7 @@ Sections:
 
 ## Local Agent integrations
 
-In **Settings → Agent integrations**, connect Codex or Claude Code and select which repositories to track. Review and trust the Codex hook in Codex first. **Worktrees** shows activity per checkout; **Changes** distinguishes edits in progress from matching Git changes. Repository tabs show a static editing indicator. Expand the activity in **Changes** to open a verified file diff, or turn on **Follow latest** to see new edits. Mouse, scroll or keyboard input pauses following. Source code and prompts stay on the same machine.
+In **Settings → Agent integrations**, connect Codex or Claude Code and select repositories manually, or switch on **Automatically track added repositories** to include the repositories in your GitEverything list and their linked worktrees. The switch is off by default, and turning it off restores your manual selections. Events outside the list do not add repositories. Review and trust the Codex hook in Codex first. **Worktrees** shows activity per checkout; **Changes** distinguishes edits in progress from matching Git changes. Repository tabs show a static editing indicator. Expand the activity in **Changes** to open a verified file diff. **Follow latest** is on by default and opens newly confirmed files one at a time, with a short pause between them. The open working-tree diff briefly emphasizes its added and deleted lines, without animating unchanged lines or changing the meaning of the diff colours. Click, scroll, or use the keyboard to stop the current sequence without turning off **Follow latest**. The next new batch follows automatically; use the switch to turn it off. Source code and prompts stay on the same machine.
 
 ## Staying up to date
 
