@@ -640,7 +640,14 @@ export function RepositoryView({
   // One source for panel visibility: ChangesPanel gates its line-count poll on
   // the same flag that shows the panel, so the two can't drift apart.
   const changesActive = sidebarTabActive("changes");
-  const listOnly = !detailOnly && repoTab === "pulls" && selectedPr === null;
+  // GitLab review content is only mounted inside an MR document. While the
+  // provider is unknown, restoring an old repo snapshot must not flash it.
+  const embedsRemotePr =
+    detailOnly || (!!gh.data?.provider && gh.data.provider !== "gitlab");
+  const listOnly =
+    !detailOnly &&
+    repoTab === "pulls" &&
+    (selectedPr === null || (selectedPr.kind === "remote" && !embedsRemotePr));
   const fullPanel =
     repoTab === "worktrees" || repoTab === "projects" || repoTab === "insights";
   const surface = detailOnly ? undefined : REPO_SURFACES[repoTab];
@@ -873,8 +880,8 @@ export function RepositoryView({
               />
             )}
           </TabPanel>
-          <TabPanel active={repoTab === "pulls"}>
-            {deferredPr?.kind === "remote" ? (
+          <TabPanel active={repoTab === "pulls" && !listOnly}>
+            {deferredPr?.kind === "remote" && embedsRemotePr ? (
               <RemotePrView
                 repoPath={repoPath}
                 number={Number(deferredPr.id)}

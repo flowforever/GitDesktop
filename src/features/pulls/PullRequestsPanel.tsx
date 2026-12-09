@@ -389,13 +389,11 @@ export function PullRequestsPanel({
   const selectPr = useUiStore((s) => s.selectPr);
   const prefetchPr = usePrefetchPr(repoPath, lens);
   const hoverPrefetch = useHoverPrefetch();
-  function activateRemote(pr: PrInfo) {
+  function activateRemote(pr: Pick<PrInfo, "number" | "title" | "url">) {
     const state = useUiStore.getState();
-    const document =
-      listOnly && provider === "gitlab"
-        ? repoReviewDocument(pr, repoPath, state.repoName ?? "")
-        : null;
-    if (document) {
+    if (provider === "gitlab") {
+      const repoName = state.repoName ?? repoPath;
+      const document = repoReviewDocument(pr, repoPath, repoName);
       returnFilters.delete(filterScope);
       returnFilters.set(filterScope, {
         state: stateFilter,
@@ -409,17 +407,17 @@ export function PullRequestsPanel({
         const first = returnFilters.keys().next().value;
         if (first !== undefined) returnFilters.delete(first);
       }
-      state.openPr({
+      void state.openRepoReview({
         kind: "remote",
         ref: String(pr.number),
         repoPath,
-        repoName: document.repoName,
+        repoName,
         section: null,
-        document,
+        document: document ?? undefined,
+        title: pr.title,
+        expectGitLab: true,
       });
     } else {
-      // Existing detail navigation is also the safe fallback for malformed or
-      // unavailable remote URLs. Never fabricate a Review document identity.
       state.selectPr({ kind: "remote", id: String(pr.number) });
     }
   }
@@ -1055,7 +1053,8 @@ export function PullRequestsPanel({
           : t.kind === selectedPr?.kind && t.id === selectedPr.id,
       ),
       onActivate: (target) => {
-        if (!listOnly) selectPr(target);
+        if (!listOnly && !(provider === "gitlab" && target.kind === "remote"))
+          selectPr(target);
       },
       rowKey: (target) => `${target.kind}:${target.id}`,
     })(event);
@@ -1343,7 +1342,11 @@ export function PullRequestsPanel({
                   c.phase === "created" && isRemoteSelected(c.number),
                 onSelect: (c) => {
                   if (c.phase === "created")
-                    selectPr({ kind: "remote", id: String(c.number) });
+                    activateRemote({
+                      number: c.number,
+                      title: c.title,
+                      url: c.url,
+                    });
                 },
                 onHover: (c) => {
                   if (c.phase === "created")

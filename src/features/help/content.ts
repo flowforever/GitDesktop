@@ -2445,6 +2445,10 @@ in a terminal) and the app recognizes repositories on that host
 automatically. Its issues, CI pipelines, and
 releases work too (see their sections below).
 
+Click a GitLab MR from **Notifications**, the repository’s **Merge Requests** list,
+or a related issue or branch to open its **Review Page**. If that review is already
+open, GitEverything focuses it. The repository’s GitLab MR list stays a list.
+
 ## Stacked pull requests
 
 When a pull request is part of a **stack** — a chain where each PR targets the one below it
