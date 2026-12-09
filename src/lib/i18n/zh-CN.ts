@@ -72,6 +72,51 @@ export const zhCN = {
   General: "常规",
   Appearance: "外观",
   "Slash commands": "斜杠命令",
+  "This Codex turn cannot accept live follow-ups. Your draft is kept.":
+    "这个 Codex 回合不支持即时跟进，草稿已保留。",
+  "Waiting for this Codex turn to accept follow-ups.":
+    "正在等待 Codex 回合就绪，以便继续发送。",
+  "Send a follow-up to the active Codex turn.":
+    "发送跟进消息到正在运行的 Codex 回合。",
+  "This Codex turn cannot receive live follow-ups. You can send your draft after it finishes.":
+    "这个 Codex 回合不支持即时跟进，结束后可发送草稿。",
+  "Codex is working. You can keep editing your draft.":
+    "Codex 正在处理，你可以继续编辑草稿。",
+  "Ask for approval": "先询问",
+  "Ask before Codex can run supported actions outside its sandbox.":
+    "在 Codex 执行受支持的沙盒外操作前询问。",
+  "Approve for me": "替我审批",
+  "Use Codex automatic review for actions that require approval.":
+    "由 Codex 自动审核需要批准的操作。",
+  "Full access": "完全访问",
+  "Use Codex without its filesystem or network sandbox.":
+    "不使用 Codex 的文件系统和网络沙盒。",
+  "Checkout only": "仅当前检出",
+  "Keep the current sandbox without asking to expand it.":
+    "维持当前沙盒，不请求扩大权限。",
+  "Codex action approvals": "Codex 操作审批",
+  "How should Codex actions be approved?": "如何审批 Codex 的操作？",
+  "Applies to this chat, starting with the next reply.":
+    "仅对本次聊天生效，从下一次回复开始。",
+  "Enable Codex full access?": "允许 Codex 完全访问？",
+  "Codex can access files outside this checkout and use the network without asking. This applies only to this chat.":
+    "Codex 将无需询问即可访问当前检出之外的文件和网络。仅对本次聊天生效。",
+  "Enable full access": "允许完全访问",
+  "Review the Codex approval request first.": "请先处理 Codex 的审批请求。",
+  "Codex approval request": "Codex 审批请求",
+  "Command or network": "命令或网络访问",
+  "File access": "文件访问",
+  "Allow for this reply": "允许本次回复",
+  "File or network access for this reply": "本次回复的文件或网络访问",
+  "Allow once": "仅允许一次",
+  "Harness skills": "当前 Harness 的技能",
+  "Tracked repository files": "仓库已跟踪文件",
+  "Loading installed commands and skills…": "正在加载已安装的命令和技能…",
+  "Could not load commands and skills. Your draft was kept.":
+    "无法加载命令和技能，草稿已保留。",
+  "Retry lookup": "重试查询",
+  "Suggestions unavailable": "暂时无法加载建议",
+  "No matching suggestions": "没有匹配的建议",
   "MCP servers": "MCP 服务",
   Automations: "自动化",
   Notifications: "通知",

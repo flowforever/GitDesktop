@@ -18,7 +18,8 @@ activity from Codex and Claude Code.
   an MR link to open its review tab.
 - **Review without losing your place.** Keep several merge requests open at
   once. Switch between Conversation, Commits and Changes, follow inline
-  discussions, and pick up the AI Chat session for that MR.
+  discussions, and pick up the AI Chat session for that MR. Send follow-ups into
+  an active Codex review and select how Codex approval requests are handled.
 - **See what your coding agents are changing.** Opt a repository in to see
   recent Codex and Claude Code edits by worktree. See which files are being
   edited, when each worktree was last updated, and the Git diff once the edit
