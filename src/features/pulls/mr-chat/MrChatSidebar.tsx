@@ -68,11 +68,18 @@ import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
 import { useT } from "@/lib/i18n/runtime";
 import { useMrTextDraft } from "@/lib/pulls/mr-document-drafts";
 import { useSettings } from "@/lib/settings/queries";
+import { useConfirm } from "@/lib/stores/confirm";
 import { errorMessage } from "@/lib/tauri/invoke";
 import { useLatestRef } from "@/lib/use-latest-ref";
 import { buildPrSnapshotContext, decodePrFullFile } from "../pr-full-context";
 import { verifiedMrSelection, verifiedMrSourceSelection } from "./attachments";
+import { CodexApprovalPicker } from "./CodexApprovalPicker";
 import { ComposerSuggestions } from "./ComposerSuggestions";
+import {
+  type CodexApprovalChoice,
+  type CodexApprovalMode,
+  isCodexApprovalMode,
+} from "./codex-approval";
 import { type ComposerChoice, useMrChatCompletion } from "./completion";
 import {
   type MrChatAttachment,
@@ -227,6 +234,10 @@ function ScopedMrChat({
     mode: AgentPermissionMode;
   } | null>(null);
   const [preparingContext, setPreparingContext] = useState(false);
+  const [startApproval, setStartApproval] = useState<CodexApprovalMode>();
+  const [answeringApproval, setAnsweringApproval] = useState<string | null>(
+    null,
+  );
   const permissionMode = session
     ? isAgentPermissionMode(agent, session.permissionMode)
       ? session.permissionMode
@@ -234,7 +245,23 @@ function ScopedMrChat({
     : startPermission?.agent === agent
       ? startPermission.mode
       : defaultAgentPermission(agent);
-  const permissionOptions = agentPermissionOptions(agent);
+  const codexApproval =
+    agent === "codex" && permissionMode !== "full-access"
+      ? session
+        ? session.codexApproval
+        : startApproval
+      : undefined;
+  const approvalChoice =
+    permissionMode === "full-access"
+      ? "full-access"
+      : (codexApproval ?? "checkout");
+  const pendingApproval = session?.pendingApproval;
+  const permissionOptions = agentPermissionOptions(agent).filter(
+    (option) =>
+      agent !== "codex" ||
+      option.value !== "full-access" ||
+      permissionMode === "full-access",
+  );
   const conversationItems = Object.fromEntries<string>([
     ["new", "New chat"],
     ...sessions.map((entry): [string, string] => [
@@ -243,12 +270,83 @@ function ScopedMrChat({
     ]),
   ]);
   const liveCodex = agent === "codex" && permissionMode !== "full-access";
-  const canSteer = Boolean(liveCodex && session?.steeringReady);
+  const canSteer = Boolean(
+    liveCodex && session?.steeringReady && !pendingApproval,
+  );
   const permissionsLocked =
     !enabled ||
     !hydrated ||
     preparingContext ||
     Boolean(session?.running || session?.cancelling);
+  const selectedApprovalContext = useLatestRef({
+    sessionId,
+    agent,
+    enabled,
+    headSha: context.headSha,
+    mr: mrChatKey(context.mr),
+    checkout: context.repoPath,
+    permissionsLocked,
+  });
+  const changeApproval = async (choice: CodexApprovalChoice) => {
+    const captured = selectedApprovalContext.current;
+    if (captured.permissionsLocked || captured.agent !== "codex") return;
+    if (choice === "full-access") {
+      const agreed = await useConfirm.getState().ask({
+        title: t("Enable Codex full access?"),
+        body: t(
+          "Codex can access files outside this checkout and use the network without asking. This applies only to this chat.",
+        ),
+        confirmLabel: t("Enable full access"),
+        confirmVariant: "destructive",
+      });
+      const current = selectedApprovalContext.current;
+      if (
+        !agreed ||
+        current.sessionId !== captured.sessionId ||
+        current.agent !== captured.agent ||
+        !current.enabled ||
+        current.headSha !== captured.headSha ||
+        current.mr !== captured.mr ||
+        current.checkout !== captured.checkout ||
+        !live.current ||
+        current.permissionsLocked
+      )
+        return;
+    }
+    if (session) {
+      useMrChatStore.getState().setCodexApproval(session.id, context, choice);
+    } else {
+      if (choice === "full-access" || permissionMode === "full-access") {
+        setStartPermission({
+          agent,
+          mode:
+            choice === "full-access" ? choice : defaultAgentPermission(agent),
+        });
+      }
+      setStartApproval(isCodexApprovalMode(choice) ? choice : undefined);
+    }
+  };
+  const answerApproval = async (approved: boolean) => {
+    if (
+      !session ||
+      !enabled ||
+      !pendingApproval ||
+      answeringApproval === pendingApproval.id
+    )
+      return;
+    setAnsweringApproval(pendingApproval.id);
+    try {
+      await useMrChatStore
+        .getState()
+        .answerCodexApproval(session.id, context, pendingApproval.id, approved);
+    } catch (error) {
+      setAttachmentError(errorMessage(error));
+    } finally {
+      setAnsweringApproval((current) =>
+        current === pendingApproval.id ? null : current,
+      );
+    }
+  };
   const draftKey = (id: string) =>
     `${mrChatKey(context.mr)}|chat|${context.repoPath}|${id}`;
   const currentDraftKey = draftKey(session?.id ?? "new");
@@ -337,6 +435,7 @@ function ScopedMrChat({
     model,
     effort,
     permissionMode,
+    codexApproval,
     uploadIds: uploads.map((upload) => upload.id).join("|"),
     attachmentIds: activeAttachments
       .map((attachment) => attachment.id)
@@ -380,7 +479,10 @@ function ScopedMrChat({
   const focusComposer = () => composerRef.current?.focus();
   const chooseConversation = (id: string | null) => {
     setSelectedId(id);
-    if (id === null) setStartPermission(null);
+    if (id === null) {
+      setStartPermission(null);
+      setStartApproval(undefined);
+    }
     setAttachments([]);
     setAttachmentError(null);
     fileRead.current++;
@@ -730,6 +832,7 @@ function ScopedMrChat({
       readingUploads ||
       unsupportedUploads ||
       session?.cancelling ||
+      pendingApproval ||
       (session?.running && liveCodex && !canSteer) ||
       loadingFile ||
       preparingContext
@@ -853,6 +956,7 @@ function ScopedMrChat({
           permissionMode,
           metadata,
           uploads,
+          codexApproval,
         );
         if (!id) return;
         setSelectedId(id);
@@ -894,31 +998,33 @@ function ScopedMrChat({
     attachSelection,
     enabled && code.selection !== null,
   );
-  const pendingReason = !enabled
-    ? "Wait for the current MR to finish loading."
-    : !hydrated
-      ? "Wait for saved MR chats to load."
-      : unsupportedUploads
-        ? "Image attachments require Codex. Switch back or remove the images."
-        : readingUploads
-          ? "Reading attachments…"
-          : preparingContext
-            ? "Preparing the current file's paths and revisions…"
-            : loadingFile
-              ? "Wait for the file attachment to load."
-              : queued
-                ? "One message is already queued."
-                : session?.cancelling
-                  ? "The agent is stopping. You can keep editing your draft."
-                  : busy && liveCodex && !canSteer
-                    ? session?.steeringUnavailable
-                      ? t(
-                          "This Codex turn cannot accept live follow-ups. Your draft is kept.",
-                        )
-                      : t("Waiting for this Codex turn to accept follow-ups.")
-                    : !draft.value.trim()
-                      ? "Type a message about this MR."
-                      : null;
+  const pendingReason = pendingApproval
+    ? t("Review the Codex approval request first.")
+    : !enabled
+      ? "Wait for the current MR to finish loading."
+      : !hydrated
+        ? "Wait for saved MR chats to load."
+        : unsupportedUploads
+          ? "Image attachments require Codex. Switch back or remove the images."
+          : readingUploads
+            ? "Reading attachments…"
+            : preparingContext
+              ? "Preparing the current file's paths and revisions…"
+              : loadingFile
+                ? "Wait for the file attachment to load."
+                : queued
+                  ? "One message is already queued."
+                  : session?.cancelling
+                    ? "The agent is stopping. You can keep editing your draft."
+                    : busy && liveCodex && !canSteer
+                      ? session?.steeringUnavailable
+                        ? t(
+                            "This Codex turn cannot accept live follow-ups. Your draft is kept.",
+                          )
+                        : t("Waiting for this Codex turn to accept follow-ups.")
+                      : !draft.value.trim()
+                        ? "Type a message about this MR."
+                        : null;
   const busyHintId = useId();
   const queuePaused =
     queued &&
@@ -1193,6 +1299,54 @@ function ScopedMrChat({
           </DisabledReasonButton>
         </div>
       )}
+      {pendingApproval && (
+        <section
+          className="space-y-2 rounded-xl border bg-muted/30 p-2.5"
+          aria-label={t("Codex approval request")}
+        >
+          <p role="status" className="text-xs font-medium">
+            {t("Codex approval request")}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {t(pendingApproval.action)}
+          </p>
+          <pre
+            className="max-h-44 overflow-auto rounded-md bg-background p-2 text-xs break-words whitespace-pre-wrap"
+            dir="ltr"
+          >
+            {pendingApproval.detail}
+          </pre>
+          <div className="flex justify-end gap-2">
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={
+                answeringApproval === pendingApproval.id ||
+                session?.cancelling === true ||
+                !enabled
+              }
+              onClick={() => void answerApproval(false)}
+            >
+              {t("Deny")}
+            </Button>
+            <Button
+              size="xs"
+              disabled={
+                answeringApproval === pendingApproval.id ||
+                session?.cancelling === true ||
+                !enabled
+              }
+              onClick={() => void answerApproval(true)}
+            >
+              {t(
+                pendingApproval.turnScope
+                  ? "Allow for this reply"
+                  : "Allow once",
+              )}
+            </Button>
+          </div>
+        </section>
+      )}
       {busy && (
         <p id={busyHintId} className="text-xs text-muted-foreground">
           {session?.cancelling
@@ -1335,6 +1489,13 @@ function ScopedMrChat({
           >
             <PaperclipIcon aria-hidden />
           </DisabledReasonButton>
+          {agent === "codex" && (
+            <CodexApprovalPicker
+              value={approvalChoice}
+              disabled={permissionsLocked}
+              onChange={(choice) => void changeApproval(choice)}
+            />
+          )}
           <div className="min-w-0 flex-1">
             <ModelPicker
               value={model}
@@ -1423,6 +1584,7 @@ function ScopedMrChat({
                   setStartModel(null);
                   setStartEffort(null);
                   setStartPermission(null);
+                  setStartApproval(undefined);
                 }}
               />
             )}

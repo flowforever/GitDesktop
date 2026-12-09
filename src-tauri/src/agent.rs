@@ -224,6 +224,8 @@ pub enum ReviewEvent {
     SteeringReady { turn_id: String },
     /// The current turn uses the legacy, one-shot Codex transport.
     SteeringUnavailable,
+    ApprovalRequested { id: String, action: String, detail: String, turn_scope: bool },
+    ApprovalResolved { id: String },
 }
 
 impl ReviewEvent {
@@ -4781,6 +4783,7 @@ pub async fn agent_session(
     mcp_self_remote: Option<String>,
     input_images: Option<Vec<AgentSessionImage>>,
     live_steering: Option<bool>,
+    codex_approval: Option<String>,
     on_event: Channel<ReviewEvent>,
 ) -> AppResult<Option<ReviewEvent>> {
     if !valid_cancel_id(&session_id) {
@@ -4804,6 +4807,20 @@ pub async fn agent_session(
         }
     };
     validate_session_permission_mode(kind, permission_mode.as_deref(), read_only)?;
+    let codex_approval = match codex_approval.as_deref() {
+        None => None,
+        Some(mode) if kind == AgentKind::Codex
+            && isolation.as_deref() != Some("container")
+            && permission_mode.as_deref() != Some("full-access")
+            && live_steering == Some(true) => {
+                Some(match mode {
+                    "ask" => codex_live::ApprovalMode::Ask,
+                    "auto-review" => codex_live::ApprovalMode::AutoReview,
+                    _ => return Err(AppError::InvalidArgument("Unknown Codex approval mode.".into())),
+                })
+            }
+        Some(_) => return Err(AppError::InvalidArgument("This Codex session cannot change approval modes.".into())),
+    };
     let agent_name = match kind {
         AgentKind::Codex => "codex",
         AgentKind::Claude => "claude",
@@ -5195,6 +5212,7 @@ pub async fn agent_session(
             read_only,
             &stdin_text,
             mcp_self,
+            codex_approval,
             cancel.notify.clone(),
             &on_event,
         )
@@ -5202,6 +5220,9 @@ pub async fn agent_session(
         {
             codex_live::Outcome::Finished(event) => return Ok(event),
             codex_live::Outcome::UseExec => {
+                if codex_approval.is_some() {
+                    return Err(AppError::Command("This Codex setup cannot enforce the chosen approval mode. Update Codex or choose Checkout only.".into()));
+                }
                 EventSink::send(&on_event, ReviewEvent::SteeringUnavailable);
             }
         }
@@ -5257,6 +5278,12 @@ pub async fn agent_session_steer(
         input_images.unwrap_or_default(),
     )
     .await
+}
+
+/// Resolve only the live request displayed by that MR chat. No session-wide grants.
+#[tauri::command]
+pub fn agent_session_resolve_approval(session_id: String, approval_id: String, approved: bool) -> AppResult<()> {
+    codex_live::resolve_approval(&session_id, &approval_id, approved)
 }
 
 #[cfg(test)]

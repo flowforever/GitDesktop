@@ -11,6 +11,7 @@ import {
   reloadToleratingEmptyStore,
 } from "@/lib/plugin-store";
 import { writeWithRollback } from "@/lib/plugin-store-rollback";
+import { isCodexApprovalMode } from "./codex-approval";
 import type { MrChatSession } from "./store";
 
 const FILE = "mr-chats.json";
@@ -146,6 +147,11 @@ function sessionOf(value: unknown, interrupted: boolean): MrChatSession | null {
     effort: typeof value.effort === "string" ? value.effort : "",
     readOnly: agentPermissionReadOnly(permissionMode),
     permissionMode,
+    ...(value.agent === "codex" &&
+    permissionMode !== "full-access" &&
+    isCodexApprovalMode(value.codexApproval)
+      ? { codexApproval: value.codexApproval }
+      : {}),
     nativeSessionId:
       typeof value.nativeSessionId === "string" ? value.nativeSessionId : null,
     ...(claudeSessionId

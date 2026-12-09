@@ -1785,6 +1785,11 @@ installed skills, or **@** for an AI-eligible tracked file path. Enter or Tab
 inserts a suggestion; press Enter again to send. A file path alone does not
 attach the file's contents.
 
+Use **Codex action approvals** in the composer to ask before supported
+requests, use Codex automatic review, or explicitly confirm **Full access**.
+**Checkout only** keeps the existing sandbox without requesting escalation.
+The choice applies only to the current chat and cannot change mid-turn.
+
 If Codex can no longer find its local session, MR chat restores recent saved
 messages, the MR link and current file versions in a new CLI session. Older history
 may be truncated; previous code attachments and tool output are not restored.

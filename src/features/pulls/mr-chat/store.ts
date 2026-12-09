@@ -6,6 +6,7 @@ import {
   appendTranscriptTool,
   cancelAgentSession,
   ensureTranscriptText,
+  resolveCodexApproval,
   runAgentSession,
   steerAgentSession,
 } from "@/lib/ai/agent";
@@ -26,6 +27,11 @@ import { FULL_OID_RE } from "@/lib/git/oid";
 import { normPath } from "@/lib/git/path";
 import { loadSettings } from "@/lib/settings/api";
 import { errorMessage } from "@/lib/tauri/invoke";
+import {
+  type CodexApprovalChoice,
+  type CodexApprovalMode,
+  isCodexApprovalMode,
+} from "./codex-approval";
 import {
   buildMrChatPrompt,
   type MrChatAttachment,
@@ -62,6 +68,14 @@ export interface MrChatSession {
   cancelling?: boolean;
   steeringReady?: boolean;
   steeringUnavailable?: boolean;
+  codexApproval?: CodexApprovalMode;
+  pendingApproval?: {
+    id: string;
+    action: string;
+    detail: string;
+    turnScope: boolean;
+  };
+
   turns: SessionTurn[];
 }
 
@@ -98,6 +112,7 @@ interface MrChatState {
     permissionMode?: AgentPermissionMode,
     file?: MrChatFileContext | null,
     uploads?: readonly MrChatUpload[],
+    codexApproval?: CodexApprovalMode,
   ) => string | null;
   openReview: (
     context: MrChatContext,
@@ -126,6 +141,17 @@ interface MrChatState {
   complete: (id: string, context: MrChatContext) => void;
   setModel: (id: string, context: MrChatContext, model: string) => void;
   setEffort: (id: string, context: MrChatContext, effort: string) => void;
+  setCodexApproval: (
+    id: string,
+    context: MrChatContext,
+    choice: CodexApprovalChoice,
+  ) => void;
+  answerCodexApproval: (
+    id: string,
+    context: MrChatContext,
+    approvalId: string,
+    approved: boolean,
+  ) => Promise<void>;
   setPermissionMode: (
     id: string,
     context: MrChatContext,
@@ -403,6 +429,7 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
             mcpSelfRemote: context.lens ?? "origin",
             isolation: "worktree",
             nativeSessionId: nativeId,
+            codexApproval: initial.codexApproval,
             liveSteering:
               initial.agent === "codex" && permissionMode !== "full-access",
             onEvent: (event) => {
@@ -441,6 +468,24 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
                 }));
               const active = session.turns[index];
               switch (event.kind) {
+                case "approvalRequested":
+                  patch(id, (entry) => ({
+                    ...entry,
+                    pendingApproval: {
+                      id: event.id,
+                      action: event.action,
+                      detail: event.detail,
+                      turnScope: event.turnScope,
+                    },
+                  }));
+                  break;
+                case "approvalResolved":
+                  patch(id, (entry) =>
+                    entry.pendingApproval?.id === event.id
+                      ? { ...entry, pendingApproval: undefined }
+                      : entry,
+                  );
+                  break;
                 case "steeringUnavailable":
                   patch(id, (entry) => ({
                     ...entry,
@@ -551,6 +596,7 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
           ...session,
           running: false,
           cancelling: false,
+          pendingApproval: undefined,
           turns: flight.cancelled
             ? session.turns.map((entry, at) =>
                 at === index
@@ -609,6 +655,7 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
       permissionMode = defaultAgentPermission(agent),
       file,
       uploads = [],
+      codexApproval,
     ) => {
       const message = prompt.trim();
       if (
@@ -630,6 +677,11 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
             effort,
             readOnly: agentPermissionReadOnly(permissionMode),
             permissionMode,
+            ...(agent === "codex" &&
+            permissionMode !== "full-access" &&
+            isCodexApprovalMode(codexApproval)
+              ? { codexApproval }
+              : {}),
             nativeSessionId: null,
             ...(agent === "claude"
               ? { claudeSessionId: id, claudeSessionReady: false }
@@ -925,6 +977,43 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
       patch(id, (entry) =>
         matchesMrChat(entry, context) ? { ...entry, effort } : entry,
       ),
+    setCodexApproval: (id, context, choice) => {
+      if (flights.has(id)) return;
+      patch(id, (entry) => {
+        if (
+          entry.agent !== "codex" ||
+          !matchesMrChat(entry, context) ||
+          entry.running
+        )
+          return entry;
+        const permissionMode =
+          choice === "full-access"
+            ? choice
+            : entry.permissionMode === "full-access"
+              ? defaultAgentPermission("codex", entry.purpose === "review")
+              : (entry.permissionMode ??
+                defaultAgentPermission("codex", entry.readOnly));
+        return {
+          ...entry,
+          permissionMode,
+          readOnly: agentPermissionReadOnly(permissionMode),
+          codexApproval: isCodexApprovalMode(choice) ? choice : undefined,
+        };
+      });
+    },
+    answerCodexApproval: async (id, context, approvalId, approved) => {
+      const entry = get().sessions.find((session) => session.id === id);
+      const flight = flights.get(id);
+      if (
+        !entry ||
+        !flight?.launched ||
+        entry.cancelling ||
+        !matchesMrChat(entry, context) ||
+        entry.pendingApproval?.id !== approvalId
+      )
+        throw new Error("This Codex approval request is no longer active.");
+      await resolveCodexApproval(flight.sessionId, approvalId, approved);
+    },
     setPermissionMode: (id, context, permissionMode) => {
       if (flights.has(id)) return;
       patch(id, (entry) =>
@@ -935,6 +1024,9 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
           ? {
               ...entry,
               permissionMode,
+              ...(permissionMode === "full-access"
+                ? { codexApproval: undefined }
+                : {}),
               readOnly: agentPermissionReadOnly(permissionMode),
             }
           : entry,

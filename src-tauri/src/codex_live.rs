@@ -24,6 +24,141 @@ const MAX_WIRE_LINE: usize = 16 * 1024 * 1024;
 const START_TURN_ID: u64 = 4;
 const MAX_FOLLOWUP_BYTES: usize = 4 * 1024 * 1024;
 
+#[derive(Clone, Copy)]
+pub(super) enum ApprovalMode {
+    Ask,
+    AutoReview,
+}
+
+impl ApprovalMode {
+    fn reviewer(self) -> &'static str {
+        match self {
+            Self::Ask => "user",
+            Self::AutoReview => "auto_review",
+        }
+    }
+}
+
+type Approvals = HashMap<String, (String, oneshot::Sender<bool>)>;
+static APPROVALS: OnceLock<Mutex<Approvals>> = OnceLock::new();
+
+fn approvals() -> &'static Mutex<Approvals> {
+    APPROVALS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+struct ApprovalGuard(String);
+impl Drop for ApprovalGuard {
+    fn drop(&mut self) {
+        approvals().lock().unwrap_or_else(|p| p.into_inner()).remove(&self.0);
+    }
+}
+
+pub(super) fn resolve_approval(session: &str, token: &str, approved: bool) -> AppResult<()> {
+    let mut pending = approvals().lock().unwrap_or_else(|p| p.into_inner());
+    if !pending.get(token).is_some_and(|(owner, _)| owner == session) {
+        return Err(invalid("This Codex approval request is no longer active."));
+    }
+    let (_, reply) = pending.remove(token).ok_or_else(unavailable)?;
+    reply.send(approved).map_err(|_| unavailable())
+}
+
+// Only surface permission profiles we can describe completely, never a
+// wildcard or a permission-policy amendment. The grant is scoped to this turn.
+fn displayable_permissions(request: &Value) -> Option<Value> {
+    let source = request.as_object()?;
+    if source.keys().any(|key| key != "network" && key != "fileSystem") {
+        return None;
+    }
+    let mut grant = serde_json::Map::new();
+    if let Some(network) = source.get("network").filter(|entry| !entry.is_null()) {
+        if network.as_object()?.len() != 1 || network["enabled"].as_bool() != Some(true) {
+            return None;
+        }
+        grant.insert("network".into(), network.clone());
+    }
+    if let Some(files) = source.get("fileSystem").filter(|entry| !entry.is_null()) {
+        let files = files.as_object()?;
+        if files.keys().any(|key| key != "read" && key != "write") {
+            return None;
+        }
+        for paths in files.values().filter(|entry| !entry.is_null()) {
+            if !paths.as_array()?.iter().all(|path| {
+                path.as_str().is_some_and(|path| Path::new(path).is_absolute()
+                    && !path.contains(['*', '?', '[', ']']))
+            }) {
+                return None;
+            }
+        }
+        grant.insert("fileSystem".into(), Value::Object(files.clone()));
+    }
+    (!grant.is_empty()).then_some(Value::Object(grant))
+}
+
+fn approval_detail<'a>(msg: &'a Value, thread: &str, turn: &str) -> Option<(&'a str, String, Option<Value>)> {
+    let params = msg.get("params")?;
+    if turn.is_empty() || params["threadId"].as_str()? != thread || params["turnId"].as_str()? != turn {
+        return None;
+    }
+    let (action, scope, grant) = match msg["method"].as_str()? {
+        "item/commandExecution/requestApproval" => {
+            let command = params["command"].as_str();
+            let network = params.pointer("/networkApprovalContext/host").and_then(Value::as_str);
+            if command.is_none() && network.is_none() {
+                return None;
+            }
+            let mut scope = String::new();
+            if let Some(command) = command {
+                let cwd = params["cwd"].as_str()?;
+                if !Path::new(cwd).is_absolute() {
+                    return None;
+                }
+                scope.push_str(&format!("Working directory: {cwd}\nCommand: {command}\n"));
+            }
+            if let Some(network) = network {
+                scope.push_str(&format!("Network host: {network}\n"));
+            }
+            ("Command or network", scope, None)
+        }
+        // The older file-change grantRoot can persist beyond this reply.
+        // Refuse it rather than representing it in the UI as a one-time grant.
+        "item/permissions/requestApproval" => {
+            let grant = displayable_permissions(params.get("permissions")?)?;
+            let detail = serde_json::to_string_pretty(&grant).ok()?;
+            ("File or network access for this reply", format!("{detail}\n"), Some(grant))
+        }
+        _ => return None,
+    };
+    let detail = format!("{scope}{}", params["reason"].as_str().unwrap_or(""));
+    (detail.len() <= 12_000 && !detail.chars().any(|ch| (ch.is_control() && !matches!(ch, '\n' | '\r' | '\t')) || matches!(ch, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')))
+        .then_some((action, detail, grant))
+}
+
+async fn prompt_server_request(
+    stdin: &mut ChildStdin, msg: &Value, session: &str, thread: &str, turn: &str,
+    sink: &dyn EventSink,
+) -> AppResult<bool> {
+    let Some(id) = msg.get("id") else { return Ok(false); };
+    let Some((action, detail, grant)) = approval_detail(msg, thread, turn) else {
+        return Ok(false);
+    };
+    let token = uuid::Uuid::new_v4().to_string();
+    let (tx, rx) = oneshot::channel();
+    approvals().lock().unwrap_or_else(|p| p.into_inner()).insert(token.clone(), (session.into(), tx));
+    let guard = ApprovalGuard(token.clone());
+    sink.send(ReviewEvent::ApprovalRequested {id:token.clone(), action:action.into(), detail, turn_scope:grant.is_some()});
+    let approved = matches!(tokio::time::timeout(Duration::from_secs(90), rx).await, Ok(Ok(true)));
+    drop(guard);
+    sink.send(ReviewEvent::ApprovalResolved {id:token});
+    let result = if let Some(grant) = grant {
+        json!({"permissions":if approved {grant} else {json!({})}, "scope":"turn"})
+    } else {
+        json!({"decision":if approved {"accept"} else {"decline"}})
+    };
+    write(stdin, json!({"id":id,"result":result})).await?;
+    Ok(true)
+}
+
+
 struct FollowUp {
     input: Vec<Value>,
     // Keep validated local files alive until the turn finishes.
@@ -174,6 +309,9 @@ async fn deny_server_request(stdin: &mut ChildStdin, msg: &Value) -> AppResult<b
         return Ok(false);
     };
     let reply = match method {
+        "item/permissions/requestApproval" => {
+            json!({"id":id,"result":{"permissions":{},"scope":"turn"}})
+        }
         "item/commandExecution/requestApproval" | "item/fileChange/requestApproval" => {
             json!({"id":id,"result":{"decision":"decline"}})
         }
@@ -245,10 +383,20 @@ fn ambient_mcp_disabled(result: &Value, trusted_self: bool) -> bool {
     }
 }
 
+#[cfg(test)]
 fn approved_thread<'a>(
     response: &'a Value,
     resume: Option<&str>,
     read_only: bool,
+) -> AppResult<&'a str> {
+    approved_thread_with(response, resume, read_only, None)
+}
+
+fn approved_thread_with<'a>(
+    response: &'a Value,
+    resume: Option<&str>,
+    read_only: bool,
+    approval: Option<ApprovalMode>,
 ) -> AppResult<&'a str> {
     let expected = if read_only { "readOnly" } else { "workspaceWrite" };
     let Some(thread) = response
@@ -262,7 +410,8 @@ fn approved_thread<'a>(
     if resume.is_some_and(|id| thread != id) {
         return Err(AppError::Command("Codex resumed a different thread.".into()));
     }
-    if response["approvalPolicy"].as_str() != Some("never")
+    if response["approvalPolicy"].as_str() != Some(if approval.is_some() { "on-request" } else { "never" })
+        || approval.is_some_and(|mode| response["approvalsReviewer"].as_str() != Some(mode.reviewer()))
         || response.pointer("/sandbox/type").and_then(Value::as_str) != Some(expected)
     {
         return Err(AppError::Command(
@@ -290,6 +439,7 @@ pub(super) async fn run(
     read_only: bool,
     prompt: &str,
     trusted_self: bool,
+    approval: Option<ApprovalMode>,
     cancel: Arc<Notify>,
     sink: &dyn EventSink,
 ) -> AppResult<Outcome> {
@@ -353,13 +503,18 @@ pub(super) async fn run(
                 return Ok(Outcome::UseExec);
             }
             let method = if resume.is_some() { "thread/resume" } else { "thread/start" };
+            let mut thread_options = thread_params(cwd, resume, model, read_only)?;
+            if let Some(mode) = approval {
+                thread_options["approvalPolicy"] = "on-request".into();
+                thread_options["approvalsReviewer"] = mode.reviewer().into();
+            }
             let response = match startup_call(
-                &mut stdin, &mut wire, 3, method, thread_params(cwd, resume, model, read_only)?
+                &mut stdin, &mut wire, 3, method, thread_options
             ).await {
                 Ok(response) => response,
                 Err(_) => return Ok(Outcome::UseExec),
             };
-            let thread = approved_thread(&response, resume, read_only)?.to_owned();
+            let thread = approved_thread_with(&response, resume, read_only, approval)?.to_owned();
             let current = std::fs::canonicalize(cwd)?;
             let actual = response["cwd"].as_str()
                 .and_then(|path| std::fs::canonicalize(path).ok());
@@ -373,7 +528,7 @@ pub(super) async fn run(
                 json!({
                     "type":"workspaceWrite",
                     "writableRoots":[],
-                    "networkAccess":true,
+                    "networkAccess":approval.is_none(),
                     "excludeTmpdirEnvVar":false,
                     "excludeSlashTmp":false,
                 })
@@ -381,14 +536,17 @@ pub(super) async fn run(
             let mut params = json!({
                 "threadId":thread,
                 "input":input,
-                "approvalPolicy":"never",
+                "approvalPolicy":if approval.is_some() {"on-request"} else {"never"},
                 "sandboxPolicy":sandbox
             });
+            if let Some(mode) = approval {
+                params["approvalsReviewer"] = mode.reviewer().into();
+            }
             if let Some(e) = super::codex_effort(effort) {
                 params["effort"] = e.into();
             }
             write(&mut stdin, request(START_TURN_ID, "turn/start", params)).await?;
-            drive_turn(&mut stdin, &mut wire, session_id, &thread, sink)
+            drive_turn(&mut stdin, &mut wire, session_id, &thread, approval.is_some(), sink)
                 .await.map(|event| Outcome::Finished(Some(event)))
         } => result,
     };
@@ -415,6 +573,7 @@ async fn drive_turn(
     wire: &mut mpsc::Receiver<Value>,
     session_id: &str,
     thread: &str,
+    approvals_enabled: bool,
     sink: &dyn EventSink,
 ) -> AppResult<ReviewEvent> {
     let (tx, mut followups) = mpsc::channel::<FollowUp>(1);
@@ -432,6 +591,9 @@ async fn drive_turn(
                 let Some(msg) = message else {
                     return Ok(ReviewEvent::error("Codex stopped before completing its response."));
                 };
+                if approvals_enabled && prompt_server_request(stdin, &msg, session_id, thread, &turn, sink).await? {
+                    continue;
+                }
                 if deny_server_request(stdin, &msg).await? {
                     continue;
                 }
@@ -654,7 +816,7 @@ printf '%s\n' '{"method":"turn/completed","params":{"threadId":"thread-test","tu
         let result = tokio::time::timeout(Duration::from_secs(5), async {
             tokio::join!(
                 run(&binary, &[], cwd, "fixture-session", None, "", "", true,
-                    "Review this change", false, cancel, &sink),
+                    "Review this change", false, None, cancel, &sink),
                 async {
                     assert!(matches!(rx.recv().await, Some(ReviewEvent::NativeSession { .. })));
                     let Some(ReviewEvent::SteeringReady { turn_id }) = rx.recv().await else {
@@ -681,6 +843,28 @@ printf '%s\n' '{"method":"turn/completed","params":{"threadId":"thread-test","tu
             &json!({"config":{"mcp_servers":{"foreign":{"enabled":true}}}}), true
         ));
         assert!(!ambient_mcp_disabled(&json!({}), true));
+    }
+
+    #[test]
+    fn actionable_approval_must_match_the_exact_active_thread_and_turn() {
+        let request = json!({"method":"item/commandExecution/requestApproval", "params":{
+            "threadId":"t", "turnId":"live", "command":"git status", "cwd":std::env::temp_dir(),
+            "networkApprovalContext":{"host":"example.test"}
+        }});
+        assert!(approval_detail(&request, "t", "live").unwrap().1.contains("example.test"));
+        assert!(approval_detail(&request, "t", "old").is_none());
+        assert!(approval_detail(&request, "different", "live").is_none());
+    }
+
+    #[test]
+    fn approval_token_is_bound_to_session_and_only_consumed_once() {
+        let (tx, mut rx) = oneshot::channel();
+        let key = uuid::Uuid::new_v4().to_string();
+        approvals().lock().unwrap().insert(key.clone(), ("correct-workspace".into(), tx));
+        assert!(resolve_approval("other-workspace", &key, true).is_err());
+        assert!(resolve_approval("correct-workspace", &key, false).is_ok());
+        assert!(!rx.try_recv().unwrap());
+        assert!(resolve_approval("correct-workspace", &key, true).is_err());
     }
 
     #[test]

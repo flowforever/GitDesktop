@@ -941,6 +941,11 @@ export const capabilities: Capability[] = [
   {
     group: "AI · generate & review",
     ai: true,
+    label: "Choose how Codex action approvals are handled in MR chat",
+  },
+  {
+    group: "AI · generate & review",
+    ai: true,
     label: "Reviews keep running in the background & finish in the tray",
   },
   {

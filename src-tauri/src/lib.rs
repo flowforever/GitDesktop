@@ -835,6 +835,7 @@ pub fn run() {
             agent::agent_review_cancel,
             agent::agent_session,
             agent::agent_session_steer,
+            agent::agent_session_resolve_approval,
             tray::set_close_to_tray,
             tray::set_parked_writes,
             tray::quit_prompt_shown,

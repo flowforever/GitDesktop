@@ -31,12 +31,14 @@ import { useMrTextDraft } from "@/lib/pulls/mr-document-drafts";
 import type { AppSettings } from "@/lib/settings/api";
 import { DEFAULT_SETTINGS } from "@/lib/settings/heal";
 import { settingsKeys } from "@/lib/settings/queries";
+import { useConfirm } from "@/lib/stores/confirm";
 import { useDiffLayoutStore } from "@/lib/stores/diff-layout";
 
 const external = vi.hoisted(() => ({
   run: vi.fn(),
   cancel: vi.fn(),
   steer: vi.fn(),
+  resolveApproval: vi.fn(),
   snapshot: vi.fn(),
   load: vi.fn(),
   save: vi.fn(),
@@ -56,6 +58,7 @@ vi.mock("@/lib/ai/agent", async (importOriginal) => ({
   runAgentSession: external.run,
   cancelAgentSession: external.cancel,
   steerAgentSession: external.steer,
+  resolveCodexApproval: external.resolveApproval,
 }));
 vi.mock("@/lib/git/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/git/api")>()),
@@ -143,6 +146,19 @@ function savedSession(
   };
 }
 
+async function chooseCodexFullAccess(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(
+    screen.getByRole("button", { name: "Codex action approvals" }),
+  );
+  await user.click(
+    await screen.findByRole("menuitemradio", { name: "Full access" }),
+  );
+  expect(useConfirm.getState().request?.title).toBe(
+    "Enable Codex full access?",
+  );
+  await act(async () => useConfirm.getState().answer(true));
+}
+
 const clients: QueryClient[] = [];
 const codeHosts: HTMLElement[] = [];
 beforeEach(() => {
@@ -172,6 +188,7 @@ beforeEach(() => {
     });
   external.cancel.mockReset().mockResolvedValue(undefined);
   external.steer.mockReset().mockResolvedValue(undefined);
+  external.resolveApproval.mockReset().mockResolvedValue(undefined);
   external.openExternalFile.mockReset();
   external.settings.mockReset().mockResolvedValue(DEFAULT_SETTINGS);
   external.commands.mockReset().mockResolvedValue([]);
@@ -753,6 +770,75 @@ describe("MR chat scope", () => {
     await user.click(screen.getByRole("button", { name: "Send message" }));
     await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
     expect(external.run.mock.calls[0][0]).toMatchObject({ resume: false });
+  });
+
+  it("sets native Codex auto-review without switching to full-access", async () => {
+    const user = userEvent.setup();
+    mountSidebar();
+    await user.click(
+      screen.getByRole("button", { name: "Codex action approvals" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitemradio", { name: "Approve for me" }),
+    );
+    expect(
+      screen.getByRole("button", { name: "Codex action approvals" }),
+    ).toHaveTextContent("Approve for me");
+    const editor = screen.getByRole("textbox", {
+      name: "Message about this MR",
+    });
+    await user.type(editor, "Check this change{Enter}");
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    expect(external.run.mock.calls[0][0]).toMatchObject({
+      codexApproval: "auto-review",
+      permissionMode: "auto",
+      liveSteering: true,
+    });
+  });
+
+  it("lets the user allow only the displayed request while keeping the session and sandbox", async () => {
+    const user = userEvent.setup();
+    let running!: AgentSessionArgs;
+    let settle!: () => void;
+    external.run.mockImplementationOnce((args: AgentSessionArgs) => {
+      running = args;
+      return new Promise<void>((resolve) => {
+        settle = resolve;
+      });
+    });
+    mountSidebar();
+    await user.click(
+      screen.getByRole("button", { name: "Codex action approvals" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitemradio", { name: "Ask for approval" }),
+    );
+    await user.type(
+      screen.getByRole("textbox", { name: "Message about this MR" }),
+      "Check this change{Enter}",
+    );
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    expect(running.codexApproval).toBe("ask");
+    act(() =>
+      running.onEvent({
+        kind: "approvalRequested",
+        id: "approval-one",
+        action: "Command or network",
+        detail: "Network host: example.test",
+        turnScope: false,
+      }),
+    );
+    expect(screen.getByText("Network host: example.test")).toBeInTheDocument();
+    expect(external.resolveApproval).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Allow once" }));
+    await waitFor(() =>
+      expect(external.resolveApproval).toHaveBeenCalledWith(
+        running.sessionId,
+        "approval-one",
+        true,
+      ),
+    );
+    await act(async () => settle());
   });
 
   it("sends multiple follow-ups to the exact active Codex turn without a local queue", async () => {
@@ -1621,7 +1707,7 @@ describe("MR chat harness permissions", () => {
       agent: "codex" as const,
       value: "auto",
       label: "Auto",
-      options: ["Read-only", "Auto", "Full Access"],
+      options: ["Read-only", "Auto"],
       absent: "Plan",
     },
     {
@@ -1711,7 +1797,7 @@ describe("MR chat harness permissions", () => {
       permissionMode: "read-only",
     });
     await screen.findByText("The cache is now refreshed.");
-    await choose(user, "Full Access");
+    await chooseCodexFullAccess(user);
     await send(user, "Now apply the fix", 2);
     expect(external.run.mock.calls[1][0]).toMatchObject({
       sessionId: "permission-chat",
@@ -1807,7 +1893,7 @@ describe("MR chat harness permissions", () => {
     await user.click(screen.getByRole("combobox", { name: "MR chat history" }));
     await user.click(await screen.findByRole("option", { name: "New chat" }));
     expect(permissions()).toHaveTextContent("Auto");
-    await choose(user, "Full Access");
+    await chooseCodexFullAccess(user);
     await user.click(screen.getByRole("combobox", { name: "MR chat history" }));
     await user.click(await screen.findByRole("option", { name: "New chat" }));
     expect(permissions()).toHaveTextContent("Auto");
@@ -1844,7 +1930,7 @@ describe("MR chat harness permissions", () => {
       await screen.findByRole("option", { name: /restricted-chat/ }),
     );
     expect(permissions()).toHaveTextContent("Read-only");
-    await choose(user, "Full Access");
+    await chooseCodexFullAccess(user);
     await user.click(screen.getByRole("combobox", { name: "MR chat history" }));
     await user.click(
       await screen.findByRole("option", { name: /editable-chat/ }),
@@ -1869,7 +1955,7 @@ describe("MR chat harness permissions", () => {
   it("preserves the selected permission profile across collapse and expansion", async () => {
     const user = userEvent.setup();
     mountSidebar(context, true);
-    await choose(user, "Full Access");
+    await chooseCodexFullAccess(user);
     await user.click(screen.getByRole("button", { name: "Collapse MR chat" }));
     await user.click(screen.getByRole("button", { name: "Expand MR chat" }));
     expect(permissions()).toHaveTextContent("Full Access");

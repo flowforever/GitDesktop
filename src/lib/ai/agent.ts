@@ -166,7 +166,15 @@ export type ReviewEvent =
    *  care; reviews ignore it. */
   | { kind: "nativeSession"; id: string }
   | { kind: "steeringReady"; turnId: string }
-  | { kind: "steeringUnavailable" };
+  | { kind: "steeringUnavailable" }
+  | {
+      kind: "approvalRequested";
+      id: string;
+      action: string;
+      detail: string;
+      turnScope: boolean;
+    }
+  | { kind: "approvalResolved"; id: string };
 
 /** The provider id each agent kind belongs to — a total map, so a new kind can't
  *  silently lose its provider. Both directions read it, so the relation has a
@@ -367,6 +375,7 @@ export interface AgentSessionArgs {
   inputImages?: { mime: string; base64: string }[];
   /** Opt in to an interactive Codex transport; other sessions retain their CLI. */
   liveSteering?: boolean;
+  codexApproval?: "ask" | "auto-review";
   onEvent: (event: ReviewEvent) => void;
 }
 
@@ -416,6 +425,7 @@ export async function runAgentSession(
     mcpSelfRemote: args.mcpSelfRemote,
     ...(args.inputImages?.length ? { inputImages: args.inputImages } : {}),
     ...(args.liveSteering ? { liveSteering: true } : {}),
+    ...(args.codexApproval ? { codexApproval: args.codexApproval } : {}),
     onEvent: channel,
   });
   await gate.finish(returned);
@@ -438,4 +448,16 @@ export const steerAgentSession = (
     expectedTurnId,
     userPrompt,
     ...(inputImages?.length ? { inputImages } : {}),
+  });
+
+/** Respond once to a specific foreground Codex request, never a standing rule. */
+export const resolveCodexApproval = (
+  sessionId: string,
+  approvalId: string,
+  approved: boolean,
+) =>
+  invoke<void>("agent_session_resolve_approval", {
+    sessionId,
+    approvalId,
+    approved,
   });
