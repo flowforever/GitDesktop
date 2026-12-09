@@ -131,7 +131,7 @@ export function RepoWorkbenchTabs({
   showAutomation: boolean;
   taskRunning: boolean;
   repositoryActions: RepositoryActions;
-  renderHeader?: (tools: ReactNode) => ReactNode;
+  renderHeader?: (tools: ReactNode, navigation: ReactNode) => ReactNode;
 }) {
   const t = useT();
   const { data: settings } = useSettings();
@@ -359,190 +359,197 @@ export function RepoWorkbenchTabs({
       </DropdownMenuContent>
     </DropdownMenu>
   );
+  const navigation = (
+    <>
+      <div className="flex min-w-16 flex-1 items-center gap-1 overflow-x-auto">
+        <Tabs
+          value={tab}
+          onValueChange={(next) => onSelect(next as RepoTab)}
+          className="shrink-0"
+        >
+          <TabsList className="h-auto w-max max-w-full gap-1 overflow-x-auto rounded-none bg-transparent p-0">
+            {CORE.map(({ tab: value, label, icon: Icon }) => (
+              <TabsTrigger
+                key={value}
+                value={value}
+                className="shrink-0 gap-1.5 rounded-md px-2.5 py-1.5 data-active:bg-primary/10 data-active:text-primary"
+              >
+                <Icon className="size-4" aria-hidden />
+                {t(label)}
+              </TabsTrigger>
+            ))}
+            {pinnedTabs.map(({ tab: value, label, icon: Icon }) => (
+              <TabsTrigger
+                key={value}
+                value={value}
+                className="shrink-0 gap-1.5 rounded-md bg-muted/40 px-2.5 py-1.5 data-active:bg-primary/10 data-active:text-primary"
+              >
+                {Icon && <Icon className="size-4" aria-hidden />}
+                {label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+        {pinnedActions.map(({ key, label, icon: Icon, run }) => (
+          <Button
+            key={key}
+            variant="ghost"
+            size="sm"
+            className="shrink-0 rounded-md bg-muted/40"
+            onClick={run}
+          >
+            {Icon && <Icon data-icon="inline-start" aria-hidden />}
+            {label}
+          </Button>
+        ))}
+      </div>
+      <BranchCiBadge repoPath={repoPath} />
+    </>
+  );
   return (
     <>
-      {renderHeader?.(toolsMenu)}
-      <div className="flex shrink-0 items-center gap-2 border-b bg-background px-3 py-1.5">
-        <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
-          <Tabs
-            value={tab}
-            onValueChange={(next) => onSelect(next as RepoTab)}
-            className="shrink-0"
-          >
-            <TabsList className="h-auto w-max max-w-full gap-1 overflow-x-auto rounded-none bg-transparent p-0">
-              {CORE.map(({ tab: value, label, icon: Icon }) => (
-                <TabsTrigger
-                  key={value}
-                  value={value}
-                  className="shrink-0 gap-1.5 rounded-md px-2.5 py-1.5 data-active:bg-primary/10 data-active:text-primary"
-                >
-                  <Icon className="size-4" aria-hidden />
-                  {t(label)}
-                </TabsTrigger>
-              ))}
-              {pinnedTabs.map(({ tab: value, label, icon: Icon }) => (
-                <TabsTrigger
-                  key={value}
-                  value={value}
-                  className="shrink-0 gap-1.5 rounded-md bg-muted/40 px-2.5 py-1.5 data-active:bg-primary/10 data-active:text-primary"
-                >
-                  {Icon && <Icon className="size-4" aria-hidden />}
-                  {label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-          {pinnedActions.map(({ key, label, icon: Icon, run }) => (
-            <Button
-              key={key}
-              variant="ghost"
-              size="sm"
-              className="shrink-0 rounded-md bg-muted/40"
-              onClick={run}
-            >
-              {Icon && <Icon data-icon="inline-start" aria-hidden />}
-              {label}
-            </Button>
-          ))}
+      {renderHeader ? (
+        renderHeader(toolsMenu, navigation)
+      ) : (
+        <div className="flex shrink-0 items-center gap-2 border-b bg-background px-3 py-1.5">
+          {navigation}
+          {toolsMenu}
         </div>
-        {!renderHeader && toolsMenu}
-        <BranchCiBadge repoPath={repoPath} />
-        <div className="flex-1" />
-        <Dialog open={customize} onOpenChange={setCustomize}>
-          <DialogContent className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden rounded-xl p-0 sm:max-w-[42rem]">
-            <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12">
-              <DialogTitle className="pr-8">
-                {t("Customize repository tabs")}
-              </DialogTitle>
-              <DialogDescription>
-                {t(
-                  "Pin views and actions to the toolbar. Unpinned tools stay in Tools.",
-                )}
-              </DialogDescription>
-            </DialogHeader>
-            <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
-              <section className="rounded-lg border bg-muted/20 p-3">
-                <h3 className="flex items-center gap-2 text-sm font-semibold">
-                  <PushPinIcon aria-hidden className="size-4 text-primary" />
-                  {t("Pinned tools")}
-                </h3>
-                {orderedPins.length === 0 ? (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {t("No tools pinned. Choose a tool below to pin it.")}
-                  </p>
-                ) : (
-                  <ol className="mt-2 space-y-1.5">
-                    {orderedPins.map((item, i) => (
-                      <li
-                        key={item.key}
-                        className="flex min-w-0 items-center gap-2 rounded-md border bg-background px-2.5 py-1 text-sm"
-                      >
-                        <span
-                          aria-hidden
-                          className="w-5 shrink-0 text-center text-xs text-muted-foreground tabular-nums"
-                        >
-                          {i + 1}
-                        </span>
-                        <span className="min-w-0 flex-1 break-words">
-                          {item.label}
-                        </span>
-                        <div className="flex shrink-0 gap-1">
-                          {[-1, 1].map((step) => {
-                            const neighbor = orderedPins[i + step];
-                            const peer =
-                              (neighbor?.tab !== undefined) ===
-                              (item.tab !== undefined)
-                                ? neighbor
-                                : undefined;
-                            const Icon = step < 0 ? ArrowUpIcon : ArrowDownIcon;
-                            const label = t(
-                              step < 0 ? "Move {tab} up" : "Move {tab} down",
-                            ).replace("{tab}", item.label);
-                            return (
-                              <Button
-                                key={step}
-                                size="icon-sm"
-                                variant="ghost"
-                                className="rounded-md"
-                                disabled={!peer}
-                                aria-label={label}
-                                title={label}
-                                onClick={() => {
-                                  if (!peer) return;
-                                  const a = pins.indexOf(item.key);
-                                  const b = pins.indexOf(peer.key);
-                                  const next = [...pins];
-                                  [next[a], next[b]] = [next[b], next[a]];
-                                  updatePins(next);
-                                }}
-                              >
-                                <Icon aria-hidden className="size-4" />
-                              </Button>
-                            );
-                          })}
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </section>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {groups.map((group) => {
-                  const choices = group.entries;
-                  if (choices.length === 0) return null;
-                  return (
-                    <fieldset
-                      key={group.label}
-                      className="min-w-0 rounded-lg border bg-card px-2 pt-1 pb-2"
+      )}
+      <Dialog open={customize} onOpenChange={setCustomize}>
+        <DialogContent className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden rounded-xl p-0 sm:max-w-[42rem]">
+          <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12">
+            <DialogTitle className="pr-8">
+              {t("Customize repository tabs")}
+            </DialogTitle>
+            <DialogDescription>
+              {t(
+                "Pin views and actions to the toolbar. Unpinned tools stay in Tools.",
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
+            <section className="rounded-lg border bg-muted/20 p-3">
+              <h3 className="flex items-center gap-2 text-sm font-semibold">
+                <PushPinIcon aria-hidden className="size-4 text-primary" />
+                {t("Pinned tools")}
+              </h3>
+              {orderedPins.length === 0 ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {t("No tools pinned. Choose a tool below to pin it.")}
+                </p>
+              ) : (
+                <ol className="mt-2 space-y-1.5">
+                  {orderedPins.map((item, i) => (
+                    <li
+                      key={item.key}
+                      className="flex min-w-0 items-center gap-2 rounded-md border bg-background px-2.5 py-1 text-sm"
                     >
-                      <legend className="px-1.5 text-xs font-medium text-muted-foreground">
-                        {t(group.label)}
-                      </legend>
-                      {choices.map((item) => {
-                        const selected = pins.includes(item.key);
-                        return (
-                          <label
-                            key={item.key}
-                            className={cn(
-                              "flex min-w-0 cursor-pointer items-center gap-2.5 rounded-md px-2 py-2 text-sm hover:bg-muted/70",
-                              selected &&
-                                "bg-primary/10 text-primary hover:bg-primary/15",
-                            )}
-                          >
-                            <Checkbox
-                              aria-label={item.label}
-                              className="rounded-sm after:inset-0"
-                              checked={selected}
-                              onCheckedChange={(checked) =>
-                                updatePins(
-                                  checked
-                                    ? [...pins, item.key]
-                                    : pins.filter((p) => p !== item.key),
-                                )
-                              }
-                            />
-                            <span className="min-w-0 flex-1 break-words">
-                              {item.label}
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </fieldset>
-                  );
-                })}
-              </div>
+                      <span
+                        aria-hidden
+                        className="w-5 shrink-0 text-center text-xs text-muted-foreground tabular-nums"
+                      >
+                        {i + 1}
+                      </span>
+                      <span className="min-w-0 flex-1 break-words">
+                        {item.label}
+                      </span>
+                      <div className="flex shrink-0 gap-1">
+                        {[-1, 1].map((step) => {
+                          const neighbor = orderedPins[i + step];
+                          const peer =
+                            (neighbor?.tab !== undefined) ===
+                            (item.tab !== undefined)
+                              ? neighbor
+                              : undefined;
+                          const Icon = step < 0 ? ArrowUpIcon : ArrowDownIcon;
+                          const label = t(
+                            step < 0 ? "Move {tab} up" : "Move {tab} down",
+                          ).replace("{tab}", item.label);
+                          return (
+                            <Button
+                              key={step}
+                              size="icon-sm"
+                              variant="ghost"
+                              className="rounded-md"
+                              disabled={!peer}
+                              aria-label={label}
+                              title={label}
+                              onClick={() => {
+                                if (!peer) return;
+                                const a = pins.indexOf(item.key);
+                                const b = pins.indexOf(peer.key);
+                                const next = [...pins];
+                                [next[a], next[b]] = [next[b], next[a]];
+                                updatePins(next);
+                              }}
+                            >
+                              <Icon aria-hidden className="size-4" />
+                            </Button>
+                          );
+                        })}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {groups.map((group) => {
+                const choices = group.entries;
+                if (choices.length === 0) return null;
+                return (
+                  <fieldset
+                    key={group.label}
+                    className="min-w-0 rounded-lg border bg-card px-2 pt-1 pb-2"
+                  >
+                    <legend className="px-1.5 text-xs font-medium text-muted-foreground">
+                      {t(group.label)}
+                    </legend>
+                    {choices.map((item) => {
+                      const selected = pins.includes(item.key);
+                      return (
+                        <label
+                          key={item.key}
+                          className={cn(
+                            "flex min-w-0 cursor-pointer items-center gap-2.5 rounded-md px-2 py-2 text-sm hover:bg-muted/70",
+                            selected &&
+                              "bg-primary/10 text-primary hover:bg-primary/15",
+                          )}
+                        >
+                          <Checkbox
+                            aria-label={item.label}
+                            className="rounded-sm after:inset-0"
+                            checked={selected}
+                            onCheckedChange={(checked) =>
+                              updatePins(
+                                checked
+                                  ? [...pins, item.key]
+                                  : pins.filter((p) => p !== item.key),
+                              )
+                            }
+                          />
+                          <span className="min-w-0 flex-1 break-words">
+                            {item.label}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </fieldset>
+                );
+              })}
             </div>
-            <div className="flex shrink-0 items-center justify-between gap-3 border-t bg-background px-5 py-3">
-              <p className="text-xs text-muted-foreground">
-                {t("Changes are saved automatically.")}
-              </p>
-              <Button className="shrink-0" onClick={() => setCustomize(false)}>
-                {t("Done")}
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
-      </div>
+          </div>
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t bg-background px-5 py-3">
+            <p className="text-xs text-muted-foreground">
+              {t("Changes are saved automatically.")}
+            </p>
+            <Button className="shrink-0" onClick={() => setCustomize(false)}>
+              {t("Done")}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

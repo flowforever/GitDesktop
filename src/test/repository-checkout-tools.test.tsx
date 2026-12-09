@@ -220,48 +220,73 @@ it("places one Tools trigger in the host header and searches repository actions 
   const copy = vi.fn();
   const remove = vi.fn();
   const onToolsOpenChange = vi.fn();
-  renderTabs(vi.fn(), [{ tab: "insights", label: "Insights", binding: null }], {
-    renderHeader: (tools) => <header>{tools}</header>,
-    repositoryActions: {
-      groups: [
-        {
-          label: "Identity & references",
-          entries: [
-            {
-              key: "copy-path",
-              label: "Copy repository path",
-              icon: CopyIcon,
-              run: copy,
-            },
-            {
-              key: "copy-branch",
-              label: "Copy branch name",
-              reason: "Detached HEAD",
-              icon: CopyIcon,
-              run: copy,
-            },
-          ],
-        },
-        {
-          label: "Repository management",
-          entries: [
-            {
-              key: "remove-repository",
-              label: "Remove…",
-              icon: CopyIcon,
-              run: remove,
-              destructive: true,
-            },
-          ],
-        },
-      ],
-      onToolsOpenChange,
-      openAutomations: vi.fn(),
-      openAutomationHistory: vi.fn(),
+  renderTabs(
+    vi.fn(),
+    [
+      { tab: "insights", label: "Insights", binding: null },
+      { tab: "history", label: "View history", binding: null },
+      { tab: "compare", label: "Compare", binding: null },
+      { tab: "actions", label: "Actions", binding: null },
+    ],
+    {
+      renderHeader: (tools, navigation) => (
+        <header>
+          {navigation}
+          {tools}
+        </header>
+      ),
+      repositoryActions: {
+        groups: [
+          {
+            label: "Identity & references",
+            entries: [
+              {
+                key: "copy-path",
+                label: "Copy repository path",
+                icon: CopyIcon,
+                run: copy,
+              },
+              {
+                key: "copy-branch",
+                label: "Copy branch name",
+                reason: "Detached HEAD",
+                icon: CopyIcon,
+                run: copy,
+              },
+            ],
+          },
+          {
+            label: "Repository management",
+            entries: [
+              {
+                key: "remove-repository",
+                label: "Remove…",
+                icon: CopyIcon,
+                run: remove,
+                destructive: true,
+              },
+            ],
+          },
+        ],
+        onToolsOpenChange,
+        openAutomations: vi.fn(),
+        openAutomationHistory: vi.fn(),
+      },
     },
-  });
+  );
   const user = userEvent.setup();
   const header = screen.getByRole("banner");
+  for (const name of [
+    "Changes",
+    "Merge Requests",
+    "Worktrees",
+    "View history",
+    "Compare",
+    "Actions",
+  ]) {
+    const tab = screen.getByRole("tab", { name, exact: true });
+    expect(header).toContainElement(tab);
+  }
   const menu = within(header).getByRole("button", { name: "Repository tools" });
   expect(
     screen.getAllByRole("button", { name: "Repository tools" }),

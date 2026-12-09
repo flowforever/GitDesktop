@@ -17,9 +17,11 @@ import { useOpenWorktree } from "./useOpenRepoByPath";
 export function RepoHeader({
   repoPath,
   tools,
+  navigation,
 }: {
   repoPath: string;
   tools?: ReactNode;
+  navigation?: ReactNode;
 }) {
   const t = useT();
   const openWorktree = useOpenWorktree();
@@ -35,8 +37,9 @@ export function RepoHeader({
 
   return (
     // The named container drives the compact layout of the branch and badges.
-    <header className="@container/repo-header flex items-center gap-2 border-b px-3 py-2">
+    <header className="@container/repo-header flex min-w-0 shrink-0 items-center gap-2 border-b px-3 py-2">
       <RepoWorktreeMenu
+        compactHeaderLabel={navigation != null}
         repoPath={repoPath}
         repoName={repoNameFromPath(repoPath)}
         showLabel
@@ -53,7 +56,7 @@ export function RepoHeader({
         canSwitchBranch={canSwitchBranch}
       />
       <BranchJiraBadge repoPath={repoPath} />
-      <div className="flex-1" />
+      {navigation ?? <div className="flex-1" />}
       <SyncControls repoPath={repoPath} />
       {tools}
       <ActivityDock />

@@ -656,8 +656,12 @@ export function RepositoryView({
           {(repositoryActions) => (
             <RepoWorkbenchTabs
               repositoryActions={repositoryActions}
-              renderHeader={(tools) => (
-                <RepoHeader repoPath={repoPath} tools={tools} />
+              renderHeader={(tools, navigation) => (
+                <RepoHeader
+                  repoPath={repoPath}
+                  tools={tools}
+                  navigation={navigation}
+                />
               )}
               repoPath={repoPath}
               tab={repoTab}

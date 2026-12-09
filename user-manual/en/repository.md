@@ -6,7 +6,7 @@ Open a repo from **Repositories**. The fixed repo bar exposes **Changes**, **His
 
 ## Find and pin tools
 
-Open **Tools** beside Fetch, Pull and Push on the repository’s top row. This is the single searchable menu for repository actions and secondary views, including remote actions, local checkout tools, Git configuration and integrations. Use **Customize Tabs** to pin, unpin, or reorder commonly used entries. Availability depends on the selected forge, repository, and AI settings. The app shows your configured shortcut where applicable.
+The repository toolbar puts **Changes**, **Merge Requests**, **Worktrees**, and pinned tools on the same row as the branch and sync controls. When space is tight, scroll the tab strip horizontally. Open **Tools** beside Fetch, Pull and Push. This is the single searchable menu for repository actions and secondary views, including remote actions, local checkout tools, Git configuration and integrations. Use **Customize Tabs** to pin, unpin, or reorder commonly used entries. Availability depends on the selected forge, repository, and AI settings. The app shows your configured shortcut where applicable.
 
 On pages with a split view, use the button at the top of the left panel to collapse it. Use the same button in the narrow left rail to expand it again. Full-width pages have no sidebar button.
 

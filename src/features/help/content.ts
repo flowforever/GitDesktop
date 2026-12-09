@@ -151,7 +151,7 @@ location{{ai}}, as do its automations and MCP server settings{{/ai}}.
 
 ## Repository tools
 
-Open **Tools** beside the sync controls for repo-wide actions and secondary views.
+Repository tabs and pinned tools share one toolbar with the branch and sync controls. Scroll the tab strip horizontally when space is tight. Open **Tools** beside the sync controls for repo-wide actions and secondary views.
 Type in **Find a tool** to filter them. The sidebar button lives at the top of
 the left panel (or in the collapsed rail); full-width views have no toggle.
 
