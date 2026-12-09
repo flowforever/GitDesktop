@@ -2,6 +2,8 @@
 
 ![Insights charts for commits, contributors, and activity](../assets/screenshots/tools-insights.webp)
 
+Use the time-range buttons above the Insights charts to change the reporting window.
+
 ![Code TODOs scan results and navigation](../assets/screenshots/tools-code-todos.webp)
 
 ![Findings and the available security views](../assets/screenshots/tools-findings.webp)

@@ -107,11 +107,19 @@ function baseProps(): Omit<
 
 /** The PR panel's shape, with the tab held in real state so aria-pressed
  *  follows a click; `picks` records every onStateFilter call. */
-function PrHarness({ picks }: { picks: PrStateFilter[] }) {
+function PrHarness({
+  picks,
+  fullWidth,
+}: {
+  picks: PrStateFilter[];
+  fullWidth?: boolean;
+}) {
   const [state, setState] = useState<PrStateFilter>("open");
   return (
     <ConversationListPanel
       {...baseProps()}
+      fullWidth={fullWidth}
+      remoteLabel="GitLab"
       stateFilter={state}
       onStateFilter={(s) => {
         picks.push(s);
@@ -151,6 +159,16 @@ async function renderSettled(ui: ReactElement) {
 }
 
 describe("PR list state tabs", () => {
+  it("puts controls first in the full-width repository list", async () => {
+    await renderSettled(<PrHarness picks={[]} fullWidth />);
+    expect(screen.queryByText("Repository / GitLab")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("group", { name: "Pull request state" }),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "New" })).toBeVisible();
+  });
+
   it("renders Open | Merged | Closed in a named group, Open pressed", async () => {
     await renderSettled(<PrHarness picks={[]} />);
     const group = screen.getByRole("group", { name: "Pull request state" });

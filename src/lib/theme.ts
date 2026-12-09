@@ -72,7 +72,32 @@ type Palette = {
   muted: string;
 };
 
-// Existing themes keep the base CSS and their existing accent/diff tokens.
+// The first light group shares Classic White's surfaces. Keep semantic
+// success, destructive and diff colors out of the accent overrides.
+const LIGHT_ACCENTS = {
+  "warm-paper": { primary: "#86501E", soft: "#F7ECE0", ring: "#97602E" },
+  "mist-blue": { primary: "#225D95", soft: "#E4EFFA", ring: "#376DA1" },
+  sage: { primary: "#35634A", soft: "#E7F1E9", ring: "#49785B" },
+  "soft-lavender": { primary: "#6D4691", soft: "#F0E8F7", ring: "#8053A2" },
+} as const satisfies Record<
+  Exclude<(typeof COLOR_LIGHT_THEMES)[number], "light">,
+  { primary: string; soft: string; ring: string }
+>;
+
+const PAPER_RED_RAIL: Palette = {
+  bg: "#FFFFFF",
+  rail: "#FAEDF0",
+  border: "#ECD4DB",
+  fg: "#291F24",
+  secondary: "#66535B",
+  muted: "#F5E4E9",
+};
+
+function whiteAccentSwatch(accent: string) {
+  return `linear-gradient(90deg, #FFFFFF 56%, ${accent} 56%)`;
+}
+
+// The tinted rails and dark themes retain their existing colors.
 const PALETTES: Record<
   Exclude<BasePalette, "light" | "dark" | "slate">,
   Palette
@@ -136,14 +161,14 @@ const PALETTES: Record<
 };
 
 export const THEME_SWATCHES: Record<PaletteTheme, string> = {
-  light: "#FFFFFF",
+  light: whiteAccentSwatch("#B2243A"),
   dark: "#0A0A0A",
   slate: "#1C2128",
-  "warm-paper": PALETTES["warm-paper"].bg,
-  "mist-blue": PALETTES["mist-blue"].bg,
-  sage: PALETTES.sage.bg,
-  "soft-lavender": PALETTES["soft-lavender"].bg,
-  "light-white": "linear-gradient(90deg, #FAFAFA 50%, #FFFFFF 50%)",
+  "warm-paper": whiteAccentSwatch(LIGHT_ACCENTS["warm-paper"].primary),
+  "mist-blue": whiteAccentSwatch(LIGHT_ACCENTS["mist-blue"].primary),
+  sage: whiteAccentSwatch(LIGHT_ACCENTS.sage.primary),
+  "soft-lavender": whiteAccentSwatch(LIGHT_ACCENTS["soft-lavender"].primary),
+  "light-white": `linear-gradient(90deg, ${PAPER_RED_RAIL.rail} 50%, #FFFFFF 50%)`,
   "warm-paper-white": "linear-gradient(90deg, #F0E7D8 50%, #FFFFFF 50%)",
   "mist-blue-white": "linear-gradient(90deg, #E5EEF9 50%, #FFFFFF 50%)",
   "sage-white": "linear-gradient(90deg, #E7EFE3 50%, #FFFFFF 50%)",
@@ -247,15 +272,34 @@ function apply(): void {
   const base = white
     ? WHITE_WORKSPACE_BASE[resolved as WhiteWorkspaceTheme]
     : (resolved as BasePalette);
-  // Classic White already has a white canvas. Its explicit white preset
-  // produces the same pixels without changing the default's navigation.
-  root.toggleAttribute("data-white-workspace", white && base !== "light");
-  const basePalette =
-    base === "light" || base === "dark" || base === "slate"
+  root.toggleAttribute("data-white-workspace", white);
+  const coloredLight = !white && isLight(resolved);
+  const palette = white
+    ? base === "light"
+      ? PAPER_RED_RAIL
+      : base === "dark" || base === "slate"
+        ? null
+        : { ...PALETTES[base], bg: "#FFFFFF" }
+    : coloredLight || base === "dark" || base === "slate" || base === "light"
       ? null
       : PALETTES[base];
-  const palette =
-    white && basePalette ? { ...basePalette, bg: "#FFFFFF" } : basePalette;
+  const accent = Object.hasOwn(LIGHT_ACCENTS, resolved)
+    ? LIGHT_ACCENTS[resolved as keyof typeof LIGHT_ACCENTS]
+    : null;
+  const accentTokens = {
+    "--primary": accent?.primary,
+    "--primary-foreground": accent ? "#FFFFFF" : undefined,
+    "--accent": accent?.soft,
+    "--ring": accent?.ring,
+    "--sidebar-primary": accent?.primary,
+    "--sidebar-primary-foreground": accent ? "#FFFFFF" : undefined,
+    "--sidebar-accent": accent?.soft,
+    "--sidebar-ring": accent?.ring,
+  };
+  for (const [token, value] of Object.entries(accentTokens)) {
+    if (value) root.style.setProperty(token, value);
+    else root.style.removeProperty(token);
+  }
   for (const [token, name] of Object.entries(SURFACE_TOKENS)) {
     if (palette) root.style.setProperty(token, palette[name]);
     else root.style.removeProperty(token);

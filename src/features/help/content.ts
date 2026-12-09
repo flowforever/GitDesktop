@@ -85,7 +85,8 @@ an **Open Recent** list of your last ten repos, with **Settings…** in the
 
 Once a repo is open, its toolbar keeps **Changes**, **History**, **Merge
 Requests**, and **Worktrees** above the content. **Tools** groups additional
-views and shows their shortcuts. Open **Customize Tabs** to pin and reorder
+views and shows their shortcuts. Every command is directly clickable; searching
+filters across all groups. Use **Customize…** in the fixed footer to pin and reorder
 views and actions you use most. The same Code & history group lets you pin
 **Open in editor**, **Open in terminal**, and **View history**. Unpinned tools
 stay in Tools.
@@ -153,6 +154,13 @@ If a repo's folder was moved or deleted, opening it offers to **Locate…** its 
 **Remove** it from the list. After you confirm the folder, the entry keeps its alias and
 settings, and its local PRs, issues, and review history follow along to the new
 location{{ai}}, as do its automations and MCP server settings{{/ai}}.
+
+## Repository tab controls
+
+**Merge Requests** opens directly to search and filters. In **Worktrees**,
+search or refresh the list, or choose **Manage** or **New worktree** in the
+same toolbar. **Tags** puts its filter beside **New**. In **Insights**, change
+the time range above the charts.
 
 ## Repository tools
 
@@ -4641,8 +4649,9 @@ Sections:
 - **Appearance** — **Interface language** switches the desktop interface between
   **System**, **English**, and **简体中文** without a restart. Untranslated app strings
   stay in English; repository data, comments, and tool output are unchanged.
-  Pick from five light, five white workspace, and five dark themes. A white
-  workspace keeps the colored navigation but puts the content on white.
+  The five **Light themes** share white surfaces and differ by accent color.
+  The five **Light themes with white workspace** keep tinted navigation on a
+  white canvas; **Classic White · White workspace** uses a pale red tint.
   **Follow system** uses **Classic White**
   or **Classic Black** until you choose a theme of that kind. It remembers the
   last light and dark choices independently, including after restarting. Themes
