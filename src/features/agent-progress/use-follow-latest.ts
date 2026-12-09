@@ -11,12 +11,23 @@ import { type AgentFileEvent, followableFiles } from "./activity";
 const HIGHLIGHT_MS = 2500;
 const MAX_EVENT_AGE_MS = 2 * 60 * 60 * 1000;
 
+export type AgentFollowHighlight = {
+  repoPath: string;
+  path: string;
+  timestamp: number;
+  staged: boolean;
+};
+
 type FollowSession = {
   repoPath: string;
   active: boolean;
   enabled: boolean;
   since: number;
+  interrupted: ReadonlySet<string>;
 };
+
+const batchKey = (event: AgentFileEvent) =>
+  JSON.stringify([event.provider, event.sessionId, event.toolUseId]);
 
 export function useFollowLatest({
   repoPath,
@@ -53,6 +64,8 @@ export function useFollowLatest({
       active,
       since,
       enabled: current?.repoPath === repoPath ? current.enabled : true,
+      interrupted:
+        current?.repoPath === repoPath ? current.interrupted : new Set(),
     }));
   }, [active, repoPath]);
 
@@ -66,9 +79,21 @@ export function useFollowLatest({
     const since = Date.now();
     cursor.current = { after: since, seen: new Map() };
     setHighlight(undefined);
-    setSession({ repoPath, active, since, enabled });
+    setSession({ repoPath, active, since, enabled, interrupted: new Set() });
   }
-  const pause = useEffectEvent(() => setFollowing(false));
+  const pause = useEffectEvent(() => {
+    const since = Date.now();
+    cursor.current = { after: since, seen: new Map() };
+    setHighlight(undefined);
+    const interrupted = new Set(events.map(batchKey));
+    // Browsing drops the current batch, including an already observed in-flight
+    // edit that reports completion later. It does not turn the switch off.
+    setSession((current) =>
+      current?.repoPath === repoPath
+        ? { ...current, since, interrupted }
+        : current,
+    );
+  });
 
   useEffect(() => {
     if (!following) return;
@@ -94,7 +119,12 @@ export function useFollowLatest({
   const candidates = useMemo(
     () =>
       following && !blocked
-        ? followableFiles(events, changed, session.since, confirmedAt)
+        ? followableFiles(
+            events.filter((event) => !session.interrupted.has(batchKey(event))),
+            changed,
+            session.since,
+            confirmedAt,
+          )
         : [],
     [following, blocked, events, changed, session, confirmedAt],
   );

@@ -271,6 +271,7 @@ it("shows each confirmed file in a batch, waits before switching, and stops on m
     ...patch,
     status: "reported",
     timestamp,
+    toolUseId: String(timestamp),
     paths: ["src/z.ts", "src/a.ts"],
   });
   const view = (
@@ -311,24 +312,24 @@ it("shows each confirmed file in a batch, waits before switching, and stops on m
     rerender(view([batch(6010)], 6011));
     expect(openDiff).toHaveBeenNthCalledWith(3, "src/a.ts");
 
-    // Browsing cancels follow; fetching updates while paused never steals it.
+    // Browsing drops this sequence without changing the switch.
     vi.setSystemTime(6030);
     act(() => window.dispatchEvent(new Event("wheel")));
-    expect(result.current.following).toBe(false);
+    expect(result.current.following).toBe(true);
     expect(result.current.highlight).toBeUndefined();
-    rerender(view([batch(6035)], 6036));
+    rerender(view([{ ...batch(6035), toolUseId: "6010" }], 6036));
     act(() => vi.advanceTimersByTime(2500));
     expect(openDiff).toHaveBeenCalledTimes(3);
 
-    // Returning to the same checkout does not forget the user's pause.
-    rerender(view([batch(6035)], 6036, false));
-    rerender(view([batch(6035)], 6036));
-    expect(result.current.following).toBe(false);
-    vi.setSystemTime(8600);
-    act(() => result.current.setFollowing(true));
-    expect(result.current.following).toBe(true);
-    expect(openDiff).toHaveBeenCalledTimes(3);
+    // A later batch follows by itself. Only the toggle turns following off.
     rerender(view([batch(8601)], 8602));
+    expect(openDiff).toHaveBeenNthCalledWith(4, "src/a.ts");
+    vi.setSystemTime(8610);
+    act(() => result.current.setFollowing(false));
+    rerender(view([batch(8615)], 8616, false));
+    rerender(view([batch(8615)], 8616));
+    act(() => vi.advanceTimersByTime(2500));
+    expect(result.current.following).toBe(false);
     expect(openDiff).toHaveBeenCalledTimes(4);
   } finally {
     unmount();

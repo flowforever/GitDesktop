@@ -44,7 +44,10 @@ import {
   fileActivityMarks,
   useWorktreeActivity,
 } from "@/features/agent-progress/activity";
-import { useFollowLatest } from "@/features/agent-progress/use-follow-latest";
+import {
+  type AgentFollowHighlight,
+  useFollowLatest,
+} from "@/features/agent-progress/use-follow-latest";
 import { useRetryFocusRescue } from "@/features/conversations/ConversationListPanel";
 import { restingDiffMessage } from "@/features/diff/diff-resting-message";
 import { BlameDialog } from "@/features/history/BlameDialog";
@@ -557,9 +560,11 @@ export function ChangesPanel({
   active,
   onPreview,
   previewPath,
+  onFollowHighlight,
 }: {
   repoPath: string;
   previewPath?: string | null;
+  onFollowHighlight?: (highlight: AgentFollowHighlight | null) => void;
   onPreview?: (path: string | null) => void;
   /** The Changes tab is the visible one. The line-count poll gates on this, not
    *  on mounting, as a backstop: a `<TabPanel>`-hidden panel holds no observers. */
@@ -2836,6 +2841,19 @@ export function ChangesPanel({
     blocked: statusRefreshFailed || readFailed || mutating,
     openDiff: openActivityDiff,
   });
+
+  const highlightedSide =
+    selectedFile && highlight?.path === selectedFile.path
+      ? selectedFile.staged
+      : undefined;
+  useEffect(() => {
+    onFollowHighlight?.(
+      highlight && highlightedSide !== undefined
+        ? { ...highlight, staged: highlightedSide }
+        : null,
+    );
+    return () => onFollowHighlight?.(null);
+  }, [highlight, highlightedSide, onFollowHighlight]);
 
   // First in every arm so the region stays mounted across them: it announces
   // only text that arrives after it is in the DOM. The content beside it is

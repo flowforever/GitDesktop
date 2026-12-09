@@ -1,3 +1,4 @@
+import "./agent-follow-lines.css";
 import {
   createDiffMultiSelectManager,
   type DiffFile,
@@ -34,6 +35,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import type { AgentFollowHighlight } from "@/features/agent-progress/use-follow-latest";
 import {
   isConflictedEntry,
   rowEntry,
@@ -182,7 +184,13 @@ import {
 } from "./whitespace-mode";
 
 /** Working-tree diff for the file selected in the changes panel. */
-export function DiffViewer({ repoPath }: { repoPath: string }) {
+export function DiffViewer({
+  repoPath,
+  followHighlight,
+}: {
+  repoPath: string;
+  followHighlight?: AgentFollowHighlight | null;
+}) {
   const selectedFile = useUiStore((s) => s.selectedFile);
   // Shared cache with the changes list — used only to tell "clean tree" apart
   // from "files exist but none picked yet" so the empty pane reads honestly.
@@ -317,6 +325,13 @@ export function DiffViewer({ repoPath }: { repoPath: string }) {
               repoPath={view.repo}
               file={view.file}
               focusSink={slots.sinkRef}
+              followAt={
+                followHighlight?.repoPath === view.repo &&
+                followHighlight.path === view.file.path &&
+                followHighlight.staged === view.file.staged
+                  ? followHighlight.timestamp
+                  : undefined
+              }
             />
           );
         }
@@ -544,9 +559,11 @@ function WorkingTreeDiff({
   repoPath,
   file,
   focusSink,
+  followAt,
 }: {
   repoPath: string;
   file: SelectedFile;
+  followAt?: number;
   /** Where focus lands when a hunk action leaves no hunks to move it to. */
   focusSink: RefObject<HTMLElement | null>;
 }) {
@@ -570,6 +587,23 @@ function WorkingTreeDiff({
       ? { oldRev: "HEAD", newRev: ":0" }
       : { oldRev: ":0", newRev: null };
   const diff = useFileDiff(repoPath, { ...file, untracked });
+  const followRead = useRef<number | undefined>(undefined);
+  const freshForFollow =
+    followAt !== undefined && diff.dataUpdatedAt >= followAt && !diff.isError;
+  useEffect(() => {
+    // A cached diff for an earlier visit must not get the new-edit pulse.
+    if (
+      followAt === undefined ||
+      freshForFollow ||
+      diff.isFetching ||
+      diff.isError
+    )
+      return;
+    if (followRead.current === followAt) return;
+    followRead.current = followAt;
+    void diff.refetch();
+  }, [followAt, freshForFollow, diff.isFetching, diff.isError, diff.refetch]);
+
   const stagingSide = stagingSideOf(untracked, file.staged);
   const applyPatch = useApplyPatch(repoPath);
   const applyPartial = useApplyPartial(repoPath);
@@ -1537,6 +1571,11 @@ function WorkingTreeDiff({
       <div
         ref={scrollPaneRef}
         data-mr-review-scroller
+        data-agent-follow-lines={
+          freshForFollow && interactive && !kept && !previewOn
+            ? followAt
+            : undefined
+        }
         className="ph-no-capture min-h-0 flex-1 overflow-auto"
       >
         {file.path.toLowerCase().endsWith(".svg") && (
