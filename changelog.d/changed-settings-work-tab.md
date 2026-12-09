@@ -1,0 +1,1 @@
+- Open app settings in a single work tab from the gear, shortcuts, or links to specific settings sections. The tab remembers your section when you switch away and still protects unsaved changes when you leave or close it.

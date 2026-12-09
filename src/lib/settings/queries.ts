@@ -11,6 +11,7 @@ import {
   addRecentRepo,
   loadSettings,
   persistRepoOwners,
+  registerScannedRepos,
   relocateRecentRepo,
   removeRecentRepo,
   type SettingsPatch,
@@ -194,6 +195,16 @@ export function useAddRecentRepo() {
   return useMutation({
     mutationFn: (repo: { path: string; name: string }) => addRecentRepo(repo),
     // Local settings write — never park it offline.
+    networkMode: "always",
+    ...settingsSeedCallbacks(queryClient, settingsKeys.settings),
+  });
+}
+
+/** Registers checkouts locally without opening them. */
+export function useRegisterScannedRepos() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: registerScannedRepos,
     networkMode: "always",
     ...settingsSeedCallbacks(queryClient, settingsKeys.settings),
   });

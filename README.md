@@ -18,13 +18,15 @@ activity from Codex and Claude Code.
   an MR link to open its review tab.
 - **Review without losing your place.** Keep several merge requests open at
   once. Switch between Conversation, Commits and Changes, follow inline
-  discussions, and pick up the AI Chat session for that MR.
+  discussions, and pick up the AI Chat session for that MR. Send follow-ups into
+  an active Codex review and select how Codex approval requests are handled.
 - **See what your coding agents are changing.** Opt a repository in to see
   recent Codex and Claude Code edits by worktree. See which files are being
   edited, when each worktree was last updated, and the Git diff once the edit
   lands. Automatic hook setup is available on macOS and Linux.
 - **Keep local changes in view.** Switch between worktrees, browse the whole
-  checkout, and use a commit form that stays out of the way until needed.
+  checkout, and use a commit form that stays out of the way until needed. The
+  top-row **Tools** menu collects repository actions and views in one search.
 
 ![My Works in GitEverything, showing a GitLab review queue with example data](user-manual/assets/screenshots/core-my-works.webp)
 

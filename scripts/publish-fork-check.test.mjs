@@ -318,10 +318,11 @@ function syncProblems(src) {
     out.push("SyncControls: no Push-hold overlay under derive's own holds");
   const sites = (s) => flat.split(s).length - 1;
   if (
-    sites("disabled={pushHold.disabled}") !== 2 ||
-    sites("reason={pushHold.reason}") !== 2
+    sites("disabled={pushHold.disabled}") !== 3 ||
+    sites("reason={pushHold.reason}") !== 2 ||
+    sites("pushHold.disabled && pushHold.reason && (") !== 1
   )
-    out.push("SyncControls: the overlay is not at both Push render sites");
+    out.push("SyncControls: the overlay is not at all Push render sites");
   if (sites("disabled={sync.push.disabled}") !== 0)
     out.push("SyncControls: a Push render site skips the overlay");
   if (!flat.includes("hotkeys.push && !publishPending && !detecting)"))
@@ -727,7 +728,16 @@ test("SyncControls: the busy-narrowing mutants are caught", () => {
       () =>
         "disabled={sync.push.disabled}\n            reason={sync.push.reason}",
     ),
-    "the overlay is not at both Push render sites",
+    "the overlay is not at all Push render sites",
+  );
+  failsWith(
+    mutate(
+      real,
+      SYNC,
+      /className=\{MENU_HELD_ROW_CLASS\}\s*disabled=\{pushHold\.disabled\}/,
+      () => "className={MENU_HELD_ROW_CLASS} disabled={sync.push.disabled}",
+    ),
+    "the overlay is not at all Push render sites",
   );
   failsWith(
     mutate(real, SYNC, "detecting && !sync.push.disabled", "detecting"),

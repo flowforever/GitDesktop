@@ -28,6 +28,7 @@ export function RepoWorktreeMenu({
   disabled = false,
   workbenchActions,
   showLabel = false,
+  compactHeaderLabel = false,
 }: {
   repoPath: string;
   repoName: string;
@@ -36,6 +37,7 @@ export function RepoWorktreeMenu({
   disabled?: boolean;
   workbenchActions?: ReactNode;
   showLabel?: boolean;
+  compactHeaderLabel?: boolean;
 }) {
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
@@ -89,7 +91,15 @@ export function RepoWorktreeMenu({
           <>
             <TreeStructureIcon aria-hidden className="size-3.5" />
             {showLabel && (
-              <span className="max-w-28 truncate text-xs">{repoName}</span>
+              <span
+                className={
+                  compactHeaderLabel
+                    ? "max-w-28 truncate text-xs @max-[760px]/repo-header:hidden"
+                    : "max-w-28 truncate text-xs"
+                }
+              >
+                {repoName}
+              </span>
             )}
             <CaretDownIcon aria-hidden className="size-3" />
           </>

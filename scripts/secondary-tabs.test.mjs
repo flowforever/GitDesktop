@@ -133,14 +133,14 @@ const TOOLS = readFileSync(
   "utf8",
 ).replace(/\r\n/g, "\n");
 
-/** Every Tools `rows.map(` callback body, as masked code. */
+/** Every Tools `visibleRows.map(` callback body, as masked code. */
 function rowMaps(masked) {
   const maps = [];
-  const re = /\brows\.map\(/g;
+  const re = /\bvisibleRows\.map\(/g;
   for (let m = re.exec(masked); m !== null; m = re.exec(masked)) {
     const open = m.index + m[0].length - 1;
     const close = matchBrace(masked, open);
-    if (close === -1) throw new Error("unclosed rows.map(");
+    if (close === -1) throw new Error("unclosed visibleRows.map(");
     maps.push(masked.slice(open, close + 1));
   }
   return maps;
@@ -156,7 +156,7 @@ function renderFailures(source) {
     const flat = body.replace(/\s+/g, " ");
     if (!flat.includes("<DropdownMenuItem "))
       failures.push(`map ${i}: no DropdownMenuItem`);
-    if (!/\(\{[^}]*\btab: target, label, binding\b[^}]*\}\)/.test(flat))
+    if (!/\bconst binding\s*=\s*" +" in row\s*\? row\.binding\s*:\s*null;/.test(flat))
       failures.push(`map ${i}: the row's binding is not read`);
     if (
       !flat.includes(

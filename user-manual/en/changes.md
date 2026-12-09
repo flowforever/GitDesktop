@@ -11,6 +11,8 @@ Under **Tools → Code & history**, open the current checkout in your configured
 3. Expand **Commit** at the bottom of Changes to enter a title and message, then check the destination branch. The form starts collapsed and shows the staged-file count; collapsing it does not clear your draft. The adjacent button still opens the full commit dialog. A commit includes staged changes. AI-generated messages are drafts for you to review.
 4. **Discard** changes working files; it does not just unstage them. Confirm the selection and available recovery options first. Save edits you may need.
 
+For supported text diffs, click **Full file** to reveal all unchanged lines around the changes in one step. Click it again to return to the compact diff. Staged compares HEAD with the index; unstaged compares the index with the current worktree. The control is unavailable when the full text cannot be safely rendered; it does not stage or discard anything.
+
 A file can have both staged and unstaged changes. Select the right side. With **All files** on, select an unchanged file to open a read-only worktree preview. Code and Markdown source have syntax highlighting; PNG, JPEG, GIF, WebP, and SVG display as images. Unknown text formats are still readable; unsupported binary files and oversized files show a message. Changed files still open their diff. To inspect a past commit without switching branches, use [History](history.md).
 
 ## Local agent activity

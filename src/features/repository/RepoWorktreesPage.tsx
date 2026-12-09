@@ -228,27 +228,9 @@ export function RepoWorktreesPage({ repoPath }: { repoPath: string }) {
   return (
     <section className="min-h-0 flex-1 overflow-y-auto">
       <div className="w-full space-y-3 px-5 py-4 sm:px-7">
-        <header className="flex flex-wrap items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-              Repository worktrees
-            </div>
-            <h2 className="text-lg font-semibold">{t("Worktrees")}</h2>
-            <p className="text-xs text-muted-foreground">
-              Switch checkouts without moving local changes between them.
-            </p>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => setManage(true)}>
-            Manage
-          </Button>
-          <Button size="sm" onClick={() => setNewTree(true)}>
-            <PlusIcon data-icon="inline-start" />
-            New worktree
-          </Button>
-        </header>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Input
-            className="max-w-sm rounded-lg"
+            className="min-w-0 max-w-sm rounded-lg"
             value={search}
             aria-label="Search worktrees"
             placeholder="Search branch or path"
@@ -265,6 +247,15 @@ export function RepoWorktreesPage({ repoPath }: { repoPath: string }) {
           >
             {t("Refresh")}
           </Button>
+          <div className="ml-auto flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => setManage(true)}>
+              Manage
+            </Button>
+            <Button size="sm" onClick={() => setNewTree(true)}>
+              <PlusIcon data-icon="inline-start" />
+              New worktree
+            </Button>
+          </div>
         </div>
         <div className="overflow-x-auto rounded-lg border">
           <div className="grid min-w-[680px] grid-cols-[1fr_1.3fr_1fr_auto] gap-3 bg-muted/40 px-3 py-2 text-2xs font-medium tracking-wide text-muted-foreground uppercase">

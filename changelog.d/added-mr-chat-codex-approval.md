@@ -1,0 +1,1 @@
+- Choose how Codex handles action approvals from the MR chat composer. Review supported requests yourself, use Codex automatic review, or explicitly confirm full access for that chat.

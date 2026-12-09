@@ -85,7 +85,8 @@ an **Open Recent** list of your last ten repos, with **Settings…** in the
 
 Once a repo is open, its toolbar keeps **Changes**, **History**, **Merge
 Requests**, and **Worktrees** above the content. **Tools** groups additional
-views and shows their shortcuts. Open **Customize Tabs** to pin and reorder
+views and shows their shortcuts. Every command is directly clickable; searching
+filters across all groups. Use **Customize…** in the fixed footer to pin and reorder
 views and actions you use most. The same Code & history group lets you pin
 **Open in editor**, **Open in terminal**, and **View history**. Unpinned tools
 stay in Tools.
@@ -135,8 +136,10 @@ Internal agent-session worktrees stay hidden, and the list does not prune.
 
 In **Repositories**, choose **Auto Scan** and pick a folder. The scan checks
 that folder and its subfolders, then lists Git repositories with their paths.
-Choose **Open** next to a working checkout to add it to Repositories as usual.
-Bare repositories are marked but cannot be opened as checkouts. The scan skips
+Choose **Add all** or select the checkouts you want and choose **Add selected**.
+Already registered checkouts are hidden. Separate checkout directories, including
+linked worktrees, stay separate. Bare repositories cannot be selected.
+Adding updates Repositories without opening any tabs. Failed items stay selected for retry. The scan skips
 linked folders, does not modify repositories, and warns if a limit or unreadable
 path prevents complete results. Choose a smaller folder if it reaches a limit.
 
@@ -152,9 +155,18 @@ If a repo's folder was moved or deleted, opening it offers to **Locate…** its 
 settings, and its local PRs, issues, and review history follow along to the new
 location{{ai}}, as do its automations and MCP server settings{{/ai}}.
 
-## The repository menu
+## Repository tab controls
 
-Open the **Repository** menu in the header for repo-wide actions:
+**Merge Requests** opens directly to search and filters. In **Worktrees**,
+search or refresh the list, or choose **Manage** or **New worktree** in the
+same toolbar. **Tags** puts its filter beside **New**. In **Insights**, change
+the time range above the charts.
+
+## Repository tools
+
+Repository tabs and pinned tools share one toolbar with the branch and sync controls. Scroll the tab strip horizontally when space is tight. Open **Tools** beside the sync controls for repo-wide actions and secondary views.
+Type in **Find a tool** to filter them. The sidebar button lives at the top of
+the left panel (or in the collapsed rail); full-width views have no toggle.
 
 - **View on GitHub / GitLab / Bitbucket** ({{kbd:view-on-github}}), open a **terminal**
   at the repo root ({{kbd:open-in-terminal}}), **show in your file manager**
@@ -176,7 +188,7 @@ Open the **Repository** menu in the header for repo-wide actions:
 
 ## Submodules
 
-**Submodules…** (in the ⋮ menu, or the command palette) manages the repositories this one
+**Submodules…** (in **Tools**, or the command palette) manages the repositories this one
 references. Each row shows the submodule's folder, the commit it's checked out at,
 and a status badge — **Up to date**, **Not initialized**, **Modified**, or **Conflict**.
 Arrow keys move between rows and Enter runs the row's button, which reads **Initialize**
@@ -428,7 +440,7 @@ with glab auth login. GitHub and Bitbucket continue to work in repository views.
     label: "Repository settings",
     body: `# Repository settings
 
-**Repository settings** (the repo ⋮ menu) manages your GitHub repository — a GitLab
+**Repository settings** (under **Tools**) manages your GitHub repository — a GitLab
 project (see **GitLab projects** below) or a Bitbucket repository (see **Bitbucket
 repositories** below) too — without leaving the app. It's organized as a sidebar of
 grouped sections; changes apply on the host immediately unless noted. On GitHub it looks
@@ -1184,7 +1196,7 @@ The branch name in the header opens the **branch switcher** ({{kbd:show-branches
   **current** one, and pushes or publishes it to origin. A branch that tracks a different
   remote, has diverged, or has nothing to push says so in a short message; for those, use
   the branch's context menu. One that tracks a branch with a different name says so too:
-  push the current branch with **Push** in the sync bar, or a highlighted one from its
+  push the current branch with **Tools → Sync → Push**, or a highlighted one from its
   context menu. If a branch or what it tracks just changed outside the app, the shortcut
   may ask you to press it again while the branch list catches up.
 - **While a push runs, its branch is held.** The pushing branch can't be renamed, deleted,
@@ -1199,7 +1211,7 @@ The branch name in the header opens the **branch switcher** ({{kbd:show-branches
   started from a terminal{{ai}} or the MCP server{{/ai}} aren't seen. One push runs
   at a time, and anything that would wait behind it holds with the reason: another push or
   publish, merging into the current branch, updating the current branch, deleting a branch
-  on a remote, and the sync bar's **Fetch**, **Pull** and **Push**. The branch menu's
+  on a remote, and the sync bar's **Fetch**, **Pull** and **Tools → Sync → Push**. The branch menu's
   shortcuts say why instead of starting, and so does a press in a menu that was already
   open when the push started. A dialog that was already open checks again when you
   confirm it, so renaming, deleting, archiving or cleaning up branches, resetting a branch
@@ -1309,7 +1321,7 @@ as the mainline.
 
 ## Branch rules
 
-**Branch rules…** (in the ⋮ menu) sets local protections — naming patterns, blocked
+**Branch rules…** (in **Tools**) sets local protections — naming patterns, blocked
 deletion, allowed merge methods, require-PR, and force-push blocking. They're enforced
 inside the app, can be shared with your team via a committed file, and can be imported
 from a repo's GitHub branch-protection rules. The same dialog keeps a **Promotion
@@ -1330,7 +1342,7 @@ keeps the branch and does not force-remove a checkout with local changes.
 
 **Worktrees…** manages linked worktrees — extra folders that each check out a different
 branch of the same repository, so you can build, test, or review several branches at once
-without stashing or switching. Open it from the ⋮ menu, the command palette, or the
+without stashing or switching. Open it from **Tools**, the command palette, or the
 **Worktrees…** row in the branch switcher, which shows a count once you have some.
 Each row shows when git last did work in that worktree (hover the time for the exact date),
 so the ones you've finished with stand out. What the branch switcher can show doesn't limit
@@ -1433,8 +1445,9 @@ Worktrees that AI agent sessions use internally are hidden here.{{/ai}}`,
     label: "Syncing & conflicts",
     body: `# Fetch, pull, push & conflicts
 
-The header shows **Fetch / Pull / Push**, with the number of commits to push or pull shown
-right on the **Push** and **Pull** buttons.
+The header shows **Fetch** and **Pull**. Look under **Tools → Sync** for the
+push action and its outgoing commit count; an actual push shows progress on
+**Tools**, separately from branch CI status.
 
 - **Fetch** ({{kbd:fetch}}) updates your view of the remote without changing your branch.
 - **Pull** ({{kbd:pull}}) is fast-forward only by design — it won't create surprise merge
@@ -1446,7 +1459,7 @@ right on the **Push** and **Pull** buttons.
   of the last fetch) just pushes, without asking. Afterwards the message says "Published"
   only when that fetch showed the branch was new to the remote, and "Pushed" otherwise.
   When the branch tracks a remote branch with a different name (after renaming a pushed
-  branch, say) and Git would refuse a plain push, **Push** opens a small menu: push to
+  branch, say) and Git would refuse a plain push, **Push** opens a destination chooser: push to
   the branch it tracks, or publish under its own name and track that, which asks the
   same question when it would create the branch there. When Git knows the tracked branch
   is the remote's default branch, only the publish item appears, and it stays available
@@ -1749,6 +1762,13 @@ incomplete file list or missing diffs are called out. Results show the first
 more. **Find in diff** and **Search MR changes** also appear in the command
 palette, and can have separate bindings under **Settings → Keyboard**.
 
+**Changes** scrolls continuously between files. The filename stays near the
+top while you read. **Follow file content**, beside **MR Link**, uses each
+file's natural height with a gap between files. Leave it off to give short
+files a full viewport. In **All files**, opening an unchanged file inserts a
+read-only preview; close it from its header. It isn't part of the MR patch or
+MR-wide search.
+
 {{ai}}The right-hand chat sidebar stays available across Conversation, Changes and
 Review. Choose the **Harness CLI** in its header, then choose a model and thinking
 effort beside the composer. A new CLI session receives the **MR link**. Every
@@ -1778,6 +1798,20 @@ default** makes that text available to future reviews. The chat starts
 read-only and does not post a review on your behalf. Drag the chat's left boundary to resize it, or focus that separator and
 use the arrow keys. Your width, draft, attachments and running conversation are
 preserved when you collapse or expand the pane.
+
+In Codex **Auto** or **Read-only**, use **Send** once the active turn accepts
+follow-ups. The same turn receives the message; failed sends keep your draft.
+Other harnesses and Codex **Full Access** retain **Queue** for the next turn.
+
+Use **/** to complete commands for the selected harness, **$** in Codex for
+installed skills, or **@** for an AI-eligible tracked file path. Enter or Tab
+inserts a suggestion; press Enter again to send. A file path alone does not
+attach the file's contents.
+
+Use **Codex action approvals** in the composer to ask before supported
+requests, use Codex automatic review, or explicitly confirm **Full access**.
+**Checkout only** keeps the existing sandbox without requesting escalation.
+The choice applies only to the current chat and cannot change mid-turn.
 
 If Codex can no longer find its local session, MR chat restores recent saved
 messages, the MR link and current file versions in a new CLI session. Older history
@@ -3832,7 +3866,7 @@ Once connected:
   description, website, and private/public — GitDesktop creates the repo, adds it as
   \`origin\`, and pushes the current branch. (Bitbucket has no topics, so there's no topics
   field.)
-- **Repository settings** — for a repo you **admin**, the repo ⋮ menu's **Repository
+- **Repository settings** — for a repo you **admin**, **Tools → Repository
   settings** manages the Bitbucket repo: General, Default reviewers, Branch restrictions,
   Variables, Schedules, and Deployments (Pipelines), Webhooks, and a Danger zone (rename,
   visibility, transfer, delete). See **Repository settings → Bitbucket repositories** for
@@ -4351,7 +4385,7 @@ runs and a toast tells you when the description is ready; **View** reopens it on
 
 ## Automations
 
-**Automations** (Settings → Automations, and per-repo via the repo ⋮ menu → *Automations…*)
+**Automations** (Settings → Automations, and per-repo via **Tools** → *Automations…*)
 run an AI action automatically at a point in your workflow — so a routine review happens
 without you asking. It's a **lifecycle grid**: one section per moment — *On commit*, *On pull
 request opened*, and *On new commits to a reviewed PR* — with **AI code review** and **AI
@@ -4388,7 +4422,7 @@ first load; any duplicates are merged and disclosed once with a toast.
 
 ## Automation history
 
-**Automation history…** (the repo ⋮ menu, or the *Automation history* row at the bottom of
+**Automation history…** (**Tools**, or the *Automation history* row at the bottom of
 the activity bell) is this repository's decision log. It opens on the repository's effective
 configuration, one line per moment, then lists every recorded decision, newest first.
 
@@ -4418,7 +4452,7 @@ the result posts as a comment on that pull request.`,
     label: "Git hooks",
     body: `# Git hooks
 
-**Git hooks…** (in the repo ⋮ menu) manages the scripts in your repo's \`.git/hooks\` —
+**Git hooks…** (under **Tools**) manages the scripts in your repo's \`.git/hooks\` —
 the small programs Git runs at points like *before commit* or *before push*. When
 \`core.hooksPath\` points Git at another folder, the dialog works there and names it.
 
@@ -4583,7 +4617,11 @@ where there's an equivalent.`,
     label: "Settings",
     body: `# Settings
 
-Open **Settings** from the header gear (or {{kbd:open-settings}}). The sidebar groups
+Open **Settings** from the header gear (or {{kbd:open-settings}}). Settings uses one
+work tab. Links to specific settings sections focus that same tab. Switching to
+another work tab leaves Settings open, and closing or switching away still checks for
+unsaved changes. Close the active Settings tab with {{kbd:work-close-review}}.
+The sidebar groups
 sections into Application, Git & tools{{ai}}, AI & automation{{/ai}}, and Help. Appearance
 changes such as theme, language, and zoom apply immediately. Leaving Settings with
 unsaved changes asks to save or discard first, whether you leave through Back,
@@ -4618,8 +4656,9 @@ Sections:
 - **Appearance** — **Interface language** switches the desktop interface between
   **System**, **English**, and **简体中文** without a restart. Untranslated app strings
   stay in English; repository data, comments, and tool output are unchanged.
-  Pick from five light, five white workspace, and five dark themes. A white
-  workspace keeps the colored navigation but puts the content on white.
+  The five **Light themes** share white surfaces and differ by accent color.
+  The five **Light themes with white workspace** keep tinted navigation on a
+  white canvas; **Classic White · White workspace** uses a pale red tint.
   **Follow system** uses **Classic White**
   or **Classic Black** until you choose a theme of that kind. It remembers the
   last light and dark choices independently, including after restarting. Themes

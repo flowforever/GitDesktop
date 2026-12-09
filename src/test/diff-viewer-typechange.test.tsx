@@ -1,8 +1,15 @@
+import { DiffFile } from "@git-diff-view/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DiffViewer } from "@/features/diff/DiffViewer";
-import { gitBlobSizes, gitDiffFile, gitStatus } from "@/lib/git/api";
+import {
+  gitBlobSizes,
+  gitDiffFile,
+  gitFileBase64,
+  gitStatus,
+} from "@/lib/git/api";
 import type { FileDiff, RepoStatus } from "@/lib/git/types";
 import { loadSettings } from "@/lib/settings/api";
 import { DEFAULT_SETTINGS } from "@/lib/settings/heal";
@@ -15,6 +22,7 @@ vi.mock("@/lib/git/api", async (importOriginal) => ({
   gitStatus: vi.fn(),
   gitDiffFile: vi.fn(),
   gitBlobSizes: vi.fn(),
+  gitFileBase64: vi.fn(),
 }));
 
 vi.mock("@/lib/settings/api", async (importOriginal) => ({
@@ -56,6 +64,12 @@ function renderViewer(diff: FileDiff) {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(loadSettings).mockResolvedValue(DEFAULT_SETTINGS);
+  vi.mocked(gitFileBase64).mockResolvedValue({
+    base64: null,
+    tooLarge: false,
+    mime: null,
+    size: null,
+  });
   vi.mocked(gitBlobSizes).mockResolvedValue({ oldSize: null, newSize: 7 });
   vi.mocked(gitStatus).mockResolvedValue({
     branch: { name: "main", detached: false, oid: null, upstream: null },
@@ -79,6 +93,7 @@ describe("DiffViewer on a typechange with a binary half", () => {
     const names = screen.queryAllByRole("button").map((b) => b.textContent);
     expect(names.filter((name) => STAGING.test(name ?? ""))).toEqual([]);
     expect(screen.queryByText(LINE_STAGING_HINT)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Full file" })).toBeNull();
   });
 
   // The control: the same harness over a text diff reaches the staging view,
@@ -93,4 +108,67 @@ describe("DiffViewer on a typechange with a binary half", () => {
     expect(await screen.findByText(LINE_STAGING_HINT)).toBeTruthy();
     expect(screen.queryByText("Binary file added")).toBeNull();
   });
+});
+
+describe("full file inside local changes", () => {
+  it.each([false, true])(
+    "shows unchanged source and keeps the staging diff (staged=%s)",
+    async (staged) => {
+      const build = vi.spyOn(DiffFile, "createInstance");
+      const context = Array.from(
+        { length: 22 },
+        (_, i) => `context-line-${i + 1}`,
+      );
+      const old =
+        context.map((line, i) => (i === 9 ? "old-value" : line)).join("\n") +
+        "\n";
+      const next = old.replace("old-value", "new-value");
+      useUiStore.setState({
+        selectedFile: { path: "x", staged, untracked: false },
+      });
+      vi.mocked(gitFileBase64).mockImplementation(async (_repo, rev) => ({
+        base64: btoa(rev === (staged ? "HEAD" : ":0") ? old : next),
+        tooLarge: false,
+        mime: null,
+        size: old.length,
+      }));
+      renderViewer({
+        filePath: "x",
+        text: "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -7,7 +7,7 @@\n context-line-7\n context-line-8\n context-line-9\n-old-value\n+new-value\n context-line-11\n context-line-12\n context-line-13\n",
+        isBinary: false,
+        isTruncated: false,
+      });
+      const toggle = await screen.findByRole("button", { name: "Full file" });
+      expect(toggle).toBeEnabled();
+      // jsdom does not lay out virtual rows. Inspect the exact DiffFile
+      // built by the mounted viewer and used for the full-context toggle.
+      const rendered = build.mock.results
+        .map((result) => result.value)
+        .filter((file) =>
+          file?.getOldFileContent()?.includes("context-line-22"),
+        )
+        .at(-1);
+      expect(rendered).toBeDefined();
+      const unifiedLineHidden = (line: number) =>
+        rendered?.getUnifiedLine(
+          rendered.getUnifiedLineIndexByLineNumber(line, "old"),
+        ).isHidden;
+      expect(unifiedLineHidden(1)).toBe(true);
+      expect(unifiedLineHidden(22)).toBe(true);
+      await userEvent.click(toggle);
+      expect(toggle).toHaveAttribute("aria-pressed", "true");
+      expect(rendered?.hasExpandSplitAll).toBe(true);
+      expect(unifiedLineHidden(1)).toBe(false);
+      expect(unifiedLineHidden(22)).toBe(false);
+      expect(screen.getByText(LINE_STAGING_HINT)).toBeInTheDocument();
+      await userEvent.click(toggle);
+      expect(toggle).toHaveAttribute("aria-pressed", "false");
+      expect(unifiedLineHidden(1)).toBe(true);
+      expect(unifiedLineHidden(22)).toBe(true);
+      expect(vi.mocked(gitFileBase64).mock.calls.map(([, rev]) => rev)).toEqual(
+        expect.arrayContaining(staged ? ["HEAD", ":0"] : [":0", null]),
+      );
+      build.mockRestore();
+    },
+  );
 });

@@ -31,17 +31,22 @@ import { useMrTextDraft } from "@/lib/pulls/mr-document-drafts";
 import type { AppSettings } from "@/lib/settings/api";
 import { DEFAULT_SETTINGS } from "@/lib/settings/heal";
 import { settingsKeys } from "@/lib/settings/queries";
+import { useConfirm } from "@/lib/stores/confirm";
 import { useDiffLayoutStore } from "@/lib/stores/diff-layout";
 
 const external = vi.hoisted(() => ({
   run: vi.fn(),
   cancel: vi.fn(),
+  steer: vi.fn(),
+  resolveApproval: vi.fn(),
   snapshot: vi.fn(),
   load: vi.fn(),
   save: vi.fn(),
   filter: vi.fn(),
   paths: vi.fn(),
   comparison: vi.fn(),
+  commands: vi.fn(),
+  trackedFiles: vi.fn(),
   settings: vi.fn(),
   openExternalFile: vi.fn(),
 }));
@@ -52,6 +57,13 @@ vi.mock("@/lib/ai/agent", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/ai/agent")>()),
   runAgentSession: external.run,
   cancelAgentSession: external.cancel,
+  steerAgentSession: external.steer,
+  resolveCodexApproval: external.resolveApproval,
+}));
+vi.mock("@/lib/git/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/git/api")>()),
+  readAgentCommands: external.commands,
+  gitListTracked: external.trackedFiles,
 }));
 vi.mock("@/lib/git/api/pr-snapshot", () => ({
   gitPrSnapshotFile: external.snapshot,
@@ -134,6 +146,19 @@ function savedSession(
   };
 }
 
+async function chooseCodexFullAccess(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(
+    screen.getByRole("button", { name: "Codex action approvals" }),
+  );
+  await user.click(
+    await screen.findByRole("menuitemradio", { name: "Full access" }),
+  );
+  expect(useConfirm.getState().request?.title).toBe(
+    "Enable Codex full access?",
+  );
+  await act(async () => useConfirm.getState().answer(true));
+}
+
 const clients: QueryClient[] = [];
 const codeHosts: HTMLElement[] = [];
 beforeEach(() => {
@@ -162,8 +187,12 @@ beforeEach(() => {
       return null;
     });
   external.cancel.mockReset().mockResolvedValue(undefined);
+  external.steer.mockReset().mockResolvedValue(undefined);
+  external.resolveApproval.mockReset().mockResolvedValue(undefined);
   external.openExternalFile.mockReset();
   external.settings.mockReset().mockResolvedValue(DEFAULT_SETTINGS);
+  external.commands.mockReset().mockResolvedValue([]);
+  external.trackedFiles.mockReset().mockResolvedValue([]);
   external.paths
     .mockReset()
     .mockImplementation(async ({ paths }: { paths: { path: string }[] }) => ({
@@ -743,6 +772,143 @@ describe("MR chat scope", () => {
     expect(external.run.mock.calls[0][0]).toMatchObject({ resume: false });
   });
 
+  it("sets native Codex auto-review without switching to full-access", async () => {
+    const user = userEvent.setup();
+    mountSidebar();
+    await user.click(
+      screen.getByRole("button", { name: "Codex action approvals" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitemradio", { name: "Approve for me" }),
+    );
+    expect(
+      screen.getByRole("button", { name: "Codex action approvals" }),
+    ).toHaveTextContent("Approve for me");
+    const editor = screen.getByRole("textbox", {
+      name: "Message about this MR",
+    });
+    await user.type(editor, "Check this change{Enter}");
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    expect(external.run.mock.calls[0][0]).toMatchObject({
+      codexApproval: "auto-review",
+      permissionMode: "auto",
+      liveSteering: true,
+    });
+  });
+
+  it("lets the user allow only the displayed request while keeping the session and sandbox", async () => {
+    const user = userEvent.setup();
+    let running!: AgentSessionArgs;
+    let settle!: () => void;
+    external.run.mockImplementationOnce((args: AgentSessionArgs) => {
+      running = args;
+      return new Promise<void>((resolve) => {
+        settle = resolve;
+      });
+    });
+    mountSidebar();
+    await user.click(
+      screen.getByRole("button", { name: "Codex action approvals" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitemradio", { name: "Ask for approval" }),
+    );
+    await user.type(
+      screen.getByRole("textbox", { name: "Message about this MR" }),
+      "Check this change{Enter}",
+    );
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    expect(running.codexApproval).toBe("ask");
+    act(() =>
+      running.onEvent({
+        kind: "approvalRequested",
+        id: "approval-one",
+        action: "Command or network",
+        detail: "Network host: example.test",
+        turnScope: false,
+      }),
+    );
+    expect(screen.getByText("Network host: example.test")).toBeInTheDocument();
+    expect(external.resolveApproval).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Allow once" }));
+    await waitFor(() =>
+      expect(external.resolveApproval).toHaveBeenCalledWith(
+        running.sessionId,
+        "approval-one",
+        true,
+      ),
+    );
+    await act(async () => settle());
+  });
+
+  it("sends multiple follow-ups to the exact active Codex turn without a local queue", async () => {
+    let running!: AgentSessionArgs;
+    let settle!: () => void;
+    external.run.mockImplementationOnce((args: AgentSessionArgs) => {
+      running = args;
+      args.onEvent({ kind: "steeringReady", turnId: "live-turn" });
+      return new Promise<void>((resolve) => {
+        settle = resolve;
+      });
+    });
+    const user = userEvent.setup();
+    mountSidebar();
+    const editor = () =>
+      screen.getByRole("textbox", { name: "Message about this MR" });
+    await user.type(editor(), "Start Codex{Enter}");
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    expect(running.liveSteering).toBe(true);
+    await user.type(editor(), "Adjust direction{Enter}");
+    await screen.findByText("Adjust direction");
+    expect(editor()).toHaveValue("");
+    expect(external.steer).toHaveBeenCalledWith(
+      running.sessionId,
+      "live-turn",
+      expect.stringContaining("Adjust direction"),
+      [],
+    );
+    await user.type(editor(), "Keep the fallback{Enter}");
+    await screen.findByText("Keep the fallback");
+    expect(external.steer).toHaveBeenCalledTimes(2);
+    expect(external.run).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Queued next message")).not.toBeInTheDocument();
+    await act(async () => {
+      running.onEvent({
+        kind: "done",
+        text: "Updated result",
+        isError: false,
+        costUsd: null,
+      });
+      settle();
+    });
+    await screen.findByText("Updated result");
+  });
+
+  it("keeps the draft when Codex rejects a follow-up instead of queuing or starting a turn", async () => {
+    let settle!: () => void;
+    external.run.mockImplementationOnce((args: AgentSessionArgs) => {
+      args.onEvent({ kind: "steeringReady", turnId: "first" });
+      return new Promise<void>((resolve) => {
+        settle = resolve;
+      });
+    });
+    external.steer.mockRejectedValueOnce(new Error("Turn already finished"));
+    const user = userEvent.setup();
+    mountSidebar();
+    const editor = () =>
+      screen.getByRole("textbox", { name: "Message about this MR" });
+    await user.type(editor(), "Start Codex{Enter}");
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    await user.type(editor(), "Keep this message{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Turn already finished",
+    );
+    expect(editor()).toHaveValue("Keep this message");
+    expect(screen.queryByText("Queued next message")).not.toBeInTheDocument();
+    expect(external.run).toHaveBeenCalledTimes(1);
+    await act(async () => settle());
+  });
+
   it("queues an explicit follow-up while keeping the next draft editable", async () => {
     let first!: AgentSessionArgs;
     let settle!: () => void;
@@ -753,7 +919,7 @@ describe("MR chat scope", () => {
       });
     });
     const user = userEvent.setup();
-    mountSidebar();
+    mountSidebar(context, false, { defaultAgent: "claude" });
     const composer = () =>
       screen.getByRole("textbox", { name: "Message about this MR" });
 
@@ -839,7 +1005,7 @@ describe("MR chat scope", () => {
       });
     });
     const user = userEvent.setup();
-    const sidebar = mountSidebar();
+    const sidebar = mountSidebar(context, false, { defaultAgent: "claude" });
     const composer = () =>
       screen.getByRole("textbox", { name: "Message about this MR" });
     const add = (file: File) =>
@@ -914,7 +1080,7 @@ describe("MR chat scope", () => {
         }),
     );
     const user = userEvent.setup();
-    mountSidebar();
+    mountSidebar(context, false, { defaultAgent: "claude" });
     const composer = () =>
       screen.getByRole("textbox", { name: "Message about this MR" });
 
@@ -944,7 +1110,7 @@ describe("MR chat scope", () => {
       });
     });
     const user = userEvent.setup();
-    const sidebar = mountSidebar();
+    const sidebar = mountSidebar(context, false, { defaultAgent: "claude" });
     const composer = () =>
       screen.getByRole("textbox", { name: "Message about this MR" });
 
@@ -1541,7 +1707,7 @@ describe("MR chat harness permissions", () => {
       agent: "codex" as const,
       value: "auto",
       label: "Auto",
-      options: ["Read-only", "Auto", "Full Access"],
+      options: ["Read-only", "Auto"],
       absent: "Plan",
     },
     {
@@ -1631,7 +1797,7 @@ describe("MR chat harness permissions", () => {
       permissionMode: "read-only",
     });
     await screen.findByText("The cache is now refreshed.");
-    await choose(user, "Full Access");
+    await chooseCodexFullAccess(user);
     await send(user, "Now apply the fix", 2);
     expect(external.run.mock.calls[1][0]).toMatchObject({
       sessionId: "permission-chat",
@@ -1727,7 +1893,7 @@ describe("MR chat harness permissions", () => {
     await user.click(screen.getByRole("combobox", { name: "MR chat history" }));
     await user.click(await screen.findByRole("option", { name: "New chat" }));
     expect(permissions()).toHaveTextContent("Auto");
-    await choose(user, "Full Access");
+    await chooseCodexFullAccess(user);
     await user.click(screen.getByRole("combobox", { name: "MR chat history" }));
     await user.click(await screen.findByRole("option", { name: "New chat" }));
     expect(permissions()).toHaveTextContent("Auto");
@@ -1764,7 +1930,7 @@ describe("MR chat harness permissions", () => {
       await screen.findByRole("option", { name: /restricted-chat/ }),
     );
     expect(permissions()).toHaveTextContent("Read-only");
-    await choose(user, "Full Access");
+    await chooseCodexFullAccess(user);
     await user.click(screen.getByRole("combobox", { name: "MR chat history" }));
     await user.click(
       await screen.findByRole("option", { name: /editable-chat/ }),
@@ -1789,7 +1955,7 @@ describe("MR chat harness permissions", () => {
   it("preserves the selected permission profile across collapse and expansion", async () => {
     const user = userEvent.setup();
     mountSidebar(context, true);
-    await choose(user, "Full Access");
+    await chooseCodexFullAccess(user);
     await user.click(screen.getByRole("button", { name: "Collapse MR chat" }));
     await user.click(screen.getByRole("button", { name: "Expand MR chat" }));
     expect(permissions()).toHaveTextContent("Full Access");
@@ -2278,5 +2444,235 @@ describe("MR code attachments", () => {
     selection?.addRange(range);
     expect(readMrCodeSelection(host)).toBeNull();
     host.remove();
+  });
+});
+
+describe("MR chat composer completions", () => {
+  const catalog = (name: string, kind: "command" | "skill", prompt = "") => ({
+    name,
+    kind,
+    prompt,
+    description: "",
+    argumentHint: "",
+    scope: "project",
+  });
+
+  it.each([
+    ["/clarify-review chosen file", "Clarify notes: chosen file"],
+    ["Use $code-audit on this diff", 'Use the "code-audit" skill.'],
+  ])(
+    "holds a complete cold invocation %s until lookup is ready",
+    async (text, expected) => {
+      const user = userEvent.setup();
+      let finish!: (value: ReturnType<typeof catalog>[]) => void;
+      external.commands.mockReturnValue(
+        new Promise<ReturnType<typeof catalog>[]>((resolve) => {
+          finish = resolve;
+        }),
+      );
+      mountSidebar();
+      const editor = await screen.findByRole("textbox", {
+        name: "Message about this MR",
+      });
+      await waitFor(() => expect(editor).not.toHaveAttribute("readonly"));
+      await user.click(editor);
+      await user.paste(text);
+      await screen.findByText("Loading installed commands and skills…", {
+        selector: "[role=status]",
+      });
+      const earlySend = screen.getByRole("button", { name: "Send message" });
+      expect(earlySend).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(earlySend);
+      await user.click(editor);
+      await user.keyboard("{Enter}");
+      expect(editor).toHaveValue(text);
+      expect(external.run).not.toHaveBeenCalled();
+      await act(async () => {
+        finish([
+          catalog("clarify-review", "command", "Clarify notes: $ARGUMENTS"),
+          catalog("code-audit", "skill"),
+        ]);
+      });
+      await waitFor(() =>
+        expect(
+          screen.queryByText("Loading installed commands and skills…", {
+            selector: "[role=status]",
+          }),
+        ).toBeNull(),
+      );
+      // Lookups never autonomously send or consume a newer draft.
+      expect(external.run).not.toHaveBeenCalled();
+      await user.click(screen.getByRole("button", { name: "Send message" }));
+      await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+      expect(external.run.mock.calls[0][0].userPrompt).toContain(expected);
+    },
+  );
+
+  it("does not block prose or dollar amounts while an earlier lookup is pending", async () => {
+    const user = userEvent.setup();
+    external.commands.mockReturnValue(new Promise(() => undefined));
+    mountSidebar();
+    const editor = await screen.findByRole("textbox", {
+      name: "Message about this MR",
+    });
+    await waitFor(() => expect(editor).not.toHaveAttribute("readonly"));
+    await user.click(editor);
+    await user.paste("/clarify-review an old draft");
+    await screen.findByText("Loading installed commands and skills…", {
+      selector: "[role=status]",
+    });
+    await user.clear(editor);
+    await user.paste("Review the $20 example.");
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    expect(external.run.mock.calls[0][0].userPrompt).toContain(
+      "Review the $20 example.",
+    );
+  });
+
+  it("preserves a failed lookup's draft until an explicit retry and send", async () => {
+    const user = userEvent.setup();
+    external.commands.mockRejectedValueOnce(new Error("lookup failed"));
+    external.commands.mockResolvedValueOnce([
+      catalog("clarify-review", "command", "Clarify notes: $ARGUMENTS"),
+    ]);
+    mountSidebar();
+    const editor = await screen.findByRole("textbox", {
+      name: "Message about this MR",
+    });
+    await waitFor(() => expect(editor).not.toHaveAttribute("readonly"));
+    await user.click(editor);
+    await user.paste("/clarify-review the diff");
+    const retry = await screen.findByRole("button", { name: "Retry lookup" });
+    await user.keyboard("{Enter}");
+    expect(external.run).not.toHaveBeenCalled();
+    expect(editor).toHaveValue("/clarify-review the diff");
+    await user.click(retry);
+    await waitFor(() => expect(retry).not.toBeInTheDocument());
+    expect(external.run).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    expect(external.run.mock.calls[0][0].userPrompt).toContain(
+      "Clarify notes: the diff",
+    );
+  });
+
+  it("selects a Codex skill without sending and resolves it on the next Enter", async () => {
+    const user = userEvent.setup();
+    external.commands.mockImplementation(
+      async (_repo: string, agent: string) =>
+        agent === "codex"
+          ? [catalog("code-audit", "skill"), catalog("test-builder", "skill")]
+          : [catalog("other-harness", "skill")],
+    );
+    mountSidebar();
+    const editor = await screen.findByRole("textbox", {
+      name: "Message about this MR",
+    });
+    await waitFor(() => expect(editor).not.toHaveAttribute("readonly"));
+    await user.type(editor, "$");
+    const options = await screen.findAllByRole("option");
+    expect(options).toHaveLength(2);
+    expect(screen.queryByText("other-harness")).not.toBeInTheDocument();
+    expect(external.commands).toHaveBeenCalledWith(context.repoPath, "codex");
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(editor).toHaveValue("$test-builder ");
+    expect(external.run).not.toHaveBeenCalled();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    expect(external.run.mock.calls[0][0].userPrompt).toContain(
+      'Use the "test-builder" skill.',
+    );
+  });
+
+  it("uses the active harness's command catalogue without showing Codex-only skills", async () => {
+    const user = userEvent.setup();
+    external.commands.mockImplementation(
+      async (_repo: string, agent: string) =>
+        agent === "claude"
+          ? [catalog("clarify-review", "command", "Clarify notes: $ARGUMENTS")]
+          : [catalog("codex-only", "command")],
+    );
+    mountSidebar();
+    await user.click(screen.getByRole("combobox", { name: "Agent" }));
+    await user.click(await screen.findByRole("option", { name: "Claude" }));
+    const editor = await screen.findByRole("textbox", {
+      name: "Message about this MR",
+    });
+    await waitFor(() => expect(editor).not.toHaveAttribute("readonly"));
+    await user.type(editor, "$");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    await user.clear(editor);
+    await user.type(editor, "/clar");
+    const match = await screen.findByRole("option", { name: "clarify-review" });
+    expect(external.commands).toHaveBeenCalledWith(context.repoPath, "claude");
+    await user.click(match);
+    expect(editor).toHaveValue("/clarify-review ");
+    expect(external.run).not.toHaveBeenCalled();
+    await user.type(editor, "the diff{Enter}");
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    expect(external.run.mock.calls[0][0].userPrompt).toContain(
+      "Clarify notes: the diff",
+    );
+  });
+
+  it("completes only suggestible tracked paths, leaving later draft text alone", async () => {
+    const user = userEvent.setup();
+    external.trackedFiles.mockResolvedValue([
+      { path: "src/cache test.ts", undecodable: false },
+      { path: "src/forbidden.ts", undecodable: false },
+      { path: ".env", undecodable: false },
+      { path: "src/bad.ts", undecodable: true },
+      { path: "/outside.ts", undecodable: false },
+    ]);
+    external.paths.mockImplementation(
+      async ({
+        paths,
+      }: {
+        paths: { path: string; undecodable: boolean }[];
+      }) => ({
+        paths: paths
+          .filter(
+            (entry) => !entry.undecodable && entry.path !== "src/forbidden.ts",
+          )
+          .map((entry) => entry.path),
+        excluded: 2,
+        unreadable: 1,
+      }),
+    );
+    mountSidebar();
+    const editor = await screen.findByRole<HTMLTextAreaElement>("textbox", {
+      name: "Message about this MR",
+    });
+    await waitFor(() => expect(editor).not.toHaveAttribute("readonly"));
+    await user.type(editor, "Explain @cachxxx changes");
+    await user.keyboard("{Home}{ArrowRight>13/}");
+    const matches = await screen.findAllByRole("option");
+    expect(matches).toHaveLength(1);
+    expect(matches[0]).toHaveTextContent("src/cache test.ts");
+    await user.keyboard("{Tab}");
+    expect(editor).toHaveValue('Explain @"src/cache test.ts" changes');
+    expect(external.run).not.toHaveBeenCalled();
+    expect(external.trackedFiles).toHaveBeenCalledWith(context.repoPath);
+    expect(external.paths.mock.calls[0][0].paths).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ path: ".env" })]),
+    );
+  });
+
+  it("can dismiss the popup with Escape and does not submit during IME composition", async () => {
+    const user = userEvent.setup();
+    mountSidebar();
+    const editor = await screen.findByRole("textbox", {
+      name: "Message about this MR",
+    });
+    await waitFor(() => expect(editor).not.toHaveAttribute("readonly"));
+    await user.type(editor, "/");
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    fireEvent.compositionStart(editor);
+    fireEvent.keyDown(editor, { key: "Enter", isComposing: true });
+    expect(external.run).not.toHaveBeenCalled();
+    expect(editor).toHaveValue("/");
   });
 });

@@ -48,6 +48,7 @@ import {
   openWithProgram,
   repoOriginPath,
 } from "@/lib/git/api";
+import { checkoutPathSpelling } from "@/lib/git/checkout-paths";
 import { useRepoOwners } from "@/lib/git/queries";
 import { useUserWorktreesPeek } from "@/lib/git/queries/worktrees";
 import { isSessionBranchName } from "@/lib/git/ref-name";
@@ -221,7 +222,14 @@ export function RepoList({
   const menuHint = useReopenHint(
     menuRepo &&
       recents.some(
-        (r) => frozenPathKey(r.path) === frozenPathKey(menuRepo.path),
+        (r) =>
+          checkoutPathSpelling(r.path) ===
+            checkoutPathSpelling(menuRepo.path) ||
+          // A Windows recents refresh can respell a row while its menu still
+          // names the original path. This keeps the observer alive, without
+          // selecting a different row or redirecting actions to its path.
+          (/^(?:[a-z]:[/\\]|\\\\)/i.test(menuRepo.path) &&
+            frozenPathKey(r.path) === frozenPathKey(menuRepo.path)),
       )
       ? menuRepo.path
       : "",
@@ -389,7 +397,7 @@ export function RepoList({
   // Frozen BEFORE the Recent slice and the owner grouping, so section membership
   // holds too; rows that moved between sections would remount under new keys.
   const ordered = applyFrozenOrder(recents, frozenOrder, (r) =>
-    frozenPathKey(r.path),
+    checkoutPathSpelling(r.path),
   );
   const filtered = ordered.filter(
     (r) =>
@@ -402,7 +410,9 @@ export function RepoList({
 
   // Recent shortcut (only when not filtering). Excluded from the owner groups
   // below so a repo is never listed twice.
-  const recent = q ? [] : filtered.slice(0, RECENT_COUNT);
+  const recent = q
+    ? []
+    : filtered.filter((r) => r.lastOpenedAt !== "").slice(0, RECENT_COUNT);
   const recentPaths = new Set(recent.map((r) => r.path));
 
   // Group the remaining repos by owner; "Other" (no remote) sorts last.
@@ -463,7 +473,7 @@ export function RepoList({
   ) {
     if (openingPath !== null) return;
     setOpeningPath(path);
-    setFrozenOrder(ordered.map((r) => frozenPathKey(r.path)));
+    setFrozenOrder(ordered.map((r) => checkoutPathSpelling(r.path)));
     try {
       const opened = opts?.worktreePath
         ? await openWorktree(opts.worktreePath)
@@ -869,11 +879,11 @@ function RepoRow({
 }: RepoRowsProps & { repo: RecentRepo }) {
   const t = useT();
   const highlighted = repo.path === highlightedPath;
-  // Normalized: the recents write can respell the row's path (case refresh) while
-  // the open is still in flight, and the spinner must stay on it.
+  // Match the clicked checkout, not a different directory whose name differs
+  // only in case.
   const opening =
     openingPath !== null &&
-    frozenPathKey(repo.path) === frozenPathKey(openingPath);
+    checkoutPathSpelling(repo.path) === checkoutPathSpelling(openingPath);
   const provider = providerOf(repo);
   const host = hostOf(repo);
   const badge = visibilityBadge(repo.visibility);
@@ -891,11 +901,12 @@ function RepoRow({
   const worktrees = useUserWorktreesPeek(repo.path, workbench);
   const current =
     currentPath !== null &&
-    frozenPathKey(currentPath) === frozenPathKey(repo.path);
+    checkoutPathSpelling(currentPath) === checkoutPathSpelling(repo.path);
   const checkoutPath = hint?.path ?? repo.path;
   const branch = workbench
     ? worktrees.data?.find(
-        (row) => frozenPathKey(row.path) === frozenPathKey(checkoutPath),
+        (row) =>
+          checkoutPathSpelling(row.path) === checkoutPathSpelling(checkoutPath),
       )?.branch
     : undefined;
   const visibleBranch =

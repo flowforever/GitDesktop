@@ -91,11 +91,6 @@ export function InsightsPanel({
       tabIndex={-1}
       className="flex min-h-0 flex-1 flex-col outline-none"
     >
-      <div className="flex items-center border-b p-2">
-        <h2 className="px-1 text-xs font-medium text-muted-foreground">
-          Overview
-        </h2>
-      </div>
       <DegradedListNotice
         noun="the overview"
         degraded={pane === "content-degraded"}

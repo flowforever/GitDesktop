@@ -2,6 +2,8 @@
 
 ![My Works 的分类、Author、Label 和分组 MR](../assets/screenshots/core-my-works.webp)
 
+进入仓库的 Merge Requests 标签页后，可直接使用顶部的搜索和筛选。
+
 ## 先选入口
 
 - **My Works**：跨 GitLab 项目看自己的 MR、团队标签、提到我的内容、待办和 Issue。用 **Watch MR** 添加配置过的 GitLab 主机上的 MR 链接。My Works 可以用 **Author**、**Label** 筛选已加载的列表；没找到很早的 MR 时，可以从链接直接打开。

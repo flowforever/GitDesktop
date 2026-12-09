@@ -2527,6 +2527,11 @@ function StagingDiffView({
   // The library can expand collapsed context but offers no way back; track when
   // the user has expanded so we can show a Collapse control. Reset per diff.
   const [expanded, setExpanded] = useState(false);
+  // Both layouts share this explicit view, but a refreshed/replaced patch
+  // must not inherit the prior build's whole-file expansion.
+  const [fullContextBuild, setFullContextBuild] =
+    useState<typeof diffFile>(null);
+  const fullContext = diffFile !== null && fullContextBuild === diffFile;
   // biome-ignore lint/correctness/useExhaustiveDependencies: a fresh diff starts collapsed
   useEffect(() => setExpanded(false), [diffFile]);
 
@@ -3121,18 +3126,42 @@ function StagingDiffView({
         }
       }}
     >
-      {expanded && (
-        <div className="sticky top-0 z-20 flex justify-end border-b bg-muted/70 px-2 py-1 backdrop-blur-sm">
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={() => {
-              collapseAllContext(diffFile);
-              setExpanded(false);
-            }}
-          >
-            Collapse expanded context
-          </Button>
+      {(diffFile.getExpandEnabled() || expanded) && (
+        <div className="sticky top-0 z-20 flex justify-end gap-1 border-b bg-muted/70 px-2 py-1 backdrop-blur-sm">
+          {expanded && !fullContext && (
+            <Button
+              variant="ghost"
+              size="xs"
+              disabled={!interactive || readsBusy}
+              onClick={() => {
+                collapseAllContext(diffFile);
+                setExpanded(false);
+              }}
+            >
+              Collapse expanded context
+            </Button>
+          )}
+          {diffFile.getExpandEnabled() && (
+            <Button
+              variant={fullContext ? "secondary" : "ghost"}
+              size="xs"
+              aria-pressed={fullContext}
+              disabled={!interactive || readsBusy || hidden > 0}
+              onClick={() => {
+                if (fullContext) {
+                  collapseAllContext(diffFile);
+                  setExpanded(false);
+                  setFullContextBuild(null);
+                } else {
+                  diffFile.onAllExpand("split");
+                  diffFile.onAllExpand("unified");
+                  setFullContextBuild(diffFile);
+                }
+              }}
+            >
+              Full file
+            </Button>
+          )}
         </div>
       )}
       {firstNeedsHeader && (

@@ -84,6 +84,24 @@ describe("durable MR conversation scope", () => {
     },
   );
 
+  it("reloads acknowledged follow-ups without reviving the live steering handle", async () => {
+    const session = record("steered");
+    const followUps = [
+      { id: "follow-up-1", prompt: "Focus on the changed file." },
+    ];
+    disk.value = [
+      {
+        ...session,
+        steeringReady: true,
+        turns: [{ ...session.turns[0], followUps }],
+      },
+    ];
+    const [restored] = await loadMrChats();
+    expect(restored.steeringReady).toBeUndefined();
+    await saveMrChats([restored]);
+    expect((await loadMrChats())[0].turns[0].followUps).toEqual(followUps);
+  });
+
   it("roundtrips a selected full-access profile", async () => {
     disk.value = [
       record("selected", { readOnly: false, permissionMode: "full-access" }),

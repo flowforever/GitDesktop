@@ -102,6 +102,7 @@ import { OpRecoveryBanner } from "./OpRecoveryBanner";
 import { PrCreateBanner } from "./PrCreateBanner";
 import { PublishPendingBanner } from "./PublishPendingBanner";
 import { RepoHeader } from "./RepoHeader";
+import { RepositoryMenu } from "./RepositoryMenu";
 import { RepoWorkbenchTabs } from "./RepoWorkbenchTabs";
 import { RepoWorktreesPage } from "./RepoWorktreesPage";
 import { repositorySidebarWidth } from "./repository-sidebar-width";
@@ -306,11 +307,27 @@ export function RepositoryView({
   const saveSettings = useSaveSettings();
   const queryClient = useQueryClient();
   const sidebarCollapsed = settings.data?.sidebarCollapsed ?? false;
+  // GitLab reviews belong to their own document, even if a snapshot has a selection.
+  const embedsRemotePr =
+    detailOnly || (!!gh.data?.provider && gh.data.provider !== "gitlab");
+  const listOnly =
+    !detailOnly &&
+    repoTab === "pulls" &&
+    (selectedPr === null || (selectedPr.kind === "remote" && !embedsRemotePr));
+  const fullPanel =
+    repoTab === "worktrees" || repoTab === "projects" || repoTab === "insights";
+  const hasSidebar = !detailOnly && !fullPanel && !listOnly;
+  const canResize = !detailOnly && !fullPanel && !listOnly && !sidebarCollapsed;
   const sidebarRef = useRef<HTMLElement>(null);
   const [splitRef, splitWidth] = useContainerWidth<HTMLDivElement>();
   const [preferredSidebarWidth, setSidebarWidth] = useState<number | null>(
     null,
   );
+  const {
+    min: minSidebar,
+    max: maxSidebar,
+    width: sidebarWidth,
+  } = repositorySidebarWidth(splitWidth, preferredSidebarWidth);
   const sidebarToggleRef = useRef<HTMLButtonElement>(null);
   const sidebarPanelsId = useId();
   const bindings = useEffectiveBindings();
@@ -409,7 +426,7 @@ export function RepositoryView({
   useHotkeyAction("tab-tasks", () => changeTab("tasks"));
   // The Agent tab only exists when AI features are shown (palette-only binding).
   useHotkeyAction("tab-agent", () => changeTab("agent"), aiEnabled);
-  useHotkeyAction("toggle-sidebar", toggleSidebar);
+  useHotkeyAction("toggle-sidebar", toggleSidebar, hasSidebar);
   useHotkeyAction("back-to-repositories", closeRepo);
   // Palette "Run a task…": open the picker from any tab (only when there are
   // tasks to run and running is enabled).
@@ -557,10 +574,7 @@ export function RepositoryView({
     sidebarBinding === null
       ? sidebarToggleLabel
       : `${sidebarToggleLabel} (${formatBinding(sidebarBinding)})`;
-  // One toggle with two homes — the tab row while expanded, the icon rail's head
-  // while collapsed — and exactly one mounted at a time (each home renders under
-  // the opposite condition), so both can carry the ref the focus-return effect
-  // aims at.
+  // Keep the switch with its panel, on the same rail even when collapsed.
   function sidebarToggleButton(className: string) {
     return (
       <button
@@ -593,23 +607,6 @@ export function RepositoryView({
   // One source for panel visibility: ChangesPanel gates its line-count poll on
   // the same flag that shows the panel, so the two can't drift apart.
   const changesActive = sidebarTabActive("changes");
-  // GitLab review content is only mounted inside an MR document. While the
-  // provider is unknown, restoring an old repo snapshot must not flash it.
-  const embedsRemotePr =
-    detailOnly || (!!gh.data?.provider && gh.data.provider !== "gitlab");
-  const listOnly =
-    !detailOnly &&
-    repoTab === "pulls" &&
-    (selectedPr === null || (selectedPr.kind === "remote" && !embedsRemotePr));
-  const fullPanel =
-    repoTab === "worktrees" || repoTab === "projects" || repoTab === "insights";
-
-  const canResize = !detailOnly && !fullPanel && !listOnly && !sidebarCollapsed;
-  const {
-    min: minSidebar,
-    max: maxSidebar,
-    width: sidebarWidth,
-  } = repositorySidebarWidth(splitWidth, preferredSidebarWidth);
 
   return (
     <div
@@ -619,29 +616,35 @@ export function RepositoryView({
       )}
     >
       {!detailOnly && (
-        <>
-          <RepoHeader repoPath={repoPath} />
-          <RepoWorkbenchTabs
-            repoPath={repoPath}
-            tab={repoTab}
-            tools={secondaryTabs}
-            showAutomation={aiEnabled}
-            taskRunning={taskRunning}
-            onSelect={(tab) => {
-              changeTab(tab);
-              if (sidebarCollapsed && tab !== "worktrees" && tab !== "pulls") {
-                setSidebarCollapsed(false);
-              }
-            }}
-            sidebarToggle={
-              !fullPanel && !listOnly
-                ? sidebarToggleButton(
-                    "p-1.5 rounded-md text-muted-foreground hover:bg-accent",
-                  )
-                : undefined
-            }
-          />
-        </>
+        <RepositoryMenu repoPath={repoPath}>
+          {(repositoryActions) => (
+            <RepoWorkbenchTabs
+              repositoryActions={repositoryActions}
+              renderHeader={(tools, navigation) => (
+                <RepoHeader
+                  repoPath={repoPath}
+                  tools={tools}
+                  navigation={navigation}
+                />
+              )}
+              repoPath={repoPath}
+              tab={repoTab}
+              tools={secondaryTabs}
+              showAutomation={aiEnabled}
+              taskRunning={taskRunning}
+              onSelect={(tab) => {
+                changeTab(tab);
+                if (
+                  sidebarCollapsed &&
+                  tab !== "worktrees" &&
+                  tab !== "pulls"
+                ) {
+                  setSidebarCollapsed(false);
+                }
+              }}
+            />
+          )}
+        </RepositoryMenu>
       )}
       <OpRecoveryBanner repoPath={repoPath} />
       <WorktreeRemovalBanner repoPath={repoPath} />
@@ -657,12 +660,26 @@ export function RepositoryView({
           style={canResize ? { width: sidebarWidth } : undefined}
           className={cn(
             "relative shrink-0 flex-col border-r",
-            detailOnly || fullPanel || (sidebarCollapsed && !listOnly)
-              ? "hidden"
-              : "flex",
-            listOnly ? "w-full" : "w-[clamp(288px,32vw,384px)]",
+            detailOnly || fullPanel ? "hidden" : "flex",
+            listOnly
+              ? "w-full"
+              : sidebarCollapsed
+                ? "w-10"
+                : "w-[clamp(288px,32vw,384px)]",
           )}
         >
+          {hasSidebar && (
+            <div
+              className={cn(
+                "flex min-h-8 shrink-0 items-center border-b px-1",
+                sidebarCollapsed ? "justify-center" : "justify-end",
+              )}
+            >
+              {sidebarToggleButton(
+                "rounded-md p-1.5 text-muted-foreground hover:bg-accent",
+              )}
+            </div>
+          )}
           {/* Hidden, never unmounted: the panels keep the state their Activity
               wrappers exist to preserve (filters, selections, scroll) across a
               collapse round-trip, and `hidden` also takes them out of the tab

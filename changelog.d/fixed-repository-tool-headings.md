@@ -1,0 +1,1 @@
+- Remove duplicate headers from the repository’s Merge Requests, Worktrees, Tags, and Insights pages so their search, actions, or content start directly below the navigation.

@@ -1,4 +1,5 @@
 import { GearIcon, QuestionIcon } from "@phosphor-icons/react";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { BranchJiraBadge } from "@/features/actions/BranchJiraBadge";
 import { ActivityDock } from "@/features/activity/ActivityDock";
@@ -9,12 +10,19 @@ import { useT } from "@/lib/i18n/runtime";
 import { repoNameFromPath } from "@/lib/stores/notifications";
 import { useUiStore } from "@/lib/stores/ui";
 import { BranchSwitcher } from "./BranchSwitcher";
-import { RepositoryMenu } from "./RepositoryMenu";
 import { RepoWorktreeMenu } from "./RepoWorktreeMenu";
-import { SyncControls } from "./SyncControls";
+import { SyncControls, type SyncTools } from "./SyncControls";
 import { useOpenWorktree } from "./useOpenRepoByPath";
 
-export function RepoHeader({ repoPath }: { repoPath: string }) {
+export function RepoHeader({
+  repoPath,
+  tools,
+  navigation,
+}: {
+  repoPath: string;
+  tools?: (sync: SyncTools) => ReactNode;
+  navigation?: ReactNode;
+}) {
   const t = useT();
   const openWorktree = useOpenWorktree();
   const openSettings = useUiStore((s) => s.openSettings);
@@ -29,8 +37,9 @@ export function RepoHeader({ repoPath }: { repoPath: string }) {
 
   return (
     // The named container drives the compact layout of the branch and badges.
-    <header className="gd-workspace-toolbar @container/repo-header flex items-center gap-2 border-b px-3 py-2">
+    <header className="gd-workspace-toolbar @container/repo-header flex min-w-0 shrink-0 items-center gap-2 border-b px-3 py-2">
       <RepoWorktreeMenu
+        compactHeaderLabel={navigation != null}
         repoPath={repoPath}
         repoName={repoNameFromPath(repoPath)}
         showLabel
@@ -47,9 +56,8 @@ export function RepoHeader({ repoPath }: { repoPath: string }) {
         canSwitchBranch={canSwitchBranch}
       />
       <BranchJiraBadge repoPath={repoPath} />
-      <div className="flex-1" />
-      <SyncControls repoPath={repoPath} />
-      <RepositoryMenu repoPath={repoPath} />
+      {navigation ?? <div className="flex-1" />}
+      <SyncControls repoPath={repoPath} renderTools={tools} />
       <ActivityDock />
       <Button
         variant="ghost"

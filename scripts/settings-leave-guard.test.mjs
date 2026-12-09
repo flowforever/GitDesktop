@@ -55,7 +55,7 @@ const EXEMPT = {
   openSettings: "lands on Settings itself",
   openMcpBrowse: "lands on Settings itself",
   closeSettings:
-    "only SettingsScreen calls it, after its own Back/Esc guard; intercepting would re-prompt a confirmed close",
+    "called by SettingsScreen and requestCloseSettingsTab only after they check the leave guard; a second intercept is unnecessary",
   closeHelp: "reachable only from the Help view",
   closeExplore: "reachable only from the Explore view",
   closeMyWork: "reachable only from the My work view",
