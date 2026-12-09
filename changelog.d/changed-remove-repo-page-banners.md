@@ -1,0 +1,1 @@
+- Remove the repeated title and description above repository detail pages and let users resize the sidebar in split views by dragging the divider or using the arrow keys. The Worktrees table now uses the full content width.

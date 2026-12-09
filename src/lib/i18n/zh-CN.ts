@@ -180,6 +180,7 @@ export const zhCN = {
   "Repository tools": "仓库工具",
   Tools: "工具",
   "Find a tool": "查找工具",
+  "Resize repository sidebar": "调整仓库侧栏宽度",
   "Find a tool…": "查找工具…",
   "Customize Tabs": "自定义标签页",
   "Customize repository tabs": "自定义仓库工具栏",
