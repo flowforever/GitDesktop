@@ -1,5 +1,10 @@
 // App-owned strings only. Keep the English key stable when editing a translation.
 export const zhCN = {
+  "Read-only preview": "只读预览",
+  "Continuous file changes": "连续文件改动",
+  "Follow file content": "跟随内容",
+  "Temporary preview": "临时预览",
+  "Close preview": "关闭预览",
   "Interface language": "界面语言",
   "Applies immediately. Text without a translation stays in English.":
     "立即生效。尚未翻译的文案会保留英文。",

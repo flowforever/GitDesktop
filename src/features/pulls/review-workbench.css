@@ -529,3 +529,126 @@
   height: 14px;
   min-width: 14px;
 }
+
+/* The height control has a reserved slot between the external link and chat. */
+.review-workbench-follow {
+  flex: none;
+  gap: 0.275rem;
+  color: var(--muted-foreground);
+}
+.review-workbench-follow-track {
+  position: relative;
+  inline-size: 1.25rem;
+  block-size: 0.75rem;
+  border-radius: 1rem;
+  background: var(--muted);
+  border: 1px solid var(--border);
+}
+.review-workbench-follow-track::after {
+  position: absolute;
+  content: "";
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  inset-block-start: 1px;
+  inset-inline-start: 1px;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+}
+.review-workbench-follow[aria-checked="true"] {
+  color: var(--primary);
+  background: var(--accent);
+}
+.review-workbench-follow[aria-checked="true"] .review-workbench-follow-track {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.review-workbench-follow[aria-checked="true"]
+  .review-workbench-follow-track::after {
+  inset-inline-start: auto;
+  inset-inline-end: 1px;
+  background: var(--primary-foreground);
+}
+@container (max-width: 660px) {
+  .review-workbench-follow-label {
+    display: none;
+  }
+}
+@container (max-width: 410px) {
+  .review-workbench-nav-tabs {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+  .review-workbench-follow {
+    padding-inline: 0.25rem;
+  }
+}
+
+.review-continuous-flow {
+  --review-sticky-inset: 24px;
+  flex: 1 1 0%;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block-start: calc(var(--review-sticky-inset) + 2.25rem);
+  background: var(--review-base);
+}
+.review-continuous-flow[data-follow-content="true"] {
+  background: var(--review-raised);
+}
+.review-continuous-flow[data-follow-content="true"]
+  .review-continuous-card
+  + .review-continuous-card {
+  margin-block-start: 12px;
+}
+.review-continuous-card {
+  min-inline-size: 0;
+  min-block-size: var(--review-file-min, 0px);
+  background: var(--review-base);
+  border-block-end: 1px solid var(--border);
+}
+.review-continuous-flow[data-follow-content="true"] .review-continuous-card {
+  min-block-size: 0;
+}
+.review-continuous-file-header {
+  position: sticky;
+  z-index: 3;
+  inset-block-start: var(--review-sticky-inset);
+  display: flex;
+  align-items: center;
+  min-block-size: 2.25rem;
+  gap: 0.5rem;
+  padding-inline: 0.625rem;
+  background: var(--review-panel);
+  border-block-end: 1px solid var(--border);
+}
+.review-continuous-file-header::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 100%;
+  block-size: var(--review-sticky-inset);
+  background: inherit;
+  pointer-events: none;
+  opacity: 0;
+}
+.review-continuous-card[data-flow-current="true"]
+  > .review-continuous-file-header::before {
+  opacity: 1;
+}
+/* A card has no nested vertical text-diff scroller. Horizontal code rails
+   continue to handle long lines inside their own file. */
+.review-continuous-card [data-mr-review-scroller] {
+  overflow: visible;
+}
+.review-continuous-card [data-diff-path-row] {
+  justify-content: flex-end;
+}
+.review-continuous-card [data-diff-path-row]:not(:has([tabindex="-1"] > *)) {
+  display: none;
+}
+.review-continuous-card [data-diff-path-row] > :first-child {
+  display: none;
+}

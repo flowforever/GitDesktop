@@ -32,7 +32,15 @@ function sourceAnchor(row: HTMLElement): SourceAnchor | null {
 
 /** The renderer's display indices join split sides and consecutive +/- rows.
  *  Source anchors keep the selected run stable across layout rebuilds. */
-function readChanges(host: HTMLElement): Changes {
+function readChanges(scope: HTMLElement, path?: string | null): Changes {
+  const host =
+    path === undefined
+      ? scope
+      : Array.from(scope.children).find(
+          (node) =>
+            node instanceof HTMLElement && node.dataset.reviewFlowPath === path,
+        );
+  if (!(host instanceof HTMLElement)) return { runs: [], capped: false };
   const lines = new Map<
     number,
     { line: number; anchor: SourceAnchor | null; row: HTMLElement }
@@ -103,9 +111,11 @@ function targetChange(
 export function PrChangesNav({
   contentRef,
   disabled,
+  path,
 }: {
   contentRef: RefObject<HTMLDivElement | null>;
   disabled: boolean;
+  path?: string | null;
 }) {
   const bindings = useEffectiveBindings();
   const [changes, setChanges] = useState<Changes>({ runs: [], capped: false });
@@ -114,7 +124,7 @@ export function PrChangesNav({
     const host = contentRef.current;
     if (!host) return;
     const update = () => {
-      const next = readChanges(host);
+      const next = readChanges(host, path);
       setChanges((previous) =>
         previous.capped === next.capped &&
         previous.runs.length === next.runs.length &&
@@ -146,14 +156,14 @@ export function PrChangesNav({
       ],
     });
     return () => observer.disconnect();
-  }, [contentRef]);
+  }, [contentRef, path]);
 
   const previous = targetChange(changes.runs, cursor, false);
   const next = targetChange(changes.runs, cursor, true);
   function navigate(forward: boolean) {
     const host = contentRef.current;
     if (disabled || !host || host.closest("[inert]")) return;
-    const target = targetChange(readChanges(host).runs, cursor, forward);
+    const target = targetChange(readChanges(host, path).runs, cursor, forward);
     if (!target) return;
     useUiStore.getState().noteUserInteraction();
     setCursor(target.anchor);
