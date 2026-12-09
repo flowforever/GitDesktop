@@ -370,6 +370,11 @@ export const zhCN = {
   "Optional. Leave blank to use the detected Codex Home.":
     "可选。留空使用检测到的 Codex Home。",
   "Tracked repositories": "跟踪的仓库",
+  "Automatically track added repositories": "自动跟踪已添加的仓库",
+  "Track local edits only in repositories already added to GitEverything and their linked worktrees. Turning this off restores your manual selections.":
+    "只跟踪已添加到 GitEverything 的仓库及其关联 worktree 的本地改动。关闭后恢复手动选择。",
+  "Source code, prompts, and patch contents are not sent.":
+    "不会发送源代码、提示词或补丁内容。",
   "Only selected repositories and their linked worktrees are tracked. Source code, prompts, and patch contents are not sent.":
     "只跟踪所选仓库及其关联的 Worktree。不发送源码、提示词或补丁内容。",
   "Open a repository to make it available here.":

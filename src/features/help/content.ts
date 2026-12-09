@@ -4739,7 +4739,7 @@ Sections:
 
 ## Local Agent integrations
 
-In **Settings → Agent integrations**, connect Codex or Claude Code and select which repositories to track. Review and trust the Codex hook in Codex first. **Worktrees** shows activity per checkout; **Changes** distinguishes edits in progress from matching Git changes. Repository tabs show a static editing indicator. Expand the activity in **Changes** to open a verified file diff, or turn on **Follow latest** to see new edits. Mouse, scroll or keyboard input pauses following. Source code and prompts stay on the same machine.
+In **Settings → Agent integrations**, connect Codex or Claude Code and select repositories manually, or switch on **Automatically track added repositories** to include the repositories in your GitEverything list and their linked worktrees. The switch is off by default, and turning it off restores your manual selections. Events outside the list do not add repositories. Review and trust the Codex hook in Codex first. **Worktrees** shows activity per checkout; **Changes** distinguishes edits in progress from matching Git changes. Repository tabs show a static editing indicator. Expand the activity in **Changes** to open a verified file diff, or turn on **Follow latest** to see new edits. Mouse, scroll or keyboard input pauses following. Source code and prompts stay on the same machine.
 
 ## Staying up to date
 

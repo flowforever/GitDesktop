@@ -173,6 +173,7 @@ pub fn run() {
             agent_progress::agent_progress_settings,
             agent_progress::agent_progress_configure,
             agent_progress::agent_progress_set_scope,
+            agent_progress::agent_progress_set_auto_tracking,
             agent_progress::agent_progress_read,
             agent_progress::agent_progress_active,
             git::repo::check_git_installed,

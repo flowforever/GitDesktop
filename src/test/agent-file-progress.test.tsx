@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import {
@@ -13,6 +19,7 @@ import {
   latestFollowableFile,
   latestWorktreeActivityMs,
   recentWorktreesFirst,
+  useWorktreeActivity,
 } from "@/features/agent-progress/activity";
 import { AgentIntegrationsSection } from "@/features/settings/AgentIntegrationsSection";
 
@@ -119,6 +126,79 @@ it("previews Codex setup before install and keeps installed distinct from an eve
     expect.objectContaining({ action: "install", provider: "codex" }),
   );
   expect(screen.queryByText(/Last event/)).toBeNull();
+});
+
+it("opts into automatic tracking once and restores manual selections when turned off", async () => {
+  let autoTrackRegistered = false;
+  invoke.mockImplementation(async (command, args) => {
+    if (command === "agent_progress_settings") {
+      return {
+        autoTrackRegistered,
+        scopeRoots: ["/repos/demo"],
+        providers: [],
+      };
+    }
+    if (command === "agent_progress_set_auto_tracking") {
+      autoTrackRegistered = args.enabled;
+      return;
+    }
+    throw new Error(command);
+  });
+  const user = userEvent.setup();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AgentIntegrationsSection />
+    </QueryClientProvider>,
+  );
+  const setting = await screen.findByRole("switch", {
+    name: "Automatically track added repositories",
+  });
+  expect(
+    await screen.findByRole("button", { name: "Stop tracking: demo" }),
+  ).toBeEnabled();
+  expect(setting).not.toBeChecked();
+  await user.click(setting);
+  await waitFor(() => expect(setting).toBeChecked());
+  expect(
+    screen.queryByRole("button", { name: "Stop tracking: demo" }),
+  ).toBeNull();
+  expect(invoke).toHaveBeenCalledWith("agent_progress_set_auto_tracking", {
+    enabled: true,
+  });
+  await user.click(setting);
+  expect(
+    await screen.findByRole("button", { name: "Stop tracking: demo" }),
+  ).toBeEnabled();
+  expect(setting).not.toBeChecked();
+  expect(invoke.mock.calls.map(([command]) => command)).not.toContain(
+    "agent_progress_set_scope",
+  );
+});
+
+it("loads worktree activity in automatic mode with no manual selections", async () => {
+  invoke.mockImplementation(async (command, args) => {
+    if (command === "agent_progress_settings")
+      return { autoTrackRegistered: true, scopeRoots: [], providers: [] };
+    if (
+      command === "agent_progress_read" &&
+      args.repoPath === patch.worktreePath
+    )
+      return { scopeEnabled: true, events: [patch] };
+    throw new Error(command);
+  });
+  function Worktree() {
+    return (
+      <output>{useWorktreeActivity(patch.worktreePath, true).length}</output>
+    );
+  }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Worktree />
+    </QueryClientProvider>,
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("status")).toHaveTextContent("1"),
+  );
 });
 
 it("sorts worktrees newest first using either observation, keeping the paths distinct", () => {
