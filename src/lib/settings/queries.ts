@@ -18,6 +18,7 @@ import {
   saveSettingsPatch,
   setDefaultReviewCheckout,
   setRepoAlias,
+  setRepoPinned,
 } from "./api";
 import { settingsSeedCallbacks } from "./heal";
 import type { RepoKeys } from "./mcp";
@@ -238,6 +239,16 @@ export function useSetRepoAlias() {
     mutationFn: (args: { path: string; alias: string }) =>
       setRepoAlias(args.path, args.alias),
     // Local settings write — never park it offline.
+    networkMode: "always",
+    ...settingsSeedCallbacks(queryClient, settingsKeys.settings),
+  });
+}
+
+export function useSetRepoPinned() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (args: { path: string; pinned: boolean }) =>
+      setRepoPinned(args.path, args.pinned),
     networkMode: "always",
     ...settingsSeedCallbacks(queryClient, settingsKeys.settings),
   });

@@ -175,6 +175,7 @@ pub fn run() {
             agent_progress::agent_progress_set_scope,
             agent_progress::agent_progress_read,
             agent_progress::agent_progress_active,
+            agent_progress::agent_progress_recent_repositories,
             git::repo::check_git_installed,
             git::repo::validate_repo,
             git::repo_scan::scan_local_repositories,

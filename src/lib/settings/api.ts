@@ -77,6 +77,7 @@ export interface RecentRepo {
   reviewOrigin?: string;
   /** Explicit preference is scoped to an origin, not permanently to this path. */
   reviewDefaultFor?: string;
+  pinned?: boolean;
   /** The provider that host routes to ("github"/"gitlab"/"bitbucket") — resolved
    *  backend-side (it knows glab's self-managed hosts) and stored so labels are right from
    *  the first frame. Absent until first resolved. */
@@ -785,6 +786,25 @@ export function setDefaultReviewCheckout(
   });
 }
 
+export function setRepoPinned(
+  path: string,
+  pinned: boolean,
+): Promise<AppSettings> {
+  return serializedRecentRepoWrite(async () => {
+    const settings = await loadSettings();
+    const target = settings.recentRepos.find((repo) => repo.path === path);
+    if (!target || Boolean(target.pinned) === pinned) return settings;
+    const committed = {
+      ...settings,
+      recentRepos: settings.recentRepos.map((repo) =>
+        repo.path === path ? { ...repo, pinned: pinned || undefined } : repo,
+      ),
+    };
+    await saveSettings(committed);
+    return healLoadedSettings(committed);
+  });
+}
+
 export function removeRecentRepo(path: string): Promise<AppSettings> {
   return serializedRecentRepoWrite(async () => {
     const settings = await loadSettings();
@@ -850,6 +870,7 @@ export async function relocateRecentRepo(
                     alias: existing.alias ?? old.alias,
                     reviewDefaultFor:
                       existing.reviewDefaultFor ?? old.reviewDefaultFor,
+                    pinned: existing.pinned || old.pinned || undefined,
                   }
                 : r,
             )

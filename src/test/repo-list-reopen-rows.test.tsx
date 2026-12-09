@@ -100,6 +100,12 @@ function record(path: string, owner: string, alias?: string): RecentRepo {
     isFork: false,
   };
 }
+vi.mock("@/features/repository/repository-activity", async (original) => ({
+  ...(await original<
+    typeof import("@/features/repository/repository-activity")
+  >()),
+  useRecentRepositoryActivity: () => [],
+}));
 const RECENTS: RecentRepo[] = [
   record(ALPHA, "octo"),
   record(BRAVO, "octo"),
@@ -841,19 +847,16 @@ describe("filter and navigation", () => {
 });
 
 describe("Repositories workbench review defaults", () => {
-  it("keeps five recents in open order and sorts the rest by repo name and path", () => {
+  it("sorts owner groups by name and path without a recently opened section", () => {
     const extra = [
       { ...record("C:/z/second", "octo"), repoName: "beta" },
       { ...record("C:/z/first", "octo"), repoName: "Alpha" },
       { ...record("C:/A/first", "octo"), repoName: "alpha" },
     ];
-    renderList(null, true, [...RECENTS.slice(0, 5), ...extra]);
-    const recent = screen.getByRole("button", { name: "Recently opened 5" });
+    renderList(null, true, extra);
     expect(
-      [
-        ...(recent.parentElement?.querySelectorAll("[data-repo-path]") ?? []),
-      ].map((row) => row.getAttribute("data-repo-path")),
-    ).toEqual(RECENTS.slice(0, 5).map((repo) => repo.path));
+      screen.queryByRole("button", { name: /Recently opened/ }),
+    ).toBeNull();
     const group = screen.getByRole("button", { name: "octo 3" });
     expect(
       [

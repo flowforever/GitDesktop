@@ -365,14 +365,17 @@ your watch list. If your OS asks for clipboard access, allow it to use this
 feature. Turn it off under **Settings → General → Open GitLab MR links from the
 clipboard**.
 
-**Repositories** keeps Open repository, Clone, and Create at the top. Use
-{{kbd:focus-filter}} to search by name, owner, or local path. The most recently
-opened repositories sit above the owner groups, and the row's action menu
-also opens its worktrees. **All worktrees** opens a checkout directly, without switching the main checkout's branch.
+**Repositories** keeps Open repository, Clone, Create, and Auto Scan in a
+compact toolbar. Its **User guide** menu item opens the online manual.
+Use {{kbd:focus-filter}} to search by name, owner, or local path. The row's action
+menu also opens its worktrees. **All worktrees** opens a checkout directly, without switching the main checkout's branch.
 
-The first section shows up to five recently opened repositories. The rest are
-sorted within each group by name, then path, ignoring case. From a row menu,
-use **Use as default Review clone** to pick which checkout new inbox reviews
+{{ai}}**Recent activity** shows repositories with tracked AI edits in the past
+four hours, newest first, and marks live edits separately.{{/ai}} Use
+**Pin repository** from a row menu to keep a checkout under **Pinned**. A
+pinned checkout shown in Recent activity appears only once and moves back to
+Pinned when its activity expires. Other rows sort by name, then path.
+From a row menu, choose **Use as default Review clone** to pick which checkout new inbox reviews
 use for that remote. **Review default** marks that row; without a choice, the
 first matching checkout in recent-open order is used.
 

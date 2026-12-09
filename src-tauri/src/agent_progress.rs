@@ -23,6 +23,7 @@ const MAX_ENTRIES: usize = 256;
 const MAX_REPOS: usize = 64;
 const PENDING_MS: u64 = 120_000;
 const RETENTION_MS: u64 = 2 * 60 * 60 * 1000;
+const REPOSITORY_ACTIVITY_MS: u64 = 4 * 60 * 60 * 1000;
 const GIT_TIMEOUT: Duration = Duration::from_millis(550);
 const HOOK_ARG: &str = "giteverything-agent-progress-v1";
 static CONFIG_WRITER: Mutex<()> = Mutex::new(());
@@ -641,12 +642,12 @@ fn entries(data: &Path, now: u64) -> AppResult<Vec<(u64, PathBuf)>> {
         if file.extension().is_none_or(|e| e != "json") {
             // tempfile's random side files are only ever left by a killed
             // process. Never sweep a live concurrent writer.
-            if now.saturating_sub(modified) > RETENTION_MS {
+            if now.saturating_sub(modified) > REPOSITORY_ACTIVITY_MS {
                 let _ = fs::remove_file(file);
             }
             continue;
         }
-        if now.saturating_sub(modified) > RETENTION_MS {
+        if now.saturating_sub(modified) > REPOSITORY_ACTIVITY_MS {
             let _ = fs::remove_file(file);
             continue;
         }
@@ -657,13 +658,17 @@ fn entries(data: &Path, now: u64) -> AppResult<Vec<(u64, PathBuf)>> {
 }
 
 fn recent(data: &Path, now: u64) -> AppResult<Vec<ScopedEvent>> {
+    recent_with_window(data, now, RETENTION_MS)
+}
+
+fn recent_with_window(data: &Path, now: u64, window: u64) -> AppResult<Vec<ScopedEvent>> {
     let mut result: Vec<ScopedEvent> = entries(data, now)?
         .into_iter()
         .take(MAX_ENTRIES)
         .filter_map(|(_, path)| {
             let bytes = read_bytes(&path, MAX_EVENT).ok().flatten()?;
             let item: ScopedEvent = serde_json::from_slice(&bytes).ok()?;
-            (now.saturating_sub(item.event.timestamp) <= RETENTION_MS).then_some(item)
+            (item.event.timestamp <= now && now - item.event.timestamp <= window).then_some(item)
         })
         .collect();
     result.sort_unstable_by_key(|entry| Reverse(entry.event.timestamp));
@@ -873,6 +878,53 @@ fn active_inbox(data: &Path, now: u64) -> AppResult<Vec<Event>> {
 #[tauri::command]
 pub(crate) async fn agent_progress_active() -> AppResult<Vec<Event>> {
     active_inbox(&data_root()?, clock_ms())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct RepositoryActivity {
+    repo_path: String,
+    timestamp: u64,
+    editing: bool,
+}
+
+fn repository_activity(data: &Path, now: u64) -> AppResult<Vec<RepositoryActivity>> {
+    let prefs = preferences(data)?;
+    if prefs.scopes.is_empty() || prefs.installed.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut repos: BTreeMap<PathBuf, (u64, bool)> = BTreeMap::new();
+    for entry in recent_with_window(data, now, REPOSITORY_ACTIVITY_MS)? {
+        let event = entry.event;
+        if event.paths.is_empty()
+            || !matches!(event.status, Status::Pending | Status::Reported)
+            || !prefs.installed.contains_key(&event.provider)
+        {
+            continue;
+        }
+        for scope in prefs.scopes.iter().filter(|scope| scope.common == entry.common) {
+            let item = repos.entry(scope.root.clone()).or_default();
+            item.0 = item.0.max(event.timestamp);
+            item.1 |= event.status == Status::Pending;
+        }
+    }
+    let mut result: Vec<_> = repos
+        .into_iter()
+        .filter_map(|(root, (timestamp, editing))| {
+            Some(RepositoryActivity {
+                repo_path: root.into_os_string().into_string().ok()?,
+                timestamp,
+                editing,
+            })
+        })
+        .collect();
+    result.sort_unstable_by_key(|item| Reverse(item.timestamp));
+    Ok(result)
+}
+
+#[tauri::command]
+pub(crate) async fn agent_progress_recent_repositories() -> AppResult<Vec<RepositoryActivity>> {
+    repository_activity(&data_root()?, clock_ms())
 }
 
 #[tauri::command]
@@ -1153,6 +1205,16 @@ mod tests {
             .unwrap()
             .contains("fixture-denial-do-not-store"));
 
+        let now = clock_ms();
+        let active_repos = repository_activity(&data, now).unwrap();
+        assert_eq!(active_repos.len(), 1);
+        assert_eq!(Path::new(&active_repos[0].repo_path), prefs.scopes[0].root);
+        assert!(active_repos[0].editing);
+        let three_hours = now + 3 * 60 * 60 * 1000;
+        assert!(recent(&data, three_hours).unwrap().is_empty());
+        let retained = repository_activity(&data, three_hours).unwrap();
+        assert_eq!(retained.len(), 1);
+        assert!(!retained[0].editing);
         prefs.installed.remove(&Provider::Claude);
         save_preferences(&data, &prefs).unwrap();
         let active = active_inbox(&data, clock_ms()).unwrap();
@@ -1162,6 +1224,7 @@ mod tests {
         save_preferences(&data, &prefs).unwrap();
         assert!(active_inbox(&data, clock_ms()).unwrap().is_empty());
 
+        assert!(repository_activity(&data, now).unwrap().is_empty());
         assert!(recent(&data, clock_ms() + RETENTION_MS + 1).unwrap().is_empty());
     }
 }
