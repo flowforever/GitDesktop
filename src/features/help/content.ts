@@ -4618,8 +4618,9 @@ Sections:
 - **Appearance** — **Interface language** switches the desktop interface between
   **System**, **English**, and **简体中文** without a restart. Untranslated app strings
   stay in English; repository data, comments, and tool output are unchanged.
-  Pick from five light, five white workspace, and five dark themes. A white
-  workspace keeps the colored navigation but puts the content on white.
+  The five **Light themes** share white surfaces and differ by accent color.
+  The five **Light themes with white workspace** keep tinted navigation on a
+  white canvas; **Classic White · White workspace** uses a pale red tint.
   **Follow system** uses **Classic White**
   or **Classic Black** until you choose a theme of that kind. It remembers the
   last light and dark choices independently, including after restarting. Themes
