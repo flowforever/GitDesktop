@@ -2265,6 +2265,10 @@ things follow from that (**GitHub** only — the fork model here is GitHub's):
   when GitHub's API can't be reached or the GitHub CLI is signed out). Offline,
   **Publish** waits for the connection.
 
+In **Changes**, the file list uses type-specific icons. Hover or focus a row to
+see its full path. Unchanged files shown in All Files open a read-only preview
+and have no added/deleted line counts.
+
 ## Review comments
 
 Conversation highlights code in supported diff excerpts and suggested changes,
