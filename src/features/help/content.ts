@@ -1783,7 +1783,9 @@ use the arrow keys. Your width, draft, attachments and running conversation are
 preserved when you collapse or expand the pane.
 
 In Codex **Auto** or **Read-only**, use **Send** once the active turn accepts
-follow-ups. The same turn receives the message; failed sends keep your draft.
+follow-ups. The same turn receives the message without a new local queue or a
+stop request; failed sends keep your draft. The composer shares one send/stop
+position. With a draft present, **Chat actions → Stop response** keeps the draft.
 Other harnesses and Codex **Full Access** retain **Queue** for the next turn.
 
 Use **/** to complete commands for the selected harness, **$** in Codex for
