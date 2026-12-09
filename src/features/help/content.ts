@@ -4607,7 +4607,7 @@ unsaved changes. Close the active Settings tab with {{kbd:work-close-review}}.
 The sidebar groups
 sections into Application, Git & tools{{ai}}, AI & automation{{/ai}}, and Help. Appearance
 changes such as theme, language, and zoom apply immediately. Leaving Settings with
-unsaved changes asks to save or discard first, whether you leave through Back,
+unsaved changes asks to save or discard first, whether you close the Settings tab or leave through
 {{key:escape}}, the command palette, a shortcut, a notification, or by opening a
 repository. A move made while a save is still writing waits for it and continues once it
 lands; if the save fails, Settings stays open with your changes. Edits wait behind a

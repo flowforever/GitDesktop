@@ -1,0 +1,1 @@
+- Remove the duplicate Settings title and Back bar inside the Settings tab. The app tab bar, section navigation, and unsaved-changes protection remain.

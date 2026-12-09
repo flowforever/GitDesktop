@@ -267,10 +267,10 @@ describe("Settings leave guard", () => {
     expect(stored.createPrsAsDraft).toBe(wasChecked === "false");
   });
 
-  // Scan header L8 (one requestLeave that Back and Esc call, which asks) and L12
+  // Scan header L8 (one requestLeave that Esc calls, which asks) and L12
   // (Keep editing cancels it); the prompt Dialog's onOpenChange (Esc keeps
   // editing).
-  it("F1: Esc and Back ask while dirty, and Keep editing stays", async () => {
+  it("F1: Esc and the Settings tab close button ask while dirty, and Keep editing stays", async () => {
     const user = await openSettings();
     await makeDirty(user);
 
@@ -282,7 +282,11 @@ describe("Settings leave guard", () => {
     expect(view()).toBe("settings");
     expect(screen.getByText("You have unsaved changes")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Settings" })).toBeVisible();
+    await user.click(
+      screen.getByRole("button", { name: "Close Settings tab" }),
+    );
     await prompt();
     expect(view()).toBe("settings");
     await user.keyboard("{Escape}");
@@ -301,7 +305,7 @@ describe("Settings leave guard", () => {
     await user.click(screen.getByRole("button", { name: "Discard and close" }));
 
     await waitFor(() => expect(view()).toBe("mywork"));
-    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Settings" })).toBeNull();
     expect(leaveGuard()).toBeNull();
     expect(saveSettingsMerged).not.toHaveBeenCalled();
   });
