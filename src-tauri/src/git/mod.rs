@@ -18,6 +18,7 @@ pub mod promote_marker;
 pub mod pull_guard;
 pub mod remote;
 pub mod repo;
+pub mod repo_scan;
 pub mod runner;
 pub mod stage;
 pub mod stats;
