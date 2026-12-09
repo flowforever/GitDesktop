@@ -115,7 +115,6 @@ export const TerminalSection = withForm({
     return (
       <section className="space-y-4">
         <div>
-          <h2 className="text-sm font-medium">{t("Terminal")}</h2>
           <p className="text-xs text-muted-foreground">
             Used by "Open in terminal" in the repository menu. Installed
             terminals are detected automatically.

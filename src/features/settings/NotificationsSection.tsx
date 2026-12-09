@@ -119,7 +119,6 @@ export const NotificationsSection = withForm({
     return (
       <section className="space-y-4">
         <div>
-          <h2 className="text-sm font-medium">{t("Notifications")}</h2>
           {/* The agent-tasks clause names a row that Hide AI removes, so it is
               gated exactly like the same sentence in the user guide. */}
           <p className="text-xs text-muted-foreground">

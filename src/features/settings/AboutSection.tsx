@@ -271,7 +271,6 @@ export function AboutSection() {
   return (
     <section className="space-y-6">
       <div>
-        <h2 className="text-sm font-semibold">{t("About")}</h2>
         <p className="mt-1 text-xs text-muted-foreground">
           Your environment and the tools {appDisplayName} depends on. Several
           features quietly degrade when a CLI is missing, outdated, or signed

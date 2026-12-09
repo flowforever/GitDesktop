@@ -20,7 +20,7 @@ import { presentError } from "@/lib/error-summary";
 import { useT } from "@/lib/i18n/runtime";
 import { useSettings } from "@/lib/settings/queries";
 import { invoke } from "@/lib/tauri/invoke";
-import { SettingsGroup, SettingsHeading, SettingsRow } from "./SettingsLayout";
+import { SettingsGroup, SettingsRow } from "./SettingsLayout";
 
 export function AgentIntegrationsSection() {
   const t = useT();
@@ -99,12 +99,6 @@ export function AgentIntegrationsSection() {
 
   return (
     <div className="space-y-6">
-      <SettingsHeading
-        title={t("Agent integrations")}
-        description={t(
-          "See local Codex and Claude Code file activity in Worktrees and Changes.",
-        )}
-      />
       <SettingsGroup title={t("Local agents")}>
         {settings.isPending && (
           <div

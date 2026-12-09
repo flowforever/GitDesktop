@@ -801,9 +801,7 @@ export function SettingsScreen() {
             <div className="mx-auto flex w-full max-w-5xl items-center gap-2 px-4 pt-6 text-xs text-muted-foreground sm:px-7 lg:px-11">
               {t("Settings")}
               <span aria-hidden="true">›</span>
-              <span className="font-semibold text-primary">
-                {current?.label}
-              </span>
+              <h1 className="font-semibold text-primary">{current?.label}</h1>
             </div>
             <main className="mx-auto w-full max-w-5xl min-w-0 space-y-6 px-4 py-6 sm:px-7 lg:px-11">
               {/* Stays mounted, hidden, while its draft is unsaved or writing, so

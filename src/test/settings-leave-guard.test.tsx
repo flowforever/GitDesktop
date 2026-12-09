@@ -116,7 +116,7 @@ describe("Settings leave guard", () => {
     ).toBeVisible();
     act(() => useUiStore.getState().openSettings("notifications"));
     expect(
-      await screen.findByRole("heading", { name: "Notifications", level: 2 }),
+      await screen.findByRole("heading", { name: "Notifications", level: 1 }),
     ).toBeVisible();
     expect(screen.getAllByRole("tab", { name: "Settings" })).toHaveLength(1);
   });
@@ -242,6 +242,15 @@ describe("Settings leave guard", () => {
     expect(within(rail).getByText("AI & automation")).toBeVisible();
     const general = within(rail).getByRole("button", { name: "General" });
     expect(general).toHaveAttribute("aria-current", "page");
+    expect(
+      screen.getAllByRole("heading", { name: "General", level: 1 }),
+    ).toHaveLength(1);
+    expect(
+      screen.queryByText("Control app behavior, Git defaults, and privacy."),
+    ).toBeNull();
+    expect(
+      screen.getByRole("heading", { name: "App behavior", level: 2 }),
+    ).toBeVisible();
     await user.click(within(rail).getByRole("button", { name: "Appearance" }));
     expect(
       screen.getByRole("heading", { name: "Appearance", level: 1 }),

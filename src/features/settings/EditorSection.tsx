@@ -85,7 +85,6 @@ export const EditorSection = withForm({
     return (
       <section className="space-y-4">
         <div>
-          <h2 className="text-sm font-medium">{t("External editor")}</h2>
           <p className="text-xs text-muted-foreground">
             Adds an "Open in …" entry to the file context menu. Installed
             editors are detected automatically.

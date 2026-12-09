@@ -346,7 +346,6 @@ export const McpServersSection = withForm({
       <section data-confirm-section className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-sm font-medium">{t("MCP servers")}</h2>
             <p className="text-xs text-muted-foreground">
               Register Model Context Protocol servers that agent sessions can
               opt into. Each session passes{" "}
