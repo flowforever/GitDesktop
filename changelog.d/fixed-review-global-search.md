@@ -1,0 +1,1 @@
+- Keep Search MR changes and its keyboard shortcut available in every Review section, including Changes and Commits.

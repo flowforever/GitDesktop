@@ -1,0 +1,222 @@
+use std::fs::{self, File, Metadata};
+use std::io::{self, Read};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+
+use crate::error::{AppError, AppResult};
+
+const MAX_ENTRIES: usize = 200_000;
+const MAX_REPOS: usize = 2_000;
+const SCAN_BUDGET: Duration = Duration::from_secs(30);
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanRepository {
+    path: String,
+    name: String,
+    bare: bool,
+}
+
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoScan {
+    repositories: Vec<ScanRepository>,
+    skipped: usize,
+    limited: bool,
+}
+
+fn path_is_link(metadata: &Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        // Also exclude junctions and volume mount points, not just symlinks.
+        metadata.file_attributes() & 0x400 != 0
+    }
+    #[cfg(not(windows))]
+    {
+        metadata.file_type().is_symlink()
+    }
+}
+
+fn plain_metadata(path: &Path) -> Option<Metadata> {
+    fs::symlink_metadata(path)
+        .ok()
+        .filter(|metadata| !path_is_link(metadata))
+}
+
+fn is_git_directory(path: &Path) -> bool {
+    plain_metadata(&path.join("HEAD")).is_some_and(|m| m.is_file())
+        && plain_metadata(&path.join("objects")).is_some_and(|m| m.is_dir())
+        && plain_metadata(&path.join("refs")).is_some_and(|m| m.is_dir())
+}
+
+fn has_checkout_marker(path: &Path) -> bool {
+    let marker = path.join(".git");
+    let Some(metadata) = plain_metadata(&marker) else {
+        return false;
+    };
+    if metadata.is_dir() {
+        return is_git_directory(&marker);
+    }
+    if !metadata.is_file() {
+        return false;
+    }
+    // Linked worktrees and submodules use a gitfile. Do not follow its pointer
+    // during discovery. The normal Open action lets Git validate the checkout.
+    let mut bytes = [0_u8; 9];
+    File::open(marker).is_ok_and(|mut file| {
+        file.read_exact(&mut bytes).is_ok()
+            && bytes.starts_with(b"gitdir: ")
+            && !bytes[8].is_ascii_whitespace()
+    })
+}
+
+fn scan(root: PathBuf, max_entries: usize, max_repos: usize, budget: Duration) -> io::Result<RepoScan> {
+    // Opening the root independently distinguishes inaccessible roots from
+    // unreadable children (only the latter permit a partial result).
+    let root_entries = fs::read_dir(&root)?;
+    let started = Instant::now();
+    let mut result = RepoScan::default();
+    let mut entries = 0;
+    let mut stack = Vec::new();
+    let mut next = Some((root, root_entries));
+    loop {
+        if started.elapsed() >= budget {
+            result.limited = true;
+            break;
+        }
+        if let Some((path, children)) = next.take() {
+            let checkout = has_checkout_marker(&path);
+            let bare = !checkout && is_git_directory(&path);
+            if checkout || bare {
+                if result.repositories.len() == max_repos {
+                    result.limited = true;
+                    break;
+                }
+                if let Some(full_path) = path.to_str() {
+                    let name = path
+                        .file_name()
+                        .and_then(|name| name.to_str())
+                        .unwrap_or(full_path);
+                    result.repositories.push(ScanRepository {
+                        path: full_path.to_owned(),
+                        name: name.to_owned(),
+                        bare,
+                    });
+                } else {
+                    result.skipped += 1;
+                }
+            }
+            // Keep at most one directory handle per level. A bare repository
+            // contains Git storage rather than a nested checkout tree.
+            if !bare {
+                stack.push(children);
+            }
+        }
+        let Some(children) = stack.last_mut() else {
+            break;
+        };
+        let Some(child) = children.next() else {
+            stack.pop();
+            continue;
+        };
+        entries += 1;
+        if entries > max_entries {
+            result.limited = true;
+            break;
+        }
+        let Ok(child) = child else {
+            result.skipped += 1;
+            continue;
+        };
+        if child.file_name() == ".git" {
+            continue;
+        }
+        let Ok(kind) = child.file_type() else {
+            result.skipped += 1;
+            continue;
+        };
+        if !kind.is_dir() {
+            continue;
+        }
+        let child_path = child.path();
+        match fs::symlink_metadata(&child_path) {
+            Ok(meta) if meta.is_dir() && !path_is_link(&meta) => match fs::read_dir(&child_path) {
+                Ok(children) => next = Some((child_path, children)),
+                Err(_) => result.skipped += 1,
+            },
+            Ok(_) => {}
+            Err(_) => result.skipped += 1,
+        }
+    }
+    result.repositories.sort_unstable_by(|a, b| a.path.cmp(&b.path));
+    Ok(result)
+}
+
+#[tauri::command]
+pub async fn scan_local_repositories(path: String) -> AppResult<RepoScan> {
+    let path = PathBuf::from(path);
+    if !path.is_absolute() {
+        return Err(AppError::Command("Choose an absolute folder path to scan.".into()));
+    }
+    tokio::task::spawn_blocking(move || scan(path, MAX_ENTRIES, MAX_REPOS, SCAN_BUDGET))
+        .await
+        .map_err(|e| AppError::Command(format!("Could not scan the folder: {e}")))?
+        .map_err(AppError::from)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn git_dir(path: &Path) {
+        fs::create_dir_all(path.join("objects")).unwrap();
+        fs::create_dir_all(path.join("refs")).unwrap();
+        fs::write(path.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+    }
+
+    #[test]
+    fn scans_root_nested_repos_gitfiles_and_bare_without_entering_git_metadata() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("projects");
+        git_dir(&root.join(".git"));
+        git_dir(&root.join("team/project/.git"));
+        git_dir(&root.join(".git/objects/not-a-checkout/.git"));
+        git_dir(&root.join("backup.git"));
+        let linked = root.join("linked");
+        fs::create_dir_all(&linked).unwrap();
+        fs::write(linked.join(".git"), "gitdir: ../.git/worktrees/linked\n").unwrap();
+        fs::create_dir_all(root.join("not-git/.git")).unwrap();
+        let result = scan(root, 1000, 100, SCAN_BUDGET).unwrap();
+        assert_eq!(result.repositories.iter().map(|r| (r.name.as_str(), r.bare)).collect::<Vec<_>>(),
+            [("projects", false), ("backup.git", true), ("linked", false), ("project", false)]);
+        assert!(!result.limited);
+        assert_eq!(result.skipped, 0);
+    }
+
+    #[test]
+    fn reports_partial_results_when_scan_budgets_are_reached() {
+        let tmp = tempfile::tempdir().unwrap();
+        git_dir(&tmp.path().join("one/.git"));
+        git_dir(&tmp.path().join("two/.git"));
+        assert!(scan(tmp.path().to_owned(), 1, 100, SCAN_BUDGET).unwrap().limited);
+        let capped = scan(tmp.path().to_owned(), 1000, 1, SCAN_BUDGET).unwrap();
+        assert!(capped.limited);
+        assert_eq!(capped.repositories.len(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn does_not_follow_directory_symlinks_inside_the_root() {
+        let root = tempfile::tempdir().unwrap();
+        let external = tempfile::tempdir().unwrap();
+        git_dir(&external.path().join(".git"));
+        std::os::unix::fs::symlink(external.path(), root.path().join("outside")).unwrap();
+        std::os::unix::fs::symlink(root.path(), root.path().join("cycle")).unwrap();
+        let result = scan(root.path().to_owned(), 1000, 100, SCAN_BUDGET).unwrap();
+        assert!(result.repositories.is_empty());
+        assert!(!result.limited);
+    }
+}

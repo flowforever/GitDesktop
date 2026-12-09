@@ -1254,6 +1254,16 @@ export const useUiStore = create<UiState>()((set, get) => {
             focusDetachedReview(
               documentId(target.document),
               target.returningWindowLabel,
+              target.section === null && !target.reviewId && !target.onApplied
+                ? undefined
+                : {
+                    section: target.section,
+                    reviewId: target.reviewId ?? null,
+                    isCurrent: () =>
+                      get().interactionEpoch === epochAtRequest &&
+                      target.stillValid?.(epochAtRequest) !== false,
+                    onApplied: target.onApplied,
+                  },
             )
           )
             return;

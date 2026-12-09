@@ -56,9 +56,10 @@ A few things worth knowing up front:
   API token** (created at id.atlassian.com, used with your Atlassian account email) —
   the token is stored in your OS keychain. Then browse & clone your repositories, and
   read and act on pull requests and Pipelines. (See **Bitbucket repositories** below.)
-- **Make it yours.** Pick a theme — **System**, **Light**, **Dark**, or a softer
-  **Slate** that's easier on the eyes — in **Settings → Appearance**, or cycle
-  themes anytime from the command palette ({{kbd:command-palette}}).
+- **Make it yours.** Choose from five light, five white workspace, and five dark themes in
+  **Settings → Appearance**. **Follow system** remembers your last selection in
+  each of the light and dark families. You can also cycle themes from the command palette
+  ({{kbd:command-palette}}).
 {{ai}}- **AI is optional.** Commit messages, PR descriptions, reviews, CI debugging, and
   agent sessions can use Anthropic, OpenAI, Google AI Studio, OpenRouter, Ollama
   (local or cloud), an OpenAI-compatible endpoint, or the Claude Code / Codex /
@@ -91,6 +92,8 @@ stay in Tools.
 
 The sidebar can still be collapsed in list-and-detail views with the button
 at the end of the toolbar or {{kbd:toggle-sidebar}}. The tabs stay visible.
+Drag the divider to adjust the sidebar width, or focus it and use the Left
+and Right arrow keys. Full-width views have no divider.
 In **Changes**, use **Flat** or **Tree** independently of **All files**.
 Turn All files on to browse tracked and unignored untracked files alongside
 the current Git status. Select unchanged files for read-only syntax-highlighted
@@ -127,6 +130,15 @@ Unknown commit times are shown last. In long lists, scroll to the bottom or
 select **Show more worktrees** to reveal the next batch without changing the order.
 Select a row to open that checkout.
 Internal agent-session worktrees stay hidden, and the list does not prune.
+
+## Scan a local folder
+
+In **Repositories**, choose **Auto Scan** and pick a folder. The scan checks
+that folder and its subfolders, then lists Git repositories with their paths.
+Choose **Open** next to a working checkout to add it to Repositories as usual.
+Bare repositories are marked but cannot be opened as checkouts. The scan skips
+linked folders, does not modify repositories, and warns if a limit or unreadable
+path prevents complete results. Choose a smaller folder if it reaches a limit.
 
 ## Switching repos
 
@@ -1727,8 +1739,8 @@ the displayed code on both sides, check the match count, and use {{key:enter}} /
 case; {{key:escape}} closes the find bar. Expand nearby context or switch to
 **Full file** to search code beyond the partial patch.
 
-**Search MR changes** uses {{kbd:show-in-explorer}} inside the MR and is also the
-search button beside its actions. It searches added, removed and context lines
+**Search MR changes** uses {{kbd:show-in-explorer}} or the search button in the
+Review toolbar, from any Review section. It searches added, removed and context lines
 across the MR's loaded file diffs, grouping results by file. Choose a result to
 open that file, reveal it in the tree and scroll to its **Before** or **After**
 line. {{key:down}} / {{key:up}} select a result; {{key:enter}} opens it. An
@@ -4605,9 +4617,14 @@ Sections:
   option off asks before discarding them.
 - **Appearance** — **Interface language** switches the desktop interface between
   **System**, **English**, and **简体中文** without a restart. Untranslated app strings
-  stay in English; repository data, comments, and tool output are unchanged. Pick a theme: **System** (follows your OS's light/dark setting),
-  **Light**, **Dark**, or **Slate** (a softer, blue-gray dark). Applies as you pick it,
-  and *Cycle theme* in the command palette steps through them. **Interface zoom**
+  stay in English; repository data, comments, and tool output are unchanged.
+  Pick from five light, five white workspace, and five dark themes. A white
+  workspace keeps the colored navigation but puts the content on white.
+  **Follow system** uses **Classic White**
+  or **Classic Black** until you choose a theme of that kind. It remembers the
+  last light and dark choices independently, including after restarting. Themes
+  apply immediately; *Cycle theme* in the command palette steps through them.
+  **Interface zoom**
   scales the whole app, diffs included, from 80% up to 200% (capped to what your
   display fits): step it with the − and + buttons, and **Reset** returns to 100%.
   {{kbd:app-zoom-in}} zooms in, {{kbd:app-zoom-out}} zooms out, {{kbd:app-zoom-reset}}
