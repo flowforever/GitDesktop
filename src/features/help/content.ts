@@ -149,9 +149,11 @@ If a repo's folder was moved or deleted, opening it offers to **Locate…** its 
 settings, and its local PRs, issues, and review history follow along to the new
 location{{ai}}, as do its automations and MCP server settings{{/ai}}.
 
-## The repository menu
+## Repository tools
 
-Open the **Repository** menu in the header for repo-wide actions:
+Open **Tools** beside the sync controls for repo-wide actions and secondary views.
+Type in **Find a tool** to filter them. The sidebar button lives at the top of
+the left panel (or in the collapsed rail); full-width views have no toggle.
 
 - **View on GitHub / GitLab / Bitbucket** ({{kbd:view-on-github}}), open a **terminal**
   at the repo root ({{kbd:open-in-terminal}}), **show in your file manager**
@@ -173,7 +175,7 @@ Open the **Repository** menu in the header for repo-wide actions:
 
 ## Submodules
 
-**Submodules…** (in the ⋮ menu, or the command palette) manages the repositories this one
+**Submodules…** (in **Tools**, or the command palette) manages the repositories this one
 references. Each row shows the submodule's folder, the commit it's checked out at,
 and a status badge — **Up to date**, **Not initialized**, **Modified**, or **Conflict**.
 Arrow keys move between rows and Enter runs the row's button, which reads **Initialize**
@@ -425,7 +427,7 @@ with glab auth login. GitHub and Bitbucket continue to work in repository views.
     label: "Repository settings",
     body: `# Repository settings
 
-**Repository settings** (the repo ⋮ menu) manages your GitHub repository — a GitLab
+**Repository settings** (under **Tools**) manages your GitHub repository — a GitLab
 project (see **GitLab projects** below) or a Bitbucket repository (see **Bitbucket
 repositories** below) too — without leaving the app. It's organized as a sidebar of
 grouped sections; changes apply on the host immediately unless noted. On GitHub it looks
@@ -1306,7 +1308,7 @@ as the mainline.
 
 ## Branch rules
 
-**Branch rules…** (in the ⋮ menu) sets local protections — naming patterns, blocked
+**Branch rules…** (in **Tools**) sets local protections — naming patterns, blocked
 deletion, allowed merge methods, require-PR, and force-push blocking. They're enforced
 inside the app, can be shared with your team via a committed file, and can be imported
 from a repo's GitHub branch-protection rules. The same dialog keeps a **Promotion
@@ -1327,7 +1329,7 @@ keeps the branch and does not force-remove a checkout with local changes.
 
 **Worktrees…** manages linked worktrees — extra folders that each check out a different
 branch of the same repository, so you can build, test, or review several branches at once
-without stashing or switching. Open it from the ⋮ menu, the command palette, or the
+without stashing or switching. Open it from **Tools**, the command palette, or the
 **Worktrees…** row in the branch switcher, which shows a count once you have some.
 Each row shows when git last did work in that worktree (hover the time for the exact date),
 so the ones you've finished with stand out. What the branch switcher can show doesn't limit
@@ -3825,7 +3827,7 @@ Once connected:
   description, website, and private/public — GitDesktop creates the repo, adds it as
   \`origin\`, and pushes the current branch. (Bitbucket has no topics, so there's no topics
   field.)
-- **Repository settings** — for a repo you **admin**, the repo ⋮ menu's **Repository
+- **Repository settings** — for a repo you **admin**, **Tools → Repository
   settings** manages the Bitbucket repo: General, Default reviewers, Branch restrictions,
   Variables, Schedules, and Deployments (Pipelines), Webhooks, and a Danger zone (rename,
   visibility, transfer, delete). See **Repository settings → Bitbucket repositories** for
@@ -4344,7 +4346,7 @@ runs and a toast tells you when the description is ready; **View** reopens it on
 
 ## Automations
 
-**Automations** (Settings → Automations, and per-repo via the repo ⋮ menu → *Automations…*)
+**Automations** (Settings → Automations, and per-repo via **Tools** → *Automations…*)
 run an AI action automatically at a point in your workflow — so a routine review happens
 without you asking. It's a **lifecycle grid**: one section per moment — *On commit*, *On pull
 request opened*, and *On new commits to a reviewed PR* — with **AI code review** and **AI
@@ -4381,7 +4383,7 @@ first load; any duplicates are merged and disclosed once with a toast.
 
 ## Automation history
 
-**Automation history…** (the repo ⋮ menu, or the *Automation history* row at the bottom of
+**Automation history…** (**Tools**, or the *Automation history* row at the bottom of
 the activity bell) is this repository's decision log. It opens on the repository's effective
 configuration, one line per moment, then lists every recorded decision, newest first.
 
@@ -4411,7 +4413,7 @@ the result posts as a comment on that pull request.`,
     label: "Git hooks",
     body: `# Git hooks
 
-**Git hooks…** (in the repo ⋮ menu) manages the scripts in your repo's \`.git/hooks\` —
+**Git hooks…** (under **Tools**) manages the scripts in your repo's \`.git/hooks\` —
 the small programs Git runs at points like *before commit* or *before push*. When
 \`core.hooksPath\` points Git at another folder, the dialog works there and names it.
 

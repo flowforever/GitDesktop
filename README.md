@@ -24,7 +24,8 @@ activity from Codex and Claude Code.
   edited, when each worktree was last updated, and the Git diff once the edit
   lands. Automatic hook setup is available on macOS and Linux.
 - **Keep local changes in view.** Switch between worktrees, browse the whole
-  checkout, and use a commit form that stays out of the way until needed.
+  checkout, and use a commit form that stays out of the way until needed. The
+  top-row **Tools** menu collects repository actions and views in one search.
 
 ![My Works in GitEverything, showing a GitLab review queue with example data](user-manual/assets/screenshots/core-my-works.webp)
 

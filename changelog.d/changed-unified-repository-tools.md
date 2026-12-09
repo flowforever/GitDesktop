@@ -1,0 +1,1 @@
+- Find repository actions and extra views in one searchable **Tools** menu beside Fetch, Pull and Push. Split pages now keep the sidebar control on their own left panel, including when it is collapsed.
