@@ -1183,7 +1183,7 @@ The branch name in the header opens the **branch switcher** ({{kbd:show-branches
   **current** one, and pushes or publishes it to origin. A branch that tracks a different
   remote, has diverged, or has nothing to push says so in a short message; for those, use
   the branch's context menu. One that tracks a branch with a different name says so too:
-  push the current branch with **Push** in the sync bar, or a highlighted one from its
+  push the current branch with **Tools → Sync → Push**, or a highlighted one from its
   context menu. If a branch or what it tracks just changed outside the app, the shortcut
   may ask you to press it again while the branch list catches up.
 - **While a push runs, its branch is held.** The pushing branch can't be renamed, deleted,
@@ -1198,7 +1198,7 @@ The branch name in the header opens the **branch switcher** ({{kbd:show-branches
   started from a terminal{{ai}} or the MCP server{{/ai}} aren't seen. One push runs
   at a time, and anything that would wait behind it holds with the reason: another push or
   publish, merging into the current branch, updating the current branch, deleting a branch
-  on a remote, and the sync bar's **Fetch**, **Pull** and **Push**. The branch menu's
+  on a remote, and the sync bar's **Fetch**, **Pull** and **Tools → Sync → Push**. The branch menu's
   shortcuts say why instead of starting, and so does a press in a menu that was already
   open when the push started. A dialog that was already open checks again when you
   confirm it, so renaming, deleting, archiving or cleaning up branches, resetting a branch
@@ -1432,8 +1432,9 @@ Worktrees that AI agent sessions use internally are hidden here.{{/ai}}`,
     label: "Syncing & conflicts",
     body: `# Fetch, pull, push & conflicts
 
-The header shows **Fetch / Pull / Push**, with the number of commits to push or pull shown
-right on the **Push** and **Pull** buttons.
+The header shows **Fetch** and **Pull**. Look under **Tools → Sync** for the
+push action and its outgoing commit count; an actual push shows progress on
+**Tools**, separately from branch CI status.
 
 - **Fetch** ({{kbd:fetch}}) updates your view of the remote without changing your branch.
 - **Pull** ({{kbd:pull}}) is fast-forward only by design — it won't create surprise merge
@@ -1445,7 +1446,7 @@ right on the **Push** and **Pull** buttons.
   of the last fetch) just pushes, without asking. Afterwards the message says "Published"
   only when that fetch showed the branch was new to the remote, and "Pushed" otherwise.
   When the branch tracks a remote branch with a different name (after renaming a pushed
-  branch, say) and Git would refuse a plain push, **Push** opens a small menu: push to
+  branch, say) and Git would refuse a plain push, **Push** opens a destination chooser: push to
   the branch it tracks, or publish under its own name and track that, which asks the
   same question when it would create the branch there. When Git knows the tracked branch
   is the remote's default branch, only the publish item appears, and it stays available

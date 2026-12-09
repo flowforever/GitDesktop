@@ -33,6 +33,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BranchCiBadge } from "@/features/actions/BranchCiBadge";
 import {
@@ -50,6 +51,7 @@ import type { RepoTab } from "@/lib/stores/ui";
 import { toastError } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { RepositoryActions } from "./RepositoryMenu";
+import type { SyncTools } from "./SyncControls";
 
 const CORE = [
   { tab: "changes", label: "Changes", icon: FilesIcon },
@@ -131,7 +133,10 @@ export function RepoWorkbenchTabs({
   showAutomation: boolean;
   taskRunning: boolean;
   repositoryActions: RepositoryActions;
-  renderHeader?: (tools: ReactNode, navigation: ReactNode) => ReactNode;
+  renderHeader?: (
+    tools: (sync: SyncTools) => ReactNode,
+    navigation: ReactNode,
+  ) => ReactNode;
 }) {
   const t = useT();
   const { data: settings } = useSettings();
@@ -236,7 +241,7 @@ export function RepoWorkbenchTabs({
       /* session-only */
     }
   }
-  const toolsMenu = (
+  const toolsMenu = ({ pushBusy, pushAction, triggerRef }: SyncTools) => (
     <DropdownMenu
       onOpenChange={(open) => {
         if (open) setFindTool("");
@@ -246,14 +251,21 @@ export function RepoWorkbenchTabs({
       <DropdownMenuTrigger
         render={
           <Button
+            ref={triggerRef}
             variant={toolActive ? "secondary" : "outline"}
             size="sm"
             className="shrink-0"
             aria-label={t("Repository tools")}
+            aria-busy={pushBusy || undefined}
+            title={pushBusy ? t("Push in progress") : undefined}
           />
         }
       >
-        <GridFourIcon data-icon="inline-start" />
+        {pushBusy ? (
+          <Spinner data-icon="inline-start" className="size-3.5" />
+        ) : (
+          <GridFourIcon data-icon="inline-start" />
+        )}
         {t("Tools")}
         <CaretDownIcon data-icon="inline-end" />
         {taskRunning && tab !== "tasks" && (
@@ -282,6 +294,14 @@ export function RepoWorkbenchTabs({
           }}
         />
         <div className="grid gap-2 sm:grid-cols-2">
+          {pushAction?.terms.some((term) =>
+            term.toLowerCase().includes(toolQuery),
+          ) && (
+            <DropdownMenuGroup className="min-w-0 rounded-md border p-1">
+              <DropdownMenuLabel>{t("Sync")}</DropdownMenuLabel>
+              {pushAction.item}
+            </DropdownMenuGroup>
+          )}
           {[...menuGroups].map(([label, rows]) => {
             const visibleRows = rows.filter((row) =>
               [row.label, ...(row.terms ?? [])].some((term) =>
@@ -413,7 +433,7 @@ export function RepoWorkbenchTabs({
       ) : (
         <div className="flex shrink-0 items-center gap-2 border-b bg-background px-3 py-1.5">
           {navigation}
-          {toolsMenu}
+          {toolsMenu({ pushBusy: false })}
         </div>
       )}
       <Dialog open={customize} onOpenChange={setCustomize}>

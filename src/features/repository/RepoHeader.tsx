@@ -11,7 +11,7 @@ import { repoNameFromPath } from "@/lib/stores/notifications";
 import { useUiStore } from "@/lib/stores/ui";
 import { BranchSwitcher } from "./BranchSwitcher";
 import { RepoWorktreeMenu } from "./RepoWorktreeMenu";
-import { SyncControls } from "./SyncControls";
+import { SyncControls, type SyncTools } from "./SyncControls";
 import { useOpenWorktree } from "./useOpenRepoByPath";
 
 export function RepoHeader({
@@ -20,7 +20,7 @@ export function RepoHeader({
   navigation,
 }: {
   repoPath: string;
-  tools?: ReactNode;
+  tools?: (sync: SyncTools) => ReactNode;
   navigation?: ReactNode;
 }) {
   const t = useT();
@@ -57,8 +57,7 @@ export function RepoHeader({
       />
       <BranchJiraBadge repoPath={repoPath} />
       {navigation ?? <div className="flex-1" />}
-      <SyncControls repoPath={repoPath} />
-      {tools}
+      <SyncControls repoPath={repoPath} renderTools={tools} />
       <ActivityDock />
       <Button
         variant="ghost"

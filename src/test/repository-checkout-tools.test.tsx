@@ -232,7 +232,7 @@ it("places one Tools trigger in the host header and searches repository actions 
       renderHeader: (tools, navigation) => (
         <header>
           {navigation}
-          {tools}
+          {tools({ pushBusy: false })}
         </header>
       ),
       repositoryActions: {
