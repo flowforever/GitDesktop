@@ -24,6 +24,9 @@ use tokio::sync::Notify;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
+#[path = "codex_live.rs"]
+mod codex_live;
+
 pub(crate) const DETECT_TIMEOUT: Duration = Duration::from_secs(20);
 /// A warm `opencode models` returns in ~1.5s (measured); the catalog resolves
 /// from opencode's disk cache or its binary-bundled snapshot, so the sync HTTP
@@ -217,6 +220,10 @@ pub enum ReviewEvent {
     /// opencode `--session <id>`) instead of "continue last", which could grab a
     /// concurrent session sharing the CLI's home. Ignored for reviews / Claude / container.
     NativeSession { id: String },
+    /// The exact running Codex turn now accepts immediate user input.
+    SteeringReady { turn_id: String },
+    /// The current turn uses the legacy, one-shot Codex transport.
+    SteeringUnavailable,
 }
 
 impl ReviewEvent {
@@ -4773,6 +4780,7 @@ pub async fn agent_session(
     mcp_self: Option<bool>,
     mcp_self_remote: Option<String>,
     input_images: Option<Vec<AgentSessionImage>>,
+    live_steering: Option<bool>,
     on_event: Channel<ReviewEvent>,
 ) -> AppResult<Option<ReviewEvent>> {
     if !valid_cancel_id(&session_id) {
@@ -5172,6 +5180,32 @@ pub async fn agent_session(
             kind.label()
         ))
     })?;
+    if kind == AgentKind::Codex
+        && live_steering.unwrap_or(false)
+        && permission_mode.as_deref() != Some("full-access")
+    {
+        match codex_live::run(
+            &binary,
+            &inner,
+            &worktree_path,
+            &session_id,
+            native_session_id.as_deref().filter(|_| resume),
+            &model,
+            &effort,
+            read_only,
+            &stdin_text,
+            mcp_self,
+            cancel.notify.clone(),
+            &on_event,
+        )
+        .await?
+        {
+            codex_live::Outcome::Finished(event) => return Ok(event),
+            codex_live::Outcome::UseExec => {
+                EventSink::send(&on_event, ReviewEvent::SteeringUnavailable);
+            }
+        }
+    }
     // opencode has no config-file flag: it reads `OPENCODE_CONFIG`, and merges
     // config layers, so ours adds to the user's rather than replacing it.
     let host_extra_env: Vec<(&str, String)> = if kind == AgentKind::Opencode {
@@ -5204,6 +5238,23 @@ pub async fn agent_session(
         false,
         &host_extra_env,
         &on_event,
+    )
+    .await
+}
+
+/// Submit a follow-up only to an already-running opt-in Codex turn.
+#[tauri::command]
+pub async fn agent_session_steer(
+    session_id: String,
+    expected_turn_id: String,
+    user_prompt: String,
+    input_images: Option<Vec<AgentSessionImage>>,
+) -> AppResult<()> {
+    codex_live::steer(
+        session_id,
+        expected_turn_id,
+        user_prompt,
+        input_images.unwrap_or_default(),
     )
     .await
 }

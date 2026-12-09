@@ -7,6 +7,7 @@ import {
   cancelAgentSession,
   ensureTranscriptText,
   runAgentSession,
+  steerAgentSession,
 } from "@/lib/ai/agent";
 import {
   type AgentPermissionMode,
@@ -59,6 +60,8 @@ export interface MrChatSession {
   state: "active" | "completed";
   running: boolean;
   cancelling?: boolean;
+  steeringReady?: boolean;
+  steeringUnavailable?: boolean;
   turns: SessionTurn[];
 }
 
@@ -110,6 +113,15 @@ interface MrChatState {
     file?: MrChatFileContext | null,
     uploads?: readonly MrChatUpload[],
   ) => void;
+  steer: (
+    id: string,
+    context: MrChatContext,
+    prompt: string,
+    attachments: MrChatAttachment[],
+    file?: MrChatFileContext | null,
+    uploads?: readonly MrChatUpload[],
+    stillDraft?: () => boolean,
+  ) => Promise<void>;
   cancel: (id: string, context: MrChatContext) => void;
   complete: (id: string, context: MrChatContext) => void;
   setModel: (id: string, context: MrChatContext, model: string) => void;
@@ -161,6 +173,70 @@ function missingCodexThread(
   return missing?.[1] === expectedId;
 }
 
+async function prepareMrChatContext(
+  context: MrChatContext,
+  attachments: MrChatAttachment[],
+  file: MrChatFileContext | null | undefined,
+  current: () => unknown,
+) {
+  const settings = await loadSettings();
+  if (!current()) return null;
+  const exclude = await aiExcludePatterns(
+    context.repoPath,
+    settings.aiIgnorePatterns,
+  );
+  if (
+    file &&
+    (!file.path ||
+      (!file.before && !file.after) ||
+      [file.before, file.after].some(
+        (version) =>
+          version &&
+          (!FULL_OID_RE.test(version.revision) || version.path === ""),
+      ) ||
+      (file.after &&
+        file.after.revision.toLowerCase() !== context.headSha?.toLowerCase()) ||
+      ((file.after?.path ?? file.before?.path) != null &&
+        file.path !== (file.after?.path ?? file.before?.path)))
+  )
+    throw new Error(
+      "The current file snapshot changed. Reopen the file before sending again.",
+    );
+  const attachmentPaths = attachments.flatMap((entry) => {
+    const patchPaths =
+      entry.format === "diff"
+        ? [...splitUnifiedDiff(entry.text)].flatMap(([path, patch]) => [
+            path,
+            sectionOldFilePath(patch),
+          ])
+        : [];
+    return [
+      entry.path,
+      entry.lookupPath,
+      ...(entry.relatedPaths ?? []),
+      ...patchPaths,
+    ].filter((path): path is string => path !== undefined);
+  });
+  const filePaths = file
+    ? [file.path, file.before?.path, file.after?.path].filter(
+        (path): path is string => path !== null && path !== undefined,
+      )
+    : [];
+  const allowed = await filterPathsByAiIgnore({
+    repoPath: context.repoPath,
+    paths: lossyListingRows([...new Set([...attachmentPaths, ...filePaths])]),
+    exclude,
+  });
+  if (attachmentPaths.some((path) => !allowed.paths.includes(path)))
+    throw new Error(
+      "An attachment is excluded from AI context. Remove it before sending again.",
+    );
+  if (!current()) return null;
+  return {
+    file: filePaths.every((path) => allowed.paths.includes(path)) ? file : null,
+  };
+}
+
 export const useMrChatStore = create<MrChatState>((set, get) => {
   let hydrating: Promise<void> | null = null;
   const flights = new Map<
@@ -170,6 +246,9 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
       sessionId: string;
       launched: boolean;
       terminalSeen: boolean;
+      headSha: MrChatContext["headSha"];
+      steering: boolean;
+      steerTurnId: string | null;
       cancelled: boolean;
       cancelSignal: Promise<void> | null;
       cancelError: string | null;
@@ -208,6 +287,9 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
       sessionId: initial.id,
       launched: false,
       terminalSeen: false,
+      headSha: context.headSha,
+      steering: false,
+      steerTurnId: null as string | null,
       cancelled: false,
       cancelSignal: null as Promise<void> | null,
       cancelError: null as string | null,
@@ -270,72 +352,15 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
       (((initial.agent === "codex" || initial.agent === "opencode") &&
         !nativeId) ||
         refreshingClaude);
-    const prepareContext = async () => {
-      const settings = await loadSettings();
-      if (!current()) return null;
-      const exclude = await aiExcludePatterns(
-        context.repoPath,
-        settings.aiIgnorePatterns,
-      );
-      if (
-        file &&
-        (!file.path ||
-          (!file.before && !file.after) ||
-          [file.before, file.after].some(
-            (version) =>
-              version &&
-              (!FULL_OID_RE.test(version.revision) || version.path === ""),
-          ) ||
-          (file.after &&
-            file.after.revision.toLowerCase() !==
-              context.headSha?.toLowerCase()) ||
-          ((file.after?.path ?? file.before?.path) != null &&
-            file.path !== (file.after?.path ?? file.before?.path)))
-      )
-        throw new Error(
-          "The current file snapshot changed. Reopen the file before sending again.",
-        );
-      const attachmentPaths = attachments.flatMap((entry) => {
-        const patchPaths =
-          entry.format === "diff"
-            ? [...splitUnifiedDiff(entry.text)].flatMap(([path, patch]) => [
-                path,
-                sectionOldFilePath(patch),
-              ])
-            : [];
-        return [
-          entry.path,
-          entry.lookupPath,
-          ...(entry.relatedPaths ?? []),
-          ...patchPaths,
-        ].filter((path): path is string => path !== undefined);
-      });
-      const filePaths = file
-        ? [file.path, file.before?.path, file.after?.path].filter(
-            (path): path is string => path !== null && path !== undefined,
-          )
-        : [];
-      const allowed = await filterPathsByAiIgnore({
-        repoPath: context.repoPath,
-        paths: lossyListingRows([
-          ...new Set([...attachmentPaths, ...filePaths]),
-        ]),
-        exclude,
-      });
-      if (attachmentPaths.some((path) => !allowed.paths.includes(path)))
-        throw new Error(
-          "An attachment is excluded from AI context. Remove it before sending again.",
-        );
-      if (!current()) return null;
-      return {
-        file: filePaths.every((path) => allowed.paths.includes(path))
-          ? file
-          : null,
-      };
-    };
+
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
-        const prepared = await prepareContext();
+        const prepared = await prepareMrChatContext(
+          context,
+          attachments,
+          file,
+          current,
+        );
         if (!prepared || !current()) return;
         patchTurn({
           statusText: restoreHistory
@@ -378,6 +403,8 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
             mcpSelfRemote: context.lens ?? "origin",
             isolation: "worktree",
             nativeSessionId: nativeId,
+            liveSteering:
+              initial.agent === "codex" && permissionMode !== "full-access",
             onEvent: (event) => {
               const session = current();
               if (!accepting || !session) return;
@@ -414,6 +441,16 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
                 }));
               const active = session.turns[index];
               switch (event.kind) {
+                case "steeringUnavailable":
+                  patch(id, (entry) => ({
+                    ...entry,
+                    steeringUnavailable: true,
+                  }));
+                  break;
+                case "steeringReady":
+                  flight.steerTurnId = event.turnId;
+                  patch(id, (entry) => ({ ...entry, steeringReady: true }));
+                  break;
                 case "nativeSession":
                   patch(id, (entry) => ({
                     ...entry,
@@ -479,6 +516,12 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
         } finally {
           accepting = false;
           flight.launched = false;
+          flight.steerTurnId = null;
+          patch(id, (entry) =>
+            entry.steeringReady || entry.steeringUnavailable
+              ? { ...entry, steeringReady: false, steeringUnavailable: false }
+              : entry,
+          );
         }
         if (!missingThread || !current()) break;
         // Retire the unavailable thread only after its transport has settled.
@@ -656,6 +699,104 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
         file,
         uploads,
       );
+    },
+    steer: async (
+      id,
+      context,
+      prompt,
+      attachments,
+      file,
+      uploads = [],
+      stillDraft,
+    ) => {
+      const message = prompt.trim();
+      const flight = flights.get(id);
+      const available = () => {
+        const session = get().sessions.find((entry) => entry.id === id);
+        return flight &&
+          flights.get(id) === flight &&
+          flight.launched &&
+          !flight.cancelled &&
+          !flight.terminalSeen &&
+          flight.headSha === context.headSha &&
+          session &&
+          session.agent === "codex" &&
+          session.running &&
+          !session.cancelling &&
+          session.steeringReady &&
+          session.turns[flight.index]?.status === "running" &&
+          matchesMrChat(session, context)
+          ? session
+          : null;
+      };
+      const session = available();
+      if (
+        !flight ||
+        !session ||
+        flight.steering ||
+        !message ||
+        !validContext(context)
+      ) {
+        throw new Error(
+          "This Codex turn is no longer accepting follow-ups. Your draft was kept.",
+        );
+      }
+      flight.steering = true;
+      try {
+        const prepared = await prepareMrChatContext(
+          context,
+          attachments,
+          file,
+          available,
+        );
+        const expectedTurnId = flight.steerTurnId;
+        if (
+          !prepared ||
+          !expectedTurnId ||
+          !available() ||
+          (stillDraft && !stillDraft())
+        ) {
+          throw new Error(
+            "The chat or draft changed. Send again when you are ready.",
+          );
+        }
+        const permissionMode =
+          session.permissionMode ??
+          defaultAgentPermission(session.agent, session.readOnly);
+        const images = uploads
+          .filter((upload) => upload.kind === "image")
+          .map(({ mime, base64 }) => ({ mime, base64 }));
+        await steerAgentSession(
+          flight.sessionId,
+          expectedTurnId,
+          buildMrChatPrompt(context, message, attachments, {
+            readOnly: agentPermissionReadOnly(permissionMode),
+            permissionMode,
+            includeMrLink: false,
+            file: prepared.file,
+            uploads,
+          }),
+          images,
+        );
+        // The reply acknowledges this turn even if it finished while the
+        // frontend awaited the RPC. Never append to a newer turn.
+        patch(id, (entry) => ({
+          ...entry,
+          turns: entry.turns.map((turn, index) =>
+            index === flight.index
+              ? {
+                  ...turn,
+                  followUps: [
+                    ...(turn.followUps ?? []),
+                    { id: crypto.randomUUID(), prompt: message },
+                  ],
+                }
+              : turn,
+          ),
+        }));
+      } finally {
+        flight.steering = false;
+      }
     },
     queue: (id, context, message) => {
       const session = get().sessions.find((entry) => entry.id === id);

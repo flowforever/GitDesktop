@@ -51,6 +51,20 @@ export const zhCN = {
   General: "常规",
   Appearance: "外观",
   "Slash commands": "斜杠命令",
+  "This Codex turn cannot accept live follow-ups. Your draft is kept.":
+    "这个 Codex 回合不支持即时跟进，草稿已保留。",
+  "Waiting for this Codex turn to accept follow-ups.":
+    "正在等待 Codex 回合就绪，以便继续发送。",
+  "Send a follow-up to the active Codex turn.":
+    "发送跟进消息到正在运行的 Codex 回合。",
+  "This Codex turn cannot receive live follow-ups. You can send your draft after it finishes.":
+    "这个 Codex 回合不支持即时跟进，结束后可发送草稿。",
+  "Codex is working. You can keep editing your draft.":
+    "Codex 正在处理，你可以继续编辑草稿。",
+  "Harness skills": "当前 Harness 的技能",
+  "Tracked repository files": "仓库已跟踪文件",
+  "Suggestions unavailable": "暂时无法加载建议",
+  "No matching suggestions": "没有匹配的建议",
   "MCP servers": "MCP 服务",
   Automations: "自动化",
   Notifications: "通知",

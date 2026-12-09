@@ -164,7 +164,9 @@ export type ReviewEvent =
   /** The CLI's own resume id captured on turn 1 (Codex thread / opencode session)
    *  — persisted so a host session resumes the right conversation. Only sessions
    *  care; reviews ignore it. */
-  | { kind: "nativeSession"; id: string };
+  | { kind: "nativeSession"; id: string }
+  | { kind: "steeringReady"; turnId: string }
+  | { kind: "steeringUnavailable" };
 
 /** The provider id each agent kind belongs to — a total map, so a new kind can't
  *  silently lose its provider. Both directions read it, so the relation has a
@@ -363,6 +365,8 @@ export interface AgentSessionArgs {
   mcpSelfRemote?: RemoteLens;
   /** Bounded, user-chosen raster bytes for the host Codex input, never paths. */
   inputImages?: { mime: string; base64: string }[];
+  /** Opt in to an interactive Codex transport; other sessions retain their CLI. */
+  liveSteering?: boolean;
   onEvent: (event: ReviewEvent) => void;
 }
 
@@ -411,6 +415,7 @@ export async function runAgentSession(
     mcpSelf: Boolean(args.mcpSelf),
     mcpSelfRemote: args.mcpSelfRemote,
     ...(args.inputImages?.length ? { inputImages: args.inputImages } : {}),
+    ...(args.liveSteering ? { liveSteering: true } : {}),
     onEvent: channel,
   });
   await gate.finish(returned);
@@ -420,3 +425,17 @@ export async function runAgentSession(
 /** Signals an in-flight session to stop (shares the backend cancel registry). */
 export const cancelAgentSession = (sessionId: string) =>
   invoke<void>("agent_review_cancel", { reviewId: sessionId });
+
+/** Delivers a follow-up to the already-running Codex turn; does not start a second process. */
+export const steerAgentSession = (
+  sessionId: string,
+  expectedTurnId: string,
+  userPrompt: string,
+  inputImages?: AgentSessionArgs["inputImages"],
+) =>
+  invoke<void>("agent_session_steer", {
+    sessionId,
+    expectedTurnId,
+    userPrompt,
+    ...(inputImages?.length ? { inputImages } : {}),
+  });

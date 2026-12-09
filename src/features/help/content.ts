@@ -1776,6 +1776,15 @@ read-only and does not post a review on your behalf. Drag the chat's left bounda
 use the arrow keys. Your width, draft, attachments and running conversation are
 preserved when you collapse or expand the pane.
 
+In Codex **Auto** or **Read-only**, use **Send** once the active turn accepts
+follow-ups. The same turn receives the message; failed sends keep your draft.
+Other harnesses and Codex **Full Access** retain **Queue** for the next turn.
+
+Use **/** to complete commands for the selected harness, **$** in Codex for
+installed skills, or **@** for an AI-eligible tracked file path. Enter or Tab
+inserts a suggestion; press Enter again to send. A file path alone does not
+attach the file's contents.
+
 If Codex can no longer find its local session, MR chat restores recent saved
 messages, the MR link and current file versions in a new CLI session. Older history
 may be truncated; previous code attachments and tool output are not restored.

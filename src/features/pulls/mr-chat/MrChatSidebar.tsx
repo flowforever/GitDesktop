@@ -1,4 +1,5 @@
 import {
+  ArrowUpIcon,
   CaretRightIcon,
   FilePlusIcon,
   PaperclipIcon,
@@ -13,6 +14,7 @@ import {
   useEffect,
   useEffectEvent,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -69,6 +71,8 @@ import { errorMessage } from "@/lib/tauri/invoke";
 import { useLatestRef } from "@/lib/use-latest-ref";
 import { buildPrSnapshotContext, decodePrFullFile } from "../pr-full-context";
 import { verifiedMrSelection, verifiedMrSourceSelection } from "./attachments";
+import { ComposerSuggestions } from "./ComposerSuggestions";
+import { type ComposerChoice, useMrChatCompletion } from "./completion";
 import {
   type MrChatAttachment,
   type MrChatContext,
@@ -237,6 +241,8 @@ function ScopedMrChat({
       `${AGENT_LABELS[entry.agent]} · ${entry.purpose === "review" ? "AI Review" : (entry.turns[0]?.prompt.split("\n")[0] ?? "Chat")}${matchesMrChat(entry, context) ? (entry.running ? " · Working…" : " · Awaiting input") : " · History"}`,
     ]),
   ]);
+  const liveCodex = agent === "codex" && permissionMode !== "full-access";
+  const canSteer = Boolean(liveCodex && session?.steeringReady);
   const permissionsLocked =
     !enabled ||
     !hydrated ||
@@ -261,6 +267,35 @@ function ScopedMrChat({
   const [showContext, setShowContext] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  const composing = useRef(false);
+  const completion = useMrChatCompletion({
+    agent,
+    repoPath: context.repoPath,
+    enabled: enabled && hydrated,
+    draftKey: currentDraftKey,
+    value: draft.value,
+    customCommands: settings.data?.customCommands ?? [],
+    ignorePatterns: settings.data?.aiIgnorePatterns,
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: resize when the draft or transcript editor changes
+  useLayoutEffect(() => {
+    const input = composerRef.current;
+    if (!input) return;
+    input.style.height = "auto";
+    input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
+  }, [draft.value, currentDraftKey]);
+  const insertChoice = (choice: ComposerChoice) => {
+    const input = composerRef.current;
+    const picked = completion.pick(choice);
+    if (!input || !picked || !enabled || !hydrated) return;
+    draft.set(picked.text);
+    requestAnimationFrame(() => {
+      if (!input.isConnected) return;
+      input.focus();
+      input.setSelectionRange(picked.caret, picked.caret);
+    });
+  };
+
   const live = useRef(true);
   const currentEnabled = useLatestRef(enabled);
   const currentHead = useLatestRef(context.headSha);
@@ -669,20 +704,29 @@ function ScopedMrChat({
     agent !== "codex" && uploads.some((file) => file.kind === "image");
 
   const submit = async () => {
-    const message = draft.value.trim();
+    const text = draft.value.trim();
     if (
       !enabled ||
       !hydrated ||
-      !message ||
+      !text ||
       queued ||
       readingUploads ||
       unsupportedUploads ||
       session?.cancelling ||
+      (session?.running && liveCodex && !canSteer) ||
       loadingFile ||
       preparingContext
     )
       return;
-    const queueRequested = session?.running === true;
+    const message = completion.resolve(text);
+    if (message === null) {
+      draft.set("");
+      completion.dismiss();
+      focusComposer();
+      return;
+    }
+    const steerRequested = session?.running === true && canSteer;
+    const queueRequested = session?.running === true && !steerRequested;
     const file = code.readFile();
     if (!file && code.hasPaintedFile()) {
       setAttachmentError(
@@ -693,7 +737,7 @@ function ScopedMrChat({
     const captured = currentForm.current;
     const token = ++fileRead.current;
     setAttachmentError(null);
-    if (file) setPreparingContext(true);
+    if (file || steerRequested) setPreparingContext(true);
     try {
       const metadata = file ? await currentFileContext(file) : null;
       if (
@@ -714,14 +758,21 @@ function ScopedMrChat({
         throw new Error(
           "The viewed file changed while its context loaded. Send again to use the current file.",
         );
-      const latest = currentForm.current;
-      if (
-        Object.keys(captured).some(
-          (key) =>
-            captured[key as keyof typeof captured] !==
-            latest[key as keyof typeof latest],
-        )
-      )
+      const matchingDraft = () => {
+        const latest = currentForm.current;
+        return (
+          live.current &&
+          currentEnabled.current &&
+          currentHead.current === context.headSha &&
+          fileRead.current === token &&
+          Object.keys(captured).every(
+            (key) =>
+              captured[key as keyof typeof captured] ===
+              latest[key as keyof typeof latest],
+          )
+        );
+      };
+      if (!matchingDraft())
         throw new Error(
           "The draft changed while file context loaded. Send again when you are ready.",
         );
@@ -730,7 +781,19 @@ function ScopedMrChat({
         const liveSession = store.sessions.find(
           (entry) => entry.id === session.id,
         );
-        if (queueRequested) {
+        if (steerRequested) {
+          await store.steer(
+            session.id,
+            context,
+            message,
+            activeAttachments,
+            metadata,
+            uploads,
+            matchingDraft,
+          );
+          // Acknowledgement must not erase text typed during submission.
+          if (!matchingDraft()) return;
+        } else if (queueRequested) {
           if (
             !store.queue(session.id, context, {
               prompt: message,
@@ -830,9 +893,15 @@ function ScopedMrChat({
                 ? "One message is already queued."
                 : session?.cancelling
                   ? "The agent is stopping. You can keep editing your draft."
-                  : !draft.value.trim()
-                    ? "Type a message about this MR."
-                    : null;
+                  : busy && liveCodex && !canSteer
+                    ? session?.steeringUnavailable
+                      ? t(
+                          "This Codex turn cannot accept live follow-ups. Your draft is kept.",
+                        )
+                      : t("Waiting for this Codex turn to accept follow-ups.")
+                    : !draft.value.trim()
+                      ? "Type a message about this MR."
+                      : null;
   const busyHintId = useId();
   const queuePaused =
     queued &&
@@ -906,31 +975,6 @@ function ScopedMrChat({
           onClick={attachSelection}
         >
           <SelectionIcon />
-        </DisabledReasonButton>
-        <input
-          ref={uploadInput}
-          type="file"
-          multiple
-          hidden
-          aria-label="Choose files for MR chat"
-          onChange={(event) => {
-            const files = Array.from(event.currentTarget.files ?? []);
-            event.currentTarget.value = "";
-            void attachUploads(files);
-          }}
-        />
-        <DisabledReasonButton
-          size="icon-xs"
-          variant="ghost"
-          aria-label="Attach local files"
-          aria-describedby={uploadHelpId}
-          title="Attach local files"
-          className="rounded-sm"
-          disabled={!enabled || !hydrated || preparingContext || readingUploads}
-          reason="Wait for the draft and attachments to finish loading."
-          onClick={() => uploadInput.current?.click()}
-        >
-          <PaperclipIcon aria-hidden />
         </DisabledReasonButton>
       </div>
       {showContext && (
@@ -1136,93 +1180,204 @@ function ScopedMrChat({
         <p id={busyHintId} className="text-xs text-muted-foreground">
           {session?.cancelling
             ? "Stopping… You can keep editing your next draft."
-            : "Generating a response. Keep typing or queue your next message."}
+            : canSteer
+              ? t("Send a follow-up to the active Codex turn.")
+              : liveCodex
+                ? session?.steeringUnavailable
+                  ? t(
+                      "This Codex turn cannot receive live follow-ups. You can send your draft after it finishes.",
+                    )
+                  : t("Codex is working. You can keep editing your draft.")
+                : "Generating a response. Keep typing or queue your next message."}
         </p>
       )}
-      <textarea
-        ref={composerRef}
-        aria-label="Message about this MR"
-        aria-describedby={busy ? `${busyHintId} ${uploadHelpId}` : uploadHelpId}
-        placeholder={
-          busy
-            ? "Write your next message…"
-            : session?.purpose === "review" && !session.turns.length
-              ? "Edit your review prompt…"
-              : "Ask about this MR…"
-        }
-        value={draft.value}
-        onPaste={pasteUploads}
-        readOnly={!enabled || !hydrated}
-        onChange={(event) => draft.set(event.target.value)}
-        rows={3}
-        onKeyDown={(event) => {
-          if (
-            event.key === "Enter" &&
-            !event.shiftKey &&
-            !event.nativeEvent.isComposing
-          ) {
-            event.preventDefault();
-            void submit();
+      <div className="relative flex flex-col gap-1.5 rounded-2xl border border-input bg-background p-2.5 shadow-sm focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/40">
+        <ComposerSuggestions menu={completion} onPick={insertChoice} />
+        <textarea
+          ref={composerRef}
+          aria-autocomplete="list"
+          aria-controls={completion.token ? completion.id : undefined}
+          aria-activedescendant={
+            completion.token && completion.choices.length
+              ? `${completion.id}-${completion.active}`
+              : undefined
           }
-        }}
-        className="max-h-40 min-h-20 w-full resize-y rounded-[7px] border border-input bg-background px-2.5 py-2 text-xs leading-relaxed outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50"
-      />
-      <div className="flex min-w-0 items-center gap-1">
-        <div className="min-w-0 flex-1">
-          <ModelPicker
-            value={model}
-            agent={agent}
-            active={enabled}
-            className="w-full max-w-none min-w-0"
-            onChange={(value) => {
-              if (session)
-                useMrChatStore.getState().setModel(session.id, context, value);
-              else setStartModel({ agent, value });
+          aria-label="Message about this MR"
+          aria-describedby={
+            busy ? `${busyHintId} ${uploadHelpId}` : uploadHelpId
+          }
+          placeholder={
+            busy
+              ? "Write your next message…"
+              : session?.purpose === "review" && !session.turns.length
+                ? "Edit your review prompt…"
+                : "Ask about this MR…"
+          }
+          value={draft.value}
+          onPaste={pasteUploads}
+          readOnly={!enabled || !hydrated}
+          onChange={(event) => {
+            const input = event.currentTarget;
+            draft.set(input.value);
+            if (!composing.current)
+              completion.sync(
+                input.value,
+                input.selectionStart,
+                input.selectionEnd,
+              );
+          }}
+          onSelect={(event) => {
+            if (composing.current) return;
+            const input = event.currentTarget;
+            completion.sync(
+              input.value,
+              input.selectionStart,
+              input.selectionEnd,
+            );
+          }}
+          onBlur={completion.dismiss}
+          onCompositionStart={() => {
+            composing.current = true;
+            completion.dismiss();
+          }}
+          onCompositionEnd={(event) => {
+            composing.current = false;
+            const input = event.currentTarget;
+            completion.sync(
+              input.value,
+              input.selectionStart,
+              input.selectionEnd,
+            );
+          }}
+          rows={1}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || composing.current) return;
+            if (
+              completion.token &&
+              !event.altKey &&
+              !event.ctrlKey &&
+              !event.metaKey &&
+              !event.shiftKey
+            ) {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                completion.dismiss();
+                return;
+              }
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                completion.move(event.key === "ArrowDown" ? 1 : -1);
+                return;
+              }
+              if (event.key === "Enter" || event.key === "Tab") {
+                const choice = completion.choices[completion.active];
+                if (choice) {
+                  event.preventDefault();
+                  insertChoice(choice);
+                  return;
+                }
+                // Do not send a partial token while its menu is still loading.
+                if (event.key === "Enter" && completion.loading) {
+                  event.preventDefault();
+                  return;
+                }
+              }
+            }
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              void submit();
+            }
+          }}
+          className="max-h-40 min-h-10 w-full resize-none bg-transparent px-1 text-sm leading-relaxed outline-none placeholder:text-muted-foreground"
+        />
+        <div className="flex min-w-0 items-center gap-1">
+          <input
+            ref={uploadInput}
+            type="file"
+            multiple
+            hidden
+            aria-label="Choose files for MR chat"
+            onChange={(event) => {
+              const files = Array.from(event.currentTarget.files ?? []);
+              event.currentTarget.value = "";
+              void attachUploads(files);
             }}
           />
-        </div>
-        <EffortPicker
-          value={effort}
-          className="min-w-0 shrink-0"
-          onChange={(value) => {
-            if (session)
-              useMrChatStore.getState().setEffort(session.id, context, value);
-            else setStartEffort({ agent, value });
-          }}
-        />
-        {session?.running && (
-          <Button
-            size="icon-sm"
-            variant="outline"
-            aria-label="Stop response"
-            title="Stop response"
-            className="shrink-0 rounded-sm"
-            onClick={() =>
-              useMrChatStore.getState().cancel(session.id, context)
+          <DisabledReasonButton
+            size="icon-xs"
+            variant="ghost"
+            aria-label="Attach local files"
+            aria-describedby={uploadHelpId}
+            title="Attach local files"
+            className="rounded-full"
+            disabled={
+              !enabled || !hydrated || preparingContext || readingUploads
             }
+            reason="Wait for the draft and attachments to finish loading."
+            onClick={() => uploadInput.current?.click()}
           >
-            <StopIcon aria-hidden />
-          </Button>
-        )}
-        <DisabledReasonButton
-          size="sm"
-          aria-label={busy ? "Queue message" : "Send message"}
-          disabled={pendingReason !== null}
-          reason={pendingReason}
-          wrapperClassName="shrink-0"
-          className="rounded-sm"
-          onClick={submit}
-        >
-          {preparingContext ? (
-            <>
-              <Spinner className="size-3" /> Preparing…
-            </>
-          ) : busy ? (
-            "Queue"
-          ) : (
-            "Send"
+            <PaperclipIcon aria-hidden />
+          </DisabledReasonButton>
+          <div className="min-w-0 flex-1">
+            <ModelPicker
+              value={model}
+              agent={agent}
+              active={enabled}
+              className="w-full max-w-none min-w-0 rounded-full"
+              onChange={(value) => {
+                if (session)
+                  useMrChatStore
+                    .getState()
+                    .setModel(session.id, context, value);
+                else setStartModel({ agent, value });
+              }}
+            />
+          </div>
+          <EffortPicker
+            value={effort}
+            className="min-w-0 shrink-0 rounded-full"
+            onChange={(value) => {
+              if (session)
+                useMrChatStore.getState().setEffort(session.id, context, value);
+              else setStartEffort({ agent, value });
+            }}
+          />
+          {session?.running && (
+            <Button
+              size="icon-sm"
+              variant="outline"
+              aria-label="Stop response"
+              title="Stop response"
+              className="shrink-0 rounded-full"
+              onClick={() =>
+                useMrChatStore.getState().cancel(session.id, context)
+              }
+            >
+              <StopIcon aria-hidden />
+            </Button>
           )}
-        </DisabledReasonButton>
+          <DisabledReasonButton
+            size={preparingContext || (busy && !liveCodex) ? "sm" : "icon-sm"}
+            aria-label={busy && !liveCodex ? "Queue message" : "Send message"}
+            title={busy && !liveCodex ? "Queue message" : "Send message"}
+            disabled={pendingReason !== null}
+            reason={pendingReason}
+            wrapperClassName="shrink-0"
+            className="rounded-full"
+            onClick={submit}
+          >
+            {preparingContext ? (
+              <>
+                <Spinner className="size-3" /> Preparing…
+              </>
+            ) : busy && !liveCodex ? (
+              "Queue"
+            ) : (
+              <ArrowUpIcon aria-hidden weight="bold" />
+            )}
+          </DisabledReasonButton>
+        </div>
       </div>
     </div>
   );

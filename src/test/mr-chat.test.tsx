@@ -36,12 +36,15 @@ import { useDiffLayoutStore } from "@/lib/stores/diff-layout";
 const external = vi.hoisted(() => ({
   run: vi.fn(),
   cancel: vi.fn(),
+  steer: vi.fn(),
   snapshot: vi.fn(),
   load: vi.fn(),
   save: vi.fn(),
   filter: vi.fn(),
   paths: vi.fn(),
   comparison: vi.fn(),
+  commands: vi.fn(),
+  trackedFiles: vi.fn(),
   settings: vi.fn(),
   openExternalFile: vi.fn(),
 }));
@@ -52,6 +55,12 @@ vi.mock("@/lib/ai/agent", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/ai/agent")>()),
   runAgentSession: external.run,
   cancelAgentSession: external.cancel,
+  steerAgentSession: external.steer,
+}));
+vi.mock("@/lib/git/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/git/api")>()),
+  readAgentCommands: external.commands,
+  gitListTracked: external.trackedFiles,
 }));
 vi.mock("@/lib/git/api/pr-snapshot", () => ({
   gitPrSnapshotFile: external.snapshot,
@@ -162,8 +171,11 @@ beforeEach(() => {
       return null;
     });
   external.cancel.mockReset().mockResolvedValue(undefined);
+  external.steer.mockReset().mockResolvedValue(undefined);
   external.openExternalFile.mockReset();
   external.settings.mockReset().mockResolvedValue(DEFAULT_SETTINGS);
+  external.commands.mockReset().mockResolvedValue([]);
+  external.trackedFiles.mockReset().mockResolvedValue([]);
   external.paths
     .mockReset()
     .mockImplementation(async ({ paths }: { paths: { path: string }[] }) => ({
@@ -743,6 +755,74 @@ describe("MR chat scope", () => {
     expect(external.run.mock.calls[0][0]).toMatchObject({ resume: false });
   });
 
+  it("sends multiple follow-ups to the exact active Codex turn without a local queue", async () => {
+    let running!: AgentSessionArgs;
+    let settle!: () => void;
+    external.run.mockImplementationOnce((args: AgentSessionArgs) => {
+      running = args;
+      args.onEvent({ kind: "steeringReady", turnId: "live-turn" });
+      return new Promise<void>((resolve) => {
+        settle = resolve;
+      });
+    });
+    const user = userEvent.setup();
+    mountSidebar();
+    const editor = () =>
+      screen.getByRole("textbox", { name: "Message about this MR" });
+    await user.type(editor(), "Start Codex{Enter}");
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    expect(running.liveSteering).toBe(true);
+    await user.type(editor(), "Adjust direction{Enter}");
+    await screen.findByText("Adjust direction");
+    expect(editor()).toHaveValue("");
+    expect(external.steer).toHaveBeenCalledWith(
+      running.sessionId,
+      "live-turn",
+      expect.stringContaining("Adjust direction"),
+      [],
+    );
+    await user.type(editor(), "Keep the fallback{Enter}");
+    await screen.findByText("Keep the fallback");
+    expect(external.steer).toHaveBeenCalledTimes(2);
+    expect(external.run).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Queued next message")).not.toBeInTheDocument();
+    await act(async () => {
+      running.onEvent({
+        kind: "done",
+        text: "Updated result",
+        isError: false,
+        costUsd: null,
+      });
+      settle();
+    });
+    await screen.findByText("Updated result");
+  });
+
+  it("keeps the draft when Codex rejects a follow-up instead of queuing or starting a turn", async () => {
+    let settle!: () => void;
+    external.run.mockImplementationOnce((args: AgentSessionArgs) => {
+      args.onEvent({ kind: "steeringReady", turnId: "first" });
+      return new Promise<void>((resolve) => {
+        settle = resolve;
+      });
+    });
+    external.steer.mockRejectedValueOnce(new Error("Turn already finished"));
+    const user = userEvent.setup();
+    mountSidebar();
+    const editor = () =>
+      screen.getByRole("textbox", { name: "Message about this MR" });
+    await user.type(editor(), "Start Codex{Enter}");
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    await user.type(editor(), "Keep this message{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Turn already finished",
+    );
+    expect(editor()).toHaveValue("Keep this message");
+    expect(screen.queryByText("Queued next message")).not.toBeInTheDocument();
+    expect(external.run).toHaveBeenCalledTimes(1);
+    await act(async () => settle());
+  });
+
   it("queues an explicit follow-up while keeping the next draft editable", async () => {
     let first!: AgentSessionArgs;
     let settle!: () => void;
@@ -753,7 +833,7 @@ describe("MR chat scope", () => {
       });
     });
     const user = userEvent.setup();
-    mountSidebar();
+    mountSidebar(context, false, { defaultAgent: "claude" });
     const composer = () =>
       screen.getByRole("textbox", { name: "Message about this MR" });
 
@@ -839,7 +919,7 @@ describe("MR chat scope", () => {
       });
     });
     const user = userEvent.setup();
-    const sidebar = mountSidebar();
+    const sidebar = mountSidebar(context, false, { defaultAgent: "claude" });
     const composer = () =>
       screen.getByRole("textbox", { name: "Message about this MR" });
     const add = (file: File) =>
@@ -914,7 +994,7 @@ describe("MR chat scope", () => {
         }),
     );
     const user = userEvent.setup();
-    mountSidebar();
+    mountSidebar(context, false, { defaultAgent: "claude" });
     const composer = () =>
       screen.getByRole("textbox", { name: "Message about this MR" });
 
@@ -944,7 +1024,7 @@ describe("MR chat scope", () => {
       });
     });
     const user = userEvent.setup();
-    const sidebar = mountSidebar();
+    const sidebar = mountSidebar(context, false, { defaultAgent: "claude" });
     const composer = () =>
       screen.getByRole("textbox", { name: "Message about this MR" });
 
@@ -2278,5 +2358,135 @@ describe("MR code attachments", () => {
     selection?.addRange(range);
     expect(readMrCodeSelection(host)).toBeNull();
     host.remove();
+  });
+});
+
+describe("MR chat composer completions", () => {
+  const catalog = (name: string, kind: "command" | "skill", prompt = "") => ({
+    name,
+    kind,
+    prompt,
+    description: "",
+    argumentHint: "",
+    scope: "project",
+  });
+
+  it("selects a Codex skill without sending and resolves it on the next Enter", async () => {
+    const user = userEvent.setup();
+    external.commands.mockImplementation(
+      async (_repo: string, agent: string) =>
+        agent === "codex"
+          ? [catalog("code-audit", "skill"), catalog("test-builder", "skill")]
+          : [catalog("other-harness", "skill")],
+    );
+    mountSidebar();
+    const editor = await screen.findByRole("textbox", {
+      name: "Message about this MR",
+    });
+    await waitFor(() => expect(editor).not.toHaveAttribute("readonly"));
+    await user.type(editor, "$");
+    const options = await screen.findAllByRole("option");
+    expect(options).toHaveLength(2);
+    expect(screen.queryByText("other-harness")).not.toBeInTheDocument();
+    expect(external.commands).toHaveBeenCalledWith(context.repoPath, "codex");
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(editor).toHaveValue("$test-builder ");
+    expect(external.run).not.toHaveBeenCalled();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    expect(external.run.mock.calls[0][0].userPrompt).toContain(
+      'Use the "test-builder" skill.',
+    );
+  });
+
+  it("uses the active harness's command catalogue without showing Codex-only skills", async () => {
+    const user = userEvent.setup();
+    external.commands.mockImplementation(
+      async (_repo: string, agent: string) =>
+        agent === "claude"
+          ? [catalog("clarify-review", "command", "Clarify notes: $ARGUMENTS")]
+          : [catalog("codex-only", "command")],
+    );
+    mountSidebar();
+    await user.click(screen.getByRole("combobox", { name: "Agent" }));
+    await user.click(await screen.findByRole("option", { name: "Claude" }));
+    const editor = await screen.findByRole("textbox", {
+      name: "Message about this MR",
+    });
+    await waitFor(() => expect(editor).not.toHaveAttribute("readonly"));
+    await user.type(editor, "$");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    await user.clear(editor);
+    await user.type(editor, "/clar");
+    const match = await screen.findByRole("option", { name: "clarify-review" });
+    expect(external.commands).toHaveBeenCalledWith(context.repoPath, "claude");
+    await user.click(match);
+    expect(editor).toHaveValue("/clarify-review ");
+    expect(external.run).not.toHaveBeenCalled();
+    await user.type(editor, "the diff{Enter}");
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    expect(external.run.mock.calls[0][0].userPrompt).toContain(
+      "Clarify notes: the diff",
+    );
+  });
+
+  it("completes only suggestible tracked paths, leaving later draft text alone", async () => {
+    const user = userEvent.setup();
+    external.trackedFiles.mockResolvedValue([
+      { path: "src/cache test.ts", undecodable: false },
+      { path: "src/forbidden.ts", undecodable: false },
+      { path: ".env", undecodable: false },
+      { path: "src/bad.ts", undecodable: true },
+      { path: "/outside.ts", undecodable: false },
+    ]);
+    external.paths.mockImplementation(
+      async ({
+        paths,
+      }: {
+        paths: { path: string; undecodable: boolean }[];
+      }) => ({
+        paths: paths
+          .filter(
+            (entry) => !entry.undecodable && entry.path !== "src/forbidden.ts",
+          )
+          .map((entry) => entry.path),
+        excluded: 2,
+        unreadable: 1,
+      }),
+    );
+    mountSidebar();
+    const editor = await screen.findByRole<HTMLTextAreaElement>("textbox", {
+      name: "Message about this MR",
+    });
+    await waitFor(() => expect(editor).not.toHaveAttribute("readonly"));
+    await user.type(editor, "Explain @cachxxx changes");
+    await user.keyboard("{Home}{ArrowRight>13/}");
+    const matches = await screen.findAllByRole("option");
+    expect(matches).toHaveLength(1);
+    expect(matches[0]).toHaveTextContent("src/cache test.ts");
+    await user.keyboard("{Tab}");
+    expect(editor).toHaveValue('Explain @"src/cache test.ts" changes');
+    expect(external.run).not.toHaveBeenCalled();
+    expect(external.trackedFiles).toHaveBeenCalledWith(context.repoPath);
+    expect(external.paths.mock.calls[0][0].paths).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ path: ".env" })]),
+    );
+  });
+
+  it("can dismiss the popup with Escape and does not submit during IME composition", async () => {
+    const user = userEvent.setup();
+    mountSidebar();
+    const editor = await screen.findByRole("textbox", {
+      name: "Message about this MR",
+    });
+    await waitFor(() => expect(editor).not.toHaveAttribute("readonly"));
+    await user.type(editor, "/");
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    fireEvent.compositionStart(editor);
+    fireEvent.keyDown(editor, { key: "Enter", isComposing: true });
+    expect(external.run).not.toHaveBeenCalled();
+    expect(editor).toHaveValue("/");
   });
 });

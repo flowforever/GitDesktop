@@ -58,6 +58,16 @@ function turnOf(value: unknown, interrupted: boolean): SessionTurn | null {
     return null;
   return {
     prompt: value.prompt,
+    ...(Array.isArray(value.followUps)
+      ? {
+          followUps: value.followUps.filter(
+            (item): item is { id: string; prompt: string } =>
+              record(item) &&
+              typeof item.id === "string" &&
+              typeof item.prompt === "string",
+          ),
+        }
+      : {}),
     narration: value.narration,
     status:
       pending && interrupted
