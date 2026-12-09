@@ -63,6 +63,7 @@ import {
   prSnapshotFileOptions,
 } from "@/lib/git/queries/pr-snapshot";
 import type { RemoteLens } from "@/lib/git/types";
+import { hasChordModifier } from "@/lib/hotkeys/binding";
 import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
 import { useT } from "@/lib/i18n/runtime";
 import { useMrTextDraft } from "@/lib/pulls/mr-document-drafts";
@@ -277,23 +278,39 @@ function ScopedMrChat({
     customCommands: settings.data?.customCommands ?? [],
     ignorePatterns: settings.data?.aiIgnorePatterns,
   });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: resize when the draft or transcript editor changes
+  const insertedCaret = useRef<{
+    key: string;
+    text: string;
+    caret: number;
+  } | null>(null);
   useLayoutEffect(() => {
     const input = composerRef.current;
+    const insertion = insertedCaret.current;
+    insertedCaret.current = null;
     if (!input) return;
     input.style.height = "auto";
     input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
+    // Restore on commit, before the next key event can type at the old caret.
+    if (
+      insertion?.key === currentDraftKey &&
+      insertion.text === draft.value &&
+      input.value === draft.value
+    ) {
+      input.focus();
+      input.setSelectionRange(insertion.caret, insertion.caret);
+    }
   }, [draft.value, currentDraftKey]);
   const insertChoice = (choice: ComposerChoice) => {
     const input = composerRef.current;
     const picked = completion.pick(choice);
     if (!input || !picked || !enabled || !hydrated) return;
-    draft.set(picked.text);
-    requestAnimationFrame(() => {
-      if (!input.isConnected) return;
+    if (input.value === picked.text) {
       input.focus();
       input.setSelectionRange(picked.caret, picked.caret);
-    });
+    } else {
+      insertedCaret.current = { key: currentDraftKey, ...picked };
+      draft.set(picked.text);
+    }
   };
 
   const live = useRef(true);
@@ -1254,9 +1271,8 @@ function ScopedMrChat({
             if (event.nativeEvent.isComposing || composing.current) return;
             if (
               completion.token &&
-              !event.altKey &&
-              !event.ctrlKey &&
-              !event.metaKey &&
+              !hasChordModifier(event) &&
+              !event.getModifierState("AltGraph") &&
               !event.shiftKey
             ) {
               if (event.key === "Escape") {
