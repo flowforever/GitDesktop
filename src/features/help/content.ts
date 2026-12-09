@@ -4583,7 +4583,11 @@ where there's an equivalent.`,
     label: "Settings",
     body: `# Settings
 
-Open **Settings** from the header gear (or {{kbd:open-settings}}). The sidebar groups
+Open **Settings** from the header gear (or {{kbd:open-settings}}). Settings uses one
+work tab. Links to specific settings sections focus that same tab. Switching to
+another work tab leaves Settings open, and closing or switching away still checks for
+unsaved changes. Close the active Settings tab with {{kbd:work-close-review}}.
+The sidebar groups
 sections into Application, Git & tools{{ai}}, AI & automation{{/ai}}, and Help. Appearance
 changes such as theme, language, and zoom apply immediately. Leaving Settings with
 unsaved changes asks to save or discard first, whether you leave through Back,

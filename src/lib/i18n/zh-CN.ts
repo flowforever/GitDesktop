@@ -479,6 +479,8 @@ export const zhCN = {
   "Close Review tab": "关闭评审标签页",
   "Close active tab": "关闭当前标签页",
   "Close Tab": "关闭标签页",
+  "Close Settings tab": "关闭设置标签页",
+  "Application settings": "应用设置",
   "Focus the filter": "聚焦筛选框",
   "Refresh My Works": "刷新我的工作",
   "Review: Changes": "评审：更改",
