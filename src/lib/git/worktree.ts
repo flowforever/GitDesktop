@@ -47,6 +47,8 @@ export interface UserWorktree {
   /** Epoch ms of the worktree's last git activity, probed from its index file's
    *  mtime with HEAD as the fallback. null when neither is readable. */
   lastActivityMs: number | null;
+  /** Committer time of the current HEAD, in epoch ms. */
+  headCommitMs?: number | null;
 }
 
 /** Lists the repo's *user* worktrees for the worktree manager — every checkout
