@@ -1,5 +1,5 @@
-use std::fs::{self, File, Metadata};
-use std::io::{self, Read};
+use std::fs::{self, Metadata};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -52,27 +52,6 @@ fn is_git_directory(path: &Path) -> bool {
         && plain_metadata(&path.join("refs")).is_some_and(|m| m.is_dir())
 }
 
-fn has_checkout_marker(path: &Path) -> bool {
-    let marker = path.join(".git");
-    let Some(metadata) = plain_metadata(&marker) else {
-        return false;
-    };
-    if metadata.is_dir() {
-        return is_git_directory(&marker);
-    }
-    if !metadata.is_file() {
-        return false;
-    }
-    // Linked worktrees and submodules use a gitfile. Do not follow its pointer
-    // during discovery. The normal Open action lets Git validate the checkout.
-    let mut bytes = [0_u8; 9];
-    File::open(marker).is_ok_and(|mut file| {
-        file.read_exact(&mut bytes).is_ok()
-            && bytes.starts_with(b"gitdir: ")
-            && !bytes[8].is_ascii_whitespace()
-    })
-}
-
 fn scan(root: PathBuf, max_entries: usize, max_repos: usize, budget: Duration) -> io::Result<RepoScan> {
     // Opening the root independently distinguishes inaccessible roots from
     // unreadable children (only the latter permit a partial result).
@@ -88,9 +67,14 @@ fn scan(root: PathBuf, max_entries: usize, max_repos: usize, budget: Duration) -
             break;
         }
         if let Some((path, children)) = next.take() {
-            let checkout = has_checkout_marker(&path);
-            let bare = !checkout && is_git_directory(&path);
-            if checkout || bare {
+            // Auto Scan only imports standalone main checkouts. A .git file
+            // points elsewhere (for example, a linked worktree or submodule);
+            // leave it unopened. Bare storage is never an import candidate.
+            let marker = path.join(".git");
+            let main_checkout =
+                plain_metadata(&marker).is_some_and(|m| m.is_dir()) && is_git_directory(&marker);
+            let bare = !main_checkout && is_git_directory(&path);
+            if main_checkout {
                 if result.repositories.len() == max_repos {
                     result.limited = true;
                     break;
@@ -103,7 +87,7 @@ fn scan(root: PathBuf, max_entries: usize, max_repos: usize, budget: Duration) -
                     result.repositories.push(ScanRepository {
                         path: full_path.to_owned(),
                         name: name.to_owned(),
-                        bare,
+                        bare: false,
                     });
                 } else {
                     result.skipped += 1;
@@ -252,20 +236,34 @@ mod tests {
     }
 
     #[test]
-    fn scans_root_nested_repos_gitfiles_and_bare_without_entering_git_metadata() {
+    fn scans_only_main_checkouts_and_does_not_enter_git_storage() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("projects");
         git_dir(&root.join(".git"));
         git_dir(&root.join("team/project/.git"));
         git_dir(&root.join(".git/objects/not-a-checkout/.git"));
         git_dir(&root.join("backup.git"));
+        git_dir(&root.join("backup.git/objects/not-a-checkout/.git"));
         let linked = root.join("linked");
         fs::create_dir_all(&linked).unwrap();
         fs::write(linked.join(".git"), "gitdir: ../.git/worktrees/linked\n").unwrap();
+        let submodule = root.join("vendor/submodule");
+        fs::create_dir_all(&submodule).unwrap();
+        fs::write(submodule.join(".git"), "gitdir: ../../.git/modules/submodule\n").unwrap();
         fs::create_dir_all(root.join("not-git/.git")).unwrap();
+
+        let linked_only = scan(linked, 1000, 100, SCAN_BUDGET).unwrap();
+        assert!(linked_only.repositories.is_empty());
+        assert!(!linked_only.limited);
+        assert_eq!(linked_only.skipped, 0);
+
         let result = scan(root, 1000, 100, SCAN_BUDGET).unwrap();
-        assert_eq!(result.repositories.iter().map(|r| (r.name.as_str(), r.bare)).collect::<Vec<_>>(),
-            [("projects", false), ("backup.git", true), ("linked", false), ("project", false)]);
+        let found: Vec<_> = result
+            .repositories
+            .iter()
+            .map(|r| (r.name.as_str(), r.bare))
+            .collect();
+        assert_eq!(found, [("projects", false), ("project", false)]);
         assert!(!result.limited);
         assert_eq!(result.skipped, 0);
     }
@@ -289,6 +287,9 @@ mod tests {
         git_dir(&external.path().join(".git"));
         std::os::unix::fs::symlink(external.path(), root.path().join("outside")).unwrap();
         std::os::unix::fs::symlink(root.path(), root.path().join("cycle")).unwrap();
+        let linked_marker = root.path().join("linked-git-marker");
+        fs::create_dir(&linked_marker).unwrap();
+        std::os::unix::fs::symlink(external.path().join(".git"), linked_marker.join(".git")).unwrap();
         let result = scan(root.path().to_owned(), 1000, 100, SCAN_BUDGET).unwrap();
         assert!(result.repositories.is_empty());
         assert!(!result.limited);

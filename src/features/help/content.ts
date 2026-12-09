@@ -135,13 +135,13 @@ Internal agent-session worktrees stay hidden, and the list does not prune.
 ## Scan a local folder
 
 In **Repositories**, choose **Auto Scan** and pick a folder. The scan checks
-that folder and its subfolders, then lists Git repositories with their paths.
+that folder and its subfolders for main worktrees with their own \`.git\` directory.
+It leaves linked worktrees, Git metadata pointers, bare repositories, and already
+registered checkouts out of the results. Separate clones still have separate rows.
 Choose **Add all** or select the checkouts you want and choose **Add selected**.
-Already registered checkouts are hidden. Separate checkout directories, including
-linked worktrees, stay separate. Bare repositories cannot be selected.
-Adding updates Repositories without opening any tabs. Failed items stay selected for retry. The scan skips
-linked folders, does not modify repositories, and warns if a limit or unreadable
-path prevents complete results. Choose a smaller folder if it reaches a limit.
+Adding does not open any repository tabs. Failed items stay selected for retry.
+The read-only scan skips symbolic links and warns if a limit or unreadable path
+prevents complete results. Use **Worktrees** in a repository to see its linked checkouts.
 
 ## Switching repos
 
