@@ -2,6 +2,8 @@
 
 ![My Works categories, Author and Label, and grouped MRs](../assets/screenshots/core-my-works.webp)
 
+The repository tab opens directly to the search and filter toolbar.
+
 **My Works** is the cross-project GitLab inbox. It groups your MRs, team-label matches, mentions, To-dos, and issues. Use **Author** or **Label** on the loaded list. **Watch MR** explicitly adds an MR link from a configured host to your watch list.
 
 Before the search box, choose **Open**, **Merged**, or **Closed** to filter an MR queue. **Closed** lists MRs closed without merging, including watched MRs in your personal queue. It does not change the Issues or To-dos queues.

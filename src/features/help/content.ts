@@ -152,6 +152,13 @@ If a repo's folder was moved or deleted, opening it offers to **Locate…** its 
 settings, and its local PRs, issues, and review history follow along to the new
 location{{ai}}, as do its automations and MCP server settings{{/ai}}.
 
+## Repository tab controls
+
+**Merge Requests** opens directly to search and filters. In **Worktrees**,
+search or refresh the list, or choose **Manage** or **New worktree** in the
+same toolbar. **Tags** puts its filter beside **New**. In **Insights**, change
+the time range above the charts.
+
 ## The repository menu
 
 Open the **Repository** menu in the header for repo-wide actions:
