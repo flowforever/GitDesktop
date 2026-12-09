@@ -1,29 +1,5 @@
 import { type ReactNode, useId } from "react";
 
-export function SettingsHeading({
-  title,
-  description,
-  badge,
-}: {
-  title: string;
-  description: ReactNode;
-  badge?: string;
-}) {
-  return (
-    <div className="flex flex-wrap justify-between gap-x-4 gap-y-2">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-      </div>
-      {badge && (
-        <span className="self-start rounded-full border px-2.5 py-1 text-xs text-muted-foreground">
-          {badge}
-        </span>
-      )}
-    </div>
-  );
-}
-
 export function SettingsGroup({
   title,
   children,

@@ -11,7 +11,7 @@ import { anyAutomationEnabled } from "@/lib/automations/types";
 import { withForm } from "@/lib/form";
 import { useT } from "@/lib/i18n/runtime";
 import type { AUTO_FETCH_INTERVALS } from "@/lib/settings/api";
-import { SettingsGroup, SettingsHeading, SettingsRow } from "./SettingsLayout";
+import { SettingsGroup, SettingsRow } from "./SettingsLayout";
 import { settingsFormOpts } from "./settings-form";
 
 function ToggleRow({
@@ -78,10 +78,6 @@ export const GeneralSection = withForm({
       Boolean(automations.data && anyAutomationEnabled(automations.data));
     return (
       <section className="space-y-5">
-        <SettingsHeading
-          title={t("General")}
-          description={t("Control app behavior, Git defaults, and privacy.")}
-        />
         <SettingsGroup title={t("App behavior")}>
           <form.AppField name="closeToTray">
             {(field) => (
