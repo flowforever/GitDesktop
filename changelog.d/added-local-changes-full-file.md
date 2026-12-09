@@ -1,0 +1,1 @@
+- Show the full file in supported local changes, without leaving the staged or unstaged diff.

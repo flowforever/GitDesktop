@@ -122,6 +122,45 @@ describe("checkout actions in repository Tools", () => {
 });
 
 describe("Customize repository tabs", () => {
+  it("keeps Customize in the menu footer when search has no matches", async () => {
+    renderTabs();
+    const user = userEvent.setup();
+    const trigger = screen.getByRole("button", { name: "Repository tools" });
+    await user.click(trigger);
+    const menu = await screen.findByRole("menu");
+    const list = menu.querySelector("[data-repository-tools-scroll]");
+    expect(list).not.toBeNull();
+    expect(
+      list?.querySelector('[data-repository-tools-column="left"]'),
+    ).not.toBeNull();
+    const customize = within(menu).getByRole("menuitem", {
+      name: "Customize Tabs",
+    });
+    expect(list).not.toContainElement(customize);
+    const search = within(menu).getByRole("textbox", { name: "Find a tool" });
+    expect(list).not.toContainElement(search);
+    await user.type(search, "unmatched-command");
+    expect(within(menu).getByRole("status")).toHaveTextContent(
+      "No matching tools",
+    );
+    expect(
+      within(menu).queryByRole("menuitem", { name: "View history" }),
+    ).toBeNull();
+    await user.click(customize);
+    const dialog = await screen.findByRole("dialog", {
+      name: "Customize repository tabs",
+    });
+    expect(
+      within(dialog).getByRole("checkbox", { name: "View history" }),
+    ).toBeChecked();
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
+    expect(trigger).toBeVisible();
+    await user.click(trigger);
+    expect(
+      await screen.findByRole("textbox", { name: "Find a tool" }),
+    ).toHaveValue("");
+  });
+
   it("reorders and unpins visible views without losing the stored preference", async () => {
     const tools = [
       { tab: "compare", label: "Compare", binding: null },

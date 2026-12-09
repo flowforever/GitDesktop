@@ -302,6 +302,9 @@ export const zhCN = {
   "Find a tool": "查找工具",
   "Resize repository sidebar": "调整仓库侧栏宽度",
   "Find a tool…": "查找工具…",
+  "Customize…": "自定义…",
+  "No matching tools": "没有匹配的工具",
+  Navigate: "导航",
   "Customize Tabs": "自定义标签页",
   "Customize repository tabs": "自定义仓库工具栏",
   "Pin views and actions to the toolbar. Unpinned tools stay in Tools.":

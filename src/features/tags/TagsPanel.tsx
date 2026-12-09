@@ -179,7 +179,15 @@ export function TagsPanel({ repoPath }: { repoPath: string }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-1 border-b p-2">
-        <h2 className="px-1 text-xs font-medium text-muted-foreground">Tags</h2>
+        <Input
+          ref={filterRef}
+          value={filterText}
+          onChange={(e) => setFilterText(e.target.value)}
+          aria-label="Filter tags"
+          placeholder="Filter tags"
+          className="h-7 min-w-0 flex-1"
+          autoComplete="off"
+        />
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
@@ -211,16 +219,6 @@ export function TagsPanel({ repoPath }: { repoPath: string }) {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </div>
-      <div className="border-b p-2">
-        <Input
-          ref={filterRef}
-          value={filterText}
-          onChange={(e) => setFilterText(e.target.value)}
-          placeholder="Filter tags"
-          className="h-7"
-          autoComplete="off"
-        />
       </div>
       {/* overflow-hidden contains the list's natural height (vendored Root is
           `relative`-only) so a long list can't leak a window scrollbar. */}

@@ -1,0 +1,1 @@
+- Use the same white surfaces with distinct accents in the five Light themes. Classic White · White workspace now pairs its white canvas with pale red navigation and keeps GitEverything's red accent.
