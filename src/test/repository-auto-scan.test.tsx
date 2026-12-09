@@ -9,6 +9,7 @@ const io = vi.hoisted(() => ({
   pick: vi.fn(),
   scan: vi.fn(),
   validate: vi.fn(),
+  directoryKey: vi.fn(),
   register: vi.fn(),
   settings: { recentRepos: [] as { path: string; name: string }[] },
   toastError: vi.fn(),
@@ -21,6 +22,10 @@ vi.mock("@/lib/git/api", () => ({
 vi.mock("@/lib/settings/queries", () => ({
   useSettings: () => ({ data: io.settings }),
   useRegisterScannedRepos: () => ({ mutateAsync: io.register }),
+}));
+vi.mock("@/lib/tauri/invoke", () => ({
+  invoke: (_cmd: string, { paths }: { paths: string[] }) =>
+    Promise.resolve(paths.map((path) => io.directoryKey(path))),
 }));
 vi.mock("@/lib/toast", () => ({ toastError: io.toastError }));
 
@@ -53,6 +58,7 @@ describe("Repositories Auto Scan", () => {
     io.settings.recentRepos = [known];
     io.pick.mockResolvedValue(root);
     io.scan.mockResolvedValue(picked());
+    io.directoryKey.mockReturnValue(null);
     io.validate.mockImplementation(async (path: string) => ({
       root: path,
       name: path.split("/").at(-1),
@@ -98,6 +104,39 @@ describe("Repositories Auto Scan", () => {
     expect(
       dialog.getByRole("checkbox", { name: "checkout · personal/checkout" }),
     ).toBeVisible();
+  });
+
+  it("hides only the saved checkout and its filesystem alias, not case-distinct or linked checkouts", async () => {
+    const saved = repo("Project");
+    const alias = repo("Project-alias");
+    const distinct = repo("project");
+    const linked = repo("project-linked");
+    io.settings.recentRepos = [saved];
+    io.directoryKey.mockImplementation((path: string) =>
+      path === saved.path || path === alias.path ? "volume:1" : null,
+    );
+    io.scan.mockResolvedValue({
+      repositories: [saved, alias, distinct, linked],
+      skipped: 0,
+      limited: false,
+    });
+    render(<RepositoryAutoScan />);
+    const user = userEvent.setup();
+    const dialog = await begin(user);
+    await user.click(
+      await dialog.findByRole("button", { name: "Add all (2)" }),
+    );
+    expect(
+      dialog.queryByRole("checkbox", { name: "Project · Project" }),
+    ).toBeNull();
+    expect(
+      dialog.queryByRole("checkbox", { name: /Project-alias/ }),
+    ).toBeNull();
+    expect(await dialog.findByText("Repositories added: 2.")).toBeVisible();
+    expect(io.register).toHaveBeenCalledExactlyOnceWith([
+      { path: distinct.path, name: distinct.name },
+      { path: linked.path, name: linked.name },
+    ]);
   });
 
   it("adds all eligible results on one click and selects only failed items for retry", async () => {

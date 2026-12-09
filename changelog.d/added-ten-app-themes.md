@@ -1,0 +1,1 @@
+- Choose from 15 themes: five light, five light with white workspaces, and five dark in Appearance. Follow system now remembers your last selection for each mode independently, defaulting to Classic White and Classic Black.

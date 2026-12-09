@@ -1181,7 +1181,7 @@ export function ProjectsBoardPanel({
   const repoSlug = useRemoteSlug(repoPath, lens, canRead);
   const openReconnect = useUiStore((s) => s.openReconnect);
   const selectIssue = useUiStore((s) => s.selectIssue);
-  const openPr = useUiStore((s) => s.openPr);
+  const openPr = useUiStore((s) => s.openRepoReview);
   const repoName = useUiStore((s) => s.repoName);
   const setRepoTab = useUiStore((s) => s.setRepoTab);
   // The selection hint's own dismissal, which is the only stored preference this

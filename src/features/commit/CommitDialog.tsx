@@ -250,7 +250,10 @@ export function CommitDialog({ repoPath }: { repoPath: string }) {
               hint={generateHint}
               onGenerate={generate}
               onCancel={cancel}
-              onSetUpAi={() => openSettings("ai")}
+              onSetUpAi={() => {
+                closeCommitDialog();
+                openSettings("ai");
+              }}
             />
           )}
           <DisabledReasonButton

@@ -1,8 +1,8 @@
 # Repository settings and forges
 
-![Repository menu and settings](../assets/screenshots/tools-settings.webp)
+![Repository settings available through the Tools menu on the top toolbar](../assets/screenshots/tools-settings.webp)
 
-Open the repository menu to manage the current repo. The settings you see depend on the remote forge, project type, and signed-in account.
+On the repository’s top toolbar, open **Tools** and search for **Repository settings…** to manage the current repo. The settings you see depend on the remote forge, project type, and signed-in account.
 
 | Forge | Common entry points | Check first |
 | --- | --- | --- |

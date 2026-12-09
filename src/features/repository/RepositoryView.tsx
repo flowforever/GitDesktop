@@ -24,6 +24,7 @@ import {
   useTransition,
 } from "react";
 import { LazyPanelFallback } from "@/components/lazy-panel-fallback";
+import { ResizeSeparator } from "@/components/resize-separator";
 import { ActionsPanel } from "@/features/actions/ActionsPanel";
 import { RunDetailView } from "@/features/actions/RunDetailView";
 import { RunSlots } from "@/features/actions/run-slots";
@@ -73,6 +74,7 @@ import {
   formatBinding,
 } from "@/lib/hotkeys/binding";
 import { useEffectiveBindings, useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { useT } from "@/lib/i18n/runtime";
 import { useJiraLink, useJiraPermissions } from "@/lib/jira/queries";
 import { useLensGate, useSetRepoLens } from "@/lib/repo-lens/queries";
 import { useScripts, useTaskRepoKeys } from "@/lib/scripts/queries";
@@ -91,6 +93,7 @@ import {
   type SelectedFinding,
   useUiStore,
 } from "@/lib/stores/ui";
+import { useContainerWidth } from "@/lib/use-container-width";
 import { cn } from "@/lib/utils";
 import { ChangesPanel } from "./ChangesPanel";
 import { InsightsPanel } from "./insights/InsightsPanel";
@@ -98,8 +101,10 @@ import { OpRecoveryBanner } from "./OpRecoveryBanner";
 import { PrCreateBanner } from "./PrCreateBanner";
 import { PublishPendingBanner } from "./PublishPendingBanner";
 import { RepoHeader } from "./RepoHeader";
+import { RepositoryMenu } from "./RepositoryMenu";
 import { RepoWorkbenchTabs } from "./RepoWorkbenchTabs";
 import { RepoWorktreesPage } from "./RepoWorktreesPage";
+import { repositorySidebarWidth } from "./repository-sidebar-width";
 import { secondaryTabRows } from "./secondary-tabs";
 import { TabPanel } from "./TabPanel";
 import { useNavLensSync } from "./use-nav-lens-sync";
@@ -109,65 +114,6 @@ import { WorktreeFilePreview } from "./WorktreeFilePreview";
 import { WorktreeRemovalBanner } from "./WorktreeRemovalBanner";
 
 import "./repo-workbench.css";
-
-const REPO_SURFACES: Partial<Record<RepoTab, [string, string, string]>> = {
-  history: [
-    "Repository",
-    "History",
-    "Browse commits and inspect their changes.",
-  ],
-  compare: ["Code & history", "Compare", "Compare branches in this checkout."],
-  tags: [
-    "Code & history",
-    "Tags",
-    "Find tags, their target commits, and releases.",
-  ],
-  "code-todos": [
-    "Code & history",
-    "Code TODOs",
-    "Inspect source markers in the active worktree.",
-  ],
-  issues: [
-    "Collaboration",
-    "Issues",
-    "Read repository issues and their discussions.",
-  ],
-  discussions: [
-    "Collaboration",
-    "Discussions",
-    "Read and respond to repository conversations.",
-  ],
-  projects: [
-    "Collaboration",
-    "Projects",
-    "Browse the project board without leaving the repository.",
-  ],
-  tasks: [
-    "Collaboration",
-    "Tasks",
-    "Run repository scripts and inspect their output.",
-  ],
-  actions: [
-    "CI & operations",
-    "Actions",
-    "Inspect workflow and pipeline runs, jobs, and logs.",
-  ],
-  agent: [
-    "Analysis & agents",
-    "Agent",
-    "Work with the agent sessions for this checkout.",
-  ],
-  findings: [
-    "Analysis & agents",
-    "Findings",
-    "Inspect security and scan results for this repository.",
-  ],
-  insights: [
-    "Analysis & agents",
-    "Insights",
-    "Review repository composition and contributors.",
-  ],
-};
 
 // Base OS window title. In a `tauri dev` session (Vite serving) it gets a
 // "(Dev)" suffix so the dev instance is tellable apart in the taskbar / Alt-Tab
@@ -235,6 +181,7 @@ export function RepositoryView({
 }: {
   detailOnly?: boolean;
 }) {
+  const t = useT();
   const repoPath = useUiStore((s) => s.repoPath);
   const closeRepo = useUiStore((s) => s.closeRepo);
   const repoName = useUiStore((s) => s.repoName);
@@ -357,7 +304,27 @@ export function RepositoryView({
   const saveSettings = useSaveSettings();
   const queryClient = useQueryClient();
   const sidebarCollapsed = settings.data?.sidebarCollapsed ?? false;
+  // GitLab reviews belong to their own document, even if a snapshot has a selection.
+  const embedsRemotePr =
+    detailOnly || (!!gh.data?.provider && gh.data.provider !== "gitlab");
+  const listOnly =
+    !detailOnly &&
+    repoTab === "pulls" &&
+    (selectedPr === null || (selectedPr.kind === "remote" && !embedsRemotePr));
+  const fullPanel =
+    repoTab === "worktrees" || repoTab === "projects" || repoTab === "insights";
+  const hasSidebar = !detailOnly && !fullPanel && !listOnly;
+  const canResize = !detailOnly && !fullPanel && !listOnly && !sidebarCollapsed;
   const sidebarRef = useRef<HTMLElement>(null);
+  const [splitRef, splitWidth] = useContainerWidth<HTMLDivElement>();
+  const [preferredSidebarWidth, setSidebarWidth] = useState<number | null>(
+    null,
+  );
+  const {
+    min: minSidebar,
+    max: maxSidebar,
+    width: sidebarWidth,
+  } = repositorySidebarWidth(splitWidth, preferredSidebarWidth);
   const sidebarToggleRef = useRef<HTMLButtonElement>(null);
   const sidebarPanelsId = useId();
   const bindings = useEffectiveBindings();
@@ -456,7 +423,7 @@ export function RepositoryView({
   useHotkeyAction("tab-tasks", () => changeTab("tasks"));
   // The Agent tab only exists when AI features are shown (palette-only binding).
   useHotkeyAction("tab-agent", () => changeTab("agent"), aiEnabled);
-  useHotkeyAction("toggle-sidebar", toggleSidebar);
+  useHotkeyAction("toggle-sidebar", toggleSidebar, hasSidebar);
   useHotkeyAction("back-to-repositories", closeRepo);
   // Palette "Run a task…": open the picker from any tab (only when there are
   // tasks to run and running is enabled).
@@ -604,10 +571,7 @@ export function RepositoryView({
     sidebarBinding === null
       ? sidebarToggleLabel
       : `${sidebarToggleLabel} (${formatBinding(sidebarBinding)})`;
-  // One toggle with two homes — the tab row while expanded, the icon rail's head
-  // while collapsed — and exactly one mounted at a time (each home renders under
-  // the opposite condition), so both can carry the ref the focus-return effect
-  // aims at.
+  // Keep the switch with its panel, on the same rail even when collapsed.
   function sidebarToggleButton(className: string) {
     return (
       <button
@@ -640,10 +604,6 @@ export function RepositoryView({
   // One source for panel visibility: ChangesPanel gates its line-count poll on
   // the same flag that shows the panel, so the two can't drift apart.
   const changesActive = sidebarTabActive("changes");
-  const listOnly = !detailOnly && repoTab === "pulls" && selectedPr === null;
-  const fullPanel =
-    repoTab === "worktrees" || repoTab === "projects" || repoTab === "insights";
-  const surface = detailOnly ? undefined : REPO_SURFACES[repoTab];
 
   return (
     <div
@@ -653,29 +613,35 @@ export function RepositoryView({
       )}
     >
       {!detailOnly && (
-        <>
-          <RepoHeader repoPath={repoPath} />
-          <RepoWorkbenchTabs
-            repoPath={repoPath}
-            tab={repoTab}
-            tools={secondaryTabs}
-            showAutomation={aiEnabled}
-            taskRunning={taskRunning}
-            onSelect={(tab) => {
-              changeTab(tab);
-              if (sidebarCollapsed && tab !== "worktrees" && tab !== "pulls") {
-                setSidebarCollapsed(false);
-              }
-            }}
-            sidebarToggle={
-              !fullPanel && !listOnly
-                ? sidebarToggleButton(
-                    "p-1.5 rounded-md text-muted-foreground hover:bg-accent",
-                  )
-                : undefined
-            }
-          />
-        </>
+        <RepositoryMenu repoPath={repoPath}>
+          {(repositoryActions) => (
+            <RepoWorkbenchTabs
+              repositoryActions={repositoryActions}
+              renderHeader={(tools, navigation) => (
+                <RepoHeader
+                  repoPath={repoPath}
+                  tools={tools}
+                  navigation={navigation}
+                />
+              )}
+              repoPath={repoPath}
+              tab={repoTab}
+              tools={secondaryTabs}
+              showAutomation={aiEnabled}
+              taskRunning={taskRunning}
+              onSelect={(tab) => {
+                changeTab(tab);
+                if (
+                  sidebarCollapsed &&
+                  tab !== "worktrees" &&
+                  tab !== "pulls"
+                ) {
+                  setSidebarCollapsed(false);
+                }
+              }}
+            />
+          )}
+        </RepositoryMenu>
       )}
       <OpRecoveryBanner repoPath={repoPath} />
       <WorktreeRemovalBanner repoPath={repoPath} />
@@ -684,29 +650,33 @@ export function RepositoryView({
       {/* Outside every TabPanel: a hidden tab's <Activity> pauses effects, and
           the log must follow HEAD for readers on whichever tab is shown. */}
       <StatusLogSync key={repoPath} repoPath={repoPath} />
-      {surface && (
-        <header className="repo-workbench-title">
-          <p className="text-2xs tracking-wider text-muted-foreground uppercase">
-            {surface[0]}
-          </p>
-          <h2 className="text-lg font-semibold">{surface[1]}</h2>
-          <p className="text-xs text-muted-foreground">{surface[2]}</p>
-        </header>
-      )}
-      <div className="repo-workbench-split flex min-h-0 flex-1">
-        {/* The sidebar shares the window's shrink with the content pane: it
-            gives up width down to a 288px floor (the narrowest that still fits
-            its toolbars) instead of the content pane absorbing every pixel. */}
+      <div ref={splitRef} className="repo-workbench-split flex min-h-0 flex-1">
         <aside
           ref={sidebarRef}
+          data-repository-split-rail={canResize ? "" : undefined}
+          style={canResize ? { width: sidebarWidth } : undefined}
           className={cn(
-            "shrink-0 flex-col border-r",
-            detailOnly || fullPanel || (sidebarCollapsed && !listOnly)
-              ? "hidden"
-              : "flex",
-            listOnly ? "w-full" : "w-[clamp(288px,32vw,384px)]",
+            "relative shrink-0 flex-col border-r",
+            detailOnly || fullPanel ? "hidden" : "flex",
+            listOnly
+              ? "w-full"
+              : sidebarCollapsed
+                ? "w-10"
+                : "w-[clamp(288px,32vw,384px)]",
           )}
         >
+          {hasSidebar && (
+            <div
+              className={cn(
+                "flex min-h-8 shrink-0 items-center border-b px-1",
+                sidebarCollapsed ? "justify-center" : "justify-end",
+              )}
+            >
+              {sidebarToggleButton(
+                "rounded-md p-1.5 text-muted-foreground hover:bg-accent",
+              )}
+            </div>
+          )}
           {/* Hidden, never unmounted: the panels keep the state their Activity
               wrappers exist to preserve (filters, selections, scroll) across a
               collapse round-trip, and `hidden` also takes them out of the tab
@@ -814,6 +784,18 @@ export function RepositoryView({
               </TabPanel>
             )}
           </div>
+          {canResize && maxSidebar > minSidebar && (
+            <ResizeSeparator
+              label={t("Resize repository sidebar")}
+              value={sidebarWidth}
+              min={minSidebar}
+              max={maxSidebar}
+              step={8}
+              controls={sidebarPanelsId}
+              className="-right-1"
+              onValueChange={setSidebarWidth}
+            />
+          )}
         </aside>
         {/* Worktrees owns its vertical scroll. Give its flex child the
             available height instead of letting it size to the entire list. */}
@@ -873,8 +855,8 @@ export function RepositoryView({
               />
             )}
           </TabPanel>
-          <TabPanel active={repoTab === "pulls"}>
-            {deferredPr?.kind === "remote" ? (
+          <TabPanel active={repoTab === "pulls" && !listOnly}>
+            {deferredPr?.kind === "remote" && embedsRemotePr ? (
               <RemotePrView
                 repoPath={repoPath}
                 number={Number(deferredPr.id)}

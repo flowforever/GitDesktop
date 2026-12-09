@@ -2,14 +2,20 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { ActivityDock, ActivityStrip } from "@/features/activity/ActivityDock";
+import { WorkDocumentBar } from "@/features/mywork/WorkDocumentBar";
 import { SettingsScreen } from "@/features/settings/SettingsScreen";
+import { emitNotification } from "@/lib/notifications/emit";
 import {
   type AppSettings,
   loadSettings,
   saveSettingsMerged,
 } from "@/lib/settings/api";
 import { DEFAULT_SETTINGS } from "@/lib/settings/heal";
+import { clearAllNotifications } from "@/lib/stores/notifications";
 import { useUiStore } from "@/lib/stores/ui";
+import { documentId, focusedWorkDocument } from "@/lib/stores/work-documents";
+import { installTransport } from "@/lib/transport";
 import { unmockedCommands } from "./setup";
 
 // The api modules are the seam: the screen's read and write stay real hooks
@@ -42,9 +48,15 @@ function deferred<T>() {
 }
 
 /** Mirrors the app's view switch, so leaving Settings unmounts the screen. */
-function Host() {
+function Host({ activity }: { activity: boolean }) {
   const view = useUiStore((s) => s.view);
-  return view === "settings" ? <SettingsScreen /> : null;
+  return (
+    <>
+      <WorkDocumentBar />
+      {activity && (view === "repo" ? <ActivityDock /> : <ActivityStrip />)}
+      {view === "settings" && <SettingsScreen />}
+    </>
+  );
 }
 
 const view = () => useUiStore.getState().view;
@@ -70,7 +82,7 @@ afterAll(() => {
     console.warn(`unmocked commands: ${unmockedCommands.join(", ")}`);
 });
 
-async function openSettings() {
+async function openSettings(activity = false) {
   const user = userEvent.setup();
   // Mutations take no client defaults (the mutation-defaults guard), and
   // react-query already never retries one.
@@ -79,7 +91,7 @@ async function openSettings() {
   });
   render(
     <QueryClientProvider client={client}>
-      <Host />
+      <Host activity={activity} />
     </QueryClientProvider>,
   );
   act(() => useUiStore.getState().openSettings());
@@ -93,6 +105,137 @@ async function makeDirty(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("Settings leave guard", () => {
+  it("remembers the Settings section across work tabs and retargets the same tab from a deep link", async () => {
+    const user = await openSettings();
+    const rail = screen.getByRole("navigation", { name: "Settings sections" });
+    await user.click(within(rail).getByRole("button", { name: "Appearance" }));
+    await user.click(screen.getByRole("tab", { name: "My works" }));
+    await user.click(screen.getByRole("tab", { name: "Settings" }));
+    expect(
+      screen.getByRole("heading", { name: "Appearance", level: 1 }),
+    ).toBeVisible();
+    act(() => useUiStore.getState().openSettings("notifications"));
+    expect(
+      await screen.findByRole("heading", { name: "Notifications", level: 2 }),
+    ).toBeVisible();
+    expect(screen.getAllByRole("tab", { name: "Settings" })).toHaveLength(1);
+  });
+
+  it("leaves the tab open after switching with confirmed discard, and guards the tab close again", async () => {
+    const user = await openSettings();
+    await makeDirty(user);
+    await user.click(screen.getByRole("tab", { name: "Repositories" }));
+    await prompt();
+    await user.click(screen.getByRole("button", { name: "Discard and close" }));
+    await waitFor(() => expect(view()).toBe("welcome"));
+    const settingsTab = screen.getByRole("tab", { name: "Settings" });
+    await user.click(settingsTab);
+    await makeDirty(user);
+    await user.click(
+      screen.getByRole("button", { name: "Close Settings tab" }),
+    );
+    await prompt();
+    await user.click(screen.getByRole("button", { name: "Discard and close" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("tab", { name: "Settings" })).toBeNull(),
+    );
+    expect(view()).toBe("welcome");
+  });
+
+  it("keeps a GitLab MR notification unread until Settings allows it to land", async () => {
+    const repoPath = "/repos/demo";
+    const origin = {
+      host: "git.example.test",
+      authority: "git.example.test:8443",
+      path: "team/demo",
+      provider: "gitlab",
+    };
+    clearAllNotifications();
+    installTransport({
+      invoke: async <T,>(command: string, args?: Record<string, unknown>) => {
+        if (command === "repo_origin_path") return origin as T;
+        if (command === "path_is_dir") return true as T;
+        if (command === "git_repo_identity") return repoPath as T;
+        if (command === "validate_repo")
+          return { root: args?.path, name: "demo" } as T;
+        unmockedCommands.push(command);
+        throw new Error(`unmocked command: ${command}`);
+      },
+    });
+    const user = await openSettings(true);
+    await makeDirty(user);
+    act(() =>
+      emitNotification({
+        source: "prActivity",
+        row: {
+          kind: "pr-opened",
+          tone: "info",
+          title: "New merge request !42",
+          subtitle: "Example change",
+          repoPath,
+          repoName: "demo",
+          target: { type: "pr", kind: "remote", ref: "42" },
+        },
+      }),
+    );
+    const trigger = () =>
+      screen.getByRole("button", {
+        name: /activity & notifications/i,
+        hidden: true,
+      });
+    const notification = { name: /^new merge request !42/i };
+    const clickNotification = async () => {
+      if (!screen.queryByRole("button", notification)) {
+        await user.click(trigger());
+      }
+      await user.click(await screen.findByRole("button", notification));
+    };
+    try {
+      await screen.findByRole("button", {
+        name: /activity & notifications.*1 unread/i,
+      });
+      await clickNotification();
+      await prompt();
+      expect(trigger()).toHaveAccessibleName(/1 unread/i);
+      await user.click(screen.getByRole("button", { name: "Keep editing" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(view()).toBe("settings");
+      expect(trigger()).toHaveAccessibleName(/1 unread/i);
+      expect(useUiStore.getState().workDocuments.documents).toHaveLength(0);
+      expect(screen.getByText("You have unsaved changes")).toBeVisible();
+
+      await clickNotification();
+      await prompt();
+      expect(trigger()).toHaveAccessibleName(/1 unread/i);
+      await user.click(
+        screen.getByRole("button", { name: "Discard and close" }),
+      );
+      const id = documentId({
+        host: origin.authority,
+        repoFullName: origin.path,
+        number: 42,
+      });
+      await waitFor(() =>
+        expect(focusedWorkDocument(useUiStore.getState())).toBe(id),
+      );
+      expect(trigger()).not.toHaveAccessibleName(/unread/i);
+      expect(saveSettingsMerged).not.toHaveBeenCalled();
+      await user.click(screen.getByRole("tab", { name: "Settings" }));
+      expect(
+        await screen.findByRole("heading", { name: "General", level: 1 }),
+      ).toBeVisible();
+      expect(screen.queryByText("You have unsaved changes")).toBeNull();
+    } finally {
+      act(() => clearAllNotifications());
+      installTransport({
+        invoke: (command) => {
+          unmockedCommands.push(command);
+          return Promise.reject(new Error(`unmocked command: ${command}`));
+        },
+      });
+    }
+  });
+
   it("groups navigation and keeps the save bar hidden until a switch changes", async () => {
     const user = await openSettings();
     const rail = screen.getByRole("navigation", { name: "Settings sections" });

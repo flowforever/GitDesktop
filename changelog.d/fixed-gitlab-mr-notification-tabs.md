@@ -1,0 +1,1 @@
+- Open GitLab merge requests from notifications and related repository actions in their Review tab. The repository’s Merge Requests view no longer embeds GitLab review details.

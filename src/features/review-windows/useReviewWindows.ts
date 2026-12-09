@@ -5,7 +5,11 @@ import { useEffect, useRef, useState } from "react";
 import { hasParkedWrites } from "@/lib/parked-writes";
 import { queryClient } from "@/lib/query-client";
 import { useUiStore } from "@/lib/stores/ui";
-import { documentId, type MrDocument } from "@/lib/stores/work-documents";
+import {
+  documentId,
+  focusedWorkDocument,
+  type MrDocument,
+} from "@/lib/stores/work-documents";
 import { toastError } from "@/lib/toast";
 import {
   captureReview,
@@ -17,6 +21,20 @@ import {
   rememberDetachedReview,
   useDetachedReviews,
 } from "./bridge";
+
+import type { ReviewDestination } from "./navigation-handoff";
+
+/** Apply a navigation only in the detached editor that still owns this MR.
+ * Set both hints together so the detail view correlates the destination and
+ * review anchor, without resetting the open file, drafts, or chat. */
+export function applyDetachedReviewDestination(
+  id: string,
+  { section, reviewId }: ReviewDestination,
+): boolean {
+  if (focusedWorkDocument(useUiStore.getState()) !== id) return false;
+  useUiStore.setState({ pendingPrSection: section, pendingReviewId: reviewId });
+  return true;
+}
 
 interface Returned {
   label: string;

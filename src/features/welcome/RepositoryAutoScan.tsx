@@ -15,6 +15,10 @@ import {
   scanLocalRepositories,
   validateRepo,
 } from "@/lib/git/api";
+import {
+  checkoutPathSpelling,
+  resolveCheckoutPaths,
+} from "@/lib/git/checkout-paths";
 import { normPath } from "@/lib/git/path";
 import { useT } from "@/lib/i18n/runtime";
 import { MAX_RECENT_REPOS } from "@/lib/settings/api";
@@ -42,21 +46,31 @@ export function RepositoryAutoScan() {
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [retry, setRetry] = useState<Set<string>>(() => new Set());
+  const [checkoutKeys, setCheckoutKeys] = useState(new Map<string, string>());
   const [saved, setSaved] = useState<Set<string>>(() => new Set());
   const [adding, setAdding] = useState(false);
   const [addedCount, setAddedCount] = useState(0);
   const addLock = useRef(false);
   const statusId = useId();
 
-  const known = new Set(
-    settings?.recentRepos.map(({ path }) => normPath(path)),
-  );
+  const keyFor = (path: string) =>
+    checkoutKeys.get(path) ?? checkoutPathSpelling(path);
+  const known = new Set(settings?.recentRepos.map(({ path }) => keyFor(path)));
   for (const key of saved) known.add(key);
+  const shown = new Set(known);
   const visible =
-    result?.repositories.filter(({ path }) => !known.has(normPath(path))) ?? [];
+    result?.repositories.filter(({ path }) => {
+      const key = keyFor(path);
+      if (shown.has(key)) return false;
+      shown.add(key);
+      return true;
+    }) ?? [];
   const eligible = visible.filter(({ bare }) => !bare);
   const chosenRows = eligible.filter(({ path }) => selected.has(path));
-  const capacity = Math.max(0, MAX_RECENT_REPOS - known.size);
+  const capacity = Math.max(
+    0,
+    MAX_RECENT_REPOS - (settings?.recentRepos.length ?? 0),
+  );
   const all = eligible.length > 0 && chosenRows.length === eligible.length;
   const count = (label: string, value: number) =>
     t(label).replace("{count}", String(value));
@@ -79,7 +93,13 @@ export function RepositoryAutoScan() {
       setAddedCount(0);
       setShowResults(true);
       try {
-        setResult(await scanLocalRepositories(chosen));
+        const scanned = await scanLocalRepositories(chosen);
+        const keys = await resolveCheckoutPaths([
+          ...scanned.repositories.map(({ path }) => path),
+          ...(settings?.recentRepos ?? []).map(({ path }) => path),
+        ]);
+        setCheckoutKeys(keys);
+        setResult(scanned);
       } catch (error) {
         setFailed(true);
         toastError(error);
@@ -97,7 +117,7 @@ export function RepositoryAutoScan() {
     addLock.current = true;
     setAdding(true);
     setRetry(new Set());
-    const validated: { path: string; name: string }[] = [];
+    const validated: { path: string; name: string; rowPath: string }[] = [];
     const failures = new Set<string>();
     try {
       // Bound parallel Git reads; an inaccessible checkout shouldn't block
@@ -108,39 +128,49 @@ export function RepositoryAutoScan() {
           batch.map(async ({ path }) => {
             try {
               const info = await validateRepo(path);
-              return normPath(info.root) === normPath(path) ? info : null;
+              if (
+                checkoutPathSpelling(info.root) === checkoutPathSpelling(path)
+              )
+                return info;
+              const keys = await resolveCheckoutPaths([info.root, path]);
+              return keys.get(info.root) === keys.get(path) ? info : null;
             } catch {
               return null;
             }
           }),
         );
         for (const [index, info] of examined.entries()) {
-          if (info) validated.push({ path: info.root, name: info.name });
+          if (info)
+            validated.push({
+              path: info.root,
+              name: info.name,
+              rowPath: batch[index].path,
+            });
           else failures.add(batch[index].path);
         }
       }
       if (validated.length) {
         try {
-          const committed = await register(validated);
-          const registered = new Set(
-            committed.recentRepos.map(({ path }) => normPath(path)),
+          const committed = await register(
+            validated.map(({ path, name }) => ({ path, name })),
           );
-          const added = validated
-            .map(({ path }) => normPath(path))
-            .filter((path) => registered.has(path));
-          for (const { path } of validated) {
-            if (!registered.has(normPath(path))) failures.add(path);
+          const keys = await resolveCheckoutPaths([
+            ...committed.recentRepos.map(({ path }) => path),
+            ...validated.map(({ path }) => path),
+          ]);
+          const registered = new Set(
+            committed.recentRepos.map(({ path }) => keys.get(path)),
+          );
+          const added = new Set<string>();
+          for (const { path, rowPath } of validated) {
+            if (registered.has(keys.get(path))) added.add(keyFor(rowPath));
+            else failures.add(rowPath);
           }
           setSaved((before) => new Set([...before, ...added]));
-          setAddedCount((before) => before + new Set(added).size);
+          setAddedCount((before) => before + added.size);
         } catch (error) {
           toastError(error);
-          for (const { path } of validated) {
-            const row = rows.find(
-              (candidate) => normPath(candidate.path) === normPath(path),
-            );
-            if (row) failures.add(row.path);
-          }
+          for (const { rowPath } of validated) failures.add(rowPath);
         }
       }
       setRetry(failures);
@@ -159,7 +189,7 @@ export function RepositoryAutoScan() {
         variant="outline"
         size="sm"
         className="repositories-action"
-        disabled={busy || adding}
+        disabled={!settings || busy || adding}
         onClick={() => void chooseFolder()}
       >
         <MagnifyingGlassIcon aria-hidden />
@@ -173,9 +203,11 @@ export function RepositoryAutoScan() {
         }}
       >
         <DialogContent className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden rounded-xl p-0 sm:max-w-[48rem]">
-          <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12">
-            <DialogTitle>{t("Auto Scan results")}</DialogTitle>
-            <DialogDescription className="break-all">{root}</DialogDescription>
+          <DialogHeader className="shrink-0 border-b px-5 py-4">
+            <DialogTitle className="pr-8">{t("Auto Scan results")}</DialogTitle>
+            <DialogDescription className="break-all pr-8">
+              {root}
+            </DialogDescription>
           </DialogHeader>
           <div className="min-h-0 overflow-y-auto overscroll-contain px-5 py-3">
             {busy && <p role="status">{t("Scanning for Git repositories…")}</p>}

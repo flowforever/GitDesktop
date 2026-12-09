@@ -3,6 +3,10 @@ import type { ReviewEffort } from "@/lib/ai/review-effort";
 import type { ReviewTimeout } from "@/lib/ai/review-timeout";
 import type { AiSettings, ReviewMode } from "@/lib/ai/types";
 import { withAppStoreLock } from "@/lib/app-store-lock";
+import {
+  checkoutPathSpelling,
+  resolveCheckoutPaths,
+} from "@/lib/git/checkout-paths";
 import { normPath } from "@/lib/git/path";
 import { repoIdentity } from "@/lib/git/repo-identity";
 import type { WorkCustomFilter } from "@/lib/git/types/gitlab-work";
@@ -13,7 +17,7 @@ import {
 } from "@/lib/plugin-store";
 import { writeWithRollback } from "@/lib/plugin-store-rollback";
 import { rehomeServerRepoKeys } from "@/lib/settings/mcp";
-import type { ThemeSetting } from "@/lib/theme";
+import type { DarkTheme, LightTheme, ThemeSetting } from "@/lib/theme";
 import {
   type AGENT_ISOLATIONS,
   type AUTO_FETCH_INTERVALS,
@@ -398,10 +402,10 @@ export interface AppSettings {
   myWorkCustomFilters: WorkCustomFilter[];
   /** Canonical GitLab MR links watched in Mine; merged MRs remain in Merged. */
   myWorkWatchedMergeRequests: string[];
-  /** Color theme (Settings → Appearance). "system" follows the OS scheme; "slate" is a
-   *  softer dark variant that lifts surfaces off pure black to reduce eye strain. Applied
-   *  outside the bulk settings form (apply-on-change), like diffViewMode. */
+  /** Explicit palette, or the OS mode combined with the two remembered palettes. */
   theme: ThemeSetting;
+  lightTheme: LightTheme;
+  darkTheme: DarkTheme;
   /** Interface language, applied independently from the bulk settings draft. */
   uiLanguage: LanguagePreference;
   /** GUI zoom level, one of ZOOM_STEPS (Settings → Appearance, the zoom actions,
@@ -570,25 +574,33 @@ export function addRecentRepo(repo: {
 }): Promise<AppSettings> {
   return serializedRecentRepoWrite(async () => {
     const settings = await loadSettings();
-    // Windows paths are case-insensitive; compare them that way to dedupe
-    const samePath = (a: string, b: string) =>
-      a.toLowerCase() === b.toLowerCase();
+    // Case-only spellings are ambiguous even on macOS. Ask the filesystem
+    // only about possible variants; the common exact-spelling open stays fast.
+    const variants = settings.recentRepos
+      .map(({ path }) => path)
+      .filter(
+        (path) => path !== repo.path && normPath(path) === normPath(repo.path),
+      );
+    const keys = variants.length
+      ? await resolveCheckoutPaths([repo.path, ...variants])
+      : new Map<string, string>();
+    const samePath = (path: string) =>
+      path === repo.path ||
+      (keys.has(path) && keys.get(path) === keys.get(repo.path));
     // Reopening a repo must PRESERVE everything backfilled onto its previous entry — the
     // alias AND the derived forge metadata (owner/host/provider/visibility/isFork/
     // forkParent). Spread `previous` first, then `repo`, so the derived fields survive
-    // while the fresh `path`/`name` win (Windows case refresh); a brand-new repo starts
+    // while the fresh `path`/`name` win; a brand-new repo starts
     // with just its own fields. Staleness self-corrects — the open-time visibility probe
     // re-persists owner + visibility on every open.
-    const previous = settings.recentRepos.find((r) =>
-      samePath(r.path, repo.path),
-    );
+    const previous = settings.recentRepos.find((r) => samePath(r.path));
     const recentRepos = [
       {
         ...previous,
         ...repo,
         lastOpenedAt: new Date().toISOString(),
       },
-      ...settings.recentRepos.filter((r) => !samePath(r.path, repo.path)),
+      ...settings.recentRepos.filter((r) => !samePath(r.path)),
     ].slice(0, MAX_RECENT_REPOS);
     const committed = { ...settings, recentRepos };
     await saveSettings(committed);
@@ -604,12 +616,15 @@ export function registerScannedRepos(
 ): Promise<AppSettings> {
   return serializedRecentRepoWrite(async () => {
     const settings = await loadSettings();
-    const known = new Set(
-      settings.recentRepos.map(({ path }) => normPath(path)),
-    );
+    const existingPaths = settings.recentRepos.map(({ path }) => path);
+    const keys = await resolveCheckoutPaths([
+      ...existingPaths,
+      ...repos.map(({ path }) => path),
+    ]);
+    const known = new Set(existingPaths.map((path) => keys.get(path)));
     const additions: RecentRepo[] = [];
     for (const repo of repos) {
-      const key = normPath(repo.path);
+      const key = keys.get(repo.path);
       if (known.has(key)) continue;
       known.add(key);
       additions.push({ ...repo, lastOpenedAt: "" });
@@ -852,13 +867,16 @@ export async function relocateRecentRepo(
   oldPath: string,
   newPath: string,
 ): Promise<AppSettings | null> {
-  // Windows paths are case-insensitive; compare them that way (see addRecentRepo).
+  // A restored checkout does not need relocation. Never conflate two
+  // case-distinct rows without evidence that they name one directory.
+  if (checkoutPathSpelling(oldPath) === checkoutPathSpelling(newPath))
+    return null;
+  if (normPath(oldPath) === normPath(newPath)) {
+    const keys = await resolveCheckoutPaths([oldPath, newPath]);
+    if (keys.get(oldPath) === keys.get(newPath)) return null;
+  }
   const samePath = (a: string, b: string) =>
-    a.toLowerCase() === b.toLowerCase();
-  // Picking the folder at its ORIGINAL path (repo restored / moved back) is a
-  // no-op — the row already points there. Without this guard the merge branch
-  // below would match the row as both `old` and `existing` and drop it.
-  if (samePath(oldPath, newPath)) return null;
+    checkoutPathSpelling(a) === checkoutPathSpelling(b);
   // Resolved before queueing so no git process runs under the store lock. Never
   // rejects; a raw-path fallback still matches, as reads key on [path, identity].
   const newKey = await repoIdentity(newPath);

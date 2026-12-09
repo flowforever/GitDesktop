@@ -5,7 +5,7 @@ import type { AiProviderId } from "@/lib/ai/types";
 import { getSecret } from "@/lib/git/api";
 import { repoIdentityQueryOptions } from "@/lib/git/repo-identity-query";
 import { useMutation } from "@/lib/started-mutation";
-import { commitTheme, type ThemeSetting } from "@/lib/theme";
+import { commitTheme, selectTheme, type ThemeSetting } from "@/lib/theme";
 import {
   type AppSettings,
   addRecentRepo,
@@ -149,31 +149,44 @@ export function useSaveSettingsPatch() {
  * optimistically patches the settings cache (so a bound `<Select>` reflects the
  * choice immediately, not a refetch later), persists it, applies the DOM class,
  * and rolls all three back if the store write throws. On success
- * `useSaveSettings` seeds the committed snapshot, unless a newer settings write
+ * the patch mutation seeds the committed snapshot, unless a newer settings write
  * started since, and its invalidate reconciles the rest.
  */
 export function useApplyTheme() {
   const queryClient = useQueryClient();
-  const saveSettings = useSaveSettings();
+  const { mutateAsync } = useSaveSettingsPatch();
   return useCallback(
     (current: AppSettings, next: ThemeSetting) => {
-      if (next === current.theme) return;
-      const updated = { ...current, theme: next };
-      queryClient.setQueryData(settingsKeys.settings, updated);
-      commitTheme(next);
-      void saveSettings.mutateAsync(updated).catch(() => {
-        // Only roll back if this call's change is still the latest: otherwise a
-        // late-failing earlier write would stomp a newer successful one (two
-        // fast cycles where the first write rejects after the second lands).
+      const previous =
+        queryClient.getQueryData<AppSettings>(settingsKeys.settings) ?? current;
+      if (next === previous.theme) return;
+      const choice = selectTheme(previous, next);
+      queryClient.setQueryData(settingsKeys.settings, {
+        ...previous,
+        ...choice,
+      });
+      commitTheme(choice);
+      void mutateAsync(choice).catch(() => {
         const latest = queryClient.getQueryData<AppSettings>(
           settingsKeys.settings,
         );
-        if (latest?.theme !== next) return;
-        queryClient.setQueryData(settingsKeys.settings, current);
-        commitTheme(current.theme);
+        if (
+          !latest ||
+          latest.theme !== choice.theme ||
+          latest.lightTheme !== choice.lightTheme ||
+          latest.darkTheme !== choice.darkTheme
+        )
+          return;
+        // A failed theme write must not roll back unrelated Settings changes.
+        const rollback = selectTheme(previous, previous.theme);
+        queryClient.setQueryData(settingsKeys.settings, {
+          ...latest,
+          ...rollback,
+        });
+        commitTheme(rollback);
       });
     },
-    [queryClient, saveSettings],
+    [queryClient, mutateAsync],
   );
 }
 

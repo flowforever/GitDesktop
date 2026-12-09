@@ -92,6 +92,100 @@ function WorkTabsHost({
   return visible ? <WorkDocumentBar /> : null;
 }
 
+describe("Settings work tab", () => {
+  it("opens once, keeps its entry on another work tab, and closes without changing the current view when inactive", async () => {
+    const user = userEvent.setup();
+    render(<WorkTabsHost />);
+
+    act(() => store().openSettings());
+    expect(tab("Settings")).toHaveAttribute("aria-selected", "true");
+    expect(tab("Settings")).toHaveAttribute(
+      "aria-controls",
+      "work-settings-panel",
+    );
+    act(() => store().openSettings("notifications"));
+    expect(screen.getAllByRole("tab", { name: "Settings" })).toHaveLength(1);
+    expect(store().settingsTarget).toBe("notifications");
+
+    await user.click(tab("Repositories"));
+    expect(tab("Settings")).toHaveAttribute("aria-selected", "false");
+    act(() => {
+      dispatchAction("work-next-document");
+    });
+    expect(tab("Settings")).toHaveAttribute("aria-selected", "true");
+    act(() => store().openMcpBrowse());
+    expect(store().settingsTarget).toBe("mcp-servers");
+    expect(store().mcpBrowseOpen).toBe(true);
+    await user.click(tab("Repositories"));
+    await user.click(
+      screen.getByRole("button", { name: "Close Settings tab" }),
+    );
+    expect(screen.queryByRole("tab", { name: "Settings" })).toBeNull();
+    expect(tab("Repositories")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("restores keyboard focus when the inactive Settings close button is removed", async () => {
+    const user = userEvent.setup();
+    render(<WorkTabsHost />);
+    act(() => store().openSettings());
+    await user.click(tab("Repositories"));
+
+    await user.tab();
+    expect(
+      screen.getByRole("button", { name: "Close Settings tab" }),
+    ).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    expect(screen.queryByRole("tab", { name: "Settings" })).toBeNull();
+    expect(tab("Repositories")).toHaveAttribute("aria-selected", "true");
+    expect(tab("Repositories")).toHaveFocus();
+  });
+
+  it("appears as a focusable icon in the compact rail", async () => {
+    const user = userEvent.setup();
+    store().openSettings("accounts");
+    render(<WorkDocumentBar vertical collapsed />);
+    const settings = tab("Settings");
+    expect(settings).toHaveAttribute("tabindex", "0");
+    expect(settings).toHaveAttribute("aria-selected", "true");
+    await user.click(tab("My works"));
+    expect(settings).toHaveAttribute("tabindex", "0");
+    await user.click(settings);
+    expect(settings).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("uses the normal leave guard for the close shortcut and returns to the active review", () => {
+    openDocuments();
+    store().openSettings();
+    render(<ShortcutSettingsHost />);
+    let resume: (() => void) | undefined;
+    store().setSettingsLeaveGuard((next) => {
+      resume = next;
+    });
+
+    act(() => {
+      dispatchAction("work-close-review");
+    });
+    expect(tab("Settings")).toHaveAttribute("aria-selected", "true");
+    expect(resume).toBeTypeOf("function");
+    act(() => {
+      store().setSettingsLeaveGuard(null);
+      resume?.();
+    });
+    expect(screen.queryByRole("tab", { name: "Settings" })).toBeNull();
+    expect(tab(/Second merge request/)).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+});
+
+function ShortcutSettingsHost() {
+  const active = useUiStore((s) => (s.view === "settings" ? "settings" : null));
+  useCloseActiveWorkTabShortcut(active);
+  return <WorkDocumentBar />;
+}
+
 describe("fixed work tabs", () => {
   it("keeps My works and Repositories available without any MR documents", async () => {
     const user = userEvent.setup();

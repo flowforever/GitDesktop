@@ -20,7 +20,7 @@ Review Page 顶部的分组标签可直接切换。**Changes（更改）**原名
 - **Commits**：按提交核对改动。**Changes**：把空间留给文件树和 diff；用文件列表的开关切换改动文件与全部文件。
 - **LGTM**：输入框已有正文时，在最后追加一行；为空时直接发出一条 LGTM 评论。它不等同于 GitLab 的 **Approve**。审批或合并前仍需按项目要求核对 CI 和权限。
 
-主窗口可保留多个 MR 标签。需要对照时，可以用 MR 标签的 **Open in New Window** 把它移到独立窗口；再次打开同一 MR 会聚焦已有视图。选中的 Review 标签会加宽、显示更多标题，并自动滚动到可见位置。窄窗口下，标签宽度最多占满可滚动区域。
+主窗口可保留多个 MR 标签。需要对照时，可以用 MR 标签的 **Open in New Window** 把它移到独立窗口；再次打开同一 MR 会聚焦已有视图。在 Activity 点击已独立打开的 MR 通知时，会聚焦该窗口并跳到对应的评审子页或讨论，不会再开标签。选中的 Review 标签会加宽、显示更多标题，并自动滚动到可见位置。窄窗口下，标签宽度最多占满可滚动区域。
 
 在 Conversation 或应用其他页面点击 GitLab MR 链接，会在 Review 标签打开。同项目的 `!42` 引用在 Review 中也可以点击。已打开的 MR 会切回原标签或窗口；打开新的 MR 时优先使用项目的默认 Review clone。未关联本地仓库时，应用内会提示关联，不会自动跳到浏览器。要在浏览器中打开当前 MR，请点击 Review 工具栏里的 **MR Link**。
 
@@ -31,6 +31,8 @@ Review Page 顶部的分组标签可直接切换。**Changes（更改）**原名
 行内讨论会显示在 **Diff** 或 **Full file** 中原本对应的代码行下方。收起后不插入空行，点击行号旁的作者头像可展开；悬停或聚焦可识别参与者。展开后，每条评论和回复优先显示平台头像。切换 Diff / Full file 会保留展开状态和未发出的回复草稿。过期的评论仍可在 **Conversation** 查看，不会被挪到其他行。
 
 ## 评审页键盘操作
+
+在任意 Review 子页，都可以点工具栏的 **Search MR changes** 跨文件搜索整个 MR 的改动。默认快捷键为 Mac 的 **⌘⇧F** 或 Windows/Linux 的 **Ctrl+Shift+F**。普通 **Find** 只搜索当前子页或文件。
 
 Mac 上用 **Option+1/2/3/4**，Windows/Linux 上用 **Alt+1/2/3/4** 切换 **Conversation / Commits / Changes / Review**。Review 不可用时不会响应对应键位。悬停各 Tab 可查看当前快捷键。
 

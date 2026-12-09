@@ -213,6 +213,23 @@
   --ring: #ee8e99;
 }
 
+/* A white workspace changes the main canvas, not the colored chrome.
+   Scope the background token only inside the actual navigation/rail elements. */
+:root[data-white-workspace]
+  :is(
+    .work-titlebar-tabs,
+    .gd-workspace-toolbar,
+    .gd-workspace-list-rail,
+    [data-repository-split-rail],
+    .my-work-queues
+  ) {
+  --background: var(--sidebar);
+  background-color: var(--sidebar);
+}
+:root[data-white-workspace] .work-list {
+  background: var(--background);
+}
+
 /* Shiki diff/JSON token colors. The Shiki theme (features/diff/shiki-theme.ts)
    emits these var() references as each token's inline `color:`, so a theme
    toggle re-colors already-tokenized spans by cascade — nothing re-tokenizes.

@@ -7,7 +7,14 @@ import {
   WarningIcon,
 } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 import { DisabledReasonButton } from "@/components/disabled-reason-button";
 import { MENU_HELD_ROW_CLASS } from "@/components/menu-held-row";
@@ -163,7 +170,19 @@ const LOCAL_MOVED_NOTICE = (branch: string) =>
 const UNCONFIRMED_NOTICE = (upstream: string, branch: string) =>
   `Couldn't confirm that ${upstream} still has every commit on ${branch}, so nothing was reset. Reopen the Pull menu to check again.`;
 
-export function SyncControls({ repoPath }: { repoPath: string }) {
+export type SyncTools = {
+  pushBusy: boolean;
+  triggerRef?: RefObject<HTMLButtonElement | null>;
+  pushAction?: { terms: string[]; item: ReactNode };
+};
+
+export function SyncControls({
+  repoPath,
+  renderTools,
+}: {
+  repoPath: string;
+  renderTools?: (sync: SyncTools) => ReactNode;
+}) {
   const t = useT();
   const status = useRepoStatus(repoPath);
   const remotes = useRemotes(repoPath);
@@ -425,6 +444,7 @@ export function SyncControls({ repoPath }: { repoPath: string }) {
   // mismatch flips (a successful publish retracks the branch), so focus lands on
   // whichever push control replaced the one that held it.
   const pushControlRef = useRef<HTMLButtonElement>(null);
+  const toolsTriggerRef = useRef<HTMLButtonElement>(null);
   useFocusOnControlsSwap(sync.mismatch, pushControlRef);
 
   // One entry point for every fetch — manual (button/hotkey) and automatic —
@@ -1424,23 +1444,72 @@ export function SyncControls({ repoPath }: { repoPath: string }) {
 
   if (publishArm) {
     return (
-      // A silent landing spot for focus across the swap with the sync cluster.
-      <div ref={controlsRef} tabIndex={-1} className="flex outline-none">
-        <PublishRepoControl
-          repoPath={repoPath}
-          providers={publish.providers}
-          reserveCaret
-          // A settled answer is already known, so it wins even offline; before
-          // that, offline says the check waits for the connection.
-          disabledTitle={
-            publish.settled
-              ? "Sign in with the GitHub CLI (gh auth login), GitLab CLI (glab auth login), or connect a Bitbucket account to publish"
-              : publishPendingReason(offlineHold)
-          }
-        />
-      </div>
+      <>
+        {/* A silent landing spot for focus across the swap with the sync cluster. */}
+        <div ref={controlsRef} tabIndex={-1} className="flex outline-none">
+          <PublishRepoControl
+            repoPath={repoPath}
+            providers={publish.providers}
+            reserveCaret
+            // A settled answer is already known, so it wins even offline; before
+            // that, offline says the check waits for the connection.
+            disabledTitle={
+              publish.settled
+                ? "Sign in with the GitHub CLI (gh auth login), GitLab CLI (glab auth login), or connect a Bitbucket account to publish"
+                : publishPendingReason(offlineHold)
+            }
+          />
+        </div>
+        {renderTools?.({ pushBusy: false, triggerRef: toolsTriggerRef })}
+      </>
     );
   }
+
+  const pushTool = showPush
+    ? {
+        terms: [
+          t("Push"),
+          accessiblePushName,
+          visiblePushLabel,
+          sync.pushLabel,
+        ],
+        item: (
+          <DropdownMenuItem
+            className={MENU_HELD_ROW_CLASS}
+            disabled={pushHold.disabled}
+            aria-busy={headerPushPending || undefined}
+            aria-keyshortcuts={pushKeyshortcuts}
+            aria-description={!pushHold.disabled ? pushDescription : undefined}
+            aria-haspopup={sync.mismatchMenu || diverged ? "dialog" : undefined}
+            onClick={pressPush}
+          >
+            {headerPushPending ? (
+              <Spinner className="size-3.5" />
+            ) : checkingPush ? (
+              <MagnifyingGlassIcon />
+            ) : diverged && !sync.mismatchMenu ? (
+              <WarningIcon />
+            ) : (
+              <ArrowUpIcon />
+            )}
+            <span className="min-w-0 break-words">
+              {checkingPush ? visiblePushLabel : t(sync.pushLabel)}
+              {pushHold.disabled && pushHold.reason && (
+                <span className="text-muted-foreground">
+                  {" "}
+                  ({pushHold.reason})
+                </span>
+              )}
+            </span>
+            {aheadCount > 0 && (
+              <span aria-hidden className="text-muted-foreground tabular-nums">
+                {aheadCount}
+              </span>
+            )}
+          </DropdownMenuItem>
+        ),
+      }
+    : undefined;
 
   return (
     <div
@@ -1595,7 +1664,7 @@ export function SyncControls({ repoPath }: { repoPath: string }) {
             )}
           </DropdownMenuContent>
         </DropdownMenu>
-        {sync.mismatchMenu ? (
+        {!renderTools && sync.mismatchMenu ? (
           // git would refuse a bare push here, so Push is a menu of named
           // destinations. The trigger never pushes, and shows no diverged warning:
           // there is no force arm in this state.
@@ -1669,7 +1738,7 @@ export function SyncControls({ repoPath }: { repoPath: string }) {
               )}
             </DropdownMenuContent>
           </DropdownMenu>
-        ) : showPush ? (
+        ) : !renderTools && showPush ? (
           <DisabledReasonButton
             ref={pushControlRef}
             variant="outline"
@@ -1704,6 +1773,57 @@ export function SyncControls({ repoPath }: { repoPath: string }) {
           </DisabledReasonButton>
         ) : null}
       </ButtonGroup>
+      {renderTools?.({
+        pushBusy: headerPushPending,
+        pushAction: pushTool,
+        triggerRef: toolsTriggerRef,
+      })}
+
+      {renderTools && (
+        <Dialog
+          open={pushMenuOpen}
+          onOpenChange={setPushMenuOpen}
+          onOpenChangeComplete={pushMenuClose.onOpenChangeComplete}
+        >
+          <DialogContent finalFocus={toolsTriggerRef}>
+            <DialogHeader>
+              <DialogTitle className="pr-8">
+                {t("Push destination")}
+              </DialogTitle>
+              <DialogDescription>{pinnedMenu?.groupLabel}</DialogDescription>
+            </DialogHeader>
+            {trackedRow && (
+              <Button
+                variant="outline"
+                disabled={trackedRow.disabled}
+                onClick={() => {
+                  setPushMenuOpen(false);
+                  void pushFromMenu("tracked");
+                }}
+              >
+                {trackedRow.label}
+              </Button>
+            )}
+            {publishRow && (
+              <Button
+                variant="outline"
+                disabled={publishRow.disabled}
+                onClick={() => {
+                  setPushMenuOpen(false);
+                  void pushFromMenu("publish");
+                }}
+              >
+                {publishRow.label}
+              </Button>
+            )}
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setPushMenuOpen(false)}>
+                {t("Cancel")}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
 
       <Dialog
         open={forceConfirm?.open ?? false}
@@ -1711,7 +1831,7 @@ export function SyncControls({ repoPath }: { repoPath: string }) {
           if (!o) closeForceConfirm();
         }}
       >
-        <DialogContent>
+        <DialogContent finalFocus={renderTools ? toolsTriggerRef : undefined}>
           <DialogHeader>
             <DialogTitle>Force push?</DialogTitle>
             <DialogDescription>

@@ -1,12 +1,25 @@
 # MR AI Chat
 
-![MR AI Chat dock with file references in a response](../assets/screenshots/core-review-files-chat.webp)
+![The Codex-style MR chat composer showing installed skills](../assets/screenshots/mr-chat-codex-composer.png)
 
 In a GitLab **Review Page**, select **Review** to open that MR's AI Chat. Customize the review prompt, ask about the MR or selected code, and follow recognized file references back to the review. Collapse the right-hand chat to free the whole column.
 
-## Typing ahead, queuing and attachments
+Use **/** at the start of the composer to choose commands for the selected harness (including your saved slash commands). In Codex, **$** offers installed skills. Use **@** to insert a path from the current checkout’s tracked files; AI exclusions apply and no file content is attached. Use the arrow keys to browse, **Enter** or **Tab** to insert, or **Escape** to dismiss. Press **Enter** again to send, or **Shift+Enter** for a new line. A draft with a command or skill stays in the composer until discovery completes. If the lookup fails, choose **Retry lookup**, then send when ready; the draft is not sent as plain text on failure.
 
-You can keep writing a draft while a response is streaming. Use **Queue** to send a follow-up after the current turn. In supported Codex sessions, paste an image or add a file with the picker. Review attachments and confirm that you may send them to the selected AI service.
+## Sending follow-ups and attaching files
+
+You can keep writing a draft while a response is streaming. In Codex **Auto** or **Read-only**, use **Send** as soon as the active turn accepts follow-ups. The follow-up is sent into the running turn, not queued locally; if Codex rejects it, your draft stays in the box. **Queue** still sends after the current turn for other harnesses and Codex **Full Access**. In supported Codex sessions, paste an image or add a file with the picker. Review attachments and confirm that you may send them to the selected AI service.
+
+## Codex action approval
+
+Open **Codex action approvals** beside the attachment button. It applies to this chat starting with the next reply:
+
+- **Ask for approval** shows supported requests for commands, network access or external files when Codex needs approval. Read the displayed action before choosing **Allow once**, **Allow for this reply** (for a bounded permission grant), or **Deny**. Unsupported requests are denied.
+- **Approve for me** uses the installed Codex's automatic reviewer. This is not unrestricted access.
+- **Full access** requires explicit confirmation and removes Codex's filesystem and network sandbox for this chat.
+- **Checkout only** keeps the existing checkout sandbox and does not request escalation. **Read-only** in the chat header still sets the sandbox's starting permission.
+
+Manual or automatic approval requires a compatible Codex App Server. If the approval mode cannot be enforced, the chat shows an error rather than silently running under different rules.
 
 ## History across worktrees
 
