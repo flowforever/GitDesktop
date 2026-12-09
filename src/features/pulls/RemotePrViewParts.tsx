@@ -624,14 +624,12 @@ export function PrFilesPane({
       path: wasCurrent ? fallback : flowPath,
       jump,
     });
-    if (wasCurrent && fallback) {
-      history.visit({
-        path: fallback,
-        kind: "change",
-        allFiles: scope.allFiles,
-      });
-      onSelectPath(fallback);
-    }
+    if (wasCurrent && fallback)
+      navigateFile(
+        { path: fallback, kind: "change", allFiles: scope.allFiles },
+        { instant: true },
+      );
+    else useUiStore.getState().noteUserInteraction();
     // Keep keyboard navigation in the scrolling area when its close button goes away.
     contentRef.current?.focus({ preventScroll: true });
   }
