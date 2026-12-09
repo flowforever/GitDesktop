@@ -178,6 +178,7 @@ pub fn run() {
             git::repo::check_git_installed,
             git::repo::validate_repo,
             git::repo_scan::scan_local_repositories,
+            git::repo_scan::local_checkout_directory_keys,
             git::repo::path_is_dir,
             git::repo::clone_repo,
             git::repo::create_repo,
