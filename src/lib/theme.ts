@@ -1,12 +1,29 @@
 import { darkQuery } from "@/lib/use-is-dark";
 
-export const LIGHT_THEMES = [
+export const COLOR_LIGHT_THEMES = [
   "light",
   "warm-paper",
   "mist-blue",
   "sage",
   "soft-lavender",
 ] as const;
+// These are separate selectable themes, not a global background toggle.
+const WHITE_WORKSPACE_BASE = {
+  "light-white": "light",
+  "warm-paper-white": "warm-paper",
+  "mist-blue-white": "mist-blue",
+  "sage-white": "sage",
+  "soft-lavender-white": "soft-lavender",
+} as const satisfies Record<string, (typeof COLOR_LIGHT_THEMES)[number]>;
+type WhiteWorkspaceTheme = keyof typeof WHITE_WORKSPACE_BASE;
+export const WHITE_WORKSPACE_THEMES = Object.keys(
+  WHITE_WORKSPACE_BASE,
+) as WhiteWorkspaceTheme[];
+export const LIGHT_THEMES = [
+  ...COLOR_LIGHT_THEMES,
+  ...WHITE_WORKSPACE_THEMES,
+] as const;
+
 export const DARK_THEMES = [
   "dark",
   "slate",
@@ -19,6 +36,7 @@ export const THEME_ORDER = ["system", ...LIGHT_THEMES, ...DARK_THEMES] as const;
 export type LightTheme = (typeof LIGHT_THEMES)[number];
 export type DarkTheme = (typeof DARK_THEMES)[number];
 export type ThemeSetting = (typeof THEME_ORDER)[number];
+type BasePalette = (typeof COLOR_LIGHT_THEMES)[number] | DarkTheme;
 type PaletteTheme = LightTheme | DarkTheme;
 export type ThemePreferences = {
   theme: ThemeSetting;
@@ -33,6 +51,11 @@ export const THEME_LABELS: Record<ThemeSetting, string> = {
   "mist-blue": "Mist Blue",
   sage: "Sage",
   "soft-lavender": "Soft Lavender",
+  "light-white": "Classic White · White workspace",
+  "warm-paper-white": "Warm Paper · White workspace",
+  "mist-blue-white": "Mist Blue · White workspace",
+  "sage-white": "Sage · White workspace",
+  "soft-lavender-white": "Soft Lavender · White workspace",
   dark: "Classic Black",
   slate: "Slate",
   "warm-graphite": "Warm Graphite",
@@ -51,7 +74,7 @@ type Palette = {
 
 // Existing themes keep the base CSS and their existing accent/diff tokens.
 const PALETTES: Record<
-  Exclude<PaletteTheme, "light" | "dark" | "slate">,
+  Exclude<BasePalette, "light" | "dark" | "slate">,
   Palette
 > = {
   "warm-paper": {
@@ -120,6 +143,11 @@ export const THEME_SWATCHES: Record<PaletteTheme, string> = {
   "mist-blue": PALETTES["mist-blue"].bg,
   sage: PALETTES.sage.bg,
   "soft-lavender": PALETTES["soft-lavender"].bg,
+  "light-white": "linear-gradient(90deg, #FAFAFA 50%, #FFFFFF 50%)",
+  "warm-paper-white": "linear-gradient(90deg, #F0E7D8 50%, #FFFFFF 50%)",
+  "mist-blue-white": "linear-gradient(90deg, #E5EEF9 50%, #FFFFFF 50%)",
+  "sage-white": "linear-gradient(90deg, #E7EFE3 50%, #FFFFFF 50%)",
+  "soft-lavender-white": "linear-gradient(90deg, #EDE4F5 50%, #FFFFFF 50%)",
   "warm-graphite": PALETTES["warm-graphite"].bg,
   "deep-ocean": PALETTES["deep-ocean"].bg,
   "smoked-violet": PALETTES["smoked-violet"].bg,
@@ -177,6 +205,9 @@ function fromMirror(raw: string | null): ThemePreferences {
 }
 
 const SURFACE_TOKENS = {
+  "--workbench-base": "bg",
+  "--workbench-rail": "rail",
+  "--workbench-raised": "muted",
   "--background": "bg",
   "--foreground": "fg",
   "--card": "bg",
@@ -212,10 +243,19 @@ function apply(): void {
   } else {
     delete root.dataset.appBrand;
   }
-  const palette =
-    resolved === "light" || resolved === "dark" || resolved === "slate"
+  const white = Object.hasOwn(WHITE_WORKSPACE_BASE, resolved);
+  const base = white
+    ? WHITE_WORKSPACE_BASE[resolved as WhiteWorkspaceTheme]
+    : (resolved as BasePalette);
+  // Classic White already has a white canvas. Its explicit white preset
+  // produces the same pixels without changing the default's navigation.
+  root.toggleAttribute("data-white-workspace", white && base !== "light");
+  const basePalette =
+    base === "light" || base === "dark" || base === "slate"
       ? null
-      : PALETTES[resolved];
+      : PALETTES[base];
+  const palette =
+    white && basePalette ? { ...basePalette, bg: "#FFFFFF" } : basePalette;
   for (const [token, name] of Object.entries(SURFACE_TOKENS)) {
     if (palette) root.style.setProperty(token, palette[name]);
     else root.style.removeProperty(token);

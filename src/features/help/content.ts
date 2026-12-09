@@ -56,7 +56,7 @@ A few things worth knowing up front:
   API token** (created at id.atlassian.com, used with your Atlassian account email) —
   the token is stored in your OS keychain. Then browse & clone your repositories, and
   read and act on pull requests and Pipelines. (See **Bitbucket repositories** below.)
-- **Make it yours.** Choose one of five light or five dark themes in
+- **Make it yours.** Choose from five light, five white workspace, and five dark themes in
   **Settings → Appearance**. **Follow system** remembers your last selection in
   each group. You can also cycle themes from the command palette
   ({{kbd:command-palette}}).
@@ -4603,7 +4603,9 @@ Sections:
 - **Appearance** — **Interface language** switches the desktop interface between
   **System**, **English**, and **简体中文** without a restart. Untranslated app strings
   stay in English; repository data, comments, and tool output are unchanged.
-  Pick from five light and five dark themes. **Follow system** uses **Classic White**
+  Pick from five light, five white workspace, and five dark themes. A white
+  workspace keeps the colored navigation but puts the content on white.
+  **Follow system** uses **Classic White**
   or **Classic Black** until you choose a theme of that kind. It remembers the
   last light and dark choices independently, including after restarting. Themes
   apply immediately; *Cycle theme* in the command palette steps through them.

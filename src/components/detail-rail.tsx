@@ -185,7 +185,7 @@ export function DetailRail({
         ref={railRef}
         aria-label={role ? LANDMARK_LABEL : ariaLabel}
         className={cn(
-          "flex w-7 shrink-0 flex-col items-center border-r",
+          "gd-workspace-list-rail flex w-7 shrink-0 flex-col items-center border-r",
           className,
         )}
       >
@@ -216,7 +216,7 @@ export function DetailRail({
       id={railId}
       aria-label={role ? LANDMARK_LABEL : ariaLabel}
       className={cn(
-        "relative flex min-w-0 shrink-0 flex-col border-r",
+        "gd-workspace-list-rail relative flex min-w-0 shrink-0 flex-col border-r",
         className,
       )}
       style={{ width }}

@@ -565,3 +565,18 @@ test("theme memories heal by family and migrate an old explicit choice", () => {
   assert.equal(invalid.lightTheme, "light");
   assert.equal(invalid.darkTheme, "dark");
 });
+
+
+test("a named white workspace preset persists as its own light theme", () => {
+  const saved = healLoadedSettings({
+    theme: "mist-blue-white",
+    lightTheme: "mist-blue",
+    darkTheme: "deep-ocean",
+  });
+  assert.equal(saved.theme, "mist-blue-white");
+  assert.equal(saved.lightTheme, "mist-blue-white");
+  const system = healLoadedSettings({ ...saved, theme: "system" });
+  assert.equal(system.lightTheme, "mist-blue-white");
+  assert.equal(system.darkTheme, "deep-ocean");
+  assertIdempotent(healLoadedSettings, system);
+});

@@ -29,7 +29,7 @@ export function RepoHeader({ repoPath }: { repoPath: string }) {
 
   return (
     // The named container drives the compact layout of the branch and badges.
-    <header className="@container/repo-header flex items-center gap-2 border-b px-3 py-2">
+    <header className="gd-workspace-toolbar @container/repo-header flex items-center gap-2 border-b px-3 py-2">
       <RepoWorktreeMenu
         repoPath={repoPath}
         repoName={repoNameFromPath(repoPath)}

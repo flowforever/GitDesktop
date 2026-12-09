@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  COLOR_LIGHT_THEMES,
   commitTheme,
   DARK_THEMES,
   initTheme,
@@ -9,6 +10,7 @@ import {
   selectTheme,
   THEME_ORDER,
   type ThemePreferences,
+  WHITE_WORKSPACE_THEMES,
 } from "@/lib/theme";
 
 const scheme = vi.hoisted(() => ({
@@ -43,10 +45,12 @@ describe("GitEverything themes", () => {
     vi.unstubAllEnvs();
   });
 
-  it("lists five light and five dark palettes, with System separate", () => {
-    expect(LIGHT_THEMES).toHaveLength(5);
+  it("lists five light, five independent white workspace and five dark presets", () => {
+    expect(COLOR_LIGHT_THEMES).toHaveLength(5);
+    expect(WHITE_WORKSPACE_THEMES).toHaveLength(5);
+    expect(LIGHT_THEMES).toHaveLength(10);
     expect(DARK_THEMES).toHaveLength(5);
-    expect(new Set(THEME_ORDER).size).toBe(11);
+    expect(new Set(THEME_ORDER).size).toBe(16);
     expect(nextTheme("smoked-violet")).toBe("system");
   });
 
@@ -102,6 +106,41 @@ describe("GitEverything themes", () => {
     expect(root.style.getPropertyValue("--background")).toBe("#F1F5EE");
     commitTheme(selectTheme(defaults, "light"));
     expect(root.style.getPropertyValue("--background")).toBe("");
+  });
+
+  it("gives colored white-workspace presets a white canvas without repainting their rails", () => {
+    const root = document.documentElement;
+    for (const [colored, white] of COLOR_LIGHT_THEMES.map(
+      (base, i) => [base, WHITE_WORKSPACE_THEMES[i]] as const,
+    )) {
+      commitTheme(selectTheme(defaults, colored));
+      const rail = root.style.getPropertyValue("--sidebar");
+      const border = root.style.getPropertyValue("--border");
+      commitTheme(selectTheme(defaults, white));
+      expect(root.dataset.theme).toBe(white);
+      expect(root.style.getPropertyValue("--sidebar")).toBe(rail);
+      expect(root.style.getPropertyValue("--border")).toBe(border);
+      expect(root.style.getPropertyValue("--workbench-base")).toBe(
+        colored === "light" ? "" : "#FFFFFF",
+      );
+      expect(root.hasAttribute("data-white-workspace")).toBe(
+        colored !== "light",
+      );
+    }
+    commitTheme({
+      theme: "system",
+      lightTheme: "mist-blue-white",
+      darkTheme: "deep-ocean",
+    });
+    initTheme();
+    expect(root.dataset.theme).toBe("mist-blue-white");
+    expect(root.style.getPropertyValue("--workbench-base")).toBe("#FFFFFF");
+    osDark(true);
+    expect(root.dataset.theme).toBe("deep-ocean");
+    expect(root.style.getPropertyValue("--workbench-base")).toBe("#102234");
+    expect(root.hasAttribute("data-white-workspace")).toBe(false);
+    osDark(false);
+    expect(root.dataset.theme).toBe("mist-blue-white");
   });
 
   it("keeps explicit themes pinned and heals an invalid cached family", () => {

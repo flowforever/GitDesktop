@@ -17,12 +17,13 @@ import { useEffectiveBindings } from "@/lib/hotkeys/hotkeys";
 import { useT } from "@/lib/i18n/runtime";
 import { useApplyTheme, useSettings } from "@/lib/settings/queries";
 import {
+  COLOR_LIGHT_THEMES,
   DARK_THEMES,
-  LIGHT_THEMES,
   THEME_LABELS,
   THEME_ORDER,
   THEME_SWATCHES,
   type ThemeSetting,
+  WHITE_WORKSPACE_THEMES,
 } from "@/lib/theme";
 import {
   formatZoom,
@@ -68,7 +69,7 @@ export function AppearanceSection() {
       <SettingsGroup title={t("Theme")}>
         <SettingsRow
           control={
-            <div className="w-44">
+            <div className="w-68">
               <Select
                 items={THEME_ORDER.map((value) => ({
                   value,
@@ -88,7 +89,11 @@ export function AppearanceSection() {
                     {t(THEME_LABELS.system)}
                   </SelectItem>
                   {[
-                    { label: "Light themes", themes: LIGHT_THEMES },
+                    { label: "Light themes", themes: COLOR_LIGHT_THEMES },
+                    {
+                      label: "Light themes with white workspace",
+                      themes: WHITE_WORKSPACE_THEMES,
+                    },
                     { label: "Dark themes", themes: DARK_THEMES },
                   ].map(({ label, themes }) => (
                     <SelectGroup key={label} className="border-t">
@@ -98,7 +103,7 @@ export function AppearanceSection() {
                           <span
                             aria-hidden
                             className="size-3.5 shrink-0 rounded-sm border border-foreground/25"
-                            style={{ backgroundColor: THEME_SWATCHES[id] }}
+                            style={{ background: THEME_SWATCHES[id] }}
                           />
                           {t(THEME_LABELS[id])}
                         </SelectItem>

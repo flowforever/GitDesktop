@@ -230,6 +230,11 @@ const LIGHT_THEME_MEMBERS = {
   "mist-blue": true,
   sage: true,
   "soft-lavender": true,
+  "light-white": true,
+  "warm-paper-white": true,
+  "mist-blue-white": true,
+  "sage-white": true,
+  "soft-lavender-white": true,
 } satisfies Record<AppSettings["lightTheme"], true>;
 const DARK_THEME_MEMBERS = {
   dark: true,
