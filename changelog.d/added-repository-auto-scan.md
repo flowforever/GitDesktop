@@ -1,0 +1,1 @@
+- Find Git repositories under a local folder with **Repositories → Auto Scan**, then open a working checkout directly from the results.

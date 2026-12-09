@@ -12,7 +12,7 @@ import {
 } from "@/lib/plugin-store";
 import { writeWithRollback } from "@/lib/plugin-store-rollback";
 import { rehomeServerRepoKeys } from "@/lib/settings/mcp";
-import type { ThemeSetting } from "@/lib/theme";
+import type { DarkTheme, LightTheme, ThemeSetting } from "@/lib/theme";
 import {
   type AGENT_ISOLATIONS,
   type AUTO_FETCH_INTERVALS,
@@ -397,10 +397,10 @@ export interface AppSettings {
   myWorkCustomFilters: WorkCustomFilter[];
   /** Canonical GitLab MR links watched in Mine; merged MRs remain in Merged. */
   myWorkWatchedMergeRequests: string[];
-  /** Color theme (Settings → Appearance). "system" follows the OS scheme; "slate" is a
-   *  softer dark variant that lifts surfaces off pure black to reduce eye strain. Applied
-   *  outside the bulk settings form (apply-on-change), like diffViewMode. */
+  /** Explicit palette, or the OS mode combined with the two remembered palettes. */
   theme: ThemeSetting;
+  lightTheme: LightTheme;
+  darkTheme: DarkTheme;
   /** Interface language, applied independently from the bulk settings draft. */
   uiLanguage: LanguagePreference;
   /** GUI zoom level, one of ZOOM_STEPS (Settings → Appearance, the zoom actions,

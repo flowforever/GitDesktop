@@ -943,6 +943,21 @@ export function RemotePrView({
   // do nothing. Declared up here beside `details` because the gates that need it
   // (the update-branch derivation among them) run well before the strip does.
   const detailsStale = hold.holding || detailsPlaceholder;
+  useEffect(() => {
+    if (detailsStale || !details.data || details.data.number !== number) return;
+    const state = useUiStore.getState();
+    const doc = repoReviewDocument(
+      details.data,
+      repoPath,
+      state.repoName ?? repoPath,
+    );
+    if (doc && documentId(doc) === state.workDocuments.activeId) {
+      state.updateWorkDocument(documentId(doc), {
+        title: doc.title,
+        url: doc.url,
+      });
+    }
+  }, [detailsStale, details.data, number, repoPath]);
   const prDiff = usePrDiff(repoPath, shownNumber, lens);
   // The selected PR's late reads, warmed while the hold keeps the old one on
   // screen so they are cached when it swaps in, rather than filling it in after.
@@ -4556,6 +4571,49 @@ export function RemotePrView({
       <nav aria-label={t("Review sections")} className="review-workbench-nav">
         <div className="review-workbench-nav-tabs">{sectionTabs}</div>
         {sectionFind}
+        {/* MR-wide search is independent of the current Review section. */}
+        <PrDiffSearch
+          key={`${repoPath}:${lens}:${shownNumber}:${fileHeadSha ?? ""}`}
+          sections={fileSections}
+          enabled={
+            isSelectedPr && !detailsStale && hold.interactive && !diffStale
+          }
+          pending={prDiff.isPending || prDiff.isFetching}
+          failed={prDiff.isError}
+          paused={prDiff.isPaused}
+          incomplete={
+            pr.filesUnknown ||
+            pr.filesTruncated ||
+            pr.files.some((file) => !fileSections.has(file.path))
+          }
+          onRetry={() => {
+            void details.refetch();
+            void prDiff.refetch();
+          }}
+          onSelect={(match) => {
+            if (
+              !chatIdentity ||
+              !fileHeadSha ||
+              !FULL_OID_RE.test(fileHeadSha)
+            ) {
+              toast.info(
+                "Reload this MR to open results at their exact revision.",
+              );
+              return false;
+            }
+            if (!pr.files.some((file) => file.path === match.path)) {
+              toast.info(
+                "This file is missing from the loaded MR file list. Reload the MR before opening this search result.",
+              );
+              return false;
+            }
+            void chatFiles.onOpenFile(
+              `${encodeURIComponent(match.path)}:${match.line}:${match.column}`,
+              match.side,
+            );
+            return true;
+          }}
+        />
         <div className="review-workbench-nav-meta">
           {pr.author && (
             <span
@@ -5234,51 +5292,6 @@ export function RemotePrView({
                 </div>
               )}
 
-              <PrDiffSearch
-                key={`${repoPath}:${lens}:${shownNumber}:${fileHeadSha ?? ""}`}
-                sections={fileSections}
-                enabled={
-                  isSelectedPr &&
-                  !detailsStale &&
-                  hold.interactive &&
-                  !diffStale
-                }
-                pending={prDiff.isPending || prDiff.isFetching}
-                failed={prDiff.isError}
-                paused={prDiff.isPaused}
-                incomplete={
-                  pr.filesUnknown ||
-                  pr.filesTruncated ||
-                  pr.files.some((file) => !fileSections.has(file.path))
-                }
-                onRetry={() => {
-                  void details.refetch();
-                  void prDiff.refetch();
-                }}
-                onSelect={(match) => {
-                  if (
-                    !chatIdentity ||
-                    !fileHeadSha ||
-                    !FULL_OID_RE.test(fileHeadSha)
-                  ) {
-                    toast.info(
-                      "Reload this MR to open results at their exact revision.",
-                    );
-                    return false;
-                  }
-                  if (!pr.files.some((file) => file.path === match.path)) {
-                    toast.info(
-                      "This file is missing from the loaded MR file list. Reload the MR before opening this search result.",
-                    );
-                    return false;
-                  }
-                  void chatFiles.onOpenFile(
-                    `${encodeURIComponent(match.path)}:${match.line}:${match.column}`,
-                    match.side,
-                  );
-                  return true;
-                }}
-              />
               {isOpen && canCheckout && (
                 <PrWorktreeCheckout
                   ref={worktreeCheckout}

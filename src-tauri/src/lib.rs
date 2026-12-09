@@ -177,6 +177,7 @@ pub fn run() {
             agent_progress::agent_progress_active,
             git::repo::check_git_installed,
             git::repo::validate_repo,
+            git::repo_scan::scan_local_repositories,
             git::repo::path_is_dir,
             git::repo::clone_repo,
             git::repo::create_repo,

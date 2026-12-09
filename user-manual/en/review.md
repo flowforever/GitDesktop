@@ -18,7 +18,7 @@ The grouped tabs are always at the top of the Review Page. **Changes** (previous
 - **Commits**: inspect changes commit by commit. **Changes**: use the file list and diff, switch changed/all files, and open relevant file context without checking out a different branch.
 - **LGTM** adds a line to a nonempty comment draft, or posts a comment directly if the draft is empty. It is not GitLab **Approve**.
 
-Keep multiple MRs open. To compare them side by side, use **Open in New Window** from a review tab's context menu; reopening the same MR should focus the existing view. The selected Review tab grows to show more of its title and scrolls into view. The available rail width caps how far it can grow. Keep unsent comments and check the MR, pipelines, and project permissions before posting, approving, or merging.
+Keep multiple MRs open. To compare them side by side, use **Open in New Window** from a review tab's context menu; reopening the same MR should focus the existing view. An Activity notification for a detached MR focuses that window and opens the requested Review section or conversation instead of creating another tab. The selected Review tab grows to show more of its title and scrolls into view. The available rail width caps how far it can grow. Keep unsent comments and check the MR, pipelines, and project permissions before posting, approving, or merging.
 
 Click a GitLab MR link in Conversation or elsewhere in the app to open its Review tab. In a Review, same-project references such as `!42` work too. GitEverything focuses an existing tab or window and uses the project's default Review clone for a new tab. If no checkout is connected, the app prompts you to connect one instead of opening your browser. To open the current MR in your browser, click **MR Link** in the Review toolbar.
 
@@ -34,5 +34,7 @@ Inline discussions appear under the matching code line in **Diff** and **Full fi
 
 **Cmd+F / Ctrl+F** searches loaded text in the current section; in Changes it searches the displayed diff, or opens MR change search when there is no text diff. **Option/Alt+↑ / ↓** moves to the previous/next loaded change in the selected file. **Cmd/Ctrl+Shift+L** toggles the file list. Focus **MR chat** and **Comment box** actions can be found in the command palette and assigned keys. These commands do not submit comments or change review state.
 
+
+Use **Search MR changes** in the Review toolbar, or **Cmd+Shift+F** on Mac (**Ctrl+Shift+F** on Windows/Linux with the default shortcuts), to search across changed files from any Review section. It is separate from **Find**, which searches only the current section or file.
 
 ![Search matches inside the current Review section](../assets/screenshots/review-keyboard-search.webp)
