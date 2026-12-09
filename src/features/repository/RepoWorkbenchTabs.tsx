@@ -33,10 +33,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BranchCiBadge } from "@/features/actions/BranchCiBadge";
-import { useAutomationHistoryDialog } from "@/features/automations/AutomationHistoryDialog";
-import { RepoAutomationsDialog } from "@/features/automations/RepoAutomationsDialog";
 import {
   openInTerminal,
   openWithDefault,
@@ -51,6 +50,8 @@ import { useSettings } from "@/lib/settings/queries";
 import type { RepoTab } from "@/lib/stores/ui";
 import { toastError } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import type { RepositoryActions } from "./RepositoryMenu";
+import type { SyncTools } from "./SyncControls";
 
 const CORE = [
   { tab: "changes", label: "Changes", icon: FilesIcon },
@@ -120,25 +121,28 @@ export function RepoWorkbenchTabs({
   tab,
   tools,
   onSelect,
-  sidebarToggle,
   showAutomation,
   taskRunning,
+  repositoryActions,
+  renderHeader,
 }: {
   repoPath: string;
   tab: RepoTab;
   tools: Tool[];
   onSelect: (tab: RepoTab) => void;
-  sidebarToggle?: ReactNode;
   showAutomation: boolean;
   taskRunning: boolean;
+  repositoryActions: RepositoryActions;
+  renderHeader?: (
+    tools: (sync: SyncTools) => ReactNode,
+    navigation: ReactNode,
+  ) => ReactNode;
 }) {
   const t = useT();
   const { data: settings } = useSettings();
   const [pins, setPins] = useState(readRepoWorkbenchPins);
   const [findTool, setFindTool] = useState("");
   const [customize, setCustomize] = useState(false);
-  const [automations, setAutomations] = useState(false);
-  const openHistory = useAutomationHistoryDialog((s) => s.open);
   const toolQuery = findTool.trim().toLowerCase();
   const editorPath = settings?.externalEditor?.trim();
   const editorName = settings?.externalEditorName?.trim() || t("editor");
@@ -199,20 +203,29 @@ export function RepoWorkbenchTabs({
       binding: null,
       label: t("Automations…"),
       terms: ["Automations"],
-      run: () => setAutomations(true),
+      run: repositoryActions.openAutomations,
     });
     entries.set("automation-history", {
       key: "automation-history",
       binding: null,
       label: t("Automation history…"),
       terms: ["Automation history"],
-      run: () => openHistory(repoPath),
+      run: repositoryActions.openAutomationHistory,
     });
   }
   const groups = GROUPS.map(({ label, tabs }) => ({
     label,
     entries: tabs.flatMap((key) => entries.get(key) ?? []),
   }));
+  type MenuEntry =
+    | Entry
+    | RepositoryActions["groups"][number]["entries"][number];
+  const menuGroups = new Map<string, MenuEntry[]>(
+    groups.map(({ label, entries }) => [label, entries]),
+  );
+  for (const { label, entries } of repositoryActions.groups) {
+    menuGroups.set(label, [...(menuGroups.get(label) ?? []), ...entries]);
+  }
   const pinned = pins.flatMap((key) => entries.get(key) ?? []);
   const pinnedTabs = pinned.filter((entry) => entry.tab !== undefined);
   const pinnedActions = pinned.filter((entry) => entry.run !== undefined);
@@ -228,9 +241,147 @@ export function RepoWorkbenchTabs({
       /* session-only */
     }
   }
-  return (
-    <div className="gd-workspace-toolbar flex shrink-0 items-center gap-2 border-b bg-background px-3 py-1.5">
-      <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+  const toolsMenu = ({ pushBusy, pushAction, triggerRef }: SyncTools) => (
+    <DropdownMenu
+      onOpenChange={(open) => {
+        if (open) setFindTool("");
+        repositoryActions.onToolsOpenChange(open);
+      }}
+    >
+      <DropdownMenuTrigger
+        render={
+          <Button
+            ref={triggerRef}
+            variant={toolActive ? "secondary" : "outline"}
+            size="sm"
+            className="shrink-0"
+            aria-label={t("Repository tools")}
+            aria-busy={pushBusy || undefined}
+            title={pushBusy ? t("Push in progress") : undefined}
+          />
+        }
+      >
+        {pushBusy ? (
+          <Spinner data-icon="inline-start" className="size-3.5" />
+        ) : (
+          <GridFourIcon data-icon="inline-start" />
+        )}
+        {t("Tools")}
+        <CaretDownIcon data-icon="inline-end" />
+        {taskRunning && tab !== "tasks" && (
+          <span
+            className="size-1.5 rounded-full bg-primary"
+            aria-label={t("Task running")}
+          />
+        )}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        className="w-[min(30rem,var(--available-width))] p-2"
+      >
+        <p className="px-1 pb-1 text-xs font-semibold">
+          {t("Repository tools")}
+        </p>
+        <Input
+          className="mb-2 h-8 rounded-md"
+          aria-label={t("Find a tool")}
+          placeholder={t("Find a tool…")}
+          value={findTool}
+          onChange={(event) => setFindTool(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" && event.key !== "ArrowDown")
+              event.stopPropagation();
+          }}
+        />
+        <div className="grid gap-2 sm:grid-cols-2">
+          {pushAction?.terms.some((term) =>
+            term.toLowerCase().includes(toolQuery),
+          ) && (
+            <DropdownMenuGroup className="min-w-0 rounded-md border p-1">
+              <DropdownMenuLabel>{t("Sync")}</DropdownMenuLabel>
+              {pushAction.item}
+            </DropdownMenuGroup>
+          )}
+          {[...menuGroups].map(([label, rows]) => {
+            const visibleRows = rows.filter((row) =>
+              [row.label, ...(row.terms ?? [])].some((term) =>
+                term.toLowerCase().includes(toolQuery),
+              ),
+            );
+            if (!visibleRows.length) return null;
+            return (
+              <DropdownMenuGroup
+                key={label}
+                className="min-w-0 rounded-md border p-1"
+              >
+                <DropdownMenuLabel>{t(label)}</DropdownMenuLabel>
+                {visibleRows.map((row) => {
+                  const { icon: Icon } = row;
+                  const binding = "binding" in row ? row.binding : null;
+                  const reason = "reason" in row ? row.reason : undefined;
+                  const disabled =
+                    reason !== undefined || ("disabled" in row && row.disabled);
+                  return (
+                    <DropdownMenuItem
+                      key={row.key}
+                      disabled={disabled}
+                      variant={
+                        "destructive" in row && row.destructive
+                          ? "destructive"
+                          : "default"
+                      }
+                      onClick={() => {
+                        if ("tab" in row && row.tab !== undefined)
+                          onSelect(row.tab);
+                        else row.run?.();
+                      }}
+                      aria-keyshortcuts={
+                        binding === null
+                          ? undefined
+                          : bindingToAriaKeyshortcuts(binding)
+                      }
+                    >
+                      {Icon && (
+                        <Icon
+                          aria-hidden
+                          weight={
+                            "iconWeight" in row ? row.iconWeight : undefined
+                          }
+                        />
+                      )}
+                      <span className="min-w-0 break-words">
+                        {row.label}
+                        {reason && (
+                          <span className="text-muted-foreground">
+                            {" "}
+                            ({reason})
+                          </span>
+                        )}
+                      </span>
+                      {binding !== null && (
+                        <DropdownMenuShortcut aria-hidden>
+                          {formatBinding(binding)}
+                        </DropdownMenuShortcut>
+                      )}
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuGroup>
+            );
+          })}
+        </div>
+        <DropdownMenuGroup className="mt-2 border-t pt-1">
+          <DropdownMenuItem onClick={() => setCustomize(true)}>
+            <SlidersHorizontalIcon />
+            {t("Customize Tabs")}
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+  const navigation = (
+    <>
+      <div className="flex min-w-16 flex-1 items-center gap-1 overflow-x-auto">
         <Tabs
           value={tab}
           onValueChange={(next) => onSelect(next as RepoTab)}
@@ -272,102 +423,19 @@ export function RepoWorkbenchTabs({
           </Button>
         ))}
       </div>
-      <DropdownMenu
-        onOpenChange={(open) => {
-          if (open) setFindTool("");
-        }}
-      >
-        <DropdownMenuTrigger
-          render={
-            <Button
-              variant={toolActive ? "secondary" : "outline"}
-              size="sm"
-              className="shrink-0"
-              aria-label={t("Repository tools")}
-            />
-          }
-        >
-          <GridFourIcon data-icon="inline-start" />
-          {t("Tools")}
-          <CaretDownIcon data-icon="inline-end" />
-          {taskRunning && tab !== "tasks" && (
-            <span
-              className="size-1.5 rounded-full bg-primary"
-              aria-label={t("Task running")}
-            />
-          )}
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="start"
-          className="w-[min(30rem,var(--available-width))] p-2"
-        >
-          <p className="px-1 pb-1 text-xs font-semibold">
-            {t("Repository tools")}
-          </p>
-          <Input
-            className="mb-2 h-8 rounded-md"
-            aria-label={t("Find a tool")}
-            placeholder={t("Find a tool…")}
-            value={findTool}
-            onChange={(event) => setFindTool(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Escape" && event.key !== "ArrowDown")
-                event.stopPropagation();
-            }}
-          />
-          <div className="grid gap-2 sm:grid-cols-2">
-            {groups.map((group) => {
-              const rows = group.entries.filter(({ label, terms }) =>
-                [label, ...terms].some((term) =>
-                  term.toLowerCase().includes(toolQuery),
-                ),
-              );
-              if (!rows.length) return null;
-              return (
-                <DropdownMenuGroup
-                  key={group.label}
-                  className="min-w-0 rounded-md border p-1"
-                >
-                  <DropdownMenuLabel>{t(group.label)}</DropdownMenuLabel>
-                  {rows.map(
-                    ({ key, tab: target, label, binding, icon: Icon, run }) => (
-                      <DropdownMenuItem
-                        key={key}
-                        onClick={() => {
-                          if (target !== undefined) onSelect(target);
-                          else run?.();
-                        }}
-                        aria-keyshortcuts={
-                          binding === null
-                            ? undefined
-                            : bindingToAriaKeyshortcuts(binding)
-                        }
-                      >
-                        {Icon && <Icon aria-hidden />}
-                        {label}
-                        {binding !== null && (
-                          <DropdownMenuShortcut aria-hidden>
-                            {formatBinding(binding)}
-                          </DropdownMenuShortcut>
-                        )}
-                      </DropdownMenuItem>
-                    ),
-                  )}
-                </DropdownMenuGroup>
-              );
-            })}
-          </div>
-          <DropdownMenuGroup className="mt-2 border-t pt-1">
-            <DropdownMenuItem onClick={() => setCustomize(true)}>
-              <SlidersHorizontalIcon />
-              {t("Customize Tabs")}
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
       <BranchCiBadge repoPath={repoPath} />
-      <div className="flex-1" />
-      {sidebarToggle}
+    </>
+  );
+  return (
+    <>
+      {renderHeader ? (
+        renderHeader(toolsMenu, navigation)
+      ) : (
+        <div className="flex shrink-0 items-center gap-2 border-b bg-background px-3 py-1.5">
+          {navigation}
+          {toolsMenu({ pushBusy: false })}
+        </div>
+      )}
       <Dialog open={customize} onOpenChange={setCustomize}>
         <DialogContent className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden rounded-xl p-0 sm:max-w-[42rem]">
           <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12">
@@ -502,13 +570,6 @@ export function RepoWorkbenchTabs({
           </div>
         </DialogContent>
       </Dialog>
-      {showAutomation && automations && (
-        <RepoAutomationsDialog
-          repoPath={repoPath}
-          open={automations}
-          onOpenChange={setAutomations}
-        />
-      )}
-    </div>
+    </>
   );
 }
