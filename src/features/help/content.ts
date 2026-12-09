@@ -56,9 +56,10 @@ A few things worth knowing up front:
   API token** (created at id.atlassian.com, used with your Atlassian account email) —
   the token is stored in your OS keychain. Then browse & clone your repositories, and
   read and act on pull requests and Pipelines. (See **Bitbucket repositories** below.)
-- **Make it yours.** Pick a theme — **System**, **Light**, **Dark**, or a softer
-  **Slate** that's easier on the eyes — in **Settings → Appearance**, or cycle
-  themes anytime from the command palette ({{kbd:command-palette}}).
+- **Make it yours.** Choose from five light, five white workspace, and five dark themes in
+  **Settings → Appearance**. **Follow system** remembers your last selection in
+  each of the light and dark families. You can also cycle themes from the command palette
+  ({{kbd:command-palette}}).
 {{ai}}- **AI is optional.** Commit messages, PR descriptions, reviews, CI debugging, and
   agent sessions can use Anthropic, OpenAI, Google AI Studio, OpenRouter, Ollama
   (local or cloud), an OpenAI-compatible endpoint, or the Claude Code / Codex /
@@ -4612,9 +4613,14 @@ Sections:
   option off asks before discarding them.
 - **Appearance** — **Interface language** switches the desktop interface between
   **System**, **English**, and **简体中文** without a restart. Untranslated app strings
-  stay in English; repository data, comments, and tool output are unchanged. Pick a theme: **System** (follows your OS's light/dark setting),
-  **Light**, **Dark**, or **Slate** (a softer, blue-gray dark). Applies as you pick it,
-  and *Cycle theme* in the command palette steps through them. **Interface zoom**
+  stay in English; repository data, comments, and tool output are unchanged.
+  Pick from five light, five white workspace, and five dark themes. A white
+  workspace keeps the colored navigation but puts the content on white.
+  **Follow system** uses **Classic White**
+  or **Classic Black** until you choose a theme of that kind. It remembers the
+  last light and dark choices independently, including after restarting. Themes
+  apply immediately; *Cycle theme* in the command palette steps through them.
+  **Interface zoom**
   scales the whole app, diffs included, from 80% up to 200% (capped to what your
   display fits): step it with the − and + buttons, and **Reset** returns to 100%.
   {{kbd:app-zoom-in}} zooms in, {{kbd:app-zoom-out}} zooms out, {{kbd:app-zoom-reset}}

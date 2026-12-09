@@ -643,6 +643,7 @@ export function RepositoryView({
       <div ref={splitRef} className="repo-workbench-split flex min-h-0 flex-1">
         <aside
           ref={sidebarRef}
+          data-repository-split-rail={canResize ? "" : undefined}
           style={canResize ? { width: sidebarWidth } : undefined}
           className={cn(
             "relative shrink-0 flex-col border-r",
