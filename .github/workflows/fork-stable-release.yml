@@ -1,10 +1,11 @@
 name: fork-stable-release
 
-# Pushes queue a release check; the planner skips non-product changes.
+# Check every four hours (00:00, 04:00, …, 20:00 Asia/Shanghai).
+# Merges do not trigger a release; the planner skips non-product changes.
 # Never use a pull-request trigger: signing and publishing use protected environments.
 on:
-  push:
-    branches: [master]
+  schedule:
+    - cron: "0 */4 * * *"
   workflow_dispatch:
     inputs:
       version:
@@ -47,8 +48,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # Resolve current master when the serialized run starts, not when queued.
-          ref: ${{ github.event_name == 'push' && 'refs/heads/master' || github.sha }}
+          # Resolve current master when the serialized run starts, not when the scheduled event was queued.
+          ref: ${{ github.event_name == 'schedule' && 'refs/heads/master' || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -67,7 +68,7 @@ jobs:
 
   verify-source:
     needs: plan
-    if: github.event_name == 'push' && needs.plan.outputs.release == 'true'
+    if: needs.plan.outputs.release == 'true'
     uses: ./.github/workflows/frontend.yml
     with:
       source_sha: ${{ needs.plan.outputs.commit }}
@@ -76,8 +77,7 @@ jobs:
     needs: [plan, verify-source]
     if: >-
       ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.release == 'true' &&
-          (needs.verify-source.result == 'success' ||
-           (github.event_name == 'workflow_dispatch' && needs.verify-source.result == 'skipped')) }}
+          needs.verify-source.result == 'success') }}
     env:
       FORK_STABLE_SOURCE_SHA: ${{ needs.plan.outputs.commit }}
       FORK_STABLE_VERSION: ${{ needs.plan.outputs.version }}
@@ -201,7 +201,7 @@ jobs:
 
   publish:
     needs: [plan, validate]
-    if: github.event_name == 'push' || (inputs.publish && inputs.accept_os_signing_status)
+    if: github.event_name == 'schedule' || (inputs.publish && inputs.accept_os_signing_status)
     env:
       FORK_STABLE_SOURCE_SHA: ${{ needs.plan.outputs.commit }}
       FORK_STABLE_VERSION: ${{ needs.plan.outputs.version }}
@@ -227,5 +227,5 @@ jobs:
       - run: node .github/scripts/fork-stable-release.mjs publish stable-assets
         env:
           GH_TOKEN: ${{ github.token }}
-          FORK_STABLE_PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
-          FORK_STABLE_ACCEPT_OS_SIGNING: ${{ github.event_name == 'push' || inputs.accept_os_signing_status }}
+          FORK_STABLE_PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish }}
+          FORK_STABLE_ACCEPT_OS_SIGNING: ${{ github.event_name == 'schedule' || inputs.accept_os_signing_status }}

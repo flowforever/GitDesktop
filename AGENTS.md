@@ -35,9 +35,13 @@ or an unverified account name is not approval. If author or approval cannot be
 verified, do not auto-merge. Required checks and branch rules still apply to all
 requests; use the verified head SHA when merging.
 
-## Release after merge
+## Scheduled stable releases
 
-A push to this fork's `master` automatically checks for unreleased app changes.
+Merge eligible PRs once local self-tests and required GitHub checks pass;
+do not wait for an earlier release to finish. This fork checks `master` at
+00:00, 04:00, 08:00, 12:00, 16:00 and 20:00 Asia/Shanghai through GitHub
+Actions, not on each merge. The updater DMG fixture keeps its existing
+scope-based triggers and runs when the classifier is unsure.
 Only real functionality, UI, performance or bug fixes for the packaged app
 should ship: include a new `changelog.d/<added|changed|fixed>-<slug>.md` bullet
 in the same PR as the shipped code. Do not create a release fragment for
@@ -48,7 +52,7 @@ user-facing fragment is not an automatic release candidate.
 Let GitHub Actions (not a local build or a second manual dispatch) test the
 selected source commit, build all three installers, and validate updater
 signatures before publishing the next patch version. Releases are serialized;
-additional merges may be grouped in the next version. Do not report a release
+new merges after source selection go into a later version. Do not report a release
 until its public tag, assets and version-specific notes are verified. Leave
 existing signing environments and protected publishing rules in place.
 
@@ -56,8 +60,8 @@ existing signing environments and protected publishing rules in place.
 
 Automatic releases use the user-facing fragments belonging to changes between
 the last public fork stable tag and the tested release commit. Descriptions in
-those fragments must explain what changed for users. If curated notes for the
-selected version exist, Actions validates and uses them instead.
+those fragments must explain what changed for users. Curated notes apply only
+to manual publication; they never override scheduled release notes.
 
 For manual dispatch (exceptional recovery or a different version bump), commit
 `release-notes/<version>.md` to the exact `master` commit first. Start it with
