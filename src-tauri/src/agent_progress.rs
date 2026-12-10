@@ -1292,6 +1292,76 @@ mod tests {
         assert!(!automatic_hook_setup(Provider::Claude));
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn windows_launcher_relays_exact_hook_input_to_a_child_process() {
+        use std::io::Write as _;
+        use std::process::{Command, Stdio};
+        use std::time::{Duration, Instant};
+
+        let sandbox = tempfile::tempdir().unwrap();
+        let dir = sandbox.path().join("Judd's & tools");
+        std::fs::create_dir(&dir).unwrap();
+        let source = dir.join("relay.rs");
+        let executable = dir.join("Hook receiver.exe");
+        std::fs::write(
+            &source,
+            r#"
+use std::io::Read;
+fn main() -> std::io::Result<()> {
+    let parent = std::env::current_exe()?.with_file_name("received.bin");
+    let mut received = Vec::new();
+    std::io::stdin().read_to_end(&mut received)?;
+    std::fs::write(&parent, received)?;
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    std::fs::write(parent.with_extension("args"), args.join("\n"))
+}
+"#,
+        )
+        .unwrap();
+        let compiler = std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
+        let build = Command::new(compiler)
+            .arg(&source)
+            .arg("-o")
+            .arg(&executable)
+            .output()
+            .unwrap();
+        assert!(
+            build.status.success(),
+            "fixture compile failed: {}",
+            String::from_utf8_lossy(&build.stderr)
+        );
+
+        let command = launcher_command(&executable, Provider::Codex).unwrap();
+        let mut args = command.split_ascii_whitespace();
+        assert_eq!(args.next(), Some("powershell.exe"));
+        let mut launcher = Command::new("powershell.exe")
+            .args(args)
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let event = "{\"tool_name\":\"apply_patch\",\"path\":\"测试.rs\"}\r\n".as_bytes();
+        launcher.stdin.take().unwrap().write_all(event).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            if let Some(status) = launcher.try_wait().unwrap() {
+                assert!(status.success(), "the PowerShell launcher failed");
+                break;
+            }
+            if Instant::now() >= deadline {
+                let _ = launcher.kill();
+                let _ = launcher.wait();
+                panic!("the hook relay did not close its child's input");
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        assert_eq!(std::fs::read(dir.join("received.bin")).unwrap(), event);
+        assert_eq!(
+            std::fs::read_to_string(dir.join("received.args")).unwrap(),
+            format!("agent-progress\ncodex\n{HOOK_ARG}"),
+        );
+    }
+
     #[cfg(unix)]
     #[test]
     fn launcher_path_remains_one_literal_shell_argument() {
