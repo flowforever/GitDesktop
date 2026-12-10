@@ -294,7 +294,7 @@ test("release workflow starts on schedule or manual dispatch and requires exact-
   assert.doesNotMatch(workflow, /^  (push|pull_request|pull_request_target):$/m);
   assert.match(workflow, /verify-source:\n    needs: plan\n    if: needs\.plan\.outputs\.release == 'true'/);
   assert.match(workflow, /source_sha: \$\{\{ needs\.plan\.outputs\.commit \}\}/);
-  assert.match(workflow, /needs\.verify-source\.result == 'success'/);
+  assert.match(workflow, /if: >-\n\s+\$\{\{ !cancelled\(\) && needs\.plan\.result == 'success' && needs\.plan\.outputs\.release == 'true' &&\n\s+needs\.verify-source\.result == 'success' \}\}/);
   assert.doesNotMatch(workflow, /needs\.verify-source\.result == 'skipped'/);
   assert.match(workflow, /github\.event_name == 'schedule' \|\| \(inputs\.publish && inputs\.accept_os_signing_status\)/);
 });
