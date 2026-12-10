@@ -4797,7 +4797,7 @@ has elapsed since its last successful check. Change **Automatic update check
 frequency** in **Settings → About** (default: every four hours). If the computer was asleep or you switched away, the
 running app catches up when a check is overdue. When a new version is available,
 choose **Update available** in the title bar to download it. **Later** closes the panel and leaves the
-reminder in the title bar. Opening **Settings → About** also checks immediately; use **Check for updates** to retry.
+reminder in the title bar. In the update dialog, expand **View release notes** to see the changes through the offered version. Notes load separately from the signed download. Opening **Settings → About** also checks immediately; use **Check for updates** to retry.
 
 **Settings → About** shows the installed app and component versions. **What's new**
 shows the changelog for the version you have installed.`,

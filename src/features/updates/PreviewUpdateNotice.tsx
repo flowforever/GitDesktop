@@ -40,6 +40,8 @@ import {
 } from "@/components/ui/select";
 import { isMac } from "@/lib/hotkeys/binding";
 import { useT } from "@/lib/i18n/runtime";
+import { hasReleaseHistoryRange } from "./release-history";
+import { UpdateReleaseHistory } from "./UpdateReleaseHistory";
 
 const UPDATE_FREQUENCY_LABELS = {
   "1": "Every hour",
@@ -107,6 +109,7 @@ function closeUpdate(update: Update) {
 
 type TitleBarUpdate = {
   version: string;
+  installedVersion: string;
   state: InstallState;
   dialogOpen: boolean;
   install: () => void;
@@ -256,6 +259,14 @@ function TitleBarUpdatePopover({ update }: { update: TitleBarUpdate }) {
               : "A new version is ready to download."}
           </PopoverDescription>
         </div>
+        {open &&
+          !installed &&
+          hasReleaseHistoryRange(update.installedVersion, update.version) && (
+            <UpdateReleaseHistory
+              installed={update.installedVersion}
+              candidate={update.version}
+            />
+          )}
         {update.state !== "available" && !installed && (
           <p role="status">{installMessage(update.state, "GitEverything")}</p>
         )}
@@ -530,6 +541,7 @@ export function PreviewUpdateNotice({
     }
   };
 
+  const installedVersion = resource.current?.currentVersion ?? "";
   return (
     <UpdateCheckContext.Provider
       value={
@@ -547,6 +559,7 @@ export function PreviewUpdateNotice({
                 forkStable && version
                   ? {
                       version,
+                      installedVersion,
                       state: installState,
                       dialogOpen: open,
                       install: () => void install(),
@@ -580,6 +593,15 @@ export function PreviewUpdateNotice({
                   ` The app will download and verify the disk image, open it, then quit so you can replace it in Applications. This ${forkStable ? "build" : "preview"} is not Apple-notarized.`}
               </DialogDescription>
             </DialogHeader>
+            {open &&
+              forkStable &&
+              hasReleaseHistoryRange(installedVersion, version) && (
+                <UpdateReleaseHistory
+                  key={`${installedVersion}:${version}`}
+                  installed={installedVersion}
+                  candidate={version}
+                />
+              )}
             {installState !== "available" && (
               <p role="status">{installMessage(installState, name)}</p>
             )}

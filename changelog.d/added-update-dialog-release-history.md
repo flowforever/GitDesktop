@@ -1,0 +1,1 @@
+- Expand **View release notes** in the stable update dialog to see what changed between your installed version and the update being offered.

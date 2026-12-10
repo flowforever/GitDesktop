@@ -38,6 +38,8 @@ See **Settings → Keyboard** for current bindings. Defaults vary by platform an
 
 In the stable app, use **Automatic update check frequency** on this page to choose 1, 2, 4, 8, or 24 hours. The default is 4 hours. Changes are saved immediately and only affect background checks while the app is running; opening About still checks immediately.
 
+In the stable update dialog, expand **View release notes** to read the releases after your installed version, through the offered update, newest first. The notes load on demand; you can still download the signed update if the notes are unavailable.
+
 A missing CLI login affects its forge features, but the GitEverything stable updater does not require a `gh` login. See [troubleshooting](troubleshooting.md).
 
 ## Work tab navigation

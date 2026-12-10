@@ -37,6 +37,10 @@ export const GROUP_ORDER = [
 
 export const capabilities: Capability[] = [
   {
+    group: "Admin & settings",
+    label: "See skipped-version release notes before updating",
+  },
+  {
     group: "Pull requests & review",
     label: "Open MR reviews in separate windows and dock them back as tabs",
   },
