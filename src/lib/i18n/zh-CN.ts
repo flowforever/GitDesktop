@@ -1,5 +1,16 @@
 // App-owned strings only. Keep the English key stable when editing a translation.
 export const zhCN = {
+  "GitLab file changes": "GitLab 文件改动",
+  "This file’s diff wasn’t loaded with the merge request.":
+    "此文件的差异未随合并请求加载。",
+  "Expand file": "展开文件",
+  "Open MR Link to review this file in GitLab.":
+    "可通过 MR Link 在 GitLab 查看此文件。",
+  "Loading both file versions…": "正在加载文件的两个版本…",
+  "The two MR versions have identical text.":
+    "该文件在 MR 的两个版本中内容相同。",
+  "Could not display this file comparison safely. Open MR Link to review it in GitLab.":
+    "无法安全显示此文件对比。可通过 MR Link 在 GitLab 查看。",
   "Read-only preview": "只读预览",
   "Continuous file changes": "连续文件改动",
   "Fit file height": "按内容调整高度",

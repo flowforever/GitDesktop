@@ -1737,6 +1737,9 @@ marker and open as read-only source; changing the scope back restores your selec
 If the changes list is incomplete, the marker says **Not in loaded changes**.
 Images have a preview, binary files have a notice, and large text uses a plain source view.
 Changes remembers each file’s **Diff / Full file** choice as you scroll in the same MR revision.
+
+If a changed GitLab file’s diff was not loaded with the merge request, choose **Expand file** to compare its verified base and head versions without switching branches. For files the app cannot compare safely, use **MR Link**.
+
 For a changed GitLab MR file, **Diff / Full file** switches between its patch and a
 complete before-and-after comparison, keeping unchanged lines and change
 highlights even when both versions are identical. In Diff view, click the context

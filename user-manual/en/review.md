@@ -34,6 +34,8 @@ In a TypeScript, JavaScript, TSX or JSX file, **Cmd-click** (macOS), **Ctrl-clic
 
 Inline discussions appear under the matching code line in **Diff** and **Full file** when the comparison is available. A collapsed discussion adds no row; click the participant avatars by the line number to reopen it. Hover or focus the control to identify the participants. Expanded comments and replies use the provider’s avatar when available. Switching Diff / Full file retains expansion and draft replies. Each file remembers its own view while you scroll through the same MR revision. Only the active file header shows the full set of review controls: **Previous / Next Change** and **Diff / Full file** on the same line, after the line counts. The syntax language picker and **Diff options** are at the far right. Older, outdated anchors remain in **Conversation** instead of being moved to a different line.
 
+If a changed GitLab file’s diff was not loaded with the merge request, select **Expand file** to compare the MR’s verified base and head versions. This can happen with generated files or other omitted patches. Only the selected file is loaded; the app does not change your checkout. If the comparison cannot be loaded or safely displayed, use **MR Link** to check the file in GitLab.
+
 ## Review keyboard controls
 
 **Option+1/2/3/4** on Mac or **Alt+1/2/3/4** on Windows/Linux selects **Conversation / Commits / Changes / Review**. The Review key is inactive when the tab is unavailable. Hover a section button to see its current binding.

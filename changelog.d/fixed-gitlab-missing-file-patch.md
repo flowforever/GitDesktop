@@ -1,0 +1,1 @@
+- Expand changed GitLab files whose diff wasn’t loaded with the merge request, including collapsed generated files, instead of showing an empty diff.

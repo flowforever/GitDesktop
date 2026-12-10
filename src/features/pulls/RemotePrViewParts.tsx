@@ -407,6 +407,10 @@ export function PrFilesPane({
   const showFileViewToggle =
     shownPath !== null && !shownSource && changedPaths.has(shownPath);
   const fullFile = showFileViewToggle && fullFilePaths.has(shownPath);
+  const [expandedDiffs, setExpandedDiffs] = useState<{
+    scope: string;
+    paths: ReadonlySet<string>;
+  } | null>(null);
   const comparisonSupported =
     provider === "gitlab" && (lens ?? "origin") === "origin";
   const interactionReason = "Wait for the selected request to finish opening.";
@@ -615,6 +619,43 @@ export function PrFilesPane({
     fileDiffLookup,
     mentions,
   };
+  function missingPatchRecovery(path: string, section?: string) {
+    if (
+      provider !== "gitlab" ||
+      !changedPaths.has(path) ||
+      isPending ||
+      isError ||
+      isPaused ||
+      dataIsPlaceholder ||
+      !interactionEnabled ||
+      (fileDiff === undefined && section === undefined) ||
+      (section &&
+        (sectionIsBinary(section) ||
+          classifyHeaderOnlyDiff(section) !== null ||
+          /^@@ /m.test(section)))
+    ) {
+      return undefined;
+    }
+    return {
+      expanded:
+        expandedDiffs?.scope === scopeKey && expandedDiffs.paths.has(path),
+      expand:
+        comparisonSupported &&
+        repoPath &&
+        number &&
+        blameRev &&
+        FULL_OID_RE.test(blameRev)
+          ? () =>
+              setExpandedDiffs((previous) => ({
+                scope: scopeKey,
+                paths: new Set([
+                  ...(previous?.scope === scopeKey ? previous.paths : []),
+                  path,
+                ]),
+              }))
+          : undefined,
+    };
+  }
   function closePreview(path: string) {
     if (!interactionEnabled || lineComposerOpen()) return;
     const index = flowRows.findIndex((row) => row.path === path);
@@ -849,6 +890,10 @@ export function PrFilesPane({
                 path={row.path}
                 entity={diffEntity}
                 fileDiff={rowDiff}
+                missingPatch={missingPatchRecovery(
+                  row.path,
+                  patch ?? rowDiff?.text,
+                )}
                 isPending={isPending}
                 isError={isError}
                 isPaused={isPaused}
@@ -1148,6 +1193,13 @@ export function PrFilesPane({
                       path={view.file.path}
                       entity={view.entity}
                       fileDiff={fileDiff}
+                      missingPatch={missingPatchRecovery(
+                        view.file.path,
+                        fileDiffLookup?.(view.file.path) ??
+                          (fileDiff?.filePath === view.file.path
+                            ? fileDiff.text
+                            : undefined),
+                      )}
                       isPending={isPending}
                       isError={isError}
                       isPaused={isPaused}
@@ -1427,6 +1479,7 @@ function PrFileDiffSlot({
   path,
   entity,
   fileDiff,
+  missingPatch,
   isPending,
   isError,
   isPaused,
@@ -1462,6 +1515,7 @@ function PrFileDiffSlot({
   entity: string;
   /** The parent's diff for ITS selected file; absent with no patch loaded. */
   fileDiff: ComponentProps<typeof DiffContent>["data"];
+  missingPatch?: { expanded: boolean; expand?: () => void };
   isPending: boolean;
   isError: boolean;
   isPaused?: boolean;
@@ -1627,6 +1681,28 @@ function PrFileDiffSlot({
     !isPaused &&
     !dataIsPlaceholder &&
     (nearbyCode.state === "ready" || nearbyCode.state === "idle");
+  if (missingPatch)
+    return (
+      <MissingGitLabPatch
+        path={path}
+        headSha={anchorCommit ?? ""}
+        repoPath={repoPath ?? ""}
+        number={number ?? 0}
+        lens={lens ?? "origin"}
+        reportRead={reportRead}
+        recovery={missingPatch}
+        discussions={{
+          threads,
+          expansion: discussionExpansion,
+          onQuote,
+          onReply,
+          onResolve,
+          pendingWrites,
+          provider,
+          mentions,
+        }}
+      />
+    );
   const codeContent = (
     <div
       className="flex h-full min-h-0 flex-col"
@@ -1696,6 +1772,77 @@ function PrFileDiffSlot({
     </PrCodeImportLinks>
   ) : (
     discussionContent
+  );
+}
+
+function MissingGitLabPatch({
+  path,
+  headSha,
+  repoPath,
+  number,
+  lens,
+  reportRead,
+  recovery,
+  discussions,
+}: Omit<ComponentProps<typeof PrFullFileDiff>, "recovery"> & {
+  recovery: NonNullable<Parameters<typeof PrFileDiffSlot>[0]["missingPatch"]>;
+}) {
+  const t = useT();
+  const region = useRef<HTMLDivElement>(null);
+  const expanded = recovery.expanded && recovery.expand !== undefined;
+  useReportPaneSettled(!expanded);
+  return (
+    <div
+      ref={region}
+      tabIndex={-1}
+      className="h-full min-h-0 outline-none"
+      aria-label={t("GitLab file changes")}
+    >
+      {expanded ? (
+        <Suspense
+          fallback={
+            <PrFullFileLoading message={t("Loading both file versions…")} />
+          }
+        >
+          <PrFullFileDiff
+            path={path}
+            headSha={headSha}
+            repoPath={repoPath}
+            number={number}
+            lens={lens}
+            reportRead={reportRead}
+            discussions={discussions}
+            recovery
+          />
+        </Suspense>
+      ) : (
+        <PrFileContextMarker className="h-full" path={path} headSha={headSha}>
+          <DiffPlaceholder
+            message={t(
+              "This file’s diff wasn’t loaded with the merge request.",
+            )}
+            action={
+              recovery.expand ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    region.current?.focus({ preventScroll: true });
+                    recovery.expand?.();
+                  }}
+                >
+                  {t("Expand file")}
+                </Button>
+              ) : (
+                <p className="px-4 text-center text-xs">
+                  {t("Open MR Link to review this file in GitLab.")}
+                </p>
+              )
+            }
+          />
+        </PrFileContextMarker>
+      )}
+    </div>
   );
 }
 
