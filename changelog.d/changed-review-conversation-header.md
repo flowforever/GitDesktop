@@ -1,0 +1,1 @@
+- Show assignees, reviewers, labels, and pipeline status together in the Review Conversation header; click anywhere on the Stack summary to expand it, and copy either full branch name with one click.

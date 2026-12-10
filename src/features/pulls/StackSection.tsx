@@ -321,15 +321,12 @@ function StackHeader({
 }) {
   return (
     <div className="flex items-center gap-2">
-      <p className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">
-        {label}
-      </p>
-      {disclosure && (
+      {disclosure ? (
         <Button
           type="button"
           variant="ghost"
-          size="xs"
-          className="cursor-pointer text-muted-foreground"
+          size="sm"
+          className="min-w-0 flex-1 cursor-pointer justify-start gap-2 px-2 text-foreground hover:bg-muted/70"
           aria-label={
             disclosure.expanded ? "Hide stack members" : "Show stack members"
           }
@@ -342,8 +339,15 @@ function StackHeader({
           ) : (
             <CaretRightIcon data-icon="inline-start" aria-hidden />
           )}
-          {disclosure.expanded ? "Hide" : "Show"}
+          <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+          <span aria-hidden className="text-xs text-muted-foreground">
+            {disclosure.expanded ? "Hide" : "Show"}
+          </span>
         </Button>
+      ) : (
+        <p className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">
+          {label}
+        </p>
       )}
       {onDissolve && (
         <DisabledReasonButton

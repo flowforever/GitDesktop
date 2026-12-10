@@ -543,11 +543,9 @@ describe("RemotePrView header disclosure", () => {
       screen.queryByRole("group", { name: "MR actions" }),
     ).not.toBeInTheDocument();
     fireEvent.click(button("Conversation (0)"));
-    fireEvent.click(button("Show merge request details"));
-    expect(button("Hide merge request details")).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
+    expect(
+      screen.getByRole("group", { name: "Assignees", exact: true }),
+    ).toBeVisible();
 
     act(() =>
       client.setQueryData(prDetailsOptions(REPO, 7, "origin").queryKey, {
@@ -580,7 +578,6 @@ describe("RemotePrView header disclosure", () => {
     );
     expect(viewport).not.toBeNull();
     if (viewport) viewport.scrollTop = 120;
-    fireEvent.click(button("Show merge request details"));
     expect(screen.getByRole("group", { name: "MR chat pane" })).toBe(chat);
     fireEvent.click(button("Changes (0)"));
     expect(screen.getByRole("group", { name: "MR chat pane" })).toBe(chat);
@@ -593,10 +590,9 @@ describe("RemotePrView header disclosure", () => {
       ),
     ).toBe(viewport);
     expect(viewport?.scrollTop).toBe(120);
-    expect(button("Hide merge request details")).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
+    expect(
+      screen.getByRole("group", { name: "Assignees", exact: true }),
+    ).toBeVisible();
   });
 
   it("keeps standalone section controls in the top row during loading", async () => {
@@ -672,23 +668,15 @@ describe("RemotePrView header disclosure", () => {
     vi.mocked(forgePrView).mockReturnValueOnce(pending.promise);
     mount();
 
-    const toggle = await screen.findByRole("button", {
-      name: "Show merge request details",
-    });
-    expect(toggle).toBeDisabled();
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    const title = toggle.closest('[data-slot="detail-title"]');
-    expect(title?.querySelector('[data-slot="badge"]')).not.toBeNull();
-    const header = toggle.closest("header");
-    expect(header?.querySelector(".grid")).toBeNull();
-
+    await screen.findByRole("navigation", { name: "Review sections" });
+    expect(
+      screen.queryByRole("button", { name: "Show merge request details" }),
+    ).not.toBeInTheDocument();
     await act(async () => pending.resolve(pr()));
     await screen.findByText("Merge request seven");
-    expect(button("Show merge request details")).not.toBeDisabled();
-    expect(button("Show merge request details")).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
+    expect(
+      screen.getByRole("group", { name: "Assignees", exact: true }),
+    ).toBeVisible();
   });
 
   it("keeps the same stack expanded but starts another stack collapsed", async () => {
@@ -837,44 +825,7 @@ describe("RemotePrView header disclosure", () => {
     }
   });
 
-  it("starts compact and toggles metadata by keyboard without hiding navigation", async () => {
-    const user = userEvent.setup();
-    const client = mount();
-    await screen.findByText("Merge request seven");
-    const toggle = button("Show merge request details");
-    const overview = within(toggle.closest("header")!);
-    const details = document.getElementById(
-      toggle.getAttribute("aria-controls")!,
-    );
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(details).not.toBeVisible();
-    expect(screen.getByText("Open", { exact: true })).toBeVisible();
-    expect(overview.getByText("feat", { exact: true })).toBeVisible();
-    expect(button("GitLab")).toBeVisible();
-    expect(button("Conversation (0)")).toBeVisible();
-    expect(button("Changes (0)")).toBeVisible();
-
-    toggle.focus();
-    await user.keyboard("{Enter}");
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(details).toBeVisible();
-    expect(overview.getByText("feat", { exact: true })).toBeVisible();
-    act(() => {
-      client.setQueryData(prDetailsOptions(REPO, 7, "origin").queryKey, {
-        ...pr(),
-        title: "Updated merge request seven",
-      });
-    });
-    await screen.findByText("Updated merge request seven");
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await user.keyboard(" ");
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(details).not.toBeVisible();
-    expect(button("Changes (0)")).toBeVisible();
-  });
-
-  it("collapses the metadata when another merge request replaces the current one", async () => {
-    const user = userEvent.setup();
+  it("keeps metadata visible and updates it when a different MR loads", async () => {
     vi.mocked(forgePrView).mockImplementation(async (_repo, number) => ({
       ...pr(),
       number,
@@ -890,17 +841,34 @@ describe("RemotePrView header disclosure", () => {
     );
     const view = render(tree(7));
     await screen.findByText("Merge request 7");
-    await user.click(button("Show merge request details"));
-    expect(button("Hide merge request details")).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
+    expect(
+      screen.getByRole("group", { name: "Assignees", exact: true }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", {
+        name: /(?:show|hide) merge request details/i,
+      }),
+    ).not.toBeInTheDocument();
     view.rerender(tree(8));
-    await screen.findByText("Merge request 8");
-    expect(button("Show merge request details")).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
+    const title = await screen.findByText("Merge request 8");
+    const overview = within(title.closest("header")!);
+    for (const name of ["Assignees", "Reviewers", "Labels"]) {
+      expect(overview.getByRole("group", { name, exact: true })).toBeVisible();
+    }
+    expect(
+      overview.getByText("Pipeline Status", { exact: true }),
+    ).toBeVisible();
+    expect(
+      overview.getByRole("group", { name: "Assignees", exact: true }),
+    ).toBeVisible();
+    expect(
+      overview.getByRole("button", { name: "Copy source branch name" }),
+    ).toBeVisible();
+    expect(
+      overview.getByRole("button", { name: "Copy target branch name" }),
+    ).toBeVisible();
+    expect(button("Conversation (0)")).toBeVisible();
+    expect(button("Changes (0)")).toBeVisible();
   });
 });
 
