@@ -17,8 +17,8 @@ it("shows pipeline and approval separately", () => {
       <WorkMrStatus kind="approval" status={status} />
     </>,
   );
-  expect(screen.getByTitle("Pipeline: Passed")).toBeVisible();
-  expect(screen.getByTitle("Approval: Not approved")).toBeVisible();
+  expect(screen.getByText("Passed")).toBeVisible();
+  expect(screen.getByText("Not approved")).toBeVisible();
 });
 
 it("does not treat an absent status as failed or unapproved", () => {
@@ -26,13 +26,14 @@ it("does not treat an absent status as failed or unapproved", () => {
     <>
       <WorkMrStatus
         kind="pipeline"
-        status={{ url, pipelineStatus: "future", approved: null }}
+        status={{ url, pipelineStatus: "constructor", approved: null }}
       />
       <WorkMrStatus kind="approval" />
     </>,
   );
-  expect(screen.getByTitle("Pipeline: Not available")).toBeVisible();
-  expect(screen.getByTitle("Approval: Not available")).toBeVisible();
+  expect(screen.getByText("Pipeline:")).toBeInTheDocument();
+  expect(screen.getByText("Approval:")).toBeInTheDocument();
+  expect(screen.getAllByText("Not available")).toHaveLength(2);
   expect(screen.queryByText("Not approved")).not.toBeInTheDocument();
 });
 

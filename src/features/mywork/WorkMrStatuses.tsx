@@ -25,9 +25,10 @@ export function WorkMrStatus({
 }) {
   const t = useT();
   const pipeline = status?.pipelineStatus;
-  const pipelineText = pipeline
-    ? PIPELINE_LABELS[pipeline as keyof typeof PIPELINE_LABELS]
-    : undefined;
+  const pipelineText =
+    pipeline && Object.hasOwn(PIPELINE_LABELS, pipeline)
+      ? PIPELINE_LABELS[pipeline as keyof typeof PIPELINE_LABELS]
+      : undefined;
   const name = kind === "pipeline" ? t("Pipeline") : t("Approval");
   const label =
     kind === "pipeline"
@@ -47,11 +48,9 @@ export function WorkMrStatus({
       : status?.approved === true
         ? "text-success"
         : "text-muted-foreground";
-  const accessible = `${name}: ${label ?? t("Not available")}`;
   return (
     <Badge
       variant="outline"
-      title={accessible}
       className={`h-5 min-w-0 max-w-full rounded-[4px] px-1.5 font-medium ${color}`}
     >
       <span className="sr-only">{name}: </span>
