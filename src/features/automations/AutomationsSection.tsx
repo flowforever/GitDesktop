@@ -377,7 +377,7 @@ export const AutomationsSection = withForm({
     return (
       <section className="space-y-3">
         <div>
-          <h2 ref={headingRef} tabIndex={-1} className="text-sm font-medium">
+          <h2 ref={headingRef} tabIndex={-1} className="sr-only">
             Automations
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">

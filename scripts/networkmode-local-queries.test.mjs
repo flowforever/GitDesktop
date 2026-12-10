@@ -98,6 +98,7 @@ const NETWORK_CALLEE_FAMILIES = ["forge", "gh", "jira"];
  *  command reads local state AND crosses the network, so both rules apply to it. */
 const LOCAL_COMMANDS = [
   "agent_progress_active",
+  "agent_progress_recent_repositories",
   "agent_progress_read",
   "agent_progress_settings",
   "resolve_task_script",

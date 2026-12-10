@@ -38,6 +38,10 @@ Review Page 顶部的分组标签可直接切换。**Changes（更改）**原名
 
 在任意 Review 子页，都可以点工具栏的 **Search MR changes** 跨文件搜索整个 MR 的改动。默认快捷键为 Mac 的 **⌘⇧F** 或 Windows/Linux 的 **Ctrl+Shift+F**。普通 **Find** 只搜索当前子页或文件。
 
+在 **Changes** 中可以连续滚动到下一个文件，或点击左侧路径直接跳转。文件标题在靠近顶部时吸附，并由下一文件的标题接替。默认每个短文件至少占满一屏；打开 **MR Link** 与聊天图标之间的 **跟随内容** 后，高度跟随内容，文件间保留间距。在 **All files** 点击未改动的文件会插入只读预览，可以从文件标题处关闭；它不会加入 MR 的改动或全局搜索。
+
+![连续改动视图：跟随内容开关和未改动文件的临时预览](../assets/screenshots/review-continuous-changes.webp)
+
 Mac 上用 **Option+1/2/3/4**，Windows/Linux 上用 **Alt+1/2/3/4** 切换 **Conversation / Commits / Changes / Review**。Review 不可用时不会响应对应键位。悬停各 Tab 可查看当前快捷键。
 
 **⌘/Ctrl+F** 查找当前区域已加载的文字。在 Changes 中先查当前 diff；没有可搜索的文本 diff 时，打开 MR 改动搜索。**Option/Alt+↑ / ↓** 跳到当前文件上一处或下一处已加载的改动，**⌘/Ctrl+Shift+L** 折叠或展开文件列表。聚焦 AI Chat 和评论框可在命令面板找到，也可自行设键；不会提交评论或改变评审状态。

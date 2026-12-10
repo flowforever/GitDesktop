@@ -2,6 +2,8 @@
 
 ![Worktrees 列表：更新时间、Codex 与 Claude Code 的编辑状态](../assets/screenshots/core-worktrees.webp)
 
+列表上方同一工具栏可搜索、刷新、管理或新建工作树。
+
 Worktree 是同一 Git 仓库的另一个检出目录。它有独立的工作文件和暂存区，可以保留一个目录的未提交改动，同时到另一个目录上看别的分支。
 
 Worktrees 列表铺满仓库内容区的可用宽度。

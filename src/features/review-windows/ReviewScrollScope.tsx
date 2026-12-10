@@ -6,7 +6,11 @@ const selector =
 
 function namedViewports(root: HTMLElement) {
   return Array.from(root.querySelectorAll<HTMLElement>(selector))
-    .filter((el) => el.getClientRects().length > 0)
+    .filter(
+      (el) =>
+        el.getClientRects().length > 0 &&
+        !el.parentElement?.closest("[data-mr-review-flow]"),
+    )
     .map(
       (el, index) =>
         [

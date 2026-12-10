@@ -16,6 +16,7 @@ import {
   useState,
 } from "react";
 import { DetailRail } from "@/components/detail-rail";
+import { DiffStat } from "@/components/diff-stat";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Tooltip,
@@ -490,32 +491,20 @@ function PrFileStatus({
   return (
     <span
       data-file-tree-status
-      className="grid shrink-0 grid-cols-[repeat(2,5.1ch)] text-right tabular-nums"
+      className="w-[10.2ch] shrink-0 text-right tabular-nums"
     >
       {file.sourceOnly ? (
         <span className="sr-only">
           {file.undecodable ? "Unreadable name" : sourceLabel}
         </span>
-      ) : isBinary ? (
-        <>
-          <span aria-hidden="true" className="col-span-2 text-muted-foreground">
-            bin
-          </span>
-          <span className="sr-only">Binary file</span>
-        </>
       ) : (
-        <>
-          <span aria-hidden="true" className="text-success">
-            +{reviewFileCount(file.additions)}
-          </span>
-          <span aria-hidden="true" className="text-destructive">
-            −{reviewFileCount(file.deletions)}
-          </span>
-          <span className="sr-only">
-            {file.additions} {file.additions === 1 ? "line" : "lines"} added,{" "}
-            {file.deletions} {file.deletions === 1 ? "line" : "lines"} deleted
-          </span>
-        </>
+        <DiffStat
+          added={file.additions}
+          deleted={file.deletions}
+          isBinary={isBinary}
+          format={reviewFileCount}
+          className={cn("w-full text-right", !isBinary && "grid grid-cols-2")}
+        />
       )}
     </span>
   );

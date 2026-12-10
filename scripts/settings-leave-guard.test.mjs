@@ -5,7 +5,7 @@
 // the repo-shell warm-up consults the guard again before it lands, since the
 // guard can be registered during the hold without a bump; the guard is registered
 // while Settings holds unsaved edits or a save is writing, nulled at cleanup, and
-// routes through the one `requestLeave` that Back and Esc call too, which asks,
+// routes through the one `requestLeave` that Esc calls too, which asks,
 // holds a move silently while a write is in flight (dropping it on a failed or
 // superseded write), or goes; it is nulled before every resumed move; a Save
 // continues only from its success arm, to the move as it stands when the Save
@@ -239,7 +239,7 @@ function requestLeaveBody(masked) {
 }
 
 /** Problems with the one leave route, `[]` when pinned. `requestLeave` drops any
- *  move held for an Automations write first (latest intent), bumps for Back and
+ *  move held for an Automations write first (latest intent), bumps for
  *  Esc's own request (`move` null; an intercepted move's intercept already
  *  bumped) BEFORE stamping the request's epoch, and decides from LIVE refs,
  *  never render-time values: an open prompt takes the move; unsaved edits ask
@@ -247,7 +247,7 @@ function requestLeaveBody(masked) {
  *  `leaveAfterSave`; an Automations write alone holds it on the join-only
  *  handle (never the write-starting one) and runs it only if every write
  *  landed, it is still the held move, and the Save's resume conditions hold;
- *  otherwise it goes. Back and Esc call it with `null` and nothing else. */
+ *  otherwise it goes. Esc calls it with `null` and nothing else. */
 function requestLeaveProblems(text) {
   const masked = maskNonCode(text, true);
   const problems = [];
@@ -257,7 +257,7 @@ function requestLeaveProblems(text) {
   const steps = [
     [
       /^\{\s*heldForAutomations\.current = null;\s*if \(move === null\) useUiStore\.getState\(\)\.noteUserInteraction\(\);\s*const run = move \?\? closeSettings;\s*const epoch = useUiStore\.getState\(\)\.interactionEpoch;\s*const noNewerOpen = repoOpenWatermark\(\);/,
-      "a new move no longer drops the one held for an Automations write, Back/Esc no longer bump for their request before the stamps, or a stamp is gone",
+      "a new move no longer drops the one held for an Automations write, Esc no longer bumps for their request before the stamps, or a stamp is gone",
     ],
     [
       /if \(confirmCloseRef\.current\) \{\s*pendingLeave\.current = move;\s*pendingLeaveNoNewerOpen\.current = noNewerOpen;\s*return;\s*\}/,
@@ -324,8 +324,6 @@ function requestLeaveProblems(text) {
     problems.push(
       "the Automations wait no longer joins every in-flight write, or can start one",
     );
-  if (!/onClick=\{\(\) => requestLeave\(null\)\}/.test(masked))
-    problems.push("Back doesn't go through requestLeave");
   if (
     !/if \(e\.key === "\s*" && !e\.defaultPrevented\)\s*requestLeaveRef\.current\(null\);/.test(
       masked,
@@ -1087,15 +1085,10 @@ test("Settings registers the guard while dirty or saving and nulls it on cleanup
   );
 });
 
-test("the guard, Back and Esc share one leave route that asks, holds or goes", () => {
+test("the guard and Esc share one leave route that asks, holds or goes", () => {
   pin(
     requestLeaveProblems,
     source(SCREEN),
-    // Back reading closeDirty alone, past the hold.
-    once(
-      "onClick={() => requestLeave(null)}",
-      "onClick={() => (closeDirty ? setConfirmClose(true) : closeSettings())}",
-    ),
     // Esc reading closeDirty alone, past the hold.
     once(
       "        requestLeaveRef.current(null);",
@@ -1123,14 +1116,14 @@ test("the guard, Back and Esc share one leave route that asks, holds or goes", (
       "      let next = joinAutomationsRef.current?.() ?? null;",
       "      let next = saveAutomationsRef.current?.({ quiet: true }) ?? null;",
     ),
-    // Back/Esc without a bump of their own: an older claimed repo open still
+    // Esc without a bump of their own: an older claimed repo open still
     // passes its check and replaces their held close.
     once(
       "    if (move === null) useUiStore.getState().noteUserInteraction();\n",
       "",
     ),
     // The bump after the stamps: the hold carries the pre-request epoch, and
-    // its watermark reads Back/Esc's own request as a newer navigation.
+    // its watermark reads Esc's own request as a newer navigation.
     (s) =>
       once(
         "    const noNewerOpen = repoOpenWatermark();\n",
@@ -1200,7 +1193,7 @@ test("a failed or superseded hold never navigates", () => {
       "      pendingLeave.current = move;\n      pendingLeaveNoNewerOpen.current = noNewerOpen;\n      setConfirmClose(true);",
       "      pendingLeave.current = move;\n      setConfirmClose(true);",
     ),
-    // The watermark taken before Back/Esc's own bump: it would read their own
+    // The watermark taken before Esc's own bump: it would read their own
     // request as a newer navigation and never run.
     (s) =>
       once(

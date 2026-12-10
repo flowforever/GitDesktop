@@ -1,7 +1,7 @@
 //! Local, opt-in observations from external coding agents. This is a status
 //! channel, never a permission hook or a transport for source or prompts.
 use std::cmp::Reverse;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
@@ -21,8 +21,10 @@ const MAX_EVENT: usize = 32 * 1024;
 const MAX_FILES: usize = 24;
 const MAX_ENTRIES: usize = 256;
 const MAX_REPOS: usize = 64;
+const MAX_REGISTERED_REPOS: usize = 200;
 const PENDING_MS: u64 = 120_000;
 const RETENTION_MS: u64 = 2 * 60 * 60 * 1000;
+const REPOSITORY_ACTIVITY_MS: u64 = 4 * 60 * 60 * 1000;
 const GIT_TIMEOUT: Duration = Duration::from_millis(550);
 const HOOK_ARG: &str = "giteverything-agent-progress-v1";
 static CONFIG_WRITER: Mutex<()> = Mutex::new(());
@@ -84,6 +86,7 @@ struct Scope {
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default)]
 struct Preferences {
+    auto_track_registered: bool,
     scopes: Vec<Scope>,
     installed: BTreeMap<Provider, Installed>,
 }
@@ -102,6 +105,7 @@ pub(crate) struct ProviderInfo {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SettingsView {
+    auto_track_registered: bool,
     scope_roots: Vec<String>,
     providers: Vec<ProviderInfo>,
 }
@@ -143,6 +147,8 @@ pub(crate) struct Event {
 #[derive(Deserialize, Serialize)]
 struct ScopedEvent {
     common: PathBuf,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    registered_anchors: Vec<PathBuf>,
     event: Event,
 }
 
@@ -150,6 +156,7 @@ struct ScopedEvent {
 struct Worktree {
     root: PathBuf,
     common: PathBuf,
+    registered: BTreeSet<PathBuf>,
 }
 
 fn invalid(message: &str) -> AppError {
@@ -250,6 +257,65 @@ fn preferences(data: &Path) -> AppResult<Preferences> {
 fn save_preferences(data: &Path, prefs: &Preferences) -> AppResult<()> {
     private_dir(data)?;
     write_private(&prefs_path(data), &encode(prefs)?)
+}
+
+#[derive(Deserialize)]
+struct RepositoryStore {
+    settings: RepositorySettings,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RepositorySettings {
+    recent_repos: Vec<RegisteredRepo>,
+}
+
+#[derive(Deserialize)]
+struct RegisteredRepo {
+    path: PathBuf,
+}
+
+fn repository_store_path() -> Option<PathBuf> {
+    Some(dirs::data_dir()?.join(crate::app_identity::APP_IDENTIFIER).join("settings.json"))
+}
+
+// Read only the saved catalog. Event payloads and environment variables cannot
+// add repositories. A missing, corrupt or unreadable catalog admits nothing.
+fn registered_roots(store: Option<&Path>, prefs: &Preferences) -> BTreeSet<PathBuf> {
+    if !prefs.auto_track_registered {
+        return BTreeSet::new();
+    }
+    store
+        .and_then(|path| read_bytes(path, MAX_CONFIG).ok().flatten())
+        .and_then(|bytes| serde_json::from_slice::<RepositoryStore>(&bytes).ok())
+        .filter(|doc| doc.settings.recent_repos.len() <= MAX_REGISTERED_REPOS)
+        .into_iter()
+        .flat_map(|doc| doc.settings.recent_repos)
+        .map(|repo| repo.path)
+        .filter(|path| path.is_absolute())
+        .filter_map(|path| dunce::canonicalize(path).ok())
+        .collect()
+}
+
+fn has_tracking_scope(prefs: &Preferences, registered: &BTreeSet<PathBuf>) -> bool {
+    if prefs.auto_track_registered {
+        !registered.is_empty()
+    } else {
+        !prefs.scopes.is_empty()
+    }
+}
+
+fn scope_matches(
+    prefs: &Preferences,
+    registered: &BTreeSet<PathBuf>,
+    common: &Path,
+    anchors: &[PathBuf],
+) -> bool {
+    if prefs.auto_track_registered {
+        anchors.iter().any(|path| registered.contains(path))
+    } else {
+        prefs.scopes.iter().any(|scope| scope.common == common)
+    }
 }
 
 fn config_path(provider: Provider, prefs: &Preferences, config_root: Option<&str>) -> AppResult<PathBuf> {
@@ -365,9 +431,13 @@ fn provider_info(
             entry.config_path == path && is_installed(doc, provider, &entry.command)
         })
     });
+    let registered = registered_roots(repository_store_path().as_deref(), prefs);
     let last_event_at = recent(data, clock_ms())?
         .into_iter()
-        .filter(|e| e.event.provider == provider && prefs.scopes.iter().any(|s| s.common == e.common))
+        .filter(|e| {
+            e.event.provider == provider
+                && scope_matches(prefs, &registered, &e.common, &e.registered_anchors)
+        })
         .map(|e| e.event.timestamp)
         .max();
     Ok(ProviderInfo {
@@ -504,18 +574,35 @@ async fn worktree(cwd: &Path, check_registered: bool) -> AppResult<Worktree> {
     if !cwd.starts_with(&root) {
         return Err(invalid("The working directory is outside the verified worktree."));
     }
-    if check_registered {
+    let registered = if check_registered {
         let list = git_read(&root, &["worktree", "list", "--porcelain", "-z"]).await?;
-        let registered = list.split('\0').any(|field| {
-            field.strip_prefix("worktree ")
-                .and_then(|p| dunce::canonicalize(p).ok())
-                .is_some_and(|p| p == root)
-        });
-        if !registered {
+        let registered: BTreeSet<_> = list.split('\0')
+            .filter_map(|field| field.strip_prefix("worktree "))
+            .filter_map(|path| dunce::canonicalize(path).ok())
+            .collect();
+        if !registered.contains(&root) {
             return Err(invalid("This directory is not a registered Git worktree."));
         }
+        registered
+    } else {
+        BTreeSet::new()
+    };
+    Ok(Worktree { root, common, registered })
+}
+
+// A stale linked worktree can still be named by Git after its directory was
+// reused for a different repo. Verify the saved checkout really shares this
+// common dir, not merely a path in the worktree list.
+async fn verified_anchors(scope: &Worktree, registered: &BTreeSet<PathBuf>) -> Vec<PathBuf> {
+    let mut anchors = Vec::new();
+    for root in registered.intersection(&scope.registered) {
+        if root == &scope.root
+            || worktree(root, false).await.is_ok_and(|peer| peer.root == *root && peer.common == scope.common)
+        {
+            anchors.push(root.clone());
+        }
     }
-    Ok(Worktree { root, common })
+    anchors
 }
 
 // Resolve only inside the checkout. Closest existing ancestor also handles a
@@ -641,12 +728,12 @@ fn entries(data: &Path, now: u64) -> AppResult<Vec<(u64, PathBuf)>> {
         if file.extension().is_none_or(|e| e != "json") {
             // tempfile's random side files are only ever left by a killed
             // process. Never sweep a live concurrent writer.
-            if now.saturating_sub(modified) > RETENTION_MS {
+            if now.saturating_sub(modified) > REPOSITORY_ACTIVITY_MS {
                 let _ = fs::remove_file(file);
             }
             continue;
         }
-        if now.saturating_sub(modified) > RETENTION_MS {
+        if now.saturating_sub(modified) > REPOSITORY_ACTIVITY_MS {
             let _ = fs::remove_file(file);
             continue;
         }
@@ -657,13 +744,17 @@ fn entries(data: &Path, now: u64) -> AppResult<Vec<(u64, PathBuf)>> {
 }
 
 fn recent(data: &Path, now: u64) -> AppResult<Vec<ScopedEvent>> {
+    recent_with_window(data, now, RETENTION_MS)
+}
+
+fn recent_with_window(data: &Path, now: u64, window: u64) -> AppResult<Vec<ScopedEvent>> {
     let mut result: Vec<ScopedEvent> = entries(data, now)?
         .into_iter()
         .take(MAX_ENTRIES)
         .filter_map(|(_, path)| {
             let bytes = read_bytes(&path, MAX_EVENT).ok().flatten()?;
             let item: ScopedEvent = serde_json::from_slice(&bytes).ok()?;
-            (now.saturating_sub(item.event.timestamp) <= RETENTION_MS).then_some(item)
+            (item.event.timestamp <= now && now - item.event.timestamp <= window).then_some(item)
         })
         .collect();
     result.sort_unstable_by_key(|entry| Reverse(entry.event.timestamp));
@@ -697,9 +788,13 @@ fn identifier(input: &Value) -> Option<&str> {
     })
 }
 
-async fn receive(data: &Path, provider: Provider, input: &[u8]) -> AppResult<()> {
+async fn receive(data: &Path, store: Option<&Path>, provider: Provider, input: &[u8]) -> AppResult<()> {
     let config = preferences(data)?;
-    if config.scopes.is_empty() || !config.installed.contains_key(&provider) {
+    if !config.installed.contains_key(&provider) {
+        return Ok(());
+    }
+    let registered = registered_roots(store, &config);
+    if !has_tracking_scope(&config, &registered) {
         return Ok(());
     }
     let payload = parse(input)?;
@@ -723,7 +818,8 @@ async fn receive(data: &Path, provider: Provider, input: &[u8]) -> AppResult<()>
     };
     let cwd = Path::new(payload["cwd"].as_str().unwrap_or(""));
     let scope = worktree(cwd, true).await?;
-    if !config.scopes.iter().any(|s| s.common == scope.common) {
+    let anchors = verified_anchors(&scope, &registered).await;
+    if !scope_matches(&config, &registered, &scope.common, &anchors) {
         return Ok(());
     }
     let cwd = dunce::canonicalize(cwd)?;
@@ -747,6 +843,7 @@ async fn receive(data: &Path, provider: Provider, input: &[u8]) -> AppResult<()>
     let filename = event_file_key(provider, &scope.common, worktree_path, session, call_id);
     let event = ScopedEvent {
         common: scope.common,
+        registered_anchors: anchors,
         event: Event {
             provider,
             session_id: session.to_owned(),
@@ -767,8 +864,10 @@ async fn receive(data: &Path, provider: Provider, input: &[u8]) -> AppResult<()>
     // Re-check immediately before writing; disabling a scope during Git lookup
     // must not keep adding events under an earlier capture of the preference.
     let current = preferences(data)?;
-    if !current.installed.contains_key(&provider) ||
-        !current.scopes.iter().any(|s| s.common == event.common) {
+    let registered = registered_roots(store, &current);
+    if !current.installed.contains_key(&provider)
+        || !scope_matches(&current, &registered, &event.common, &event.registered_anchors)
+    {
         return Ok(());
     }
     let target = event_dir.join(filename);
@@ -794,7 +893,7 @@ pub(crate) async fn agent_progress_settings() -> AppResult<SettingsView> {
     let providers = [Provider::Codex, Provider::Claude].into_iter().map(|provider| {
         provider_info(&data, provider, &prefs, config_path(provider, &prefs, None)?, false)
     }).collect::<AppResult<Vec<_>>>()?;
-    Ok(SettingsView { scope_roots: scope_roots(&prefs), providers })
+    Ok(SettingsView { auto_track_registered: prefs.auto_track_registered, scope_roots: scope_roots(&prefs), providers })
 }
 
 #[tauri::command]
@@ -851,20 +950,36 @@ pub(crate) async fn agent_progress_set_scope(repo_path: String, enabled: bool) -
     Ok(ScopeView { scope_roots: scope_roots(&prefs) })
 }
 
-fn active_inbox(data: &Path, now: u64) -> AppResult<Vec<Event>> {
+fn set_auto_tracking(data: &Path, enabled: bool) -> AppResult<()> {
+    let _writer = CONFIG_WRITER.lock().map_err(|_| invalid("Agent progress configuration is busy."))?;
+    let mut prefs = preferences(data)?;
+    prefs.auto_track_registered = enabled;
+    save_preferences(data, &prefs)
+}
+
+#[tauri::command]
+pub(crate) async fn agent_progress_set_auto_tracking(enabled: bool) -> AppResult<()> {
+    set_auto_tracking(&data_root()?, enabled)
+}
+
+fn active_inbox(data: &Path, store: Option<&Path>, now: u64) -> AppResult<Vec<Event>> {
     let prefs = preferences(data)?;
-    if prefs.scopes.is_empty() || prefs.installed.is_empty() {
+    if prefs.installed.is_empty() {
         return Ok(Vec::new());
     }
-    // These events were already keyed by a physically resolved checkout on
-    // intake. The app-wide tab pulse should not launch git for each open tab.
+    let registered = registered_roots(store, &prefs);
+    if !has_tracking_scope(&prefs, &registered) {
+        return Ok(Vec::new());
+    }
+    // Intake validated the Git group and the intersecting registered paths.
+    // Re-read live catalog membership without launching git for every active tab.
     Ok(recent(data, now)?
         .into_iter()
         .filter(|entry| {
             entry.event.status == Status::Pending
                 && !entry.event.paths.is_empty()
                 && prefs.installed.contains_key(&entry.event.provider)
-                && prefs.scopes.iter().any(|scope| scope.common == entry.common)
+                && scope_matches(&prefs, &registered, &entry.common, &entry.registered_anchors)
         })
         .map(|entry| entry.event)
         .collect())
@@ -872,24 +987,90 @@ fn active_inbox(data: &Path, now: u64) -> AppResult<Vec<Event>> {
 
 #[tauri::command]
 pub(crate) async fn agent_progress_active() -> AppResult<Vec<Event>> {
-    active_inbox(&data_root()?, clock_ms())
+    active_inbox(&data_root()?, repository_store_path().as_deref(), clock_ms())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct RepositoryActivity {
+    repo_path: String,
+    timestamp: u64,
+    editing: bool,
+}
+
+fn repository_activity(data: &Path, store: Option<&Path>, now: u64) -> AppResult<Vec<RepositoryActivity>> {
+    let prefs = preferences(data)?;
+    let registered = registered_roots(store, &prefs);
+    if prefs.installed.is_empty() || !has_tracking_scope(&prefs, &registered) {
+        return Ok(Vec::new());
+    }
+    let mut repos: BTreeMap<PathBuf, (u64, bool)> = BTreeMap::new();
+    for entry in recent_with_window(data, now, REPOSITORY_ACTIVITY_MS)? {
+        let event = entry.event;
+        if event.paths.is_empty()
+            || !matches!(event.status, Status::Pending | Status::Reported)
+            || !prefs.installed.contains_key(&event.provider)
+            || !scope_matches(&prefs, &registered, &entry.common, &entry.registered_anchors)
+        {
+            continue;
+        }
+        let mut attribute = |root: &Path| {
+            let item = repos.entry(root.to_path_buf()).or_default();
+            item.0 = item.0.max(event.timestamp);
+            item.1 |= event.status == Status::Pending;
+        };
+        if prefs.auto_track_registered {
+            for anchor in entry.registered_anchors.iter().filter(|path| registered.contains(*path)) {
+                attribute(anchor);
+            }
+        } else {
+            for scope in prefs.scopes.iter().filter(|scope| scope.common == entry.common) {
+                attribute(&scope.root);
+            }
+        }
+    }
+    let mut result: Vec<_> = repos
+        .into_iter()
+        .filter_map(|(root, (timestamp, editing))| {
+            Some(RepositoryActivity {
+                repo_path: root.into_os_string().into_string().ok()?,
+                timestamp,
+                editing,
+            })
+        })
+        .collect();
+    result.sort_unstable_by_key(|item| Reverse(item.timestamp));
+    Ok(result)
 }
 
 #[tauri::command]
-pub(crate) async fn agent_progress_read(repo_path: String) -> AppResult<ReadView> {
-    let data = data_root()?;
-    let prefs = preferences(&data)?;
-    if prefs.scopes.is_empty() {
+pub(crate) async fn agent_progress_recent_repositories() -> AppResult<Vec<RepositoryActivity>> {
+    repository_activity(&data_root()?, repository_store_path().as_deref(), clock_ms())
+}
+
+async fn checkout_activity(data: &Path, store: Option<&Path>, repo_path: &Path) -> AppResult<ReadView> {
+    let prefs = preferences(data)?;
+    let registered = registered_roots(store, &prefs);
+    if !has_tracking_scope(&prefs, &registered) {
         return Ok(ReadView { scope_enabled: false, events: Vec::new() });
     }
-    let selected = worktree(Path::new(&repo_path), false).await?;
-    let scope_enabled = prefs.scopes.iter().any(|s| s.common == selected.common);
+    let selected = worktree(repo_path, prefs.auto_track_registered).await?;
+    let anchors = verified_anchors(&selected, &registered).await;
+    let scope_enabled = scope_matches(&prefs, &registered, &selected.common, &anchors);
     let events = if scope_enabled {
-        recent(&data, clock_ms())?.into_iter().filter(|e| e.common == selected.common).map(|e| e.event).collect()
+        recent(data, clock_ms())?.into_iter()
+            .filter(|entry| entry.common == selected.common && prefs.installed.contains_key(&entry.event.provider))
+            .map(|entry| entry.event)
+            .collect()
     } else {
         Vec::new()
     };
     Ok(ReadView { scope_enabled, events })
+}
+
+#[tauri::command]
+pub(crate) async fn agent_progress_read(repo_path: String) -> AppResult<ReadView> {
+    checkout_activity(&data_root()?, repository_store_path().as_deref(), Path::new(&repo_path)).await
 }
 
 pub fn run_agent_progress_hook(provider: Option<&str>, marker: Option<&str>) {
@@ -906,7 +1087,7 @@ pub fn run_agent_progress_hook(provider: Option<&str>, marker: Option<&str>) {
         return;
     }
     tauri::async_runtime::block_on(async {
-        let _ = tokio::time::timeout(Duration::from_secs(2), receive(&data, provider, &bytes)).await;
+        let _ = tokio::time::timeout(Duration::from_secs(2), receive(&data, repository_store_path().as_deref(), provider, &bytes)).await;
     });
 }
 
@@ -1029,10 +1210,10 @@ mod tests {
         let sandbox = tempfile::tempdir().unwrap();
         let main = sandbox.path().join("main");
         let linked = sandbox.path().join("linked");
-        let outside = sandbox.path().join("not-enabled");
+        let outside = sandbox.path().join("other/main");
         let data = sandbox.path().join("app");
         fs::create_dir(&main).unwrap();
-        fs::create_dir(&outside).unwrap();
+        fs::create_dir_all(&outside).unwrap();
         sandbox_git(&main, &["init"]).await;
         sandbox_git(&outside, &["init"]).await;
         sandbox_git(
@@ -1080,9 +1261,9 @@ mod tests {
                 "tool_response": {"some": "fixture-do-not-store"},
             })).unwrap()
         };
-        receive(&data, Provider::Claude, &claude_payload("PreToolUse", &outside)).await.unwrap();
+        receive(&data, None, Provider::Claude, &claude_payload("PreToolUse", &outside)).await.unwrap();
         assert!(recent(&data, clock_ms()).unwrap().is_empty());
-        receive(&data, Provider::Claude, &claude_payload("PreToolUse", &linked)).await.unwrap();
+        receive(&data, None, Provider::Claude, &claude_payload("PreToolUse", &linked)).await.unwrap();
         let entries = recent(&data, clock_ms()).unwrap();
         assert_eq!(entries.len(), 1);
         assert!(entries[0].event.status == Status::Pending);
@@ -1091,10 +1272,10 @@ mod tests {
         let raw = encode(&entries[0]).unwrap();
         assert!(!String::from_utf8(raw).unwrap().contains("fixture-do-not-store"));
         assert!(recent(&data, clock_ms() + PENDING_MS + 1).unwrap()[0].event.status == Status::Uncertain);
-        receive(&data, Provider::Claude, &claude_payload("PostToolUseFailure", &linked)).await.unwrap();
+        receive(&data, None, Provider::Claude, &claude_payload("PostToolUseFailure", &linked)).await.unwrap();
         assert!(recent(&data, clock_ms()).unwrap()[0].event.status == Status::Uncertain);
-        receive(&data, Provider::Claude, &claude_payload("PostToolUse", &linked)).await.unwrap();
-        receive(&data, Provider::Claude, &claude_payload("PreToolUse", &linked)).await.unwrap();
+        receive(&data, None, Provider::Claude, &claude_payload("PostToolUse", &linked)).await.unwrap();
+        receive(&data, None, Provider::Claude, &claude_payload("PreToolUse", &linked)).await.unwrap();
         let entries = recent(&data, clock_ms()).unwrap();
         assert_eq!(entries.len(), 1);
         assert!(entries[0].event.status == Status::Reported);
@@ -1106,7 +1287,7 @@ mod tests {
             "tool_name": "apply_patch",
             "tool_input": {"command": "*** Begin Patch\n*** Add File: src/file.rs\n+fixture-do-not-store\n*** End Patch"}
         })).unwrap();
-        receive(&data, Provider::Codex, &codex).await.unwrap();
+        receive(&data, None, Provider::Codex, &codex).await.unwrap();
         let entries = recent(&data, clock_ms()).unwrap();
         assert_eq!(entries.len(), 2);
         assert!(entries.iter().any(|e| e.event.provider == Provider::Codex &&
@@ -1125,20 +1306,21 @@ mod tests {
             .unwrap()
         };
         for call in ["parallel-a", "parallel-b"] {
-            receive(&data, Provider::Claude, &claude_edit("PreToolUse", call))
+            receive(&data, None, Provider::Claude, &claude_edit("PreToolUse", call))
                 .await
                 .unwrap();
         }
-        let active = active_inbox(&data, clock_ms()).unwrap();
+        let active = active_inbox(&data, None, clock_ms()).unwrap();
         assert_eq!(active.iter().filter(|e| e.provider == Provider::Claude).count(), 2);
         receive(
             &data,
+            None,
             Provider::Claude,
             &claude_edit("PermissionDenied", "parallel-a"),
         )
         .await
         .unwrap();
-        let active = active_inbox(&data, clock_ms()).unwrap();
+        let active = active_inbox(&data, None, clock_ms()).unwrap();
         let claude: Vec<_> = active.iter().filter(|e| e.provider == Provider::Claude).collect();
         assert_eq!(claude.len(), 1);
         assert_eq!(claude[0].tool_use_id, "parallel-b");
@@ -1153,15 +1335,82 @@ mod tests {
             .unwrap()
             .contains("fixture-denial-do-not-store"));
 
+        let now = clock_ms();
+        let active_repos = repository_activity(&data, None, now).unwrap();
+        assert_eq!(active_repos.len(), 1);
+        assert_eq!(Path::new(&active_repos[0].repo_path), prefs.scopes[0].root);
+        assert!(active_repos[0].editing);
+        let three_hours = now + 3 * 60 * 60 * 1000;
+        assert!(recent(&data, three_hours).unwrap().is_empty());
+        let retained = repository_activity(&data, None, three_hours).unwrap();
+        assert_eq!(retained.len(), 1);
+        assert!(!retained[0].editing);
         prefs.installed.remove(&Provider::Claude);
         save_preferences(&data, &prefs).unwrap();
-        let active = active_inbox(&data, clock_ms()).unwrap();
+        let active = active_inbox(&data, None, clock_ms()).unwrap();
         assert_eq!(active.len(), 1);
         assert!(active[0].provider == Provider::Codex);
         prefs.scopes.clear();
         save_preferences(&data, &prefs).unwrap();
-        assert!(active_inbox(&data, clock_ms()).unwrap().is_empty());
+        assert!(active_inbox(&data, None, clock_ms()).unwrap().is_empty());
 
+        assert!(repository_activity(&data, None, now).unwrap().is_empty());
+
+        // The headless receiver reads the current persisted catalog. It
+        // requires neither an open window nor per-repo enablement.
+        let settings_path = sandbox.path().join("settings.json");
+        let write_catalog = |repos: &[&Path]| {
+            let items: Vec<_> = repos.iter().map(|path| json!({ "path": path })).collect();
+            write_private(&settings_path, &encode(&json!({ "settings": { "recentRepos": items } })).unwrap()).unwrap();
+        };
+        prefs.installed.insert(Provider::Claude, Installed {
+            config_path: sandbox.path().join("unused.json"),
+            command: "test".into(),
+        });
+        save_preferences(&data, &prefs).unwrap();
+        assert!(!preferences(&data).unwrap().auto_track_registered);
+        set_auto_tracking(&data, true).unwrap();
+        let store = Some(settings_path.as_path());
+        write_catalog(&[&main]);
+        let automatic = claude_edit("PreToolUse", "automatic-edit");
+        receive(&data, store, Provider::Claude, &automatic).await.unwrap();
+        assert!(active_inbox(&data, store, clock_ms()).unwrap().iter().any(|event| event.tool_use_id == "automatic-edit"));
+        assert!(checkout_activity(&data, store, &linked).await.unwrap().scope_enabled);
+        assert!(preferences(&data).unwrap().scopes.is_empty());
+        let shelf = repository_activity(&data, store, clock_ms()).unwrap();
+        assert_eq!(shelf.len(), 1);
+        assert_eq!(Path::new(&shelf[0].repo_path), dunce::canonicalize(&main).unwrap());
+        assert!(shelf[0].editing);
+        receive(&data, store, Provider::Claude, &claude_edit("PostToolUse", "automatic-edit")).await.unwrap();
+        let after = clock_ms();
+        let shelf = repository_activity(&data, store, after).unwrap();
+        assert_eq!(shelf.len(), 1);
+        assert!(!shelf[0].editing);
+        receive(&data, store, Provider::Claude, &claude_payload("PreToolUse", &outside)).await.unwrap();
+        assert!(!checkout_activity(&data, store, &outside).await.unwrap().scope_enabled);
+        assert!(!recent(&data, clock_ms()).unwrap().iter().any(|entry| Path::new(&entry.event.worktree_path) == outside));
+        write_catalog(&[&outside]);
+        assert!(repository_activity(&data, store, clock_ms()).unwrap().is_empty());
+        assert!(active_inbox(&data, store, clock_ms()).unwrap().is_empty());
+        assert!(!checkout_activity(&data, store, &linked).await.unwrap().scope_enabled);
+        receive(&data, store, Provider::Claude, &claude_payload("PreToolUse", &outside)).await.unwrap();
+        assert_eq!(active_inbox(&data, store, clock_ms()).unwrap().len(), 1);
+        write_private(&settings_path, b"not json").unwrap();
+        assert!(active_inbox(&data, store, clock_ms()).unwrap().is_empty());
+        set_auto_tracking(&data, false).unwrap();
+        assert!(repository_activity(&data, store, clock_ms()).unwrap().is_empty());
+        let mut manual = preferences(&data).unwrap();
+        manual.scopes.push(Scope {
+            root: dunce::canonicalize(&outside).unwrap(),
+            common: worktree(&outside, true).await.unwrap().common,
+        });
+        save_preferences(&data, &manual).unwrap();
+        let shelf = repository_activity(&data, store, clock_ms()).unwrap();
+        assert_eq!(shelf.len(), 1);
+        assert_eq!(Path::new(&shelf[0].repo_path), dunce::canonicalize(&outside).unwrap());
+        assert!(checkout_activity(&data, store, &outside).await.unwrap().scope_enabled);
+        assert!(!checkout_activity(&data, store, &linked).await.unwrap().scope_enabled);
         assert!(recent(&data, clock_ms() + RETENTION_MS + 1).unwrap().is_empty());
+        assert!(repository_activity(&data, store, clock_ms() + REPOSITORY_ACTIVITY_MS + 1).unwrap().is_empty());
     }
 }

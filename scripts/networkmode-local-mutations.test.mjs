@@ -103,6 +103,7 @@ const NETWORK_CALLEE_FAMILIES = ["forge", "gh", "jira"];
  *  git command is classified on purpose, not by prefix), plus local writes whose
  *  names fit no family or sit under a network one. */
 const LOCAL_CALLEES = [
+  "setRepoPinned",
   // Working tree, index and commits.
   "gitStage",
   "gitUnstage",
@@ -194,6 +195,7 @@ const LOCAL_CALLEES = [
   "fundingSet",
   "fundingDelete",
   "persistRepoOwners",
+  "registerScannedRepos",
   "relocateRecentRepo",
   // Under a network family, but local: `gh auth switch` rewrites gh's own config,
   // and clearing the review-bot token only drops it from the keychain.

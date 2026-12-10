@@ -273,12 +273,12 @@ describe("signed fork stable updates in App", () => {
       screen.queryByRole("button", { name: /Check.*for updates/ }),
     ).toBeNull();
     await user.click(within(sections).getByRole("button", { name: "About" }));
-    const heading = await screen.findByRole("heading", { name: "About" });
-    const about = heading.closest("section");
-    if (!about) throw new Error("Missing About section");
-    const checkButton = within(about).getByRole("button", {
+    expect(await screen.findByRole("heading", { name: "About" })).toBeVisible();
+    const checkButton = await screen.findByRole("button", {
       name: "Check for updates",
     });
+    const about = checkButton.closest("section");
+    if (!about) throw new Error("Missing About section");
     expect(
       screen.getAllByRole("button", { name: "Check for updates" }),
     ).toHaveLength(1);

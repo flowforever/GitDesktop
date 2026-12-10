@@ -34,7 +34,7 @@ import {
 import { useZoom } from "@/lib/zoom/use-zoom";
 import { resetZoom, stepZoom } from "@/lib/zoom/zoom";
 import { LanguagePreferenceRow } from "./LanguagePreferenceRow";
-import { SettingsGroup, SettingsHeading, SettingsRow } from "./SettingsLayout";
+import { SettingsGroup, SettingsRow } from "./SettingsLayout";
 
 // The buttons sit in plain wrapper spans, so ButtonGroup's data-slot border
 // collapse never engages: each child after the first overlaps its neighbour's
@@ -59,13 +59,11 @@ export function AppearanceSection() {
 
   return (
     <section className="space-y-4">
-      <SettingsHeading
-        title={t("Appearance")}
-        description={t(
-          "Set the theme, interface language, and zoom for the entire app.",
-        )}
-        badge={t("Applies immediately")}
-      />
+      <div className="flex justify-end">
+        <span className="rounded-full border px-2.5 py-1 text-xs text-muted-foreground">
+          {t("Applies immediately")}
+        </span>
+      </div>
       <SettingsGroup title={t("Theme")}>
         <SettingsRow
           control={

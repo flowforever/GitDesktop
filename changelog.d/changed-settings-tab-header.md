@@ -1,0 +1,1 @@
+- Remove the duplicate title, Back bar, and repeated page headings from Settings. The app tab bar, section navigation, and unsaved-changes protection remain.

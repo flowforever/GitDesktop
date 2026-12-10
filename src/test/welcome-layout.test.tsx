@@ -108,20 +108,18 @@ describe("Repositories workbench", () => {
     }
   });
 
-  it("lets a search find a repo even when its recent group is collapsed", async () => {
+  it("searches registered repos without a Recently opened shelf", async () => {
     const user = show();
-    const recent = screen.getByRole("button", { name: /Recently opened/ });
-    expect(recent).toHaveAttribute("aria-expanded", "true");
-    await user.click(recent);
-    expect(recent).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("option")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /Recently opened/ }),
+    ).toBeNull();
     const filter = screen.getByRole("combobox", {
       name: "Filter repositories",
     });
     await user.type(filter, "bravo");
     expect(screen.getByRole("option", { name: /bravo/ })).toBeVisible();
     await user.clear(filter);
-    expect(screen.queryByRole("option")).toBeNull();
+    expect(screen.getByRole("option", { name: /alpha/ })).toBeVisible();
     await user.type(filter, "no such repository");
     expect(screen.getByText("No repositories match.")).toBeVisible();
     expect(filter).toHaveFocus();
