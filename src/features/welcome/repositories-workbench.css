@@ -8,9 +8,7 @@
 
 .repositories-frame {
   width: 100%;
-  max-width: 1480px;
-  margin-inline: auto;
-  padding: 10px 30px 32px;
+  padding: 10px 16px 32px;
 }
 
 .repositories-header {
@@ -283,10 +281,6 @@
 }
 
 @media (width < 990px) {
-  .repositories-frame {
-    padding-inline: 20px;
-  }
-
   .repositories-layout {
     grid-template-columns: minmax(0, 1fr) 242px;
   }

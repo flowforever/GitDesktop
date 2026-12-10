@@ -36,7 +36,9 @@ activity from Codex and Claude Code.
 Choose a macOS universal DMG, Windows x64 installer, or Linux x86_64 AppImage
 from the [release assets](https://github.com/flowforever/GitDesktop/releases/latest).
 See the [installation guide](https://flowforever.github.io/GitDesktop/en/quick-start/)
-for setup and platform-specific signing notes. AI features are optional.
+for setup and platform-specific signing notes. AI features are optional. In the
+app, expand **View release notes** before updating to see what changed since
+your installed version.
 
 ## Project
 

@@ -38,6 +38,8 @@ See **Settings → Keyboard** for current bindings. Defaults vary by platform an
 
 In the stable app, use **Automatic update check frequency** on this page to choose 1, 2, 4, 8, or 24 hours. The default is 4 hours. Changes are saved immediately and only affect background checks while the app is running; opening About still checks immediately.
 
+In the stable update dialog, expand **View release notes** to read the releases after your installed version, through the offered update, newest first. The notes load on demand; you can still download the signed update if the notes are unavailable.
+
 A missing CLI login affects its forge features, but the GitEverything stable updater does not require a `gh` login. See [troubleshooting](troubleshooting.md).
 
 ## Work tab navigation
@@ -48,6 +50,6 @@ Click the keyboard icon in the title bar, or press **Cmd+/ / Ctrl+/**, to see cu
 
 ![Connected agents and the enabled automatic tracking switch in Agent integrations](../assets/screenshots/settings-agent-01543.webp)
 
-In **Settings → Agent integrations**, choose **Connect** for Codex or Claude Code. Review the configuration path and the proposed hooks before confirming. Existing hooks are kept. In Codex, review and trust the installed hook in **Settings → Hooks** (desktop) or `/hooks` (CLI). You can specify a custom Codex Home if the agent uses one. The connection shows the last event only after an opted-in local repository receives real activity. Choose a tracking mode below before running an edit; **Disconnect** removes only the GitEverything hook entries. Setup is available on macOS and Linux and requires the agent and GitEverything on the same machine.
+In **Settings → Agent integrations**, choose **Connect** for Codex or Claude Code. Review the configuration path and the proposed hooks before confirming. Existing hooks are kept. In Codex, review and trust the installed hook in **Settings → Hooks** (desktop) or `/hooks` (CLI). You can specify a custom Codex Home if the agent uses one. The connection shows the last event only after an opted-in local repository receives real activity. Choose a tracking mode below before running an edit; **Disconnect** removes only the GitEverything hook entries. Automatic setup requires the agent and GitEverything on the same machine. Codex setup is available on macOS, Windows, and Linux. Claude Code setup is available on macOS and Linux.
 
 Under **Tracked repositories**, turn on **Automatically track added repositories** to see edits in your GitEverything repositories and their linked worktrees, including repositories added later. Removing a repository excludes it unless another checkout from that same Git worktree group is still listed. The switch is off by default; turning it off restores your previous manual selections. An edit event never adds a repository.

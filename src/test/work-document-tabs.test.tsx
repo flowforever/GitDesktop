@@ -27,6 +27,7 @@ import {
   documentId,
   focusedRepositoryDocument,
   focusedWorkDocument,
+  repositoryDocumentId,
 } from "@/lib/stores/work-documents";
 
 const dragMainWindow = vi.hoisted(() => vi.fn(async () => undefined));
@@ -491,6 +492,29 @@ describe("title-bar review tab controls", () => {
         "true",
       ),
     );
+  });
+
+  it("opens the exact repository checkout from its tab context menu", async () => {
+    const path = "/demo/ui-worktree";
+    store().openRepo({ root: path, name: "UI worktree" });
+    const detachRepo = vi.fn();
+    const detachMr = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <WorkDocumentBar
+        titleBar
+        onDetachMr={detachMr}
+        onDetachRepo={detachRepo}
+      />,
+    );
+    fireEvent.contextMenu(tab("UI worktree"), { clientX: 140, clientY: 26 });
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Open in New Window" }),
+    );
+    expect(detachRepo).toHaveBeenCalledExactlyOnceWith(
+      repositoryDocumentId({ repoPath: path }),
+    );
+    expect(detachMr).not.toHaveBeenCalled();
   });
 
   it("passes the selected MR identity to Open in New Window", async () => {

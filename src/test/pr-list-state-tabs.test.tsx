@@ -169,6 +169,34 @@ describe("PR list state tabs", () => {
     expect(screen.getByRole("button", { name: "New" })).toBeVisible();
   });
 
+  it("moves the visible selection check when the full-width filter is changed", async () => {
+    const user = userEvent.setup();
+    await renderSettled(<PrHarness picks={[]} fullWidth />);
+    const group = screen.getByRole("group", { name: "Pull request state" });
+    const open = within(group).getByRole("button", { name: "Open" });
+    const merged = within(group).getByRole("button", { name: "Merged" });
+    const closed = within(group).getByRole("button", { name: "Closed" });
+    const check = (button: HTMLElement) =>
+      button.querySelector('svg[aria-hidden="true"]');
+
+    expect(check(open)).toBeInTheDocument();
+    expect(check(open)).not.toHaveClass("invisible");
+    expect(check(merged)).toHaveClass("invisible");
+    expect(check(closed)).toHaveClass("invisible");
+
+    merged.focus();
+    await user.keyboard("{Enter}");
+    expect(merged).toHaveAttribute("aria-pressed", "true");
+    expect(check(merged)).not.toHaveClass("invisible");
+    expect(check(open)).toHaveClass("invisible");
+    expect(check(closed)).toHaveClass("invisible");
+
+    await user.click(closed);
+    expect(closed).toHaveAttribute("aria-pressed", "true");
+    expect(check(closed)).not.toHaveClass("invisible");
+    expect(check(merged)).toHaveClass("invisible");
+  });
+
   it("renders Open | Merged | Closed in a named group, Open pressed", async () => {
     await renderSettled(<PrHarness picks={[]} />);
     const group = screen.getByRole("group", { name: "Pull request state" });

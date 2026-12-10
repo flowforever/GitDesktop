@@ -130,6 +130,7 @@ pub struct AppState {
     /// false until it reports, which keeps quitting unguarded before that sync.
     parked_writes: AtomicBool,
     parked_review_writes: AtomicBool,
+    parked_repo_writes: AtomicBool,
     /// When the last quit prompt was emitted, in [`monotonic_ms`]; 0 = none open.
     quit_prompt_emitted_ms: AtomicU64,
     /// Whether the frontend's listener received that prompt. It acks before asking,
@@ -148,6 +149,7 @@ impl Default for AppState {
             close_to_tray: AtomicBool::new(true),
             parked_writes: AtomicBool::new(false),
             parked_review_writes: AtomicBool::new(false),
+            parked_repo_writes: AtomicBool::new(false),
             quit_prompt_emitted_ms: AtomicU64::new(0),
             quit_prompt_acked: AtomicBool::new(false),
         }
@@ -390,8 +392,14 @@ impl AppState {
         self.parked_review_writes.store(parked, Ordering::Relaxed);
     }
 
+    #[cfg(desktop)]
+    pub fn set_parked_repo_writes(&self, parked: bool) {
+        self.parked_repo_writes.store(parked, Ordering::Relaxed);
+    }
+
     pub fn has_parked_review_writes(&self) -> bool {
         self.parked_review_writes.load(Ordering::Relaxed)
+            || self.parked_repo_writes.load(Ordering::Relaxed)
     }
 
     pub fn ack_quit_prompt(&self) {

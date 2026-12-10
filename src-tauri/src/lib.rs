@@ -39,6 +39,8 @@ mod research;
 mod review_notes;
 #[cfg(desktop)]
 mod review_windows;
+#[cfg(desktop)]
+mod repo_windows;
 mod secrets;
 mod sessions;
 mod state;
@@ -82,7 +84,9 @@ pub fn run() {
         None => builder,
     };
     #[cfg(desktop)]
-    let builder = builder.manage(review_windows::ReviewWindows::default());
+    let builder = builder
+        .manage(review_windows::ReviewWindows::default())
+        .manage(repo_windows::RepoWindows::default());
     builder
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(nav_guard::init())
@@ -177,6 +181,7 @@ pub fn run() {
             agent_progress::agent_progress_read,
             agent_progress::agent_progress_active,
             agent_progress::agent_progress_recent_repositories,
+            tray::tray_set_merge_requests,
             git::repo::check_git_installed,
             git::repo::validate_repo,
             git::repo_scan::scan_local_repositories,
@@ -431,6 +436,7 @@ pub fn run() {
             forge::gitlab_work::gitlab_work_hosts,
             forge::gitlab_work::gitlab_work_accounts,
             forge::gitlab_work::gitlab_work_items,
+            forge::gitlab_work::gitlab_work_recent_for_tray,
             forge::gitlab_work::gitlab_work_watch_mr,
             forge::gitlab_work::gitlab_work_clipboard_url,
             forge::gitlab_work::gitlab_work_todos,
@@ -869,6 +875,28 @@ pub fn run() {
             review_windows::review_window_set_parked,
             #[cfg(desktop)]
             review_windows::review_windows_have_parked,
+            #[cfg(desktop)]
+            repo_windows::repo_window_open,
+            #[cfg(desktop)]
+            repo_windows::repo_window_boot,
+            #[cfg(desktop)]
+            repo_windows::repo_window_ready,
+            #[cfg(desktop)]
+            repo_windows::repo_window_activate,
+            #[cfg(desktop)]
+            repo_windows::repo_window_focus,
+            #[cfg(desktop)]
+            repo_windows::repo_window_navigate_main,
+            #[cfg(desktop)]
+            repo_windows::repo_window_manifest,
+            #[cfg(desktop)]
+            repo_windows::repo_window_return,
+            #[cfg(desktop)]
+            repo_windows::repo_window_read_return,
+            #[cfg(desktop)]
+            repo_windows::repo_window_finish,
+            #[cfg(desktop)]
+            repo_windows::repo_window_set_parked,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")

@@ -41,6 +41,10 @@
   background: var(--muted);
   padding: 0.125rem;
 }
+.repo-pr-toolbar .repo-pr-state-segment[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
 .repo-pr-toolbar .repo-pr-scope {
   order: -1;
   margin-top: 0;

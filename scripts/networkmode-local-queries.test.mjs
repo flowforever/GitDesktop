@@ -103,7 +103,7 @@ const LOCAL_COMMANDS = [
   "agent_progress_settings",
   "resolve_task_script",
 ];
-const NETWORK_COMMANDS = [];
+const NETWORK_COMMANDS = ["gitlab_work_recent_for_tray"];
 // system_health probes local CLIs, but its gh/glab auth checks validate online.
 const MIXED_COMMANDS = ["system_health"];
 
