@@ -10,6 +10,10 @@ Use **Pin repository** in a row's menu to keep that local checkout in **Pinned**
 
 The compact toolbar's **User guide** item opens the matching English or Chinese online manual.
 
+## Open a checkout in another window
+
+Right-click an open repository or worktree tab and choose **Open in New Window**. The detached window keeps the repository workbench, including **Changes**, **Merge Requests**, and **Worktrees**. The **Repositories** hub and separate GitLab Review tabs stay in the main window. Opening the same checkout again focuses its existing window. Use **Move to Main Window** or close the detached window to bring its repository tab back. Finish any pending repository action before moving it.
+
 ## All worktrees
 
 The sidebar lists all user worktrees in your added local repositories, including main and linked checkouts, with no 20-row cap. It fills the available height and scrolls independently in a wide window. Rows are sorted by their HEAD commit’s committer time, newest first, with unavailable times last. Staged files or agent activity do not affect the order. Open a row to open that exact checkout. Internal agent-session worktrees stay hidden.

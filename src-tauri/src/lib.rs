@@ -39,6 +39,8 @@ mod research;
 mod review_notes;
 #[cfg(desktop)]
 mod review_windows;
+#[cfg(desktop)]
+mod repo_windows;
 mod secrets;
 mod sessions;
 mod state;
@@ -82,7 +84,9 @@ pub fn run() {
         None => builder,
     };
     #[cfg(desktop)]
-    let builder = builder.manage(review_windows::ReviewWindows::default());
+    let builder = builder
+        .manage(review_windows::ReviewWindows::default())
+        .manage(repo_windows::RepoWindows::default());
     builder
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(nav_guard::init())
@@ -869,6 +873,28 @@ pub fn run() {
             review_windows::review_window_set_parked,
             #[cfg(desktop)]
             review_windows::review_windows_have_parked,
+            #[cfg(desktop)]
+            repo_windows::repo_window_open,
+            #[cfg(desktop)]
+            repo_windows::repo_window_boot,
+            #[cfg(desktop)]
+            repo_windows::repo_window_ready,
+            #[cfg(desktop)]
+            repo_windows::repo_window_activate,
+            #[cfg(desktop)]
+            repo_windows::repo_window_focus,
+            #[cfg(desktop)]
+            repo_windows::repo_window_navigate_main,
+            #[cfg(desktop)]
+            repo_windows::repo_window_manifest,
+            #[cfg(desktop)]
+            repo_windows::repo_window_return,
+            #[cfg(desktop)]
+            repo_windows::repo_window_read_return,
+            #[cfg(desktop)]
+            repo_windows::repo_window_finish,
+            #[cfg(desktop)]
+            repo_windows::repo_window_set_parked,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")

@@ -12,6 +12,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ErrorDialog } from "@/features/errors/ErrorDialog";
 import { WorkspaceMrLinks } from "@/features/pulls/WorkspaceMrLinks";
+import { REPO_WINDOW_PREFIX } from "@/features/repo-windows/bridge";
+import { DetachedRepoWindow } from "@/features/repo-windows/DetachedRepoWindow";
 import { REVIEW_WINDOW_PREFIX } from "@/features/review-windows/bridge";
 import { DetachedReviewWindow } from "@/features/review-windows/DetachedReviewWindow";
 import { initAnalytics } from "@/lib/analytics";
@@ -39,6 +41,8 @@ import "@git-diff-view/react/styles/diff-view.css";
 const native = isTauri();
 const detachedReview =
   native && getCurrentWindow().label.startsWith(REVIEW_WINDOW_PREFIX);
+const detachedRepo =
+  native && getCurrentWindow().label.startsWith(REPO_WINDOW_PREFIX);
 const macTitlebar = native && /Mac/.test(navigator.platform);
 if (macTitlebar) document.documentElement.dataset.reviewMac = "";
 initTheme();
@@ -54,7 +58,8 @@ loadSettings()
     // Reconcile the flash-mirror against the authoritative persisted value.
     commitTheme(s);
     applyLanguage(s.uiLanguage);
-    if (!detachedReview) initAnalytics(s.analyticsEnabled, s.recordReplay);
+    if (!detachedReview && !detachedRepo)
+      initAnalytics(s.analyticsEnabled, s.recordReplay);
   })
   .catch(() => {
     // Analytics is best-effort — never surface its failures.
@@ -92,7 +97,13 @@ createRoot(document.getElementById("root")!).render(
               `m` keeps the bundle small (use m.*, never motion.*). */}
           <LazyMotion features={domAnimation} strict>
             <MotionConfig reducedMotion="user" transition={calmTransition}>
-              {detachedReview ? <DetachedReviewWindow /> : <App />}
+              {detachedReview ? (
+                <DetachedReviewWindow />
+              ) : detachedRepo ? (
+                <DetachedRepoWindow />
+              ) : (
+                <App />
+              )}
             </MotionConfig>
           </LazyMotion>
         </ErrorBoundary>

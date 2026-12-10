@@ -200,6 +200,7 @@ export const zhCN = {
   "More work tabs": "更多工作标签页",
   "Open in New Window": "在新窗口打开",
   "Open in new window": "在新窗口打开",
+  "The repository could not open in this window.": "无法在此窗口打开仓库。",
   "Move to Main Window": "移回主窗口",
   "Move to main window": "移回主窗口",
   "Copy MR link": "复制 MR 链接",

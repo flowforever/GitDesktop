@@ -25,6 +25,7 @@ import {
 } from "@/features/mywork/WorkDocumentBar";
 import { useWorkTabLayout } from "@/features/mywork/work-tab-layout";
 import { RepoNotificationsDialogHost } from "@/features/notifications/RepoNotificationsDialog";
+import { useRepoWindows } from "@/features/repo-windows/useRepoWindows";
 import { RepositoryView } from "@/features/repository/RepositoryView";
 import { TabPanel } from "@/features/repository/TabPanel";
 import { usePickAndOpenRepo } from "@/features/repository/useOpenRepoByPath";
@@ -139,10 +140,13 @@ function App() {
   const screenModalOpen = useModalGateOpen();
   const dialogOpen = cloneOpen || createOpen || screenModalOpen;
   const { detach, dragActive, moving } = useReviewWindows();
+  const repoWindows = useRepoWindows();
   const titleBar = isTauri() && /Mac/.test(navigator.platform);
   useCloseActiveWorkTabShortcut(
     closeableTab,
-    !dialogOpen && moving !== closeableTab,
+    !dialogOpen &&
+      moving !== closeableTab &&
+      repoWindows.moving !== closeableTab,
   );
   useClipboardMergeRequest(
     gitInstalled.isSuccess &&
@@ -461,6 +465,11 @@ function App() {
               onDetachMr={
                 dialogOpen || shortcutsOpen || paletteOpen ? undefined : detach
               }
+              onDetachRepo={
+                dialogOpen || shortcutsOpen || paletteOpen
+                  ? undefined
+                  : repoWindows.detach
+              }
               dockDragActive={dragActive}
               onSwitchLayout={switchWorkTabLayout}
               vertical={layout.vertical}
@@ -511,7 +520,11 @@ function App() {
                 >
                   <div
                     className="flex min-h-0 flex-1 flex-col"
-                    inert={moving !== null && moving === focusedDocument}
+                    inert={
+                      (moving !== null && moving === focusedDocument) ||
+                      (repoWindows.moving !== null &&
+                        repoWindows.moving === focusedTab)
+                    }
                   >
                     <MrDocumentDraftScope id={focusedDocument}>
                       <RepositoryView

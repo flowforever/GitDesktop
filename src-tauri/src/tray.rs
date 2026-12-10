@@ -179,6 +179,18 @@ pub fn handle_window_event(window: &Window, event: &WindowEvent) {
         }
         return;
     }
+    #[cfg(desktop)]
+    if window.label().starts_with(crate::repo_windows::PREFIX) {
+        match event {
+            WindowEvent::CloseRequested { api, .. } => {
+                api.prevent_close();
+                let _ = window.emit_to(window.label(), "repo-window-close-requested", ());
+            }
+            WindowEvent::Destroyed => crate::repo_windows::forget(window.app_handle(), window.label()),
+            _ => {}
+        }
+        return;
+    }
     match event {
         WindowEvent::CloseRequested { api, .. } => {
             // Final flush for movement the debounce below hasn't caught yet — a

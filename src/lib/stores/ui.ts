@@ -1,4 +1,8 @@
 import { create } from "zustand";
+import {
+  forwardRepoWindowNavigation,
+  interceptRepoWindowOpen,
+} from "@/features/repo-windows/ownership";
 import { focusDetachedReview } from "@/features/review-windows/bridge";
 import { repoOriginPath, validateRepo } from "@/lib/git/api/repo";
 import { normPath } from "@/lib/git/path";
@@ -29,6 +33,7 @@ import {
   type MrDocument,
   openDocument,
   openRepositoryDocument,
+  type RepositoryDocument,
   rememberRepositoryDocument,
   repositoryDocumentId,
   type WorkDocuments,
@@ -527,6 +532,10 @@ export interface UiState {
       tab?: RepoTab;
       onApplied?: () => void;
       documentId?: string;
+      /** View state transferred by the previous owner of this exact checkout. */
+      returningRepository?: RepositoryDocument;
+      /** Restore window-owned state only when the handoff actually lands. */
+      beforeSelect?: () => void;
       closeDocumentId?: string;
       stillValid?: (epoch: number) => boolean;
     },
@@ -659,6 +668,7 @@ export interface UiState {
   closeExplore: () => void;
   openMyWork: (transfer?: {
     id: string;
+    kind?: "mr" | "repository";
     stillValid: () => boolean;
     onApplied: () => void;
   }) => void;
@@ -978,6 +988,7 @@ export const useUiStore = create<UiState>()((set, get) => {
             },
       ),
     openRepositories: () => {
+      if (forwardRepoWindowNavigation({ kind: "repositories" })) return;
       if (interceptSettingsLeave(() => get().openRepositories())) return;
       bumpEpochNow();
       startViewTransition(() =>
@@ -1145,6 +1156,15 @@ export const useUiStore = create<UiState>()((set, get) => {
     setSettingsLeaveGuard: (guard) => set({ settingsLeaveGuard: guard }),
 
     openRepo: (info, opts) => {
+      const target = repositoryDocumentId({ repoPath: info.root });
+      if (!opts?.returningRepository && interceptRepoWindowOpen(target)) {
+        forwardRepoWindowNavigation({
+          kind: "checkout",
+          path: info.root,
+          tab: opts?.tab,
+        });
+        return;
+      }
       if (
         !opts?.bypassLeaveGuard &&
         interceptSettingsLeave(() => get().openRepo(info, opts))
@@ -1155,11 +1175,15 @@ export const useUiStore = create<UiState>()((set, get) => {
       const land = () =>
         startViewTransition(() => {
           if (opts?.stillValid?.(epochAtRequest) === false) return;
-          const saved = get().workDocuments.repositories?.find(
-            (entry) =>
-              repositoryDocumentId(entry) ===
-              repositoryDocumentId({ repoPath: info.root }),
-          );
+          const id = repositoryDocumentId({ repoPath: info.root });
+          if (!opts?.returningRepository && interceptRepoWindowOpen(id)) return;
+          const handedOff = opts?.returningRepository;
+          if (handedOff && repositoryDocumentId(handedOff) !== id) return;
+          const saved =
+            handedOff ??
+            get().workDocuments.repositories?.find(
+              (entry) => repositoryDocumentId(entry) === id,
+            );
           const savedLocation = saved?.viewState;
           const repoTab = opts?.tab ?? savedLocation?.repoTab ?? "changes";
           const location = savedLocation && {
@@ -1170,6 +1194,7 @@ export const useUiStore = create<UiState>()((set, get) => {
               get().navHiddenTabs,
             ),
           };
+          opts?.beforeSelect?.();
           set({
             ...CROSS_REPO_RESET,
             ...location,
@@ -1207,6 +1232,7 @@ export const useUiStore = create<UiState>()((set, get) => {
       });
     },
     closeRepo: () => {
+      if (forwardRepoWindowNavigation({ kind: "repositories" })) return;
       if (interceptSettingsLeave(() => get().closeRepo())) return;
       get().closeRepoUnguarded();
     },
@@ -1250,6 +1276,17 @@ export const useUiStore = create<UiState>()((set, get) => {
       }
     },
     openPr: (target) => {
+      if (
+        target.kind === "remote" &&
+        target.document &&
+        forwardRepoWindowNavigation({
+          kind: "review",
+          path: target.repoPath,
+          number: Number(target.ref),
+          section: target.section,
+        })
+      )
+        return;
       if (interceptSettingsLeave(() => get().openPr(target))) return;
       const epochAtRequest = bumpEpochNow();
       // Read at request time (repoViewMotion), so a warm-up hold can't move it.
@@ -1602,6 +1639,7 @@ export const useUiStore = create<UiState>()((set, get) => {
         interactionEpoch: s.interactionEpoch + 1,
       })),
     openSettings: (target) => {
+      if (forwardRepoWindowNavigation({ kind: "settings", target })) return;
       if (!target && get().view === "settings" && get().settingsTabOpen) return;
       bumpEpochNow();
       startViewTransition(() => {
@@ -1665,6 +1703,7 @@ export const useUiStore = create<UiState>()((set, get) => {
       );
     },
     openHelp: () => {
+      if (forwardRepoWindowNavigation({ kind: "help" })) return;
       if (interceptSettingsLeave(() => get().openHelp())) return;
       bumpEpochNow();
       startViewTransition(() => {
@@ -1703,14 +1742,15 @@ export const useUiStore = create<UiState>()((set, get) => {
           if (
             state.interactionEpoch !== epoch ||
             !transfer.stillValid() ||
-            !state.workDocuments.documents.some(
-              (doc) => documentId(doc) === transfer.id,
+            !workDocumentTabs(state.workDocuments).some(
+              (tab) =>
+                tab.kind === (transfer.kind ?? "mr") && tab.id === transfer.id,
             )
           )
             return;
           const workDocuments = closeDocument(state.workDocuments, transfer.id);
           if (state.workDocuments.activeId !== transfer.id) {
-            // Transferring a background review must not navigate the main window.
+            // Transferring a background tab must not navigate the main window.
             set({ workDocuments });
             transfer.onApplied();
             return;

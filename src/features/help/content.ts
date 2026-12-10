@@ -385,6 +385,8 @@ four hours, newest first, and marks live edits separately.{{/ai}} Use
 **Pin repository** from a row menu to keep a checkout under **Pinned**. A
 pinned checkout shown in Recent activity appears only once and moves back to
 Pinned when its activity expires. Other rows sort by name, then path.
+Right-click a repository or worktree tab and choose **Open in New Window**. The Repositories hub stays in the main window. **Move to Main Window** brings the checkout's tab back.
+
 From a row menu, choose **Use as default Review clone** to pick which checkout new inbox reviews
 use for that remote. **Review default** marks that row; without a choice, the
 first matching checkout in recent-open order is used.

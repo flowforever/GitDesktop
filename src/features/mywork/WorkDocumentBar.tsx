@@ -206,6 +206,7 @@ export interface WorkDocumentBarProps {
   bindings?: ReadonlyMap<ActionId, string | null>;
   titleBar?: boolean;
   onDetachMr?: (id: string) => void;
+  onDetachRepo?: (id: string) => void;
   onDockMr?: (id: string, beforeId?: string) => void;
   dockDragActive?: boolean;
   vertical?: boolean;
@@ -314,6 +315,7 @@ export function WorkDocumentBar({
   titleBar = false,
   bindings = defaultTabBindings,
   onDetachMr,
+  onDetachRepo,
   onDockMr,
   dockDragActive = false,
   vertical = false,
@@ -945,7 +947,8 @@ export function WorkDocumentBar({
                 ? `Close repository ${tab.document.repoName}`
                 : `Close ${tab.document.repoFullName} !${tab.document.number}`;
             const compact = vertical && collapsed;
-            const detach = tab.kind === "mr" && onDetachMr;
+            const detach = tab.kind === "mr" ? onDetachMr : onDetachRepo;
+            const dragReview = tab.kind === "mr" && onDetachMr;
             const pill = (
               <div
                 data-work-document={id}
@@ -997,10 +1000,12 @@ export function WorkDocumentBar({
                         activateWorkTab(id);
                       }}
                       onPointerDown={
-                        detach ? (event) => startMrDrag(event, id) : undefined
+                        dragReview
+                          ? (event) => startMrDrag(event, id)
+                          : undefined
                       }
                       onPointerUp={
-                        detach ? (event) => endMrDrag(event, id) : undefined
+                        dragReview ? (event) => endMrDrag(event, id) : undefined
                       }
                       onLostPointerCapture={() => {
                         if (drag.current?.id === id) drag.current = null;
