@@ -56,7 +56,7 @@ A few things worth knowing up front:
   API token** (created at id.atlassian.com, used with your Atlassian account email) —
   the token is stored in your OS keychain. Then browse & clone your repositories, and
   read and act on pull requests and Pipelines. (See **Bitbucket repositories** below.)
-- **Make it yours.** Choose from five light, five white workspace, and five dark themes in
+- **Make it yours.** Choose from ten light, ten white workspace, and ten dark themes in
   **Settings → Appearance**. **Follow system** remembers your last selection in
   each of the light and dark families. You can also cycle themes from the command palette
   ({{kbd:command-palette}}).
@@ -135,13 +135,13 @@ Internal agent-session worktrees stay hidden, and the list does not prune.
 ## Scan a local folder
 
 In **Repositories**, choose **Auto Scan** and pick a folder. The scan checks
-that folder and its subfolders, then lists Git repositories with their paths.
+that folder and its subfolders for main worktrees with their own \`.git\` directory.
+It leaves linked worktrees, Git metadata pointers, bare repositories, and already
+registered checkouts out of the results. Separate clones still have separate rows.
 Choose **Add all** or select the checkouts you want and choose **Add selected**.
-Already registered checkouts are hidden. Separate checkout directories, including
-linked worktrees, stay separate. Bare repositories cannot be selected.
-Adding updates Repositories without opening any tabs. Failed items stay selected for retry. The scan skips
-linked folders, does not modify repositories, and warns if a limit or unreadable
-path prevents complete results. Choose a smaller folder if it reaches a limit.
+Adding does not open any repository tabs. Failed items stay selected for retry.
+The read-only scan skips symbolic links and warns if a limit or unreadable path
+prevents complete results. Use **Worktrees** in a repository to see its linked checkouts.
 
 ## Switching repos
 
@@ -1773,7 +1773,9 @@ palette, and can have separate bindings under **Settings → Keyboard**.
 **Changes** scrolls continuously between files. The filename stays near the
 top while you read. **Fit file height**, beside **Diff / Full file**, uses each
 file's natural height with a gap between files. Leave it off to give short
-files a full viewport. In **All files**, opening an unchanged file inserts a
+files a full viewport. This height setting applies across Changes. Only the active
+file header shows all review controls; each file remembers Diff or Full file for
+the same MR revision. In **All files**, opening an unchanged file inserts a
 read-only preview; close it from its header. It isn't part of the MR patch or
 MR-wide search.
 
@@ -1808,7 +1810,9 @@ use the arrow keys. Your width, draft, attachments and running conversation are
 preserved when you collapse or expand the pane.
 
 In Codex **Auto** or **Read-only**, use **Send** once the active turn accepts
-follow-ups. The same turn receives the message; failed sends keep your draft.
+follow-ups. The same turn receives the message without a new local queue or a
+stop request; failed sends keep your draft. The composer shares one send/stop
+position. With a draft present, **Chat actions → Stop response** keeps the draft.
 Other harnesses and Codex **Full Access** retain **Queue** for the next turn.
 
 Use **/** to complete commands for the selected harness, **$** in Codex for
@@ -2289,6 +2293,10 @@ things follow from that (**GitHub** only — the fork model here is GitHub's):
   ahead without the offer, and so does a publish whose check itself fails (for example
   when GitHub's API can't be reached or the GitHub CLI is signed out). Offline,
   **Publish** waits for the connection.
+
+In **Changes**, the file list uses type-specific icons. Hover or focus a row to
+see its full path. Unchanged files shown in All Files open a read-only preview
+and have no added/deleted line counts.
 
 ## Review comments
 
@@ -4664,8 +4672,8 @@ Sections:
 - **Appearance** — **Interface language** switches the desktop interface between
   **System**, **English**, and **简体中文** without a restart. Untranslated app strings
   stay in English; repository data, comments, and tool output are unchanged.
-  The five **Light themes** share white surfaces and differ by accent color.
-  The five **Light themes with white workspace** keep tinted navigation on a
+  The ten **Light themes** share white surfaces and differ by accent color.
+  The ten **Light themes with white workspace** keep tinted navigation on a
   white canvas; **Classic White · White workspace** uses a pale red tint.
   **Follow system** uses **Classic White**
   or **Classic Black** until you choose a theme of that kind. It remembers the

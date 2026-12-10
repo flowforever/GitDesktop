@@ -11,25 +11,25 @@ activity from Codex and Claude Code.
 · [English user manual](https://flowforever.github.io/GitDesktop/en/)
 · [简体中文用户手册](https://flowforever.github.io/GitDesktop/)
 
-## What makes it different
+## What you can do
 
-- **One queue for GitLab reviews.** My Works brings merge requests from multiple
-  projects into one place. Use custom queues, author and label filters, or paste
-  an MR link to open its review tab.
-- **Review without losing your place.** Keep several merge requests open at
-  once. Switch between Conversation, Commits and Changes, follow inline
-  discussions, and pick up the AI Chat session for that MR. Send follow-ups into
-  an active Codex review and select how Codex approval requests are handled.
-- **See what your coding agents are changing.** Opt a repository in to see
-  recent Codex and Claude Code edits by worktree. See which files are being
-  edited, when each worktree was last updated, and the Git diff once the edit
-  lands. Automatic hook setup is available on macOS and Linux.
-- **Keep local changes in view.** Switch between worktrees, browse the whole
-  checkout, and use a commit form that stays out of the way until needed. The
-  top-row **Tools** menu collects repository actions and views in one search.
-  Pin local checkouts and spot recent AI edits directly in **Repositories**.
+- **Review GitLab MRs across projects.** Open a review from My Works, a
+  notification, or an MR link. Scroll through Changes with sticky file headers,
+  search across the MR, and read inline discussions without leaving the diff.
+- **Watch an AI coding session from the worktree.** See files Codex or Claude
+  Code is editing. Follow latest opens each Git-confirmed file in turn and
+  briefly highlights changed lines, so you can watch a multi-file edit without
+  clicking through the list.
+- **Keep your workbench organized.** Pin frequently used clones, find recent
+  agent edits in Repositories, and bulk-add main worktrees with Auto Scan.
+  Customize the top-row Tools menu, and use Full file to see context around
+  supported local text diffs.
+- **Keep feedback with the review.** MR AI Chat keeps its conversation with the
+  MR. Compatible Codex sessions also accept follow-ups during the active turn.
 
-![My Works in GitEverything, showing a GitLab review queue with example data](user-manual/assets/screenshots/core-my-works.webp)
+![GitEverything Changes follows two files after a sample Codex edit](user-manual/assets/demos/follow-latest.gif)
+
+*GitEverything 0.15.62 interface with sample hook events and diff data.*
 
 ## Install
 

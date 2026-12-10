@@ -17,8 +17,10 @@
 
 ## 查看本地 Agent 进度
 
-在 **Settings → Agent 集成** 启用的仓库中，Changes 会标记 Codex 或 Claude Code 正在编辑的文件；尚未反映在 Git 状态里的文件会先出现在活动栏。**Agent 已报告 · Git 有改动**表示同时观测到工具事件和 Git 改动，不代表整个 diff 都由这个 Agent 编写。若多个会话重叠或无法验证来源，不将改动归给某一个 Agent。文件操作仍以实际 Git 状态为准。
+在 [Agent 集成](settings.md) 连接 Codex 或 Claude Code 后，选择要跟踪的仓库，或开启 **自动跟踪已添加的仓库**。Changes 会标记已连接的 Agent 正在编辑的文件；尚未反映在 Git 状态里的文件会先出现在活动栏。**Agent 已报告 · Git 有改动**表示同时观测到工具事件和 Git 改动，不代表整个 diff 都由这个 Agent 编写。若多个会话重叠或无法验证来源，不将改动归给某一个 Agent。文件操作仍以实际 Git 状态为准。
 
 展开 **近期活动** 可点开已确认有 Git 改动的文件。**跟随最新改动**默认开启。它会逐个打开并短暂高亮新确认的文件，每个文件停留约 2.5 秒。右侧 Git diff 的新增和删除行会短暂提亮，未改动的行不动。这是当前 diff 的视觉提示，不代表这些行都由这次 Agent 调用写入。系统开启减少动态效果时不播放行级动效。手动选文件、滚动或按键只会停止当前批次，不会关闭开关；下一批新改动会自动跟随。只有点击开关才关闭。
 
-![Changes 中工作树的 Codex 编辑状态](../assets/screenshots/agent-working-changes-01543.webp)
+![跟随最新改动高亮打开的文件（Codex 示例事件）](../assets/screenshots/changes-follow-latest.webp)
+
+[观看依次打开两个文件的演示](../assets/demos/follow-latest.gif)。

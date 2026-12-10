@@ -1,0 +1,1 @@
+- Make Review’s file list easier to scan with distinct file-type icons, readable filenames, full-path hints and aligned change counts.
