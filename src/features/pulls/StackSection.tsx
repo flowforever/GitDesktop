@@ -326,7 +326,7 @@ function StackHeader({
           type="button"
           variant="ghost"
           size="sm"
-          className="min-w-0 flex-1 cursor-pointer justify-start gap-2 px-2 text-foreground hover:bg-muted/70"
+          className="review-workbench-disclosure min-w-0 flex-1 cursor-pointer justify-start gap-2 px-2 text-foreground"
           aria-label={
             disclosure.expanded ? "Hide stack members" : "Show stack members"
           }
@@ -340,9 +340,6 @@ function StackHeader({
             <CaretRightIcon data-icon="inline-start" aria-hidden />
           )}
           <span className="min-w-0 flex-1 truncate text-left">{label}</span>
-          <span aria-hidden className="text-xs text-muted-foreground">
-            {disclosure.expanded ? "Hide" : "Show"}
-          </span>
         </Button>
       ) : (
         <p className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">

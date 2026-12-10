@@ -1,7 +1,7 @@
 # GitEverything stable release notes
 
-GitHub Actions checks `master` every four hours, starting at midnight in
-Asia/Shanghai (00:00, 04:00, 08:00, 12:00, 16:00 and 20:00). Merge eligible,
+GitHub Actions checks `master` every four hours, at 11 minutes past the hour in
+Asia/Shanghai (00:11, 04:11, 08:11, 12:11, 16:11 and 20:11). Merge eligible,
 tested PRs without waiting for a release; a merge does not start a build.
 An unreleased packaged application change must have a user-facing
 `changelog.d/` fragment in the same merge to be included. The workflow selects the next patch version from the latest public

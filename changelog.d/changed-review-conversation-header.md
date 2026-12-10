@@ -1,1 +1,1 @@
-- Show assignees, reviewers, labels, and pipeline status together in the Review Conversation header; click anywhere on the Stack summary to expand it, and copy either full branch name with one click.
+- Group Review Conversation actions on the top row, put Pipeline Status above Stack, and surface conflicts without a clean confirmation. Assignees, reviewers, and labels stay visible; click the Stack summary to expand it or copy either full branch name with one click.

@@ -25,6 +25,7 @@ import {
   forgePrComment,
   forgePrDiff,
   forgePrEdit,
+  forgePrMergeability,
   forgePrRequestChanges,
   forgePrSetDraft,
   forgePrView,
@@ -72,6 +73,10 @@ vi.mock("@/lib/git/api", async (importOriginal) => ({
   forgePrDiff: vi.fn(),
   forgePrRequestChanges: vi.fn(async () => undefined),
   forgePrEdit: vi.fn(),
+  forgePrMergeability: vi.fn(async () => ({
+    state: "mergeable",
+    detail: null,
+  })),
   forgePrSetDraft: vi.fn(async () => undefined),
   gitBranches: vi.fn(),
 }));
@@ -475,7 +480,7 @@ describe("RemotePrView header disclosure", () => {
     });
     expect(heading).toBeVisible();
     const header = heading.closest("header")!;
-    const row = header.querySelector('[data-slot="detail-title-row"]')!;
+    const row = header.querySelector(".review-workbench-heading-toolbar")!;
     const navigation = screen.getByRole("navigation", {
       name: "Review sections",
     });
@@ -516,7 +521,8 @@ describe("RemotePrView header disclosure", () => {
     expect(screen.getByRole("group", { name: "MR chat pane" })).toHaveStyle({
       width: "0px",
     });
-    expect(row).not.toContainElement(button("Close"));
+    expect(row).toContainElement(button("Close"));
+    expect(row).toContainElement(actions);
     expect(row).toContainElement(button("GitLab"));
     expect(heading).toHaveTextContent(/^Merge request seven$/);
     expect(header).toHaveTextContent("owner / repo");
@@ -543,9 +549,7 @@ describe("RemotePrView header disclosure", () => {
       screen.queryByRole("group", { name: "MR actions" }),
     ).not.toBeInTheDocument();
     fireEvent.click(button("Conversation (0)"));
-    expect(
-      screen.getByRole("group", { name: "Assignees", exact: true }),
-    ).toBeVisible();
+    expect(screen.getByRole("group", { name: "Assignees" })).toBeVisible();
 
     act(() =>
       client.setQueryData(prDetailsOptions(REPO, 7, "origin").queryKey, {
@@ -590,9 +594,7 @@ describe("RemotePrView header disclosure", () => {
       ),
     ).toBe(viewport);
     expect(viewport?.scrollTop).toBe(120);
-    expect(
-      screen.getByRole("group", { name: "Assignees", exact: true }),
-    ).toBeVisible();
+    expect(screen.getByRole("group", { name: "Assignees" })).toBeVisible();
   });
 
   it("keeps standalone section controls in the top row during loading", async () => {
@@ -641,14 +643,39 @@ describe("RemotePrView header disclosure", () => {
     for (const name of ["Convert to draft", "Close", "Merge"]) {
       const control = button(name);
       expect(actions).toContainElement(control);
-      expect(header).not.toContainElement(control);
+      expect(header).toContainElement(control);
     }
     expect(header).toContainElement(button("GitLab"));
-    expect(actions).not.toContainElement(button("GitLab"));
+    expect(actions).toContainElement(button("GitLab"));
     expect(actions).not.toContainElement(button("Search MR changes"));
     expect(
       screen.getByRole("navigation", { name: "Review sections" }),
     ).toContainElement(button("Search MR changes"));
+  });
+
+  it("hides the clean banner and still warns when the next check finds conflicts", async () => {
+    vi.mocked(forgePrMergeability).mockResolvedValueOnce({
+      state: "mergeable",
+      detail: null,
+    });
+    const client = mount();
+    await screen.findByRole("heading", { name: "Merge request seven" });
+    await waitFor(() =>
+      expect(
+        screen.queryByText(/Checking for conflicts/),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText(/No conflicts with/)).not.toBeInTheDocument();
+    vi.mocked(forgePrMergeability).mockResolvedValueOnce({
+      state: "conflicting",
+      detail: null,
+    });
+    await act(() =>
+      client.refetchQueries({
+        predicate: (q) => q.queryKey.at(-1) === "mergeability",
+      }),
+    );
+    expect(await screen.findByText(/has conflicts with/)).toBeVisible();
   });
 
   it("keeps the reopen action in the Conversation action strip of a closed MR", async () => {
@@ -660,7 +687,7 @@ describe("RemotePrView header disclosure", () => {
     expect(screen.getByRole("group", { name: "MR actions" })).toContainElement(
       button("Reopen"),
     );
-    expect(heading.closest("header")).not.toContainElement(button("Reopen"));
+    expect(heading.closest("header")).toContainElement(button("Reopen"));
   });
 
   it("keeps the compact title controls in place while the MR is loading", async () => {
@@ -674,9 +701,7 @@ describe("RemotePrView header disclosure", () => {
     ).not.toBeInTheDocument();
     await act(async () => pending.resolve(pr()));
     await screen.findByText("Merge request seven");
-    expect(
-      screen.getByRole("group", { name: "Assignees", exact: true }),
-    ).toBeVisible();
+    expect(screen.getByRole("group", { name: "Assignees" })).toBeVisible();
   });
 
   it("keeps the same stack expanded but starts another stack collapsed", async () => {
@@ -825,6 +850,24 @@ describe("RemotePrView header disclosure", () => {
     }
   });
 
+  it("opens checks from the standalone pipeline status row", async () => {
+    vi.mocked(forgePrView).mockResolvedValue({
+      ...pr(),
+      checks: [{ name: "CI build", status: "success" }],
+    });
+    mount();
+    await screen.findByRole("heading", { name: "Merge request seven" });
+    const pipeline = screen.getByRole("group", { name: "Pipeline Status" });
+    const disclosure = within(pipeline).getByRole("button", {
+      name: /Pipeline Status/,
+    });
+    expect(disclosure).toHaveTextContent("1 passed");
+    expect(disclosure).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(disclosure);
+    expect(disclosure).toHaveAttribute("aria-expanded", "true");
+    expect(within(pipeline).getByText("CI build")).toBeVisible();
+  });
+
   it("keeps metadata visible and updates it when a different MR loads", async () => {
     vi.mocked(forgePrView).mockImplementation(async (_repo, number) => ({
       ...pr(),
@@ -841,9 +884,7 @@ describe("RemotePrView header disclosure", () => {
     );
     const view = render(tree(7));
     await screen.findByText("Merge request 7");
-    expect(
-      screen.getByRole("group", { name: "Assignees", exact: true }),
-    ).toBeVisible();
+    expect(screen.getByRole("group", { name: "Assignees" })).toBeVisible();
     expect(
       screen.queryByRole("button", {
         name: /(?:show|hide) merge request details/i,
@@ -852,15 +893,19 @@ describe("RemotePrView header disclosure", () => {
     view.rerender(tree(8));
     const title = await screen.findByText("Merge request 8");
     const overview = within(title.closest("header")!);
-    for (const name of ["Assignees", "Reviewers", "Labels"]) {
-      expect(overview.getByRole("group", { name, exact: true })).toBeVisible();
-    }
+    const fields = overview
+      .getByRole("group", { name: "Assignees" })
+      .closest(".review-workbench-summary-fields")!;
     expect(
-      overview.getByText("Pipeline Status", { exact: true }),
-    ).toBeVisible();
-    expect(
-      overview.getByRole("group", { name: "Assignees", exact: true }),
-    ).toBeVisible();
+      within(fields)
+        .getAllByRole("group")
+        .map((group) => group.getAttribute("aria-label")),
+    ).toEqual(["Assignees", "Reviewers", "Labels"]);
+    const pipeline = screen.getByRole("group", { name: "Pipeline Status" });
+    expect(pipeline).toBeVisible();
+    expect(within(pipeline).getByText("No checks")).toBeVisible();
+    expect(overview.queryByText("Pipeline Status")).not.toBeInTheDocument();
+    expect(overview.getByRole("group", { name: "Assignees" })).toBeVisible();
     expect(
       overview.getByRole("button", { name: "Copy source branch name" }),
     ).toBeVisible();
