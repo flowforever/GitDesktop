@@ -10,6 +10,8 @@ import {
   GlobeSimpleIcon,
   LockSimpleIcon,
   MagnifyingGlassIcon,
+  PushPinIcon,
+  PushPinSlashIcon,
   TreeStructureIcon,
 } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -48,6 +50,7 @@ import {
   openWithProgram,
   repoOriginPath,
 } from "@/lib/git/api";
+import { checkoutPathSpelling } from "@/lib/git/checkout-paths";
 import { useRepoOwners } from "@/lib/git/queries";
 import { useUserWorktreesPeek } from "@/lib/git/queries/worktrees";
 import { isSessionBranchName } from "@/lib/git/ref-name";
@@ -71,6 +74,7 @@ import {
   settingsKeys,
   usePersistRepoOwners,
   useSetDefaultReviewCheckout,
+  useSetRepoPinned,
   useSettings,
 } from "@/lib/settings/queries";
 import {
@@ -78,7 +82,7 @@ import {
   reviewDefaults,
   reviewOriginKey,
 } from "@/lib/settings/review-checkouts";
-import { toastError } from "@/lib/toast";
+import { toastError, toastErrorWithNote } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { RepoWorktreeMenu } from "./RepoWorktreeMenu";
 import {
@@ -86,6 +90,11 @@ import {
   FILTER_ROW_CLASS,
   LIST_VIEWPORT_CLASS,
 } from "./repo-list-sizes";
+import {
+  type RepositoryActivity,
+  repositorySections,
+  useRecentRepositoryActivity,
+} from "./repository-activity";
 import { useOpenRepoByPath, useOpenWorktree } from "./useOpenRepoByPath";
 
 const RECENT_COUNT = 5;
@@ -197,6 +206,8 @@ export function RepoList({
   const owners = useRepoOwners(recents.map((r) => r.path));
   const persistOwners = usePersistRepoOwners();
   const defaultReview = useSetDefaultReviewCheckout();
+  const pin = useSetRepoPinned();
+  const activity = useRecentRepositoryActivity(workbench);
   const queryClient = useQueryClient();
   const open = useOpenRepoByPath();
   const openWorktree = useOpenWorktree();
@@ -221,7 +232,14 @@ export function RepoList({
   const menuHint = useReopenHint(
     menuRepo &&
       recents.some(
-        (r) => frozenPathKey(r.path) === frozenPathKey(menuRepo.path),
+        (r) =>
+          checkoutPathSpelling(r.path) ===
+            checkoutPathSpelling(menuRepo.path) ||
+          // A Windows recents refresh can respell a row while its menu still
+          // names the original path. This keeps the observer alive, without
+          // selecting a different row or redirecting actions to its path.
+          (/^(?:[a-z]:[/\\]|\\\\)/i.test(menuRepo.path) &&
+            frozenPathKey(r.path) === frozenPathKey(menuRepo.path)),
       )
       ? menuRepo.path
       : "",
@@ -389,7 +407,7 @@ export function RepoList({
   // Frozen BEFORE the Recent slice and the owner grouping, so section membership
   // holds too; rows that moved between sections would remount under new keys.
   const ordered = applyFrozenOrder(recents, frozenOrder, (r) =>
-    frozenPathKey(r.path),
+    checkoutPathSpelling(r.path),
   );
   const filtered = ordered.filter(
     (r) =>
@@ -400,15 +418,19 @@ export function RepoList({
       (ownerOf(r) ?? "").toLowerCase().includes(q),
   );
 
-  // Recent shortcut (only when not filtering). Excluded from the owner groups
-  // below so a repo is never listed twice.
-  const recent = q ? [] : filtered.slice(0, RECENT_COUNT);
-  const recentPaths = new Set(recent.map((r) => r.path));
+  const sections = repositorySections(filtered, activity, Date.now());
+  const recent = workbench
+    ? sections.recent
+    : q
+      ? []
+      : filtered.filter((r) => r.lastOpenedAt !== "").slice(0, RECENT_COUNT);
+  const pinned = workbench ? sections.pinned.sort(compareGroupedRepos) : [];
+  const featuredPaths = new Set([...recent, ...pinned].map((r) => r.path));
 
   // Group the remaining repos by owner; "Other" (no remote) sorts last.
   const groups = new Map<string, RecentRepo[]>();
   for (const r of filtered) {
-    if (recentPaths.has(r.path)) continue;
+    if (featuredPaths.has(r.path)) continue;
     const owner = ownerOf(r) || OTHER_GROUP;
     const list = groups.get(owner);
     if (list) list.push(r);
@@ -435,6 +457,7 @@ export function RepoList({
   // Flattened render order for the keyboard cursor; filtered results open all groups.
   const visible = [
     ...(isCollapsed("recent") ? [] : recent),
+    ...(isCollapsed("pinned") ? [] : pinned),
     ...groupNames.flatMap((name) =>
       isCollapsed(`owner:${name}`) ? [] : (groups.get(name) ?? []),
     ),
@@ -463,7 +486,7 @@ export function RepoList({
   ) {
     if (openingPath !== null) return;
     setOpeningPath(path);
-    setFrozenOrder(ordered.map((r) => frozenPathKey(r.path)));
+    setFrozenOrder(ordered.map((r) => checkoutPathSpelling(r.path)));
     try {
       const opened = opts?.worktreePath
         ? await openWorktree(opts.worktreePath)
@@ -600,9 +623,18 @@ export function RepoList({
     onAlias: onAliasRepo,
     onRemove: onRemoveRepo,
     reviewAction,
+    onPin: workbench
+      ? (repo: RecentRepo) =>
+          void pin
+            .mutateAsync({ path: repo.path, pinned: !repo.pinned })
+            .catch((error) =>
+              toastErrorWithNote(error, t("Couldn't update repository pin")),
+            )
+      : undefined,
   };
   const sectionProps = {
     workbench,
+    activity: sections.latest,
     ownerOf,
     menuProps,
     currentPath: currentPath ?? null,
@@ -718,7 +750,7 @@ export function RepoList({
             ) : (
               <>
                 <RepoSection
-                  title={workbench ? "Recently opened" : "Recent"}
+                  title={workbench ? t("Recent activity") : "Recent"}
                   repos={recent}
                   collapsed={isCollapsed("recent")}
                   onToggle={
@@ -726,6 +758,15 @@ export function RepoList({
                   }
                   {...sectionProps}
                 />
+                {workbench && (
+                  <RepoSection
+                    title={t("Pinned")}
+                    repos={pinned}
+                    collapsed={isCollapsed("pinned")}
+                    onToggle={!q ? () => toggleGroup("pinned") : undefined}
+                    {...sectionProps}
+                  />
+                )}
                 {groupNames.map((name) => (
                   <RepoSection
                     key={name}
@@ -769,6 +810,7 @@ export function RepoList({
 
 interface RepoRowsProps {
   workbench: boolean;
+  activity: ReadonlyMap<string, RepositoryActivity>;
   ownerOf: (repo: RecentRepo) => string | undefined;
   menuProps: Omit<
     Parameters<typeof RepoMenuItems>[0],
@@ -856,6 +898,7 @@ function visibilityBadge(
 function RepoRow({
   repo,
   workbench,
+  activity,
   ownerOf,
   menuProps,
   currentPath,
@@ -869,11 +912,11 @@ function RepoRow({
 }: RepoRowsProps & { repo: RecentRepo }) {
   const t = useT();
   const highlighted = repo.path === highlightedPath;
-  // Normalized: the recents write can respell the row's path (case refresh) while
-  // the open is still in flight, and the spinner must stay on it.
+  // Match the clicked checkout, not a different directory whose name differs
+  // only in case.
   const opening =
     openingPath !== null &&
-    frozenPathKey(repo.path) === frozenPathKey(openingPath);
+    checkoutPathSpelling(repo.path) === checkoutPathSpelling(openingPath);
   const provider = providerOf(repo);
   const host = hostOf(repo);
   const badge = visibilityBadge(repo.visibility);
@@ -891,11 +934,12 @@ function RepoRow({
   const worktrees = useUserWorktreesPeek(repo.path, workbench);
   const current =
     currentPath !== null &&
-    frozenPathKey(currentPath) === frozenPathKey(repo.path);
+    checkoutPathSpelling(currentPath) === checkoutPathSpelling(repo.path);
   const checkoutPath = hint?.path ?? repo.path;
   const branch = workbench
     ? worktrees.data?.find(
-        (row) => frozenPathKey(row.path) === frozenPathKey(checkoutPath),
+        (row) =>
+          checkoutPathSpelling(row.path) === checkoutPathSpelling(checkoutPath),
       )?.branch
     : undefined;
   const visibleBranch =
@@ -954,6 +998,17 @@ function RepoRow({
             title={repo.alias ? repo.name : undefined}
           >
             {repoDisplayName(repo)}
+            {workbench && repo.pinned === true && (
+              <PushPinIcon
+                className="inline-block size-3.5 align-text-bottom text-muted-foreground"
+                aria-label={t("Pinned")}
+              />
+            )}
+            {workbench && activity.get(repo.path)?.editing && (
+              <span className="rounded bg-accent px-1.5 py-0.5 text-xs text-primary">
+                {t("AI editing")}
+              </span>
+            )}
             {workbench && current && (
               <span className="repositories-current">{t("Current")}</span>
             )}
@@ -1125,6 +1180,7 @@ function RepoMenuItems({
   terminalCommand,
   onAlias,
   onRemove,
+  onPin,
   reviewAction,
   openMainWorkspace,
   busy,
@@ -1141,6 +1197,7 @@ function RepoMenuItems({
   terminalCommand?: string;
   onAlias: (repo: RecentRepo) => void;
   onRemove: (repo: RecentRepo) => void;
+  onPin?: (repo: RecentRepo) => void;
   reviewAction: (
     repo: RecentRepo,
   ) => { explicit: boolean; apply: () => Promise<void> } | null;
@@ -1170,6 +1227,12 @@ function RepoMenuItems({
           </Item>
           <Separator />
         </>
+      )}
+      {onPin && (
+        <Item onClick={() => onPin(repo)}>
+          {repo.pinned ? <PushPinSlashIcon /> : <PushPinIcon />}
+          {t(repo.pinned ? "Unpin repository" : "Pin repository")}
+        </Item>
       )}
       {review && (
         <Item onClick={() => void review.apply()}>

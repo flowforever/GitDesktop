@@ -86,6 +86,7 @@ const DIFF_STAT_SLOT_CLASS = "min-w-[8ch] text-right";
  */
 export function DiffStatSlot({
   stat,
+  format,
   className,
 }: {
   /** Absent = no counts (yet, or ever): an empty cell of the same width. */
@@ -95,6 +96,7 @@ export function DiffStatSlot({
     isBinary?: boolean;
     binaryKind?: BinaryKind | null;
   };
+  format?: (n: number) => string;
   className?: string;
 }) {
   if (!stat) {
@@ -111,6 +113,7 @@ export function DiffStatSlot({
       deleted={stat.deleted}
       isBinary={stat.isBinary}
       binaryKind={stat.binaryKind}
+      format={format}
       className={cn(DIFF_STAT_SLOT_CLASS, className)}
     />
   );

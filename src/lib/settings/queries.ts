@@ -11,6 +11,7 @@ import {
   addRecentRepo,
   loadSettings,
   persistRepoOwners,
+  registerScannedRepos,
   relocateRecentRepo,
   removeRecentRepo,
   type SettingsPatch,
@@ -18,6 +19,7 @@ import {
   saveSettingsPatch,
   setDefaultReviewCheckout,
   setRepoAlias,
+  setRepoPinned,
 } from "./api";
 import { settingsSeedCallbacks } from "./heal";
 import type { RepoKeys } from "./mcp";
@@ -199,6 +201,16 @@ export function useAddRecentRepo() {
   });
 }
 
+/** Registers checkouts locally without opening them. */
+export function useRegisterScannedRepos() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: registerScannedRepos,
+    networkMode: "always",
+    ...settingsSeedCallbacks(queryClient, settingsKeys.settings),
+  });
+}
+
 /** Backfills resolved owners + hosts onto the recent-repo records (see
  *  `persistRepoOwners`) so the repo list groups synchronously next open. */
 export function usePersistRepoOwners() {
@@ -238,6 +250,16 @@ export function useSetRepoAlias() {
     mutationFn: (args: { path: string; alias: string }) =>
       setRepoAlias(args.path, args.alias),
     // Local settings write — never park it offline.
+    networkMode: "always",
+    ...settingsSeedCallbacks(queryClient, settingsKeys.settings),
+  });
+}
+
+export function useSetRepoPinned() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (args: { path: string; pinned: boolean }) =>
+      setRepoPinned(args.path, args.pinned),
     networkMode: "always",
     ...settingsSeedCallbacks(queryClient, settingsKeys.settings),
   });

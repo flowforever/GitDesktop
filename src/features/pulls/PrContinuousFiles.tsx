@@ -1,0 +1,419 @@
+import { XIcon } from "@phosphor-icons/react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { DiffStatSlot } from "@/components/diff-stat";
+import { PathText } from "@/components/path-text";
+import { Button } from "@/components/ui/button";
+import { DiffPaneHold } from "@/features/diff/diff-pane-hold";
+import { lineComposerOpen } from "@/features/diff/whitespace-mode";
+import { useT } from "@/lib/i18n/runtime";
+
+const HEIGHT_KEY = "gitdesktop.review.follow-file-content";
+const HEIGHT_EVENT = "gitdesktop-review-file-height";
+function readHeight() {
+  try {
+    return window.localStorage.getItem(HEIGHT_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+function subscribeHeight(listener: () => void) {
+  window.addEventListener(HEIGHT_EVENT, listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    window.removeEventListener(HEIGHT_EVENT, listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+export function usePrFollowFileContent() {
+  const enabled = useSyncExternalStore(
+    subscribeHeight,
+    readHeight,
+    () => false,
+  );
+  const [temporary, setTemporary] = useState<boolean | null>(null);
+  const value = temporary ?? enabled;
+  return [
+    value,
+    () => {
+      try {
+        window.localStorage.setItem(HEIGHT_KEY, String(!value));
+        window.dispatchEvent(new Event(HEIGHT_EVENT));
+      } catch {
+        setTemporary(!value);
+      }
+    },
+  ] as const;
+}
+
+type FileRow = {
+  path: string;
+  temporary?: boolean;
+  additions?: number;
+  deletions?: number;
+};
+
+const STICKY_INSET = 24;
+const noGate = () => () => undefined;
+
+/** Keep the existing changed-file order. A preview goes by path immediately
+ * before the first greater changed path; it never changes the MR file list. */
+export function continuousFileRows(
+  changes: readonly FileRow[],
+  preview: ReadonlySet<string>,
+) {
+  const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  const changed = new Set(changes.map(({ path }) => path));
+  const rows = [...changes];
+  for (const path of [...preview].sort(compare)) {
+    if (changed.has(path)) continue;
+    const before = rows.findIndex((row) => compare(row.path, path) > 0);
+    rows.splice(before === -1 ? rows.length : before, 0, {
+      path,
+      temporary: true,
+    });
+  }
+  return rows;
+}
+
+export type ContinuousFileJump = {
+  path: string;
+  sequence: number;
+  instant?: boolean;
+};
+
+/** One natural-flow vertical scroller. Only lightweight headings and measured
+ * placeholders exist far away. In-range cards own their existing diff model
+ * and revision queries; observing an unloaded row never fetches the whole file. */
+export function PrContinuousFiles({
+  rows,
+  active,
+  jump,
+  follow,
+  enabled,
+  scrollRef,
+  onVisible,
+  onClosePreview,
+  renderFile,
+}: {
+  rows: readonly FileRow[];
+  active: string | null;
+  jump: ContinuousFileJump | null;
+  follow: boolean;
+  enabled: boolean;
+  scrollRef: RefObject<HTMLDivElement | null>;
+  onVisible: (path: string) => void;
+  onClosePreview: (path: string) => void;
+  renderFile: (row: FileRow) => ReactNode;
+}) {
+  const t = useT();
+  const [nearby, setNearby] = useState<ReadonlySet<string>>(() => new Set());
+  const [viewport, setViewport] = useState(0);
+  const [retained, setRetained] = useState<string | null>(null);
+  const elements = useRef(new Map<string, HTMLElement>());
+  const committed = useRef(0);
+  const previousFollow = useRef(follow);
+  const lock = useRef<{ path: string; until: number } | null>(null);
+  const measured = useRef(new Map<string, number>());
+  const visible = useEffectEvent((path: string) => {
+    if (enabled && path !== active) onVisible(path);
+  });
+
+  useLayoutEffect(() => {
+    const host = scrollRef.current;
+    if (!host) return;
+    const sync = () => setViewport(host.clientHeight);
+    sync();
+    if (!window.ResizeObserver) return;
+    const resize = new ResizeObserver(sync);
+    resize.observe(host);
+    return () => resize.disconnect();
+  }, [scrollRef]);
+
+  const order = useMemo(() => rows.map((row) => row.path), [rows]);
+  useEffect(() => {
+    const host = scrollRef.current;
+    if (!host || !window.IntersectionObserver) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setNearby((previous) => {
+          const next = new Set(previous);
+          for (const entry of entries) {
+            const node = entry.target as HTMLElement;
+            const path = node.dataset.reviewFlowPath;
+            if (!path) continue;
+            if (entry.isIntersecting) next.add(path);
+            else {
+              if (node.contains(document.activeElement)) continue;
+              if (node.dataset.reviewFlowBody === "true")
+                measured.current.set(path, node.offsetHeight);
+              next.delete(path);
+            }
+          }
+          return next.size === previous.size &&
+            [...next].every((path) => previous.has(path))
+            ? previous
+            : next;
+        });
+      },
+      { root: host, rootMargin: "160px 0px" },
+    );
+    for (const path of order) {
+      const node = elements.current.get(path);
+      if (node) observer.observe(node);
+    }
+    return () => observer.disconnect();
+  }, [order, scrollRef]);
+
+  useLayoutEffect(() => {
+    const host = scrollRef.current;
+    if (
+      !host ||
+      !jump ||
+      committed.current === jump.sequence ||
+      !order.includes(jump.path)
+    )
+      return;
+    const target = elements.current.get(jump.path);
+    if (!target) return;
+    committed.current = jump.sequence;
+    const distance = () =>
+      target.getBoundingClientRect().top -
+      host.getBoundingClientRect().top -
+      STICKY_INSET;
+    const reduced = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const animate = !jump.instant && !reduced;
+    const delta = distance();
+    const end = host.scrollTop + delta;
+    const request = { path: jump.path, until: performance.now() + 850 };
+    lock.current = request;
+    let frame = 0;
+    if (animate && Math.abs(delta) > host.clientHeight * 2) {
+      // Don't animate through (and mount) dozens of off-screen file bodies.
+      // Move to the destination neighborhood first, then animate the last leg.
+      host.scrollTo?.({
+        top: end - Math.sign(delta) * 140,
+        behavior: "instant",
+      });
+      frame = requestAnimationFrame(() => {
+        if (lock.current === request)
+          host.scrollTo?.({
+            top: host.scrollTop + distance(),
+            behavior: "smooth",
+          });
+      });
+    } else
+      host.scrollTo?.({ top: end, behavior: animate ? "smooth" : "instant" });
+    if (jump.instant) return;
+    // Decoding or highlighting a nearby file can change the height above this
+    // heading after the first scroll. Align again briefly, unless the user
+    // takes control. Line-specific jumps have their own exact landing.
+    const timers = [animate ? 340 : 100, 610].map((delay) =>
+      window.setTimeout(() => {
+        if (lock.current !== request || !target.isConnected) return;
+        const delta = distance();
+        if (Math.abs(delta) > 1)
+          host.scrollTo?.({
+            top: host.scrollTop + delta,
+            behavior: "instant",
+          });
+      }, delay),
+    );
+    return () => {
+      cancelAnimationFrame(frame);
+      timers.forEach(clearTimeout);
+    };
+  }, [jump, order, scrollRef]);
+
+  useLayoutEffect(() => {
+    const host = scrollRef.current;
+    if (!host || committed.current !== 0 || !active) return;
+    const target = elements.current.get(active);
+    if (target && target !== host.firstElementChild) {
+      host.scrollTop +=
+        target.getBoundingClientRect().top -
+        host.getBoundingClientRect().top -
+        STICKY_INSET;
+    }
+    committed.current = -1;
+  }, [active, scrollRef]);
+
+  useLayoutEffect(() => {
+    if (previousFollow.current === follow) return;
+    previousFollow.current = follow;
+    measured.current.clear();
+    const host = scrollRef.current;
+    const node = active && elements.current.get(active);
+    if (host && node) {
+      host.scrollTop +=
+        node.getBoundingClientRect().top -
+        host.getBoundingClientRect().top -
+        STICKY_INSET;
+    }
+  }, [active, follow, scrollRef]);
+
+  useEffect(() => {
+    const host = scrollRef.current;
+    if (!host) return;
+    let frame = 0;
+    const cancel = () => {
+      lock.current = null;
+    };
+    const read = () => {
+      frame = 0;
+      if (!host.clientHeight) return;
+      if (lock.current && performance.now() < lock.current.until) return;
+      const maxScroll = host.scrollHeight - host.clientHeight;
+      if (maxScroll <= 1) return;
+      const nodes = host.children;
+      // A short final card never reaches the sticky line at the scroll end.
+      // A one-pixel tolerance accounts for fractional scrollTop values.
+      if (maxScroll - host.scrollTop <= 1) {
+        const last = host.lastElementChild as HTMLElement | null;
+        const path = last?.dataset.reviewFlowPath;
+        if (path) visible(path);
+        return;
+      }
+      const top = host.getBoundingClientRect().top + STICKY_INSET + 1;
+      let lo = 0;
+      let hi = nodes.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (nodes[mid].getBoundingClientRect().top <= top) lo = mid + 1;
+        else hi = mid;
+      }
+      const node = nodes[Math.max(0, lo - 1)] as HTMLElement | undefined;
+      const path = node?.dataset.reviewFlowPath;
+      if (path) visible(path);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(read);
+    };
+    host.addEventListener("scroll", onScroll, { passive: true });
+    host.addEventListener("wheel", cancel, { passive: true });
+    host.addEventListener("touchstart", cancel, { passive: true });
+    host.addEventListener("pointerdown", cancel, { passive: true });
+    host.addEventListener("keydown", cancel);
+    return () => {
+      cancelAnimationFrame(frame);
+      host.removeEventListener("scroll", onScroll);
+      host.removeEventListener("wheel", cancel);
+      host.removeEventListener("touchstart", cancel);
+      host.removeEventListener("pointerdown", cancel);
+      host.removeEventListener("keydown", cancel);
+    };
+  }, [scrollRef]);
+
+  return (
+    <div
+      ref={scrollRef}
+      role="region"
+      aria-label={t("Continuous file changes")}
+      tabIndex={0}
+      className="review-continuous-flow ph-no-capture"
+      data-follow-content={follow}
+      data-mr-review-scroller
+      data-mr-review-flow
+      style={{ "--review-file-min": `${viewport}px` } as CSSProperties}
+      onFocusCapture={(event) => {
+        const path =
+          event.target.closest<HTMLElement>("[data-review-flow-path]")?.dataset
+            .reviewFlowPath ?? null;
+        setRetained(path);
+      }}
+      onBlurCapture={(event) => {
+        if (
+          lineComposerOpen() ||
+          event.currentTarget.contains(event.relatedTarget)
+        )
+          return;
+        setRetained(null);
+      }}
+    >
+      {rows.map((row, index) => {
+        const current = row.path === active;
+        const draw =
+          current ||
+          nearby.has(row.path) ||
+          retained === row.path ||
+          (active === null && index === 0);
+        const remembered = measured.current.get(row.path);
+        return (
+          <section
+            key={row.path}
+            ref={(node) => {
+              if (node) elements.current.set(row.path, node);
+              else elements.current.delete(row.path);
+            }}
+            data-review-flow-path={row.path}
+            data-review-flow-body={draw}
+            data-flow-current={current}
+            className="review-continuous-card"
+            style={
+              !draw
+                ? {
+                    minBlockSize:
+                      remembered ?? (follow ? 200 : Math.max(200, viewport)),
+                  }
+                : undefined
+            }
+          >
+            <header className="review-continuous-file-header">
+              <PathText
+                path={row.path}
+                className="min-w-0 flex-1 font-mono text-xs"
+              />
+              {row.temporary ? (
+                <>
+                  <span className="text-xs text-muted-foreground">
+                    {t("Temporary preview")}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`${t("Close preview")}: ${row.path}`}
+                    onClick={() => onClosePreview(row.path)}
+                  >
+                    <XIcon aria-hidden />
+                  </Button>
+                </>
+              ) : (
+                <DiffStatSlot
+                  stat={{
+                    added: row.additions ?? 0,
+                    deleted: row.deletions ?? 0,
+                  }}
+                  className="font-mono text-xs"
+                />
+              )}
+            </header>
+            {draw && (
+              <DiffPaneHold.Provider
+                value={{
+                  phase: "shown",
+                  interactive: enabled && current,
+                  reportSettled: noGate,
+                }}
+              >
+                {renderFile(row)}
+              </DiffPaneHold.Provider>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}

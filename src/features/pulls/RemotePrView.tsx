@@ -329,6 +329,7 @@ import { PendingReviewBar } from "./PendingReviewBar";
 import { PendingReviewStrip } from "./PendingReviewStrip";
 import { PrActivityFeed, usePrThreadClaims } from "./PrActivityFeed";
 import { PrCommitDetail } from "./PrCommitDetail";
+import { usePrFollowFileContent } from "./PrContinuousFiles";
 import { PrDiffSearch } from "./PrDiffSearch";
 import {
   blockedMergeLine,
@@ -1314,6 +1315,7 @@ export function RemotePrView({
     if (!capabilitiesSettled) return;
     if (!availableSections.includes(section)) setSection("conversation");
   }, [availableSections, section, capabilitiesSettled]);
+  const [followFileContent, toggleFollowFileContent] = usePrFollowFileContent();
   const rulesConfig = useEffectiveBranchRules(repoPath);
   const rulesSettling = useEffectiveBranchRulesSettling(repoPath);
   const defaultBranch = useDefaultBranch(repoPath);
@@ -3936,20 +3938,20 @@ export function RemotePrView({
   // The inline line-comment composer for the Files tab: only when the provider allows
   // creating a thread, anchored to the selected file (its section prefills a
   // suggestion's code). Absent otherwise ⇒ read-only diff.
-  const reviewLineWidget: LineWidget | undefined =
-    canCreateThread && effectivePath && !diffStale
+  const reviewLineWidget = (path: string): LineWidget | undefined =>
+    canCreateThread && !diffStale
       ? {
           enabled: true,
           render: ({ side, line, fromLine, onClose }) => (
             <ReviewComposer
               repoPath={repoPath}
               number={shownNumber}
-              path={effectivePath}
+              path={path}
               side={side}
               line={line}
               fromLine={fromLine}
               provider={providerKey}
-              fileSection={fileSections.get(effectivePath) ?? ""}
+              fileSection={fileSections.get(path) ?? ""}
               draftCount={draftCount}
               canCreateThread={canCreateThread}
               lens={lens}
@@ -4653,6 +4655,24 @@ export function RemotePrView({
             <span>{provider === "gitlab" ? "MR Link" : "PR Link"}</span>
           </Button>
         </div>
+        {section === "files" && (
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            role="switch"
+            aria-checked={followFileContent}
+            aria-label={t("Follow file content")}
+            title={t("Follow file content")}
+            onClick={toggleFollowFileContent}
+            className="review-workbench-follow"
+          >
+            <span aria-hidden className="review-workbench-follow-track" />
+            <span className="review-workbench-follow-label">
+              {t("Follow file content")}
+            </span>
+          </Button>
+        )}
         <div ref={setChatExpandHost} className="review-workbench-chat-toggle" />
       </nav>
     </>
@@ -6031,7 +6051,10 @@ export function RemotePrView({
               repoPath={repoPath}
               lens={lens}
               number={shownNumber}
-              lineWidget={reviewLineWidget}
+              continuous={{
+                follow: followFileContent,
+                lineWidgetFor: reviewLineWidget,
+              }}
               onQuote={quoteHeld ? undefined : quoteReply}
               onReply={
                 canThreadReply

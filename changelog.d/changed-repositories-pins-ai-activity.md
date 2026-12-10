@@ -1,0 +1,1 @@
+- Use a compact Repositories toolbar with an online user guide, pin local checkouts, and find repositories with tracked AI edits from the last four hours in Recent activity.

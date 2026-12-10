@@ -649,8 +649,14 @@ export const capabilities: Capability[] = [
   {
     group: "Repository & workspace",
     label:
-      "Repositories chooser with a full-height searchable list, per-repository worktree menus, the 20 most recently active worktrees, and separate checkout tabs",
+      "Repositories chooser with a full-height searchable list, pinned local checkouts, per-repository worktree menus, and separate checkout tabs",
     ai: false,
+  },
+  {
+    group: "Repository & workspace",
+    label:
+      "Recent activity shows local repositories with tracked AI edits in the last four hours",
+    ai: true,
   },
   {
     group: "Repository & workspace",

@@ -10,6 +10,10 @@
 
 ![提供方、模型选择器与 AI 评审操作](../assets/screenshots/review-ai-pickers.webp)
 
+在 **Changes（更改）** 的文件列表中，同类文件在两种范围下使用同一图标，文件夹统一使用中性描边。悬停或用键盘聚焦文件行可查看完整路径。未改动的文件打开只读预览，不显示增删行数。
+
+![评审文件列表的类型图标与对齐的增删行数](../assets/screenshots/review-file-type-icons.webp)
+
 ## 浏览和评审 MR
 
 评审操作使用与仓库工具栏一致的圆角控件。**Checkout** 和旁边的下拉菜单外观相连，键盘仍可分别聚焦。**Review** 标签中的提供方和模型选择器也采用相同样式，仍可直接输入自定义模型。
@@ -33,6 +37,10 @@ Review Page 顶部的分组标签可直接切换。**Changes（更改）**原名
 ## 评审页键盘操作
 
 在任意 Review 子页，都可以点工具栏的 **Search MR changes** 跨文件搜索整个 MR 的改动。默认快捷键为 Mac 的 **⌘⇧F** 或 Windows/Linux 的 **Ctrl+Shift+F**。普通 **Find** 只搜索当前子页或文件。
+
+在 **Changes** 中可以连续滚动到下一个文件，或点击左侧路径直接跳转。文件标题在靠近顶部时吸附，并由下一文件的标题接替。默认每个短文件至少占满一屏；打开 **MR Link** 与聊天图标之间的 **跟随内容** 后，高度跟随内容，文件间保留间距。在 **All files** 点击未改动的文件会插入只读预览，可以从文件标题处关闭；它不会加入 MR 的改动或全局搜索。
+
+![连续改动视图：跟随内容开关和未改动文件的临时预览](../assets/screenshots/review-continuous-changes.webp)
 
 Mac 上用 **Option+1/2/3/4**，Windows/Linux 上用 **Alt+1/2/3/4** 切换 **Conversation / Commits / Changes / Review**。Review 不可用时不会响应对应键位。悬停各 Tab 可查看当前快捷键。
 

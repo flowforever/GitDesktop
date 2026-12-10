@@ -116,7 +116,7 @@ describe("Settings leave guard", () => {
     ).toBeVisible();
     act(() => useUiStore.getState().openSettings("notifications"));
     expect(
-      await screen.findByRole("heading", { name: "Notifications", level: 2 }),
+      await screen.findByRole("heading", { name: "Notifications", level: 1 }),
     ).toBeVisible();
     expect(screen.getAllByRole("tab", { name: "Settings" })).toHaveLength(1);
   });
@@ -242,6 +242,15 @@ describe("Settings leave guard", () => {
     expect(within(rail).getByText("AI & automation")).toBeVisible();
     const general = within(rail).getByRole("button", { name: "General" });
     expect(general).toHaveAttribute("aria-current", "page");
+    expect(
+      screen.getAllByRole("heading", { name: "General", level: 1 }),
+    ).toHaveLength(1);
+    expect(
+      screen.queryByText("Control app behavior, Git defaults, and privacy."),
+    ).toBeNull();
+    expect(
+      screen.getByRole("heading", { name: "App behavior", level: 2 }),
+    ).toBeVisible();
     await user.click(within(rail).getByRole("button", { name: "Appearance" }));
     expect(
       screen.getByRole("heading", { name: "Appearance", level: 1 }),
@@ -267,10 +276,10 @@ describe("Settings leave guard", () => {
     expect(stored.createPrsAsDraft).toBe(wasChecked === "false");
   });
 
-  // Scan header L8 (one requestLeave that Back and Esc call, which asks) and L12
+  // Scan header L8 (one requestLeave that Esc calls, which asks) and L12
   // (Keep editing cancels it); the prompt Dialog's onOpenChange (Esc keeps
   // editing).
-  it("F1: Esc and Back ask while dirty, and Keep editing stays", async () => {
+  it("F1: Esc and the Settings tab close button ask while dirty, and Keep editing stays", async () => {
     const user = await openSettings();
     await makeDirty(user);
 
@@ -282,7 +291,11 @@ describe("Settings leave guard", () => {
     expect(view()).toBe("settings");
     expect(screen.getByText("You have unsaved changes")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Settings" })).toBeVisible();
+    await user.click(
+      screen.getByRole("button", { name: "Close Settings tab" }),
+    );
     await prompt();
     expect(view()).toBe("settings");
     await user.keyboard("{Escape}");
@@ -301,7 +314,7 @@ describe("Settings leave guard", () => {
     await user.click(screen.getByRole("button", { name: "Discard and close" }));
 
     await waitFor(() => expect(view()).toBe("mywork"));
-    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Settings" })).toBeNull();
     expect(leaveGuard()).toBeNull();
     expect(saveSettingsMerged).not.toHaveBeenCalled();
   });

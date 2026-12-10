@@ -85,7 +85,8 @@ an **Open Recent** list of your last ten repos, with **Settings…** in the
 
 Once a repo is open, its toolbar keeps **Changes**, **History**, **Merge
 Requests**, and **Worktrees** above the content. **Tools** groups additional
-views and shows their shortcuts. Open **Customize Tabs** to pin and reorder
+views and shows their shortcuts. Every command is directly clickable; searching
+filters across all groups. Use **Customize…** in the fixed footer to pin and reorder
 views and actions you use most. The same Code & history group lets you pin
 **Open in editor**, **Open in terminal**, and **View history**. Unpinned tools
 stay in Tools.
@@ -135,8 +136,10 @@ Internal agent-session worktrees stay hidden, and the list does not prune.
 
 In **Repositories**, choose **Auto Scan** and pick a folder. The scan checks
 that folder and its subfolders, then lists Git repositories with their paths.
-Choose **Open** next to a working checkout to add it to Repositories as usual.
-Bare repositories are marked but cannot be opened as checkouts. The scan skips
+Choose **Add all** or select the checkouts you want and choose **Add selected**.
+Already registered checkouts are hidden. Separate checkout directories, including
+linked worktrees, stay separate. Bare repositories cannot be selected.
+Adding updates Repositories without opening any tabs. Failed items stay selected for retry. The scan skips
 linked folders, does not modify repositories, and warns if a limit or unreadable
 path prevents complete results. Choose a smaller folder if it reaches a limit.
 
@@ -151,6 +154,13 @@ If a repo's folder was moved or deleted, opening it offers to **Locate…** its 
 **Remove** it from the list. After you confirm the folder, the entry keeps its alias and
 settings, and its local PRs, issues, and review history follow along to the new
 location{{ai}}, as do its automations and MCP server settings{{/ai}}.
+
+## Repository tab controls
+
+**Merge Requests** opens directly to search and filters. In **Worktrees**,
+search or refresh the list, or choose **Manage** or **New worktree** in the
+same toolbar. **Tags** puts its filter beside **New**. In **Insights**, change
+the time range above the charts.
 
 ## Repository tools
 
@@ -365,14 +375,17 @@ your watch list. If your OS asks for clipboard access, allow it to use this
 feature. Turn it off under **Settings → General → Open GitLab MR links from the
 clipboard**.
 
-**Repositories** keeps Open repository, Clone, and Create at the top. Use
-{{kbd:focus-filter}} to search by name, owner, or local path. The most recently
-opened repositories sit above the owner groups, and the row's action menu
-also opens its worktrees. **All worktrees** opens a checkout directly, without switching the main checkout's branch.
+**Repositories** keeps Open repository, Clone, Create, and Auto Scan in a
+compact toolbar. Its **User guide** menu item opens the online manual.
+Use {{kbd:focus-filter}} to search by name, owner, or local path. The row's action
+menu also opens its worktrees. **All worktrees** opens a checkout directly, without switching the main checkout's branch.
 
-The first section shows up to five recently opened repositories. The rest are
-sorted within each group by name, then path, ignoring case. From a row menu,
-use **Use as default Review clone** to pick which checkout new inbox reviews
+{{ai}}**Recent activity** shows repositories with tracked AI edits in the past
+four hours, newest first, and marks live edits separately.{{/ai}} Use
+**Pin repository** from a row menu to keep a checkout under **Pinned**. A
+pinned checkout shown in Recent activity appears only once and moves back to
+Pinned when its activity expires. Other rows sort by name, then path.
+From a row menu, choose **Use as default Review clone** to pick which checkout new inbox reviews
 use for that remote. **Review default** marks that row; without a choice, the
 first matching checkout in recent-open order is used.
 
@@ -1752,6 +1765,13 @@ incomplete file list or missing diffs are called out. Results show the first
 more. **Find in diff** and **Search MR changes** also appear in the command
 palette, and can have separate bindings under **Settings → Keyboard**.
 
+**Changes** scrolls continuously between files. The filename stays near the
+top while you read. **Follow file content**, beside **MR Link**, uses each
+file's natural height with a gap between files. Leave it off to give short
+files a full viewport. In **All files**, opening an unchanged file inserts a
+read-only preview; close it from its header. It isn't part of the MR patch or
+MR-wide search.
+
 {{ai}}The right-hand chat sidebar stays available across Conversation, Changes and
 Review. Choose the **Harness CLI** in its header, then choose a model and thinking
 effort beside the composer. A new CLI session receives the **MR link**. Every
@@ -2266,6 +2286,10 @@ things follow from that (**GitHub** only — the fork model here is GitHub's):
   ahead without the offer, and so does a publish whose check itself fails (for example
   when GitHub's API can't be reached or the GitHub CLI is signed out). Offline,
   **Publish** waits for the connection.
+
+In **Changes**, the file list uses type-specific icons. Hover or focus a row to
+see its full path. Unchanged files shown in All Files open a read-only preview
+and have no added/deleted line counts.
 
 ## Review comments
 
@@ -4609,7 +4633,7 @@ unsaved changes. Close the active Settings tab with {{kbd:work-close-review}}.
 The sidebar groups
 sections into Application, Git & tools{{ai}}, AI & automation{{/ai}}, and Help. Appearance
 changes such as theme, language, and zoom apply immediately. Leaving Settings with
-unsaved changes asks to save or discard first, whether you leave through Back,
+unsaved changes asks to save or discard first, whether you close the Settings tab or leave through
 {{key:escape}}, the command palette, a shortcut, a notification, or by opening a
 repository. A move made while a save is still writing waits for it and continues once it
 lands; if the save fails, Settings stays open with your changes. Edits wait behind a
@@ -4641,8 +4665,9 @@ Sections:
 - **Appearance** — **Interface language** switches the desktop interface between
   **System**, **English**, and **简体中文** without a restart. Untranslated app strings
   stay in English; repository data, comments, and tool output are unchanged.
-  Pick from five light, five white workspace, and five dark themes. A white
-  workspace keeps the colored navigation but puts the content on white.
+  The five **Light themes** share white surfaces and differ by accent color.
+  The five **Light themes with white workspace** keep tinted navigation on a
+  white canvas; **Classic White · White workspace** uses a pale red tint.
   **Follow system** uses **Classic White**
   or **Classic Black** until you choose a theme of that kind. It remembers the
   last light and dark choices independently, including after restarting. Themes
@@ -4762,7 +4787,7 @@ Sections:
 
 ## Local Agent integrations
 
-In **Settings → Agent integrations**, connect Codex or Claude Code and select which repositories to track. Review and trust the Codex hook in Codex first. **Worktrees** shows activity per checkout; **Changes** distinguishes edits in progress from matching Git changes. Repository tabs show a static editing indicator. Expand the activity in **Changes** to open a verified file diff, or turn on **Follow latest** to see new edits. Mouse, scroll or keyboard input pauses following. Source code and prompts stay on the same machine.
+In **Settings → Agent integrations**, connect Codex or Claude Code and select repositories manually, or switch on **Automatically track added repositories** to include the repositories in your GitEverything list and their linked worktrees. The switch is off by default, and turning it off restores your manual selections. Events outside the list do not add repositories. Review and trust the Codex hook in Codex first. **Worktrees** shows activity per checkout; **Changes** distinguishes edits in progress from matching Git changes. Repository tabs show a static editing indicator. Expand the activity in **Changes** to open a verified file diff. **Follow latest** is on by default and opens newly confirmed files one at a time, with a short pause between them. The open working-tree diff briefly emphasizes its added and deleted lines, without animating unchanged lines or changing the meaning of the diff colours. Click, scroll, or use the keyboard to stop the current sequence without turning off **Follow latest**. The next new batch follows automatically; use the switch to turn it off. Source code and prompts stay on the same machine.
 
 ## Staying up to date
 

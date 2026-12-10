@@ -18,6 +18,10 @@ The grouped tabs are always at the top of the Review Page. **Changes** (previous
 - **Commits**: inspect changes commit by commit. **Changes**: use the file list and diff, switch changed/all files, and open relevant file context without checking out a different branch.
 - **LGTM** adds a line to a nonempty comment draft, or posts a comment directly if the draft is empty. It is not GitLab **Approve**.
 
+In **Changes**, the file list uses the same icon for each file type in both scopes. Folders use a neutral outline. Hover or focus a row to see its full path. Unchanged files open a read-only source preview and have no added/deleted line totals.
+
+![File types and aligned change counts in the Review file list](../assets/screenshots/review-file-type-icons.webp)
+
 Keep multiple MRs open. To compare them side by side, use **Open in New Window** from a review tab's context menu; reopening the same MR should focus the existing view. An Activity notification for a detached MR focuses that window and opens the requested Review section or conversation instead of creating another tab. The selected Review tab grows to show more of its title and scrolls into view. The available rail width caps how far it can grow. Keep unsent comments and check the MR, pipelines, and project permissions before posting, approving, or merging.
 
 Click a GitLab MR link in Conversation or elsewhere in the app to open its Review tab. In a Review, same-project references such as `!42` work too. GitEverything focuses an existing tab or window and uses the project's default Review clone for a new tab. If no checkout is connected, the app prompts you to connect one instead of opening your browser. To open the current MR in your browser, click **MR Link** in the Review toolbar.
@@ -36,5 +40,9 @@ Inline discussions appear under the matching code line in **Diff** and **Full fi
 
 
 Use **Search MR changes** in the Review toolbar, or **Cmd+Shift+F** on Mac (**Ctrl+Shift+F** on Windows/Linux with the default shortcuts), to search across changed files from any Review section. It is separate from **Find**, which searches only the current section or file.
+
+In **Changes**, scroll into the next file or click a path in the file list to jump there. The active file header stays near the top and hands off to the next header. Short files fill the viewport by default. Turn on **Follow file content** between **MR Link** and the chat button to use each file’s natural height with space between files. In **All files**, opening an unchanged file inserts a read-only preview; close it from its header. It does not become part of the MR or its global search.
+
+![Continuous Changes with Follow file content and a temporary source preview](../assets/screenshots/review-continuous-changes.webp)
 
 ![Search matches inside the current Review section](../assets/screenshots/review-keyboard-search.webp)

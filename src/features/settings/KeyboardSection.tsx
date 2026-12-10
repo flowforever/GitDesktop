@@ -26,7 +26,6 @@ import {
 import { matchesActionText, queryTokens } from "@/lib/hotkeys/search";
 import { useT } from "@/lib/i18n/runtime";
 import { cn } from "@/lib/utils";
-import { SettingsHeading } from "./SettingsLayout";
 import { settingsFormOpts } from "./settings-form";
 
 /** Keys refused without a modifier because they activate whatever has focus,
@@ -270,12 +269,6 @@ export const KeyboardSection = withForm({
     return (
       <section className="space-y-4">
         <div>
-          <SettingsHeading
-            title={t("Keyboard")}
-            description={t(
-              "Find a shortcut and click its keys to record a new binding.",
-            )}
-          />
           <p className="mt-2 text-xs text-muted-foreground">
             {t(
               "Esc cancels recording. Backspace clears the binding. Changes apply after you save.",

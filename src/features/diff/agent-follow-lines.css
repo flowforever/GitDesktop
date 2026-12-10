@@ -1,0 +1,29 @@
+/* The split renderer puts both sides in the same row. Only the cells with
+   GitDiffView's semantic added/deleted colours should pulse, never the
+   unchanged side. Do not repaint text, move lines or override selection. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-agent-follow-lines]
+    tr[data-state="diff"]
+    > td[style*="--diff-add-content--"] {
+    --gd-follow-line-accent: var(--diff-add-widget-color--, #27864a);
+    animation: gd-agent-line-arrival 650ms ease-out both;
+  }
+
+  [data-agent-follow-lines]
+    tr[data-state="diff"]
+    > td[style*="--diff-del-content--"] {
+    --gd-follow-line-accent: var(--diff-del-content-highlight--, #d04f55);
+    animation: gd-agent-line-arrival 650ms ease-out both;
+  }
+}
+
+@keyframes gd-agent-line-arrival {
+  from {
+    box-shadow: inset 0 -2px
+      color-mix(in srgb, var(--gd-follow-line-accent) 68%, transparent);
+  }
+
+  to {
+    box-shadow: inset 0 -2px transparent;
+  }
+}
