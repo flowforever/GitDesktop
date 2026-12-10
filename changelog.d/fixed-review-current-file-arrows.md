@@ -1,0 +1,1 @@
+- In MR Changes, the arrows beside a file's line counts now stay within that file instead of switching files while scrolling.

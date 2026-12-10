@@ -118,7 +118,10 @@ export function PrContinuousFiles({
   onVisible: (path: string) => void;
   onClosePreview: (path: string) => void;
   renderFile: (row: FileRow) => ReactNode;
-  renderHeaderActions?: (row: FileRow) => ReactNode;
+  renderHeaderActions?: (
+    row: FileRow,
+    scrollToChange: (target: HTMLElement) => boolean,
+  ) => ReactNode;
 }) {
   const t = useT();
   const [nearby, setNearby] = useState<ReadonlySet<string>>(() => new Set());
@@ -350,6 +353,32 @@ export function PrContinuousFiles({
     };
   }, [scrollRef]);
 
+  function scrollToChange(path: string, target: HTMLElement) {
+    const host = scrollRef.current;
+    const card = elements.current.get(path);
+    if (!enabled || path !== active || !host || !card?.contains(target))
+      return false;
+
+    const viewportTop = host.getBoundingClientRect().top + host.clientTop;
+    const firstTop = card.getBoundingClientRect().top - viewportTop;
+    const stickyHeight =
+      card.querySelector("[data-review-file-header]")?.getBoundingClientRect()
+        .height ?? 0;
+    const line = target.getBoundingClientRect();
+    const center =
+      line.top -
+      viewportTop +
+      (line.height - host.clientHeight + stickyHeight) / 2;
+    // Centering the first change of a file can otherwise put the previous
+    // file above the sticky line, which makes it the active file.
+    const top = host.scrollTop + Math.max(firstTop - STICKY_INSET, center);
+    // At the scroll limit, a short last card normally takes over. Keep this
+    // explicit within-file jump anchored, just like a jump to a file header.
+    lock.current = { path, until: performance.now() + 850 };
+    host.scrollTo({ top, behavior: "instant" });
+    return true;
+  }
+
   return (
     <div
       ref={scrollRef}
@@ -441,7 +470,10 @@ export function PrContinuousFiles({
                   className="shrink-0 whitespace-nowrap font-mono text-xs"
                 />
               )}
-              {current && renderHeaderActions?.(row)}
+              {current &&
+                renderHeaderActions?.(row, (target) =>
+                  scrollToChange(row.path, target),
+                )}
               {current && !row.temporary && (
                 <div
                   ref={attachHeader}

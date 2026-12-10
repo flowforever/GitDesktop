@@ -112,10 +112,12 @@ export function PrChangesNav({
   contentRef,
   disabled,
   path,
+  scrollToChange,
 }: {
   contentRef: RefObject<HTMLDivElement | null>;
   disabled: boolean;
   path?: string | null;
+  scrollToChange?: (target: HTMLElement) => boolean;
 }) {
   const bindings = useEffectiveBindings();
   const [changes, setChanges] = useState<Changes>({ runs: [], capped: false });
@@ -164,10 +166,11 @@ export function PrChangesNav({
     const host = contentRef.current;
     if (disabled || !host || host.closest("[inert]")) return;
     const target = targetChange(readChanges(host, path).runs, cursor, forward);
-    if (!target) return;
+    if (!target || (scrollToChange && !scrollToChange(target.row))) return;
     useUiStore.getState().noteUserInteraction();
     setCursor(target.anchor);
-    target.row.scrollIntoView({ block: "center", inline: "nearest" });
+    if (!scrollToChange)
+      target.row.scrollIntoView({ block: "center", inline: "nearest" });
   }
   useHotkeyAction(
     "diff-previous-change",

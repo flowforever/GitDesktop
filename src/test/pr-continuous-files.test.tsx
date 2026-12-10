@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
   cleanup,
@@ -8,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, expect, it, vi } from "vitest";
+import { PrChangesNav } from "@/features/pulls/PrChangesNav";
 import {
   continuousFileRows,
   PrContinuousFiles,
@@ -138,3 +140,121 @@ it("selects a short final card at the bottom and returns to the sticky threshold
   await act(async () => afterScrollFrame);
   expect(onVisible).not.toHaveBeenCalled();
 });
+
+it.each([false, true])(
+  "keeps the file-header arrows in the current file (fit height: %s)",
+  async (follow) => {
+    const files = [{ path: "a.ts" }, { path: "b.ts" }, { path: "c.ts" }];
+    const onVisible = vi.fn();
+    function Fixture() {
+      const scroll = useRef<HTMLDivElement>(null);
+      return (
+        <PrContinuousFiles
+          rows={files}
+          active="b.ts"
+          follow={follow}
+          enabled
+          jump={null}
+          scrollRef={scroll}
+          onVisible={onVisible}
+          onClosePreview={noOp}
+          renderHeaderActions={(row, scrollToChange) => (
+            <PrChangesNav
+              contentRef={scroll}
+              disabled={false}
+              path={row.path}
+              scrollToChange={scrollToChange}
+            />
+          )}
+          renderFile={() => (
+            <table>
+              <tbody>
+                {[1, 5].map((line) => (
+                  <tr
+                    key={line}
+                    className="diff-line"
+                    data-line={line}
+                    data-state="diff"
+                  >
+                    <td data-line-new-num={line} />
+                    <td>
+                      <span
+                        className="diff-line-content-operator"
+                        data-operator="+"
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        />
+      );
+    }
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Fixture />
+      </QueryClientProvider>,
+    );
+    const pane = screen.getByRole("region", {
+      name: "Continuous file changes",
+    });
+    const card = container.querySelector('[data-review-flow-path="b.ts"]');
+    if (!card) throw new Error("Missing active file");
+    const coords = [0, 410, 845];
+    Object.defineProperties(pane, {
+      clientHeight: { value: 400 },
+      scrollHeight: { value: 900 },
+    });
+    pane.scrollTop = 450;
+    Array.from(pane.children).forEach((node, index) => {
+      vi.spyOn(node, "getBoundingClientRect").mockImplementation(
+        () => new DOMRect(0, coords[index] - pane.scrollTop, 500, 400),
+      );
+    });
+    const lines = card.querySelectorAll("tr");
+    lines.forEach((row, index) => {
+      vi.spyOn(row, "getBoundingClientRect").mockImplementation(
+        () =>
+          new DOMRect(0, (index === 0 ? 455 : 830) - pane.scrollTop, 500, 18),
+      );
+    });
+    const scrollTo = vi.fn(({ top }: ScrollToOptions) => {
+      pane.scrollTop = Math.min(500, top ?? 0);
+      fireEvent.scroll(pane);
+    });
+    Object.defineProperty(pane, "scrollTo", { value: scrollTo });
+
+    const next = screen.getByRole("button", { name: "Next change" });
+    const previous = screen.getByRole("button", { name: "Previous change" });
+    await waitFor(() =>
+      expect(next).not.toHaveAttribute("aria-disabled", "true"),
+    );
+    fireEvent.click(next);
+    // Centering the first change would put the previous file at the top.
+    expect(scrollTo).toHaveBeenLastCalledWith({
+      top: 406,
+      behavior: "instant",
+    });
+    fireEvent.click(next);
+    expect(pane.scrollTop).toBe(500);
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    await act(
+      async () =>
+        new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+    );
+    // Reaching the scroll limit programmatically doesn't select the short last file.
+    expect(onVisible).not.toHaveBeenCalled();
+
+    fireEvent.click(previous);
+    expect(scrollTo).toHaveBeenLastCalledWith({
+      top: 406,
+      behavior: "instant",
+    });
+    expect(previous).toHaveAttribute("aria-disabled", "true");
+    fireEvent.wheel(pane);
+    pane.scrollTop = 500;
+    fireEvent.scroll(pane);
+    await waitFor(() => expect(onVisible).toHaveBeenLastCalledWith("c.ts"));
+  },
+);
