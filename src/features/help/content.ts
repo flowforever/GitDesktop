@@ -118,8 +118,9 @@ only when AI features are enabled{{/ai}}.
 
 Your repository list is on the left. The action panel at the top right holds
 **Open repository**, **Clone repository**, **Create repository** and other launchers.
-The list fills the remaining height and scrolls internally. In a narrow window,
-the actions follow the list. Opening a repository creates its own application tab;
+In a wide window, the repository list and worktrees use the available width.
+The repository list fills the remaining height and scrolls internally. In a narrow
+window, the two lists stack. Opening a repository creates its own application tab;
 opening the same checkout again selects its existing tab. My works, Repositories
 and your MR tabs remain available as you switch between repositories.
 

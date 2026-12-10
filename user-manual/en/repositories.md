@@ -2,7 +2,7 @@
 
 ![Repository list and All worktrees sorted by commit time](../assets/screenshots/core-repositories.webp)
 
-**Repositories** is the entry point for local repositories and does not close open review pages. Open a directory, clone a remote, or create a repo from the top of the list. Search by name, owner, or path. Removing an entry from the recent list does not delete it from disk.
+**Repositories** is the entry point for local repositories and does not close open review pages. Open a directory, clone a remote, or create a repo from the top of the list. Search by name, owner, or path. The two lists use the full available width in a wide window and stack in a narrow window. Removing an entry from the recent list does not delete it from disk.
 
 **Recent activity** shows registered repositories with tracked AI file edits in the last four hours, newest first. **AI editing** means an edit is still active. This section uses local agent integration events, not open times or commit times, and is hidden when AI features are hidden.
 
