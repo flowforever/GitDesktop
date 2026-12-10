@@ -747,6 +747,8 @@ the last list up, with a line above it saying it couldn't refresh.
   during a line selection, a discard confirmation or Markdown preview. While you're
   writing a line comment, Unified and Split stay locked until you finish or close
   it, so the draft isn't lost.
+- Added and deleted text files open in **Unified** (inline). Choosing **Split**
+  for that file does not change the saved layout for modified files.
 - **Split renders as unified** while the pane is too narrow for two readable columns;
   hovering the sheet's **Split** option shows why, and screen readers read the reason
   with it. Your preference is kept either way, so widening the pane brings the split
@@ -1734,6 +1736,7 @@ Files outside the changes have an **Unchanged**
 marker and open as read-only source; changing the scope back restores your selected diff.
 If the changes list is incomplete, the marker says **Not in loaded changes**.
 Images have a preview, binary files have a notice, and large text uses a plain source view.
+Changes remembers each file’s **Diff / Full file** choice as you scroll in the same MR revision.
 For a changed GitLab MR file, **Diff / Full file** switches between its patch and a
 complete before-and-after comparison, keeping unchanged lines and change
 highlights even when both versions are identical. In Diff view, click the context
@@ -1744,8 +1747,10 @@ its selected file before Changes mounts, and a visible loading message tracks
 preparation while the partial diff stays available. Retry a failed nearby-code
 read from that message. Finish or cancel an open line-comment draft before switching to
 Full file. Both file-scope and file-view toggles are also available from the
-command palette while Changes is active. **Before / After** labels share the top
-toolbar with the view toggle. Its up/down arrows jump between change blocks in
+command palette while Changes is active. In continuous Changes, the view toggle
+and up/down arrows sit in the active file’s sticky header, after the line counts.
+The syntax language picker and **Diff options** sit at the end of that row.
+The arrows jump between change blocks in
 the file, including in Full file view. File and change navigation are also
 available from the command palette.
 
@@ -1766,9 +1771,11 @@ more. **Find in diff** and **Search MR changes** also appear in the command
 palette, and can have separate bindings under **Settings → Keyboard**.
 
 **Changes** scrolls continuously between files. The filename stays near the
-top while you read. **Follow file content**, beside **MR Link**, uses each
+top while you read. **Fit file height**, beside **Diff / Full file**, uses each
 file's natural height with a gap between files. Leave it off to give short
-files a full viewport. In **All files**, opening an unchanged file inserts a
+files a full viewport. This height setting applies across Changes. Only the active
+file header shows all review controls; each file remembers Diff or Full file for
+the same MR revision. In **All files**, opening an unchanged file inserts a
 read-only preview; close it from its header. It isn't part of the MR patch or
 MR-wide search.
 

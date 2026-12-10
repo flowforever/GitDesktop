@@ -1,0 +1,1 @@
+- Added and deleted text files open in the inline diff view in Review and Local Changes. Switching one of these files to Split leaves your saved layout for modified files unchanged.

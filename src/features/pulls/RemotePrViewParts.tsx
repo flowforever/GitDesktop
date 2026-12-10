@@ -34,6 +34,11 @@ import {
 } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   DegradedListNotice,
   useRetryFocusRescue,
 } from "@/features/conversations/ConversationListPanel";
@@ -241,6 +246,7 @@ export function PrFilesPane({
   navigationRequest?: MrChatFileNavigationRequest;
   continuous?: {
     follow: boolean;
+    onToggleHeight?: () => void;
     lineWidgetFor: (path: string) => LineWidget | undefined;
   };
   onNavigationConsumed?: (id: string) => void;
@@ -306,20 +312,15 @@ export function PrFilesPane({
         ? { path: history.current.path, headSha: blameRev }
         : null,
   };
-  const fileViewKey = JSON.stringify([
-    scopeKey,
-    blameRev,
-    provider,
-    flowPath ?? effectivePath,
-    scope.sourcePath?.path ?? null,
-  ]);
-  const [fileView, setFileView] = useState({
-    key: fileViewKey,
-    full: false,
-  });
+  const fileViewKey = JSON.stringify([scopeKey, provider]);
+  const [fileView, setFileView] = useState<{
+    key: string;
+    paths: ReadonlySet<string>;
+  }>({ key: fileViewKey, paths: NO_OPEN_PREVIEWS });
   if (fileView.key !== fileViewKey)
-    setFileView({ key: fileViewKey, full: false });
-  const fullFile = fileView.key === fileViewKey && fileView.full;
+    setFileView({ key: fileViewKey, paths: NO_OPEN_PREVIEWS });
+  const fullFilePaths =
+    fileView.key === fileViewKey ? fileView.paths : NO_OPEN_PREVIEWS;
   const composerOpen = useSyncExternalStore(
     subscribeLineComposer,
     lineComposerOpen,
@@ -335,7 +336,7 @@ export function PrFilesPane({
     number ?? 0,
     blameRev,
     lens ?? "origin",
-    (scope.allFiles || fullFile) && snapshotReady,
+    (scope.allFiles || fullFilePaths.size > 0) && snapshotReady,
   );
   const changedPaths = useMemo(
     () => new Set(files.map((file) => file.path)),
@@ -405,6 +406,7 @@ export function PrFilesPane({
     : sourcePath !== null;
   const showFileViewToggle =
     shownPath !== null && !shownSource && changedPaths.has(shownPath);
+  const fullFile = showFileViewToggle && fullFilePaths.has(shownPath);
   const comparisonSupported =
     provider === "gitlab" && (lens ?? "origin") === "origin";
   const interactionReason = "Wait for the selected request to finish opening.";
@@ -434,11 +436,18 @@ export function PrFilesPane({
     else setEmptyScope({ key: scopeKey, allFiles: !scope.allFiles });
   }
   function setFileMode(full: boolean) {
-    if (!interactionEnabled) return;
+    if (!interactionEnabled || !showFileViewToggle) return;
     if (full && (!snapshotReady || !comparisonSupported || lineComposerOpen()))
       return;
     useUiStore.getState().noteUserInteraction();
-    setFileView({ key: fileViewKey, full });
+    setFileView((previous) => {
+      const paths = new Set(
+        previous.key === fileViewKey ? previous.paths : NO_OPEN_PREVIEWS,
+      );
+      if (full) paths.add(shownPath);
+      else paths.delete(shownPath);
+      return { key: fileViewKey, paths };
+    });
   }
   useHotkeyAction(
     "pr-toggle-all-files",
@@ -633,6 +642,47 @@ export function PrFilesPane({
     // Keep keyboard navigation in the scrolling area when its close button goes away.
     contentRef.current?.focus({ preventScroll: true });
   }
+  const fileActions = (
+    <div className="flex shrink-0 items-center gap-1">
+      <PrChangesNav
+        key={
+          continuous
+            ? (shownPath ?? "empty")
+            : diffTarget.kind === "file"
+              ? diffTarget.key
+              : "empty"
+        }
+        contentRef={contentRef}
+        path={continuous ? shownPath : undefined}
+        disabled={!interactionEnabled || !fileReadReady}
+      />
+      <ButtonGroup
+        className="review-workbench-file-switch"
+        aria-label="File view"
+      >
+        <DisabledReasonButton
+          variant={fullFile ? "ghost" : "secondary"}
+          size="xs"
+          aria-pressed={!fullFile}
+          disabled={!interactionEnabled}
+          reason={interactionReason}
+          onClick={() => setFileMode(false)}
+        >
+          Diff
+        </DisabledReasonButton>
+        <DisabledReasonButton
+          variant={fullFile ? "secondary" : "ghost"}
+          size="xs"
+          aria-pressed={fullFile}
+          disabled={fullFileReason !== undefined}
+          reason={fullFileReason}
+          onClick={() => setFileMode(true)}
+        >
+          Full file
+        </DisabledReasonButton>
+      </ButtonGroup>
+    </div>
+  );
   const continuousBody = continuous && (
     <>
       <PrChatFileNavigation
@@ -674,6 +724,52 @@ export function PrFilesPane({
             }))
           }
           onClosePreview={closePreview}
+          renderHeaderActions={() => (
+            <>
+              {fullFile && (
+                <span className="sr-only">
+                  Before: MR base · After: MR head
+                </span>
+              )}
+              {showFileViewToggle && fileActions}
+              {continuous.onToggleHeight && (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        role="switch"
+                        aria-checked={continuous.follow}
+                        aria-label={t("Fit file height")}
+                        aria-disabled={!interactionEnabled || undefined}
+                        onClick={
+                          interactionEnabled
+                            ? continuous.onToggleHeight
+                            : undefined
+                        }
+                        className="review-workbench-follow"
+                      />
+                    }
+                  >
+                    <span
+                      aria-hidden
+                      className="review-workbench-follow-track"
+                    />
+                    <span className="review-workbench-follow-label">
+                      {t("Fit file height")}
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" align="end">
+                    {t(
+                      "On: fit each file to its content. Off: each file takes up at least one screen.",
+                    )}
+                  </TooltipContent>
+                </Tooltip>
+              )}
+            </>
+          )}
           renderFile={(row) => {
             const active = row.path === shownPath;
             if (row.temporary && blameRev) {
@@ -709,9 +805,9 @@ export function PrFilesPane({
               );
             }
             if (
-              active &&
-              !shownSource &&
-              fullFile &&
+              !row.temporary &&
+              fullFilePaths.has(row.path) &&
+              comparisonSupported &&
               snapshotReady &&
               blameRev &&
               number !== undefined
@@ -729,7 +825,7 @@ export function PrFilesPane({
                   discussions={discussions}
                   reportRead={ignoreSlotRead}
                   onRetry={onRetry}
-                  onOpenImport={importLinks.onOpen}
+                  onOpenImport={active ? importLinks.onOpen : undefined}
                   importDisabled={importDisabled}
                 />
               );
@@ -932,7 +1028,7 @@ export function PrFilesPane({
         }
       />
       <main className="review-workbench-diff @container/review-diff relative flex min-h-0 min-w-0 flex-1 flex-col">
-        {(showFileViewToggle || (continuousEnabled && shownSource)) && (
+        {!continuous && showFileViewToggle && (
           <div
             className="review-workbench-file-controls flex min-w-0 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1"
             data-review-combine-controls={
@@ -947,51 +1043,7 @@ export function PrFilesPane({
                 Before: MR base · After: MR head
               </span>
             )}
-            {shownSource ? (
-              <span className="text-xs text-muted-foreground">
-                {t("Read-only preview")}
-              </span>
-            ) : (
-              <div className="ml-auto flex shrink-0 items-center gap-1">
-                <PrChangesNav
-                  key={
-                    continuous
-                      ? (shownPath ?? "empty")
-                      : diffTarget.kind === "file"
-                        ? diffTarget.key
-                        : "empty"
-                  }
-                  contentRef={contentRef}
-                  path={continuous ? shownPath : undefined}
-                  disabled={!interactionEnabled || !fileReadReady}
-                />
-                <ButtonGroup
-                  className="review-workbench-file-switch"
-                  aria-label="File view"
-                >
-                  <DisabledReasonButton
-                    variant={fullFile ? "ghost" : "secondary"}
-                    size="xs"
-                    aria-pressed={!fullFile}
-                    disabled={!interactionEnabled}
-                    reason={interactionReason}
-                    onClick={() => setFileMode(false)}
-                  >
-                    Diff
-                  </DisabledReasonButton>
-                  <DisabledReasonButton
-                    variant={fullFile ? "secondary" : "ghost"}
-                    size="xs"
-                    aria-pressed={fullFile}
-                    disabled={fullFileReason !== undefined}
-                    reason={fullFileReason}
-                    onClick={() => setFileMode(true)}
-                  >
-                    Full file
-                  </DisabledReasonButton>
-                </ButtonGroup>
-              </div>
-            )}
+            <div className="ml-auto">{fileActions}</div>
           </div>
         )}
         <ReviewDefinitionNavigation
