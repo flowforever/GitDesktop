@@ -199,7 +199,13 @@ describe("non-code MR Diff provenance", () => {
       isBinary: true,
       message: "Binary file — no text diff available",
     },
-    { name: "empty", text: "", isBinary: false, message: "No changes to show" },
+    {
+      name: "missing GitLab patch",
+      text: "",
+      isBinary: false,
+      message:
+        "GitLab did not include this file’s diff in the merge request response.",
+    },
     {
       name: "header-only",
       text: `diff --git a/${PATH} b/${PATH}\nold mode 100644\nnew mode 100755\n`,

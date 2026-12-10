@@ -1764,29 +1764,31 @@ function MissingGitLabPatch({
           />
         </Suspense>
       ) : (
-        <DiffPlaceholder
-          message={t(
-            "GitLab did not include this file’s diff in the merge request response.",
-          )}
-          action={
-            recovery.expand ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  region.current?.focus({ preventScroll: true });
-                  recovery.expand?.();
-                }}
-              >
-                {t("Expand file")}
-              </Button>
-            ) : (
-              <p className="px-4 text-center text-xs">
-                {t("Open MR Link to review this file in GitLab.")}
-              </p>
-            )
-          }
-        />
+        <PrFileContextMarker className="h-full" path={path} headSha={headSha}>
+          <DiffPlaceholder
+            message={t(
+              "GitLab did not include this file’s diff in the merge request response.",
+            )}
+            action={
+              recovery.expand ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    region.current?.focus({ preventScroll: true });
+                    recovery.expand?.();
+                  }}
+                >
+                  {t("Expand file")}
+                </Button>
+              ) : (
+                <p className="px-4 text-center text-xs">
+                  {t("Open MR Link to review this file in GitLab.")}
+                </p>
+              )
+            }
+          />
+        </PrFileContextMarker>
       )}
     </div>
   );
