@@ -10,6 +10,7 @@ on:
       - ".github/workflows/fork-stable-release.yml"
       - ".github/scripts/check-preview-signature.sh"
       - ".github/scripts/check-preview-macos-dmg.sh"
+      - ".github/scripts/classify-preview-dmg*.mjs"
       - ".github/scripts/preview-macos-fixture-feed.mjs"
       - ".github/scripts/preview-config*.mjs"
       - ".github/scripts/preview-release*.mjs"
@@ -23,6 +24,13 @@ on:
       - "src/test/app-update-removal.test.tsx"
       - "src-tauri/tauri.conf.json"
       - "src-tauri/src/preview_update.rs"
+      - "src-tauri/src/preview_update/**"
+      - "src-tauri/tauri*.conf.json"
+      - "src-tauri/build.rs"
+      - "rust-toolchain*"
+      - ".cargo/**"
+      - ".github/actions/**"
+      - "vite.config.*"
       - "src-tauri/src/lib.rs"
       - "src-tauri/capabilities/**"
       - "src-tauri/Cargo.lock"
@@ -36,6 +44,23 @@ permissions:
   contents: read
 
 jobs:
+  dmg_scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run_dmg: ${{ steps.scope.outputs.run_dmg }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+      - run: node --test .github/scripts/classify-preview-dmg.test.mjs
+      - id: scope
+        run: node .github/scripts/classify-preview-dmg.mjs
+
   offline-preview-updater:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -73,6 +98,8 @@ jobs:
       - run: node --test .github/scripts/fork-stable-release.test.mjs
 
   signed-macos-dmg-fixture:
+    needs: dmg_scope
+    if: ${{ always() && !cancelled() && (needs.dmg_scope.result != 'success' || needs.dmg_scope.outputs.run_dmg != 'false') }}
     runs-on: macos-26-intel
     # Cold Rust caches can require two builds on the Intel runner.
     timeout-minutes: 60
