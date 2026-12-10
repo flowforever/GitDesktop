@@ -1,0 +1,2 @@
+- Show an activity badge and the worktrees being edited in the macOS and Windows tray; select a worktree to open its Changes view. When idle, click the icon to open the main window.
+- Support Codex Hook setup on Windows without replacing existing hooks.

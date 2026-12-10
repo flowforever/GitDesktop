@@ -7,6 +7,7 @@ import { ConfirmDialogHost } from "@/components/confirm-dialog-host";
 import { Spinner } from "@/components/ui/spinner";
 import { ReconnectDialog } from "@/features/accounts/ReconnectDialog";
 import { ActivityStrip } from "@/features/activity/ActivityDock";
+import { useTrayWorktreeNavigation } from "@/features/agent-progress/use-tray-worktree-navigation";
 import { useMacAppMenu } from "@/features/app-menu/useMacAppMenu";
 import { AutomationHistoryDialogHost } from "@/features/automations/AutomationHistoryDialog";
 import { AutomationResultDialog } from "@/features/automations/AutomationResultDialog";
@@ -267,6 +268,7 @@ function App() {
   // The same read as RepositoryView's gate on the Agent panel; empty while
   // settings load, when that panel renders too.
   const hideAi = settings.data?.hideAi;
+  useTrayWorktreeNavigation(settings.isSuccess && !hideAi);
   useEffect(() => {
     useUiStore
       .getState()

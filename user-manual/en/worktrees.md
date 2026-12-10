@@ -33,3 +33,7 @@ After you connect Codex or Claude Code and opt the repository in under **Setting
 Each row shows **Last updated** below the local path, using your local date and time. This is also the newest-first sort key: the latest observed Git or agent activity for that worktree. If neither is known, the row shows **Unavailable**. A soft pulse marks active edits in the list and in Changes. It stops when editing ends and stays static if reduced motion is enabled.
 
 Repository tabs show a static dot and file count while a connected local agent is editing that checkout. The compact sidebar uses only a dot; hover or focus the tab to see the agent and file count.
+
+## Tray worktree activity
+
+On macOS and Windows, the tray icon shows a dot while a connected agent is editing tracked worktrees. Click it to list the active worktrees, newest first. Each row shows the repository, worktree and number of distinct files being edited. Select a row to open that checkout’s **Changes** tab. When there is no active edit, clicking the icon opens the main window directly.

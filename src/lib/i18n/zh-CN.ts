@@ -477,8 +477,8 @@ export const zhCN = {
   "Local agents": "本地 Agent",
   "Loading agent integrations…": "正在加载 Agent 集成…",
   "Could not load agent integrations.": "无法加载 Agent 集成。",
-  "Automatic setup is available on macOS and Linux.":
-    "自动安装支持 macOS 和 Linux。",
+  "Automatic setup for this agent is not available on this platform.":
+    "当前平台不支持自动安装此 Agent 的 Hook。",
   "Installed · waiting for an event": "已安装 · 等待首个事件",
   "Review and trust the hook in Codex Settings → Hooks or /hooks.":
     "请在 Codex 的 Settings → Hooks 或 /hooks 中审核并信任 Hook。",
