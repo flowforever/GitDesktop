@@ -1,0 +1,1 @@
+- The repository’s Merge Requests list highlights the active Open, Merged, or Closed filter and marks it with a check.

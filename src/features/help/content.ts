@@ -2500,6 +2500,9 @@ in a terminal) and the app recognizes repositories on that host
 automatically. Its issues, CI pipelines, and
 releases work too (see their sections below).
 
+The repository’s **Merge Requests** list highlights the current status filter
+(**Open**, **Merged**, or **Closed**) and marks it with a check.
+
 Click a GitLab MR from **Notifications**, the repository’s **Merge Requests** list,
 or a related issue or branch to open its **Review Page**. If that review is already
 open, GitEverything focuses it. The repository’s GitLab MR list stays a list.
