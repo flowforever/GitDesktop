@@ -196,9 +196,11 @@ describe("pull request file tree", () => {
     expect(changed).toHaveAccessibleName(
       /101234 lines added, 93 lines deleted/,
     );
+    const emptyStat = unchanged.querySelector("[data-file-tree-status]");
+    expect(emptyStat).toHaveTextContent(/^Unchanged$/);
     expect(
-      unchanged.querySelector("[data-file-tree-status]")?.children,
-    ).toHaveLength(1);
+      emptyStat?.querySelector('[aria-hidden="true"]'),
+    ).toBeEmptyDOMElement();
     expect(unchanged).toHaveAccessibleName(/other.ts.*Unchanged/);
     expect(onSelectPath).not.toHaveBeenCalled();
     await userEvent.click(unchanged);
