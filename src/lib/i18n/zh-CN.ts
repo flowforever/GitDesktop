@@ -211,6 +211,7 @@ export const zhCN = {
   "More work tabs": "更多工作标签页",
   "Open in New Window": "在新窗口打开",
   "Open in new window": "在新窗口打开",
+  "The repository could not open in this window.": "无法在此窗口打开仓库。",
   "Move to Main Window": "移回主窗口",
   "Move to main window": "移回主窗口",
   "Copy MR link": "复制 MR 链接",
@@ -482,6 +483,13 @@ export const zhCN = {
   "Update available": "有可用更新",
   Download: "下载",
   "Download update": "下载更新",
+  "View release notes": "查看更新内容",
+  "Loading release notes…": "正在加载更新内容…",
+  "Could not load release notes.": "无法加载更新内容。",
+  "Retry loading release notes": "重试加载更新内容",
+  "No release notes found for these versions.": "没有找到这些版本的更新说明。",
+  "No notes were published for this version.": "此版本未发布更新说明。",
+  "Release notes by version": "各版本的更新内容",
   Later: "稍后",
   "Downloading…": "正在下载…",
   Version: "版本",
@@ -499,8 +507,8 @@ export const zhCN = {
   "Local agents": "本地 Agent",
   "Loading agent integrations…": "正在加载 Agent 集成…",
   "Could not load agent integrations.": "无法加载 Agent 集成。",
-  "Automatic setup is available on macOS and Linux.":
-    "自动安装支持 macOS 和 Linux。",
+  "Automatic setup for this agent is not available on this platform.":
+    "当前平台不支持自动安装此 Agent 的 Hook。",
   "Installed · waiting for an event": "已安装 · 等待首个事件",
   "Review and trust the hook in Codex Settings → Hooks or /hooks.":
     "请在 Codex 的 Settings → Hooks 或 /hooks 中审核并信任 Hook。",

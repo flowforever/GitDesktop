@@ -363,6 +363,11 @@ pub(super) fn my_work_item_from_value(raw: &serde_json::Value, is_pull_request: 
                 .and_then(serde_json::Value::as_str)
                 .unwrap_or_default(),
         ),
+        created_at: raw
+            .get("created_at")
+            .and_then(serde_json::Value::as_str)
+            .filter(|stamp| chrono::DateTime::parse_from_rfc3339(stamp).is_ok())
+            .map(normalize_updated_at),
         author_login: raw
             .pointer("/author/username")
             .and_then(serde_json::Value::as_str)
@@ -13004,6 +13009,7 @@ mod my_work_tests {
                 host: "gitlab.com".into(),
                 url: url.into(),
                 updated_at: "2026-09-05T00:00:00.000Z".into(),
+                created_at: None,
                 author_login: None,
                 labels: Vec::new(),
                 label_colors: Default::default(),

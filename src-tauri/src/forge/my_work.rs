@@ -57,6 +57,9 @@ pub struct MyWorkItem {
     /// [`normalize_updated_at`] — the merge sorts on this as a STRING, so every
     /// arm must normalize or mixed spellings mis-order silently.
     pub updated_at: String,
+    /// True provider creation time when the inbox row includes it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<String>,
     pub author_login: Option<String>,
     pub labels: Vec<String>,
     pub label_colors: BTreeMap<String, String>,
@@ -163,6 +166,19 @@ pub fn normalize_updated_at(raw: &str) -> String {
 /// repo ORs that into `truncated` afterwards — the legs it would have contributed
 /// never reach here.
 pub fn merge_legs(legs: Vec<MyWorkLeg>, limit: usize) -> MyWorkPage {
+    merge_legs_by(legs, limit, sort_key)
+}
+
+/// The tray is a creation inbox rather than an activity inbox.
+pub fn merge_new_legs(legs: Vec<MyWorkLeg>, limit: usize) -> MyWorkPage {
+    merge_legs_by(legs, limit, |item| item.created_at.as_deref().unwrap_or_default())
+}
+
+fn merge_legs_by(
+    legs: Vec<MyWorkLeg>,
+    limit: usize,
+    key: impl Fn(&MyWorkItem) -> &str,
+) -> MyWorkPage {
     let leg_capped = legs.iter().any(|l| l.capped);
     let mut seen: HashSet<String> = HashSet::new();
     let mut merged: Vec<MyWorkItem> = Vec::new();
@@ -171,7 +187,7 @@ pub fn merge_legs(legs: Vec<MyWorkLeg>, limit: usize) -> MyWorkPage {
             merged.push(item);
         }
     }
-    merged.sort_by(|a, b| sort_key(b).cmp(sort_key(a)));
+    merged.sort_by(|a, b| key(b).cmp(key(a)));
     let truncated = leg_capped || merged.len() > limit;
     merged.truncate(limit);
     MyWorkPage {
@@ -199,6 +215,7 @@ mod tests {
             host: "gitlab.com".into(),
             url: url.into(),
             updated_at: updated.into(),
+            created_at: None,
             author_login: Some("someone".into()),
             labels: Vec::new(),
             label_colors: Default::default(),
@@ -259,6 +276,21 @@ mod tests {
             serde_json::to_value(Provider::GitHub).unwrap(),
             json!("github")
         );
+    }
+
+    #[test]
+    fn creation_time_is_optional_without_changing_existing_wire_rows() {
+        let mut item = item(
+            7,
+            "https://gitlab.com/group/proj/-/merge_requests/7",
+            "2026-09-05T23:21:02.000Z",
+        );
+        let missing = serde_json::to_value(&item).unwrap();
+        assert!(missing.get("createdAt").is_none());
+        item.created_at = Some("2026-09-04T01:23:45.000Z".into());
+        let present = serde_json::to_value(&item).unwrap();
+        assert_eq!(present["createdAt"], json!("2026-09-04T01:23:45.000Z"));
+        assert_eq!(present["updatedAt"], missing["updatedAt"]);
     }
 
     #[test]

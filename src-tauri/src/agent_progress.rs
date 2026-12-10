@@ -268,6 +268,9 @@ struct RepositoryStore {
 #[serde(rename_all = "camelCase")]
 struct RepositorySettings {
     recent_repos: Vec<RegisteredRepo>,
+    #[cfg(any(target_os = "macos", windows))]
+    #[serde(default)]
+    hide_ai: bool,
 }
 
 #[derive(Deserialize)]
@@ -338,12 +341,48 @@ fn config_path(provider: Provider, prefs: &Preferences, config_root: Option<&str
     })
 }
 
+fn automatic_hook_setup(provider: Provider) -> bool {
+    cfg!(any(target_os = "macos", target_os = "linux"))
+        || (cfg!(windows) && provider == Provider::Codex)
+}
+
+#[cfg(windows)]
+fn windows_launcher_command(exe: &str, provider: Provider) -> String {
+    use base64::Engine as _;
+
+    let path = exe.replace('\'', "''");
+    // No user or event strings enter the command. Pass the input bytes directly
+    // to the existing bounded hook executable rather than rewriting JSON in PS.
+    let script = format!(
+        "$ErrorActionPreference='Stop';try{{\
+         $info=New-Object System.Diagnostics.ProcessStartInfo;\
+         $info.FileName='{path}';$info.Arguments='agent-progress {} {HOOK_ARG}';\
+         $info.UseShellExecute=$false;$info.CreateNoWindow=$true;\
+         $info.RedirectStandardInput=$true;\
+         $child=[System.Diagnostics.Process]::Start($info);\
+         try{{[Console]::OpenStandardInput().CopyTo($child.StandardInput.BaseStream)}}\
+         finally{{$child.StandardInput.Close()}};\
+         $child.WaitForExit()}}catch{{}}",
+        provider.name()
+    );
+    let utf16: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    format!(
+        "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand {}",
+        base64::engine::general_purpose::STANDARD.encode(utf16)
+    )
+}
+
 fn launcher_command(path: &Path, provider: Provider) -> AppResult<String> {
     let exe = path
         .to_str()
         .filter(|p| !p.contains(['\n', '\r']))
         .ok_or_else(|| invalid("The application path cannot be used for a hook command."))?;
+    #[cfg(windows)]
+    {
+        Ok(windows_launcher_command(exe, provider))
+    }
     // A static single-quoted shell word, never interpolating input from a tool.
+    #[cfg(not(windows))]
     Ok(format!(
         "'{}' agent-progress {} {HOOK_ARG}",
         exe.replace('\'', "'\"'\"'"),
@@ -445,7 +484,7 @@ fn provider_info(
         config_path: path.to_string_lossy().into_owned(),
         installed,
         last_event_at,
-        supported: cfg!(any(target_os = "macos", target_os = "linux")),
+        supported: automatic_hook_setup(provider),
         changes: provider
             .subscription()
             .iter()
@@ -477,8 +516,8 @@ fn configure(
         }
         return provider_info(data, provider, &prefs, path, true);
     }
-    if !cfg!(any(target_os = "macos", target_os = "linux")) {
-        return Err(invalid("Automatic hook setup is available on macOS and Linux."));
+    if !automatic_hook_setup(provider) {
+        return Err(invalid("Automatic setup for this agent is not available on this platform."));
     }
     let install = matches!(action, ConfigureAction::Install);
     let previous = prefs.installed.get(&provider);
@@ -788,6 +827,12 @@ fn identifier(input: &Value) -> Option<&str> {
     })
 }
 
+fn hook_json_bytes(input: &[u8]) -> &[u8] {
+    // Windows PowerShell's .NET Framework child pipe may prepend a UTF-8
+    // preamble even when copying raw bytes to the underlying stream.
+    input.strip_prefix(b"\xef\xbb\xbf").unwrap_or(input)
+}
+
 async fn receive(data: &Path, store: Option<&Path>, provider: Provider, input: &[u8]) -> AppResult<()> {
     let config = preferences(data)?;
     if !config.installed.contains_key(&provider) {
@@ -797,7 +842,7 @@ async fn receive(data: &Path, store: Option<&Path>, provider: Provider, input: &
     if !has_tracking_scope(&config, &registered) {
         return Ok(());
     }
-    let payload = parse(input)?;
+    let payload = parse(hook_json_bytes(input))?;
     let session = identifier(&payload["session_id"])
         .ok_or_else(|| invalid("Missing or invalid agent session ID."))?;
     let event_name = payload["hook_event_name"].as_str().unwrap_or("");
@@ -962,27 +1007,102 @@ pub(crate) async fn agent_progress_set_auto_tracking(enabled: bool) -> AppResult
     set_auto_tracking(&data_root()?, enabled)
 }
 
-fn active_inbox(data: &Path, store: Option<&Path>, now: u64) -> AppResult<Vec<Event>> {
-    let prefs = preferences(data)?;
-    if prefs.installed.is_empty() {
+fn active_scoped_events(data: &Path, prefs: &Preferences, registered: &BTreeSet<PathBuf>, now: u64) -> AppResult<Vec<ScopedEvent>> {
+    if prefs.installed.is_empty() || !has_tracking_scope(prefs, registered) {
         return Ok(Vec::new());
     }
-    let registered = registered_roots(store, &prefs);
-    if !has_tracking_scope(&prefs, &registered) {
-        return Ok(Vec::new());
-    }
-    // Intake validated the Git group and the intersecting registered paths.
-    // Re-read live catalog membership without launching git for every active tab.
+    // Intake validated the Git group and intersecting registered paths. Recheck
+    // the live catalog without launching git for every active tab or tray poll.
     Ok(recent(data, now)?
         .into_iter()
         .filter(|entry| {
             entry.event.status == Status::Pending
                 && !entry.event.paths.is_empty()
                 && prefs.installed.contains_key(&entry.event.provider)
-                && scope_matches(&prefs, &registered, &entry.common, &entry.registered_anchors)
+                && scope_matches(prefs, registered, &entry.common, &entry.registered_anchors)
         })
+        .collect())
+}
+
+fn active_inbox(data: &Path, store: Option<&Path>, now: u64) -> AppResult<Vec<Event>> {
+    let prefs = preferences(data)?;
+    let registered = registered_roots(store, &prefs);
+    Ok(active_scoped_events(data, &prefs, &registered, now)?
+        .into_iter()
         .map(|entry| entry.event)
         .collect())
+}
+
+#[cfg(any(target_os = "macos", windows, test))]
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct TrayWorktree {
+    pub path: String,
+    pub project: String,
+    pub worktree: String,
+    pub file_count: usize,
+}
+
+#[cfg(any(target_os = "macos", windows, test))]
+fn tray_rows(entries: Vec<ScopedEvent>, prefs: &Preferences, registered: &BTreeSet<PathBuf>) -> Vec<TrayWorktree> {
+    struct WorktreeActivity {
+        timestamp: u64,
+        project: String,
+        files: BTreeSet<String>,
+    }
+    fn label(path: &Path) -> String {
+        path.file_name()
+            .map(|name| name.to_string_lossy().chars().filter(|c| !c.is_control()).take(60).collect())
+            .filter(|name: &String| !name.is_empty())
+            .unwrap_or_else(|| "Repository".to_string())
+    }
+    let mut groups: BTreeMap<String, WorktreeActivity> = BTreeMap::new();
+    for entry in entries {
+        let e = entry.event;
+        let path = Path::new(&e.worktree_path);
+        if !path.is_absolute() {
+            continue;
+        }
+        let project_root = if prefs.auto_track_registered {
+            entry.registered_anchors.iter().find(|anchor| registered.contains(*anchor))
+        } else {
+            prefs.scopes.iter().find(|scope| scope.common == entry.common).map(|scope| &scope.root)
+        };
+        let group = groups.entry(e.worktree_path.clone()).or_insert_with(|| WorktreeActivity {
+            timestamp: 0,
+            project: label(project_root.map(PathBuf::as_path).unwrap_or(path)),
+            files: BTreeSet::new(),
+        });
+        group.timestamp = group.timestamp.max(e.timestamp);
+        group.files.extend(e.paths);
+    }
+    let mut rows: Vec<_> = groups.into_iter().collect();
+    rows.sort_by_key(|(_, group)| Reverse(group.timestamp));
+    rows.into_iter()
+        .map(|(path, group)| TrayWorktree {
+            worktree: label(Path::new(&path)),
+            path,
+            project: group.project,
+            file_count: group.files.len(),
+        })
+        .collect()
+}
+
+#[cfg(any(target_os = "macos", windows))]
+pub(crate) fn active_tray_worktrees() -> AppResult<Vec<TrayWorktree>> {
+    let data = data_root()?;
+    let prefs = preferences(&data)?;
+    let store = repository_store_path();
+    if prefs.installed.is_empty()
+        || store.as_deref()
+            .and_then(|path| read_bytes(path, MAX_CONFIG).ok().flatten())
+            .and_then(|bytes| serde_json::from_slice::<RepositoryStore>(&bytes).ok())
+            .is_some_and(|doc| doc.settings.hide_ai)
+    {
+        return Ok(Vec::new());
+    }
+    let registered = registered_roots(store.as_deref(), &prefs);
+    let entries = active_scoped_events(&data, &prefs, &registered, clock_ms())?;
+    Ok(tray_rows(entries, &prefs, &registered))
 }
 
 #[tauri::command]
@@ -1096,6 +1216,43 @@ mod tests {
     use super::*;
 
     #[test]
+    fn tray_groups_distinct_files_by_exact_worktree_and_sorts_newest_first() {
+        let temp = tempfile::tempdir().unwrap();
+        let main = temp.path().join("project");
+        let common = main.join(".git");
+        let older = temp.path().join("older-worktree");
+        let newer = temp.path().join("newer-worktree");
+        let event = |provider, root: &Path, paths: &[&str], timestamp| ScopedEvent {
+            common: common.clone(),
+            registered_anchors: vec![main.clone()],
+            event: Event {
+                provider,
+                session_id: "test".into(),
+                tool_use_id: format!("id-{timestamp}"),
+                worktree_path: root.to_str().unwrap().into(),
+                paths: paths.iter().map(|path| (*path).into()).collect(),
+                status: Status::Pending,
+                timestamp,
+            },
+        };
+        let prefs = Preferences { auto_track_registered: true, ..Preferences::default() };
+        let registered = BTreeSet::from([main.clone()]);
+        let rows = tray_rows(vec![
+            event(Provider::Codex, &older, &["src/lib.rs"], 1),
+            event(Provider::Codex, &newer, &["src/lib.rs", "src/main.rs"], 2),
+            event(Provider::Claude, &newer, &["src/main.rs"], 3),
+        ], &prefs, &registered);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].path, newer.to_str().unwrap());
+        assert_eq!(rows[0].project, "project");
+        assert_eq!(rows[0].worktree, "newer-worktree");
+        assert_eq!(rows[0].file_count, 2);
+        assert_eq!(rows[1].path, older.to_str().unwrap());
+        assert_eq!(rows[1].file_count, 1);
+        assert!(tray_rows(Vec::new(), &prefs, &registered).is_empty());
+    }
+
+    #[test]
     fn installation_keeps_other_entries_and_removal_is_selective() {
         let command = "/example/cli agent-progress codex giteverything-agent-progress-v1";
         let mut doc = json!({
@@ -1122,6 +1279,107 @@ mod tests {
         assert!(is_installed(&doc, Provider::Codex, next));
         configured(&mut doc, Provider::Codex, next, None, false).unwrap();
         assert_eq!(doc, original);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_launcher_encodes_path_and_keeps_hook_input_on_stdin() {
+        use base64::Engine as _;
+        let path = Path::new(r"C:\Program Files\Judd's & Tools\GitEverything.exe");
+        let command = launcher_command(path, Provider::Codex).unwrap();
+        let encoded = command.strip_prefix("powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand ").unwrap();
+        let bytes = base64::engine::general_purpose::STANDARD.decode(encoded).unwrap();
+        let code: Vec<_> = bytes.as_chunks::<2>().0.iter().copied().map(u16::from_le_bytes).collect();
+        let script = String::from_utf16(&code).unwrap();
+        assert!(script.contains(r"$info.FileName='C:\Program Files\Judd''s & Tools\GitEverything.exe';"));
+        assert!(script.contains(&format!("$info.Arguments='agent-progress codex {HOOK_ARG}';")));
+        assert!(script.contains("[Console]::OpenStandardInput().CopyTo($child.StandardInput.BaseStream)"));
+        assert!(automatic_hook_setup(Provider::Codex));
+        assert!(!automatic_hook_setup(Provider::Claude));
+    }
+
+    #[test]
+    fn hook_json_accepts_at_most_one_utf8_preamble() {
+        let raw = br#"{"tool_name":"apply_patch"}"#;
+        let bom = b"\xef\xbb\xbf";
+        assert_eq!(hook_json_bytes(raw), raw);
+        assert_eq!(parse(hook_json_bytes(&[bom.as_slice(), raw].concat())).unwrap()["tool_name"], "apply_patch");
+        assert!(parse(hook_json_bytes(&[bom.as_slice(), bom.as_slice(), raw].concat())).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_launcher_relays_exact_hook_input_to_a_child_process() {
+        use std::io::Write as _;
+        use std::process::{Command, Stdio};
+        use std::time::{Duration, Instant};
+
+        let sandbox = tempfile::tempdir().unwrap();
+        let dir = sandbox.path().join("Judd's & tools");
+        std::fs::create_dir(&dir).unwrap();
+        let source = dir.join("relay.rs");
+        let executable = dir.join("Hook receiver.exe");
+        std::fs::write(
+            &source,
+            r#"
+use std::io::Read;
+fn main() -> std::io::Result<()> {
+    let parent = std::env::current_exe()?.with_file_name("received.bin");
+    let mut received = Vec::new();
+    std::io::stdin().read_to_end(&mut received)?;
+    std::fs::write(&parent, received)?;
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    std::fs::write(parent.with_extension("args"), args.join("\n"))
+}
+"#,
+        )
+        .unwrap();
+        let compiler = std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
+        let build = Command::new(compiler)
+            .arg(&source)
+            .arg("-o")
+            .arg(&executable)
+            .output()
+            .unwrap();
+        assert!(
+            build.status.success(),
+            "fixture compile failed: {}",
+            String::from_utf8_lossy(&build.stderr)
+        );
+
+        let command = launcher_command(&executable, Provider::Codex).unwrap();
+        let mut args = command.split_ascii_whitespace();
+        assert_eq!(args.next(), Some("powershell.exe"));
+        let mut launcher = Command::new("powershell.exe")
+            .args(args)
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let event = "{\"tool_name\":\"apply_patch\",\"path\":\"测试.rs\"}\r\n".as_bytes();
+        launcher.stdin.take().unwrap().write_all(event).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            if let Some(status) = launcher.try_wait().unwrap() {
+                assert!(status.success(), "the PowerShell launcher failed");
+                break;
+            }
+            if Instant::now() >= deadline {
+                let _ = launcher.kill();
+                let _ = launcher.wait();
+                panic!("the hook relay did not close its child's input");
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        let received = std::fs::read(dir.join("received.bin")).unwrap();
+        assert_eq!(hook_json_bytes(&received), event);
+        assert_eq!(
+            parse(hook_json_bytes(&received)).unwrap()["path"],
+            "测试.rs"
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.join("received.args")).unwrap(),
+            format!("agent-progress\ncodex\n{HOOK_ARG}"),
+        );
     }
 
     #[cfg(unix)]

@@ -1,0 +1,1 @@
+- Let Repositories use the full window width instead of centering it in a fixed-width column.

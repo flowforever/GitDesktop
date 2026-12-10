@@ -118,8 +118,9 @@ only when AI features are enabled{{/ai}}.
 
 Your repository list is on the left. The action panel at the top right holds
 **Open repository**, **Clone repository**, **Create repository** and other launchers.
-The list fills the remaining height and scrolls internally. In a narrow window,
-the actions follow the list. Opening a repository creates its own application tab;
+In a wide window, the repository list and worktrees use the available width.
+The repository list fills the remaining height and scrolls internally. In a narrow
+window, the two lists stack. Opening a repository creates its own application tab;
 opening the same checkout again selects its existing tab. My works, Repositories
 and your MR tabs remain available as you switch between repositories.
 
@@ -385,6 +386,8 @@ four hours, newest first, and marks live edits separately.{{/ai}} Use
 **Pin repository** from a row menu to keep a checkout under **Pinned**. A
 pinned checkout shown in Recent activity appears only once and moves back to
 Pinned when its activity expires. Other rows sort by name, then path.
+Right-click a repository or worktree tab and choose **Open in New Window**. The Repositories hub stays in the main window. **Move to Main Window** brings the checkout's tab back.
+
 From a row menu, choose **Use as default Review clone** to pick which checkout new inbox reviews
 use for that remote. **Review default** marks that row; without a choice, the
 first matching checkout in recent-open order is used.
@@ -2509,6 +2512,9 @@ GitLab works too**: sign \`glab\` in to your instance (with \`glab auth login --
 in a terminal) and the app recognizes repositories on that host
 automatically. Its issues, CI pipelines, and
 releases work too (see their sections below).
+
+The repository’s **Merge Requests** list highlights the current status filter
+(**Open**, **Merged**, or **Closed**) and marks it with a check.
 
 Click a GitLab MR from **Notifications**, the repository’s **Merge Requests** list,
 or a related issue or branch to open its **Review Page**. If that review is already
@@ -4797,7 +4803,7 @@ Sections:
 
 ## Local Agent integrations
 
-In **Settings → Agent integrations**, connect Codex or Claude Code and select repositories manually, or switch on **Automatically track added repositories** to include the repositories in your GitEverything list and their linked worktrees. The switch is off by default, and turning it off restores your manual selections. Events outside the list do not add repositories. Review and trust the Codex hook in Codex first. **Worktrees** shows activity per checkout; **Changes** distinguishes edits in progress from matching Git changes. Repository tabs show a static editing indicator. Expand the activity in **Changes** to open a verified file diff. **Follow latest** is on by default and opens newly confirmed files one at a time, with a short pause between them. The open working-tree diff briefly emphasizes its added and deleted lines, without animating unchanged lines or changing the meaning of the diff colours. Click, scroll, or use the keyboard to stop the current sequence without turning off **Follow latest**. The next new batch follows automatically; use the switch to turn it off. Source code and prompts stay on the same machine.
+In **Settings → Agent integrations**, connect Codex or Claude Code and select repositories manually, or switch on **Automatically track added repositories** to include the repositories in your GitEverything list and their linked worktrees. The switch is off by default, and turning it off restores your manual selections. Events outside the list do not add repositories. Review and trust the Codex hook in Codex first. **Worktrees** shows activity per checkout; **Changes** distinguishes edits in progress from matching Git changes. Repository tabs show a static editing indicator. Expand the activity in **Changes** to open a verified file diff. **Follow latest** is on by default and opens newly confirmed files one at a time, with a short pause between them. The open working-tree diff briefly emphasizes its added and deleted lines, without animating unchanged lines or changing the meaning of the diff colours. Click, scroll, or use the keyboard to stop the current sequence without turning off **Follow latest**. The next new batch follows automatically; use the switch to turn it off. Source code and prompts stay on the same machine. On macOS and Windows, click the tray icon when it shows a dot to jump to an editing worktree’s **Changes**. The menu also groups newly created open GitLab MRs from **My Merge Requests** and **Team Merge Requests**; choose **24h** for 24 hours, three days, or one week. A dot only means an active edit. When neither section has items, clicking the icon opens the main window. Automatic setup on Windows is available for Codex.
 
 ## Staying up to date
 
@@ -4807,7 +4813,7 @@ has elapsed since its last successful check. Change **Automatic update check
 frequency** in **Settings → About** (default: every four hours). If the computer was asleep or you switched away, the
 running app catches up when a check is overdue. When a new version is available,
 choose **Update available** in the title bar to download it. **Later** closes the panel and leaves the
-reminder in the title bar. Opening **Settings → About** also checks immediately; use **Check for updates** to retry.
+reminder in the title bar. In the update dialog, expand **View release notes** to see the changes through the offered version. Notes load separately from the signed download. Opening **Settings → About** also checks immediately; use **Check for updates** to retry.
 
 **Settings → About** shows the installed app and component versions. **What's new**
 shows the changelog for the version you have installed.`,

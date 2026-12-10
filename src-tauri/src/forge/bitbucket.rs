@@ -743,6 +743,7 @@ fn my_work_item_from_value(raw: &serde_json::Value) -> Option<MyWorkItem> {
                 .and_then(Value::as_str)
                 .unwrap_or_default(),
         ),
+        created_at: None,
         // `nickname` is the display handle present on other users' objects too —
         // `username` is self-only (privacy).
         author_login: raw

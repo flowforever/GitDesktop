@@ -68,6 +68,7 @@ afterEach(() => {
   window.localStorage.removeItem(
     "giteverything.updater.stable.checkIntervalHours",
   );
+  vi.unstubAllGlobals();
   vi.resetAllMocks();
   platform.isMac = false;
   getIdentifier.mockResolvedValue("com.thebguy.gitdesktop.preview");
@@ -363,6 +364,114 @@ describe("GitEverything stable title-bar updates", () => {
     getIdentifier.mockResolvedValue("io.github.flowforever.gitdesktop");
     focusChanged.mockResolvedValue(vi.fn());
   }
+
+  it("loads the offered release range only when expanded without blocking download", async () => {
+    enableStable();
+    const update = { ...stableCandidate("0.15.66"), currentVersion: "0.15.63" };
+    check.mockResolvedValue(update);
+    const fetch = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(
+        Response.json([
+          {
+            tag_name: "fork-v0.15.67",
+            draft: false,
+            prerelease: false,
+            body: "After candidate",
+          },
+          {
+            tag_name: "fork-v0.15.64",
+            draft: false,
+            prerelease: false,
+            body: "Earlier change",
+          },
+          {
+            tag_name: "fork-v0.15.66",
+            draft: false,
+            prerelease: false,
+            body: "Latest change",
+          },
+          {
+            tag_name: "fork-v0.15.65",
+            draft: false,
+            prerelease: true,
+            body: "Preview change",
+          },
+          {
+            tag_name: "fork-v0.15.63",
+            draft: false,
+            prerelease: false,
+            body: "Installed change",
+          },
+        ]),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const user = userEvent.setup();
+    render(<StableUpdateHarness />);
+    await user.click(
+      await screen.findByRole("button", { name: "Check for updates" }),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    const disclosure = dialog.getByRole("button", {
+      name: "View release notes",
+    });
+    expect(disclosure).toHaveAttribute("aria-expanded", "false");
+    expect(fetch).not.toHaveBeenCalled();
+    await user.click(disclosure);
+    expect(
+      await dialog.findByText("Could not load release notes."),
+    ).toBeVisible();
+    expect(
+      dialog.getByRole("button", { name: "Download update" }),
+    ).toBeEnabled();
+    await user.click(
+      dialog.getByRole("button", { name: "Retry loading release notes" }),
+    );
+    await dialog.findByText("Latest change");
+    expect(
+      dialog
+        .getAllByRole("heading", { level: 3 })
+        .map((item) => item.textContent),
+    ).toEqual(["v0.15.66", "v0.15.64"]);
+    expect(
+      dialog.queryByText(/After candidate|Preview change|Installed change/),
+    ).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await user.click(disclosure);
+    expect(
+      dialog.queryByRole("region", { name: "Release notes by version" }),
+    ).toBeNull();
+    await user.click(disclosure);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await user.click(dialog.getByRole("button", { name: "Download update" }));
+    expect(update.downloadAndInstall).toHaveBeenCalledOnce();
+  });
+
+  it("offers the same collapsed release notes from the passive title-bar reminder", async () => {
+    enableStable();
+    check.mockResolvedValue({
+      ...stableCandidate("0.15.68"),
+      currentVersion: "0.15.67",
+    });
+    const fetch = vi.fn().mockResolvedValue(Response.json([]));
+    vi.stubGlobal("fetch", fetch);
+    const user = userEvent.setup();
+    render(<StableUpdateHarness />);
+    await user.click(
+      await screen.findByRole("button", { name: "Update available: 0.15.68" }),
+    );
+    const disclosure = await screen.findByRole("button", {
+      name: "View release notes",
+    });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(disclosure).toHaveAttribute("aria-expanded", "false");
+    disclosure.focus();
+    await user.keyboard(" ");
+    expect(
+      await screen.findByText("No release notes found for these versions."),
+    ).toBeVisible();
+  });
 
   it("saves the About frequency selection and restores it on the next launch", async () => {
     enableStable();
