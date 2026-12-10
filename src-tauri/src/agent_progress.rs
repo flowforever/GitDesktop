@@ -1283,7 +1283,7 @@ mod tests {
         let command = launcher_command(path, Provider::Codex).unwrap();
         let encoded = command.strip_prefix("powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand ").unwrap();
         let bytes = base64::engine::general_purpose::STANDARD.decode(encoded).unwrap();
-        let code: Vec<_> = bytes.chunks_exact(2).map(|part| u16::from_le_bytes([part[0], part[1]])).collect();
+        let code: Vec<_> = bytes.as_chunks::<2>().0.iter().copied().map(u16::from_le_bytes).collect();
         let script = String::from_utf16(&code).unwrap();
         assert!(script.contains(r"$info.FileName='C:\Program Files\Judd''s & Tools\GitEverything.exe';"));
         assert!(script.contains(&format!("$info.Arguments='agent-progress codex {HOOK_ARG}';")));

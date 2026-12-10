@@ -115,6 +115,19 @@ fn menu(app: &AppHandle, rows: &MenuRows, generation: u64) -> tauri::Result<Menu
             format!("{} · {} · {count} {files}", row.project, row.worktree),
         );
     }
+    let range_label = match rows.days {
+        3 => "3 days",
+        7 => "1 week",
+        _ => "24h",
+    };
+    let mut range = SubmenuBuilder::new(app, format!("Merge Requests · {range_label}"));
+    for (days, label) in [(1, "24h"), (3, "3 days"), (7, "1 week")] {
+        range = range.item(&CheckMenuItem::with_id(
+            app, format!("range-{days}"), label, true, rows.days.max(1) == days, None::<&str>,
+        )?);
+    }
+    menu = menu.separator().item(&range.build()?);
+
     for (id, heading, entries) in [
         ("mine", "My Merge Requests", &rows.mrs.mine),
         ("team", "Team Merge Requests", &rows.mrs.team),
@@ -122,7 +135,7 @@ fn menu(app: &AppHandle, rows: &MenuRows, generation: u64) -> tauri::Result<Menu
         if entries.is_empty() {
             continue;
         }
-        menu = menu.separator().item(&tauri::menu::MenuItem::new(app, heading, false, None::<&str>)?);
+        menu = menu.item(&tauri::menu::MenuItem::new(app, heading, false, None::<&str>)?);
         for (index, row) in entries.iter().enumerate() {
             let author = row.author.as_deref().map(|author| format!(" · @{author}")).unwrap_or_default();
             menu = menu.text(
@@ -131,18 +144,7 @@ fn menu(app: &AppHandle, rows: &MenuRows, generation: u64) -> tauri::Result<Menu
             );
         }
     }
-    let range_label = match rows.days {
-        3 => "3 days",
-        7 => "1 week",
-        _ => "24h",
-    };
-    let mut range = SubmenuBuilder::new(app, range_label);
-    for (days, label) in [(1, "24h"), (3, "3 days"), (7, "1 week")] {
-        range = range.item(&CheckMenuItem::with_id(
-            app, format!("range-{days}"), label, true, rows.days.max(1) == days, None::<&str>,
-        )?);
-    }
-    menu.separator().item(&range.build()?)
+    menu.separator()
         .text("open", format!("Open {}", app_display_name()))
         .separator()
         .text("quit", "Quit")
@@ -161,7 +163,7 @@ fn active_icon(icon: &Image<'_>) -> Image<'static> {
     let center_x = f64::from(width) - radius - side * 0.035;
     let center_y = f64::from(height) - radius - side * 0.035;
     let inner = radius * 0.72;
-    for (index, pixel) in rgba.chunks_exact_mut(4).enumerate() {
+    for (index, pixel) in rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
         let x = (index % width as usize) as f64 + 0.5 - center_x;
         let y = (index / width as usize) as f64 + 0.5 - center_y;
         let distance = x * x + y * y;

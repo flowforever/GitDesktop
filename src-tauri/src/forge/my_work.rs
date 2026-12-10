@@ -58,6 +58,7 @@ pub struct MyWorkItem {
     /// arm must normalize or mixed spellings mis-order silently.
     pub updated_at: String,
     /// True provider creation time when the inbox row includes it.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub created_at: Option<String>,
     pub author_login: Option<String>,
     pub labels: Vec<String>,
@@ -250,7 +251,6 @@ mod tests {
             keys,
             [
                 "authorLogin",
-                "createdAt",
                 "host",
                 "isDraft",
                 "isPullRequest",
@@ -276,6 +276,21 @@ mod tests {
             serde_json::to_value(Provider::GitHub).unwrap(),
             json!("github")
         );
+    }
+
+    #[test]
+    fn creation_time_is_optional_without_changing_existing_wire_rows() {
+        let mut item = item(
+            7,
+            "https://gitlab.com/group/proj/-/merge_requests/7",
+            "2026-09-05T23:21:02.000Z",
+        );
+        let missing = serde_json::to_value(&item).unwrap();
+        assert!(missing.get("createdAt").is_none());
+        item.created_at = Some("2026-09-04T01:23:45.000Z".into());
+        let present = serde_json::to_value(&item).unwrap();
+        assert_eq!(present["createdAt"], json!("2026-09-04T01:23:45.000Z"));
+        assert_eq!(present["updatedAt"], missing["updatedAt"]);
     }
 
     #[test]
