@@ -10,6 +10,8 @@ import {
   GlobeSimpleIcon,
   LockSimpleIcon,
   MagnifyingGlassIcon,
+  PushPinIcon,
+  PushPinSlashIcon,
   TreeStructureIcon,
 } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -72,6 +74,7 @@ import {
   settingsKeys,
   usePersistRepoOwners,
   useSetDefaultReviewCheckout,
+  useSetRepoPinned,
   useSettings,
 } from "@/lib/settings/queries";
 import {
@@ -79,7 +82,7 @@ import {
   reviewDefaults,
   reviewOriginKey,
 } from "@/lib/settings/review-checkouts";
-import { toastError } from "@/lib/toast";
+import { toastError, toastErrorWithNote } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { RepoWorktreeMenu } from "./RepoWorktreeMenu";
 import {
@@ -87,6 +90,11 @@ import {
   FILTER_ROW_CLASS,
   LIST_VIEWPORT_CLASS,
 } from "./repo-list-sizes";
+import {
+  type RepositoryActivity,
+  repositorySections,
+  useRecentRepositoryActivity,
+} from "./repository-activity";
 import { useOpenRepoByPath, useOpenWorktree } from "./useOpenRepoByPath";
 
 const RECENT_COUNT = 5;
@@ -198,6 +206,8 @@ export function RepoList({
   const owners = useRepoOwners(recents.map((r) => r.path));
   const persistOwners = usePersistRepoOwners();
   const defaultReview = useSetDefaultReviewCheckout();
+  const pin = useSetRepoPinned();
+  const activity = useRecentRepositoryActivity(workbench);
   const queryClient = useQueryClient();
   const open = useOpenRepoByPath();
   const openWorktree = useOpenWorktree();
@@ -408,17 +418,19 @@ export function RepoList({
       (ownerOf(r) ?? "").toLowerCase().includes(q),
   );
 
-  // Recent shortcut (only when not filtering). Excluded from the owner groups
-  // below so a repo is never listed twice.
-  const recent = q
-    ? []
-    : filtered.filter((r) => r.lastOpenedAt !== "").slice(0, RECENT_COUNT);
-  const recentPaths = new Set(recent.map((r) => r.path));
+  const sections = repositorySections(filtered, activity, Date.now());
+  const recent = workbench
+    ? sections.recent
+    : q
+      ? []
+      : filtered.filter((r) => r.lastOpenedAt !== "").slice(0, RECENT_COUNT);
+  const pinned = workbench ? sections.pinned.sort(compareGroupedRepos) : [];
+  const featuredPaths = new Set([...recent, ...pinned].map((r) => r.path));
 
   // Group the remaining repos by owner; "Other" (no remote) sorts last.
   const groups = new Map<string, RecentRepo[]>();
   for (const r of filtered) {
-    if (recentPaths.has(r.path)) continue;
+    if (featuredPaths.has(r.path)) continue;
     const owner = ownerOf(r) || OTHER_GROUP;
     const list = groups.get(owner);
     if (list) list.push(r);
@@ -445,6 +457,7 @@ export function RepoList({
   // Flattened render order for the keyboard cursor; filtered results open all groups.
   const visible = [
     ...(isCollapsed("recent") ? [] : recent),
+    ...(isCollapsed("pinned") ? [] : pinned),
     ...groupNames.flatMap((name) =>
       isCollapsed(`owner:${name}`) ? [] : (groups.get(name) ?? []),
     ),
@@ -610,9 +623,18 @@ export function RepoList({
     onAlias: onAliasRepo,
     onRemove: onRemoveRepo,
     reviewAction,
+    onPin: workbench
+      ? (repo: RecentRepo) =>
+          void pin
+            .mutateAsync({ path: repo.path, pinned: !repo.pinned })
+            .catch((error) =>
+              toastErrorWithNote(error, t("Couldn't update repository pin")),
+            )
+      : undefined,
   };
   const sectionProps = {
     workbench,
+    activity: sections.latest,
     ownerOf,
     menuProps,
     currentPath: currentPath ?? null,
@@ -728,7 +750,7 @@ export function RepoList({
             ) : (
               <>
                 <RepoSection
-                  title={workbench ? "Recently opened" : "Recent"}
+                  title={workbench ? t("Recent activity") : "Recent"}
                   repos={recent}
                   collapsed={isCollapsed("recent")}
                   onToggle={
@@ -736,6 +758,15 @@ export function RepoList({
                   }
                   {...sectionProps}
                 />
+                {workbench && (
+                  <RepoSection
+                    title={t("Pinned")}
+                    repos={pinned}
+                    collapsed={isCollapsed("pinned")}
+                    onToggle={!q ? () => toggleGroup("pinned") : undefined}
+                    {...sectionProps}
+                  />
+                )}
                 {groupNames.map((name) => (
                   <RepoSection
                     key={name}
@@ -779,6 +810,7 @@ export function RepoList({
 
 interface RepoRowsProps {
   workbench: boolean;
+  activity: ReadonlyMap<string, RepositoryActivity>;
   ownerOf: (repo: RecentRepo) => string | undefined;
   menuProps: Omit<
     Parameters<typeof RepoMenuItems>[0],
@@ -866,6 +898,7 @@ function visibilityBadge(
 function RepoRow({
   repo,
   workbench,
+  activity,
   ownerOf,
   menuProps,
   currentPath,
@@ -965,6 +998,17 @@ function RepoRow({
             title={repo.alias ? repo.name : undefined}
           >
             {repoDisplayName(repo)}
+            {workbench && repo.pinned === true && (
+              <PushPinIcon
+                className="inline-block size-3.5 align-text-bottom text-muted-foreground"
+                aria-label={t("Pinned")}
+              />
+            )}
+            {workbench && activity.get(repo.path)?.editing && (
+              <span className="rounded bg-accent px-1.5 py-0.5 text-xs text-primary">
+                {t("AI editing")}
+              </span>
+            )}
             {workbench && current && (
               <span className="repositories-current">{t("Current")}</span>
             )}
@@ -1136,6 +1180,7 @@ function RepoMenuItems({
   terminalCommand,
   onAlias,
   onRemove,
+  onPin,
   reviewAction,
   openMainWorkspace,
   busy,
@@ -1152,6 +1197,7 @@ function RepoMenuItems({
   terminalCommand?: string;
   onAlias: (repo: RecentRepo) => void;
   onRemove: (repo: RecentRepo) => void;
+  onPin?: (repo: RecentRepo) => void;
   reviewAction: (
     repo: RecentRepo,
   ) => { explicit: boolean; apply: () => Promise<void> } | null;
@@ -1181,6 +1227,12 @@ function RepoMenuItems({
           </Item>
           <Separator />
         </>
+      )}
+      {onPin && (
+        <Item onClick={() => onPin(repo)}>
+          {repo.pinned ? <PushPinSlashIcon /> : <PushPinIcon />}
+          {t(repo.pinned ? "Unpin repository" : "Pin repository")}
+        </Item>
       )}
       {review && (
         <Item onClick={() => void review.apply()}>

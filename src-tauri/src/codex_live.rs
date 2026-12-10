@@ -370,16 +370,35 @@ fn thread_params(
     Ok(params)
 }
 
-fn ambient_mcp_disabled(result: &Value, trusted_self: bool) -> bool {
-    let Some(config) = result["config"].as_object() else {
-        return false;
-    };
+/// Return only server names that the MR chat has not opted in to. These
+/// feed one private-process config override, never a saved setting.
+fn ambient_mcp_to_disable(result: &Value, trusted_self: bool) -> Option<Vec<String>> {
+    let config = result["config"].as_object()?;
     match config.get("mcp_servers") {
-        None | Some(Value::Null) => true,
-        Some(Value::Object(servers)) => servers.iter().all(|(name, settings)| {
-            (trusted_self && name == "gitdesktop") || settings["enabled"].as_bool() == Some(false)
-        }),
-        _ => false,
+        None | Some(Value::Null) => Some(Vec::new()),
+        Some(Value::Object(servers)) => {
+            let mut names = Vec::new();
+            for (name, settings) in servers {
+                let settings = settings.as_object()?;
+                if (trusted_self && name == "gitdesktop")
+                    || settings.get("enabled").and_then(Value::as_bool) == Some(false)
+                {
+                    continue;
+                }
+                // A bare TOML key cannot escape into a different config key.
+                // If this server's name needs quoting, fail closed instead.
+                if name.is_empty()
+                    || !name
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+                {
+                    return None;
+                }
+                names.push(name.clone());
+            }
+            Some(names)
+        }
+        _ => None,
     }
 }
 
@@ -425,6 +444,9 @@ pub(super) enum Outcome {
     Finished(Option<ReviewEvent>),
     // No model turn was requested. The caller may keep the original exec path.
     UseExec,
+    // No thread/turn has started. A fresh private server may be tried with
+    // explicit disabling overrides, which config/read must verify again.
+    RetryWithoutAmbientMcp(Vec<String>),
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -442,6 +464,42 @@ pub(super) async fn run(
     approval: Option<ApprovalMode>,
     cancel: Arc<Notify>,
     sink: &dyn EventSink,
+) -> AppResult<Outcome> {
+    let first = run_attempt(
+        binary, exec_args, cwd, session_id, resume, model, effort, read_only, prompt,
+        trusted_self, approval, cancel.clone(), sink, &[],
+    )
+    .await?;
+    let Outcome::RetryWithoutAmbientMcp(names) = first else {
+        return Ok(first);
+    };
+    let retry = run_attempt(
+        binary, exec_args, cwd, session_id, resume, model, effort, read_only, prompt,
+        trusted_self, approval, cancel, sink, &names,
+    )
+    .await?;
+    Ok(match retry {
+        Outcome::RetryWithoutAmbientMcp(_) => Outcome::UseExec,
+        outcome => outcome,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn run_attempt(
+    binary: &Path,
+    exec_args: &[String],
+    cwd: &str,
+    session_id: &str,
+    resume: Option<&str>,
+    model: &str,
+    effort: &str,
+    read_only: bool,
+    prompt: &str,
+    trusted_self: bool,
+    approval: Option<ApprovalMode>,
+    cancel: Arc<Notify>,
+    sink: &dyn EventSink,
+    disabled_ambient: &[String],
 ) -> AppResult<Outcome> {
     if wait_for_executing_capture(&cancel).await {
         return Ok(Outcome::Finished(None));
@@ -462,6 +520,10 @@ pub(super) async fn run(
     // positional exec flags, incl. the model and image paths, never become argv.
     for kv in exec_args.windows(2).filter(|p| p[0] == "-c") {
         cmd.arg("-c").arg(&kv[1]);
+    }
+    for name in disabled_ambient {
+        cmd.arg("-c")
+            .arg(format!("mcp_servers.{name}.enabled=false"));
     }
     #[cfg(unix)]
     cmd.process_group(0);
@@ -499,8 +561,15 @@ pub(super) async fn run(
             })).await else { return Ok(Outcome::UseExec); };
             // The streaming transport can invoke tools that one-shot host exec
             // could not. Never opt into wider MCP permissions unintentionally.
-            if !ambient_mcp_disabled(&config, trusted_self) {
+            let Some(ambient) = ambient_mcp_to_disable(&config, trusted_self) else {
                 return Ok(Outcome::UseExec);
+            };
+            if !ambient.is_empty() {
+                return if disabled_ambient.is_empty() {
+                    Ok(Outcome::RetryWithoutAmbientMcp(ambient))
+                } else {
+                    Ok(Outcome::UseExec)
+                };
             }
             let method = if resume.is_some() { "thread/resume" } else { "thread/start" };
             let mut thread_options = thread_params(cwd, resume, model, read_only)?;
@@ -768,7 +837,7 @@ mod tests {
 
     #[cfg(unix)]
     #[tokio::test]
-    async fn app_server_fixture_receives_steer_before_the_active_turn_completes() {
+    async fn app_server_disables_ambient_tools_and_steers_the_same_active_turn() {
         use std::os::unix::fs::PermissionsExt;
 
         struct ForwardEvents(mpsc::UnboundedSender<ReviewEvent>);
@@ -789,7 +858,19 @@ printf '%s\n' '{"id":1,"result":{}}'
 IFS= read -r initialized || exit 3
 IFS= read -r config || exit 4
 case "$config" in *'"method":"config/read"'*) ;; *) exit 4;; esac
-printf '%s\n' '{"id":2,"result":{"config":{}}}'
+case " $* " in
+  *" mcp_servers.local-tool.enabled=false "*)
+    test -f "$PWD/ambient-retry" || exit 10
+    printf '%s\n' '{"id":2,"result":{"config":{"mcp_servers":{"local-tool":{"enabled":false}}}}}'
+    ;;
+  *)
+    : > "$PWD/ambient-retry"
+    printf '%s\n' '{"id":2,"result":{"config":{"mcp_servers":{"local-tool":{"enabled":true}}}}}'
+    # The first connection must close without starting a thread or model turn.
+    IFS= read -r unexpected && exit 11
+    exit 0
+    ;;
+esac
 IFS= read -r thread || exit 4
 case "$thread" in *'"method":"thread/start"'*) ;; *) exit 5;; esac
 case "$thread" in *'"approvalPolicy":"never"'*) ;; *) exit 5;; esac
@@ -837,12 +918,24 @@ printf '%s\n' '{"method":"turn/completed","params":{"threadId":"thread-test","tu
             "gitdesktop":{"enabled":true},
             "other":{"enabled":false}
         }}});
-        assert!(ambient_mcp_disabled(&configured, true));
-        assert!(!ambient_mcp_disabled(&configured, false));
-        assert!(!ambient_mcp_disabled(
-            &json!({"config":{"mcp_servers":{"foreign":{"enabled":true}}}}), true
-        ));
-        assert!(!ambient_mcp_disabled(&json!({}), true));
+        assert_eq!(ambient_mcp_to_disable(&configured, true), Some(vec![]));
+        assert_eq!(
+            ambient_mcp_to_disable(&configured, false),
+            Some(vec!["gitdesktop".into()])
+        );
+        assert_eq!(
+            ambient_mcp_to_disable(
+                &json!({"config":{"mcp_servers":{"local-tool":{"enabled":true}}}}),
+                true
+            ),
+            Some(vec!["local-tool".into()])
+        );
+        assert!(ambient_mcp_to_disable(
+            &json!({"config":{"mcp_servers":{"key.enabled":{"enabled":true}}}}),
+            true
+        ).is_none());
+        assert!(ambient_mcp_to_disable(&json!({}), true).is_none());
+
     }
 
     #[test]

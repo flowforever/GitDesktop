@@ -1,10 +1,7 @@
 import {
   CaretDownIcon,
   CaretRightIcon,
-  FileDashedIcon,
-  FileIcon,
   FolderIcon,
-  FolderOpenIcon,
 } from "@phosphor-icons/react";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import {
@@ -19,8 +16,13 @@ import {
   useState,
 } from "react";
 import { DetailRail } from "@/components/detail-rail";
-import { DiffStat } from "@/components/diff-stat";
+import { DiffStatSlot } from "@/components/diff-stat";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { FileRowActions } from "@/features/history/FileRowActions";
 import { hasChordModifier } from "@/lib/hotkeys/binding";
 import { listKeyboardNav } from "@/lib/list-keyboard-nav";
@@ -31,6 +33,7 @@ import {
   pathBasename,
 } from "@/lib/path-tree";
 import { cn } from "@/lib/utils";
+import { ReviewFileIcon } from "./ReviewFileIcon";
 
 export type PrTreeFile =
   | { path: string; additions: number; deletions: number; sourceOnly?: false }
@@ -241,9 +244,6 @@ export function PrFilesTree({
     if (!element) return;
     pendingReveal.current = null;
     element.scrollIntoView({ block: "nearest", inline: "nearest" });
-    element
-      .querySelector<HTMLElement>("[data-file-tree-name]")
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [allFiles, rows, cursor]);
 
   useLayoutEffect(() => {
@@ -304,96 +304,126 @@ export function PrFilesTree({
     const expanded = row.kind === "folder" && folderExpanded(folders, row.path);
     const containsChanges =
       row.kind === "folder" && changedFolders.has(row.path);
-    const sourceOnly = row.kind === "leaf" && row.item.sourceOnly;
+    const label =
+      row.kind === "folder" ? row.label : pathBasename(row.item.path);
+    const dot = label.lastIndexOf(".");
+    const suffix =
+      row.kind === "leaf" && dot > 0 && label.length - dot <= 10
+        ? label.slice(dot)
+        : "";
+    const depth = Math.min(row.depth, 4);
     return (
-      <button
-        key={rowKey(row)}
-        type="button"
-        role="treeitem"
-        aria-level={row.depth + 1}
-        aria-expanded={row.kind === "folder" ? expanded : undefined}
-        aria-selected={selected}
-        aria-current={selected || undefined}
-        aria-disabled={unreadable || undefined}
-        aria-label={row.kind === "folder" ? row.label : undefined}
-        aria-description={containsChanges ? "Contains MR changes" : undefined}
-        data-file-tree-key={rowKey(row)}
-        data-path={
-          row.kind === "leaf" && !unreadable ? row.item.path : undefined
-        }
-        tabIndex={index === focusIndex ? 0 : -1}
-        className={cn(
-          "flex w-full items-center gap-2 whitespace-nowrap py-1.5 pr-3 text-left text-xs outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
-          selected
-            ? "bg-accent text-accent-foreground"
-            : containsChanges
-              ? "bg-primary/5 text-primary hover:bg-primary/10"
-              : sourceOnly
-                ? "text-muted-foreground hover:bg-muted/60"
-                : "hover:bg-muted/60",
-        )}
-        style={{ paddingLeft: 12 + row.depth * 16, ...style }}
-        onFocus={() => rememberCursor(row)}
-        onClick={() =>
-          row.kind === "folder" ? toggleFolder(row) : activate(row)
-        }
-      >
-        {row.kind === "folder" ? (
-          <>
-            {expanded ? (
-              <CaretDownIcon aria-hidden className="size-3 shrink-0" />
-            ) : (
-              <CaretRightIcon aria-hidden className="size-3 shrink-0" />
-            )}
-            {expanded ? (
-              <FolderOpenIcon
-                aria-hidden
-                className={cn(
-                  "size-3.5 shrink-0",
-                  containsChanges ? "text-primary" : "text-muted-foreground",
-                )}
-              />
-            ) : (
-              <FolderIcon
-                aria-hidden
-                className={cn(
-                  "size-3.5 shrink-0",
-                  containsChanges ? "text-primary" : "text-muted-foreground",
-                )}
-              />
-            )}
-            <span className="shrink-0 font-mono">{row.label}</span>
-            {containsChanges && (
-              <span className="ml-auto shrink-0 border border-primary/25 bg-primary/10 px-1 text-[10px] font-medium text-primary">
-                Changes
-              </span>
-            )}
-          </>
-        ) : (
-          <>
-            <span aria-hidden className="size-3 shrink-0" />
-            {sourceOnly ? (
-              <FileDashedIcon aria-hidden className="size-3.5 shrink-0" />
-            ) : (
-              <FileIcon
-                aria-hidden
-                className="size-3.5 shrink-0 text-muted-foreground"
-              />
-            )}
-            <span className="flex-1 whitespace-nowrap font-mono">
-              <span className="sr-only">
-                {row.item.path.slice(0, row.item.path.lastIndexOf("/") + 1)}
-              </span>
-              <span data-file-tree-name>{pathBasename(row.item.path)}</span>
-            </span>
-            <PrFileStatus
-              file={row.item}
-              isBinary={binaryPaths?.has(row.item.path) ?? false}
-              sourceLabel={sourceLabel}
-            />
-          </>
-        )}
-      </button>
+      <Tooltip key={rowKey(row)}>
+        <TooltipTrigger
+          render={
+            <button
+              type="button"
+              role="treeitem"
+              aria-level={row.depth + 1}
+              aria-expanded={row.kind === "folder" ? expanded : undefined}
+              aria-selected={selected}
+              aria-current={selected || undefined}
+              aria-disabled={unreadable || undefined}
+              aria-label={row.kind === "folder" ? row.label : undefined}
+              aria-description={
+                containsChanges ? "Contains MR changes" : undefined
+              }
+              data-file-tree-key={rowKey(row)}
+              data-path={
+                row.kind === "leaf" && !unreadable ? row.item.path : undefined
+              }
+              tabIndex={index === focusIndex ? 0 : -1}
+              className={cn(
+                "relative flex h-7 w-full min-w-0 items-center gap-1.5 whitespace-nowrap px-2 text-left font-sans text-xs outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+                selected
+                  ? "rounded-md bg-primary/10 font-semibold text-primary"
+                  : "text-foreground hover:bg-muted/60",
+              )}
+              style={{
+                paddingInlineStart: `calc(8px + min(${depth * 10}px, 9cqi))`,
+                ...style,
+              }}
+              onFocus={() => rememberCursor(row)}
+              onClick={() =>
+                row.kind === "folder" ? toggleFolder(row) : activate(row)
+              }
+            >
+              {Array.from({ length: depth }, (_, level) => (
+                <span
+                  key={`guide-${level}`}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 border-s border-border/60"
+                  style={{
+                    insetInlineStart: `calc(10px + min(${level * 10}px, ${(level * 9) / depth}cqi))`,
+                  }}
+                />
+              ))}
+              {row.kind === "folder" ? (
+                <>
+                  {expanded ? (
+                    <CaretDownIcon
+                      aria-hidden="true"
+                      className="size-3 shrink-0 text-muted-foreground"
+                    />
+                  ) : (
+                    <CaretRightIcon
+                      aria-hidden="true"
+                      className="size-3 shrink-0 text-muted-foreground"
+                    />
+                  )}
+                  <FolderIcon
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-muted-foreground"
+                  />
+                  <span className="min-w-0 flex-1 truncate font-medium">
+                    {label}
+                  </span>
+                  {containsChanges && <span className="sr-only">Changes</span>}
+                </>
+              ) : (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="size-3 shrink-0 @max-[220px]/review-file-tree:hidden"
+                  />
+                  <ReviewFileIcon path={row.item.path} />
+                  <span className="sr-only">
+                    {row.item.path.slice(0, row.item.path.lastIndexOf("/") + 1)}
+                    <span>{label}</span>
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    data-file-tree-name
+                    className="flex min-w-0 flex-1"
+                  >
+                    <span className="min-w-0 truncate">
+                      {suffix ? label.slice(0, -suffix.length) : label}
+                    </span>
+                    {suffix && (
+                      <span className="max-w-[45%] shrink-0 truncate">
+                        {suffix}
+                      </span>
+                    )}
+                  </span>
+                  <PrFileStatus
+                    file={row.item}
+                    isBinary={binaryPaths?.has(row.item.path) ?? false}
+                    sourceLabel={sourceLabel}
+                  />
+                </>
+              )}
+            </button>
+          }
+        />
+        <TooltipContent
+          role="tooltip"
+          side="right"
+          align="start"
+          className="max-w-sm rounded-md [overflow-wrap:anywhere]"
+        >
+          {row.kind === "folder" ? row.path : row.item.path}
+        </TooltipContent>
+      </Tooltip>
     );
   }
 
@@ -404,11 +434,14 @@ export function PrFilesTree({
       treeRef={treeRef}
       onKeyDown={onKeyDown}
       renderRow={renderRow}
-      sourceLabel={sourceLabel}
       onLayoutReady={revealPending}
     />
   ) : (
-    <div ref={treeRef} className="w-max min-w-full py-1" onKeyDown={onKeyDown}>
+    <div
+      ref={treeRef}
+      className="@container/review-file-tree w-full min-w-0 py-1"
+      onKeyDown={onKeyDown}
+    >
       {rows.map((row, index) => renderRow(row, index))}
     </div>
   );
@@ -455,20 +488,39 @@ function PrFileStatus({
   isBinary: boolean;
   sourceLabel: string;
 }) {
-  if (file.sourceOnly) {
-    return (
-      <span className="shrink-0 border border-dashed px-1 text-[10px] text-muted-foreground">
-        {file.undecodable ? "Unreadable name" : sourceLabel}
-      </span>
-    );
-  }
   return (
-    <DiffStat
-      added={file.additions}
-      deleted={file.deletions}
-      isBinary={isBinary}
-    />
+    <span
+      data-file-tree-status
+      className="w-[10.2ch] shrink-0 text-right tabular-nums"
+    >
+      {file.sourceOnly && (
+        <span className="sr-only">
+          {file.undecodable ? "Unreadable name" : sourceLabel}
+        </span>
+      )}
+      <DiffStatSlot
+        stat={
+          file.sourceOnly
+            ? undefined
+            : { added: file.additions, deleted: file.deletions, isBinary }
+        }
+        format={reviewFileCount}
+        className={cn(
+          "w-full min-w-0 text-right",
+          !file.sourceOnly && !isBinary && "grid grid-cols-2",
+        )}
+      />
+    </span>
   );
+}
+
+const compactFileCount = new Intl.NumberFormat("en", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+function reviewFileCount(count: number) {
+  return count < 10000 ? String(count) : compactFileCount.format(count);
 }
 
 /** Large repository trees keep only the viewport and roving tab stop mounted. */
@@ -478,7 +530,6 @@ function VirtualPrTreeRows({
   treeRef,
   onKeyDown,
   renderRow,
-  sourceLabel,
   onLayoutReady,
 }: {
   rows: FileTreeRow[];
@@ -490,7 +541,6 @@ function VirtualPrTreeRows({
     index: number,
     style?: CSSProperties,
   ) => ReactNode;
-  sourceLabel: string;
   onLayoutReady: () => void;
 }) {
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
@@ -518,29 +568,16 @@ function VirtualPrTreeRows({
   useLayoutEffect(() => {
     if (scrollEl && virtualizer.scrollElement === scrollEl) onLayoutReady();
   });
-  const width = useMemo(
-    () =>
-      rows.reduce((maximum, row) => {
-        const label =
-          row.kind === "folder" ? row.label : pathBasename(row.item.path);
-        const characters = Array.from(label).reduce(
-          (sum, char) => sum + (char.charCodeAt(0) > 255 ? 2 : 1),
-          0,
-        );
-        const suffix =
-          row.kind === "leaf" && row.item.sourceOnly
-            ? sourceLabel.length * 7
-            : 70;
-        return Math.max(maximum, characters * 8 + row.depth * 16 + suffix + 88);
-      }, 288),
-    [rows, sourceLabel],
-  );
   return (
-    <div ref={setScrollEl} className="min-h-0 flex-1 overflow-auto">
+    <div
+      ref={setScrollEl}
+      data-review-file-tree-viewport
+      className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto"
+    >
       <div
         ref={treeRef}
-        className="relative min-w-full"
-        style={{ height: virtualizer.getTotalSize(), width }}
+        className="@container/review-file-tree relative w-full min-w-0"
+        style={{ height: virtualizer.getTotalSize() }}
         onKeyDown={onKeyDown}
       >
         {virtualizer.getVirtualItems().map((item) =>

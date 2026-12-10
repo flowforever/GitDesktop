@@ -1,0 +1,1 @@
+- Keep one Send or Stop control in Codex MR chat and keep live follow-ups available when unselected MCP servers can be safely disabled for that chat alone.

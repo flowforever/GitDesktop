@@ -4,7 +4,11 @@
 
 **Repositories** is the entry point for local repositories and does not close open review pages. Open a directory, clone a remote, or create a repo from the top of the list. Search by name, owner, or path. Removing an entry from the recent list does not delete it from disk.
 
-**Recently opened** shows up to five repositories, newest first. The remaining rows in each group sort alphabetically by repository name, then local path, ignoring case.
+**Recent activity** shows registered repositories with tracked AI file edits in the last four hours, newest first. **AI editing** means an edit is still active. This section uses local agent integration events, not open times or commit times, and is hidden when AI features are hidden.
+
+Use **Pin repository** in a row's menu to keep that local checkout in **Pinned**; use **Unpin repository** to remove the shortcut. A pinned checkout with recent activity appears only once, in **Recent activity**, until its activity expires. Other rows group by owner and sort by repository name, then local path, ignoring case.
+
+The compact toolbar's **User guide** item opens the matching English or Chinese online manual.
 
 ## All worktrees
 
