@@ -208,7 +208,11 @@ pub async fn repo_window_navigate_main(window: WebviewWindow, request: Value) ->
 }
 
 #[tauri::command]
-pub async fn repo_window_focus(window: WebviewWindow, id: String) -> Result<bool, String> {
+pub async fn repo_window_focus(
+    window: WebviewWindow,
+    id: String,
+    tab: Option<String>,
+) -> Result<bool, String> {
     require_main(&window)?;
     let app = window.app_handle();
     let state = app.state::<RepoWindows>();
@@ -216,8 +220,13 @@ pub async fn repo_window_focus(window: WebviewWindow, id: String) -> Result<bool
         .map(|entry| entry.label.clone());
     let Some(label) = label else { return Ok(false); };
     let target = app.get_webview_window(&label).ok_or("The repository window closed.")?;
-    target.show().and_then(|_| target.unminimize()).and_then(|_| target.set_focus())
+    target.show().and_then(|_| target.unminimize())
         .map_err(|error| error.to_string())?;
+    if let Some(tab) = tab {
+        target.emit_to(label.as_str(), "repo-window-focus-tab", tab)
+            .map_err(|error| error.to_string())?;
+    }
+    let _ = target.set_focus();
     Ok(true)
 }
 

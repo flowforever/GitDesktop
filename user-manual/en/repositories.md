@@ -12,7 +12,7 @@ The compact toolbar's **User guide** item opens the matching English or Chinese 
 
 ## Open a checkout in another window
 
-Right-click an open repository or worktree tab and choose **Open in New Window**. The detached window keeps the repository workbench, including **Changes**, **Merge Requests**, and **Worktrees**. The **Repositories** hub and separate GitLab Review tabs stay in the main window. Opening the same checkout again focuses its existing window. Use **Move to Main Window** or close the detached window to bring its repository tab back. Finish any pending repository action before moving it.
+Right-click an open repository or worktree tab and choose **Open in New Window**. The detached window keeps the repository workbench, including **Changes**, **Merge Requests**, and **Worktrees**. The **Repositories** hub and separate GitLab Review tabs stay in the main window. Opening the same checkout again focuses its existing window. If the action opens **Changes**, that existing window switches to **Changes**. Use **Move to Main Window** or close the detached window to bring its repository tab back. Finish any pending repository action before moving it.
 
 ## All worktrees
 

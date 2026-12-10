@@ -16,7 +16,7 @@ import { hasParkedWrites } from "@/lib/parked-writes";
 import { queryClient } from "@/lib/query-client";
 import { serializedMirror } from "@/lib/serialized-mirror";
 import { settingsKeys } from "@/lib/settings/queries";
-import { useUiStore } from "@/lib/stores/ui";
+import { isRepoTab, useUiStore } from "@/lib/stores/ui";
 import { repositoryDocumentId } from "@/lib/stores/work-documents";
 import { toastError } from "@/lib/toast";
 import { scopeRepoWindow } from "./ownership";
@@ -90,6 +90,10 @@ export function DetachedRepoWindow() {
     const registrations = [
       listen<string>("repo-window-activated", ({ payload }) => {
         if (live && payload === current.label) setActive(true);
+      }),
+      listen<string>("repo-window-focus-tab", ({ payload }) => {
+        if (live && !resolving.current && isRepoTab(payload))
+          useUiStore.getState().setRepoTab(payload);
       }),
       listen<string>("repo-window-return-cancelled", ({ payload }) => {
         if (!live || payload !== current.label) return;

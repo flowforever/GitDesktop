@@ -1,11 +1,24 @@
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DetachedRepoWindow } from "@/features/repo-windows/DetachedRepoWindow";
 import {
   forgetRepoWindow,
+  rememberRepoWindow,
   repoWindowMatches,
 } from "@/features/repo-windows/ownership";
 import { captureRepoWindow } from "@/features/repo-windows/snapshot";
 import { useRepoWindows } from "@/features/repo-windows/useRepoWindows";
+import { DEFAULT_SETTINGS } from "@/lib/settings/heal";
+import { settingsKeys } from "@/lib/settings/queries";
 import { useUiStore } from "@/lib/stores/ui";
 import { repositoryDocumentId } from "@/lib/stores/work-documents";
 
@@ -30,6 +43,19 @@ vi.mock("@tauri-apps/api/event", () => ({
     return () => mocked.listeners.delete(event);
   },
 }));
+vi.mock("@tauri-apps/api/window", async (original) => ({
+  ...(await original<typeof import("@tauri-apps/api/window")>()),
+  getCurrentWindow: () => ({
+    label: "repo-work-20",
+    onFocusChanged: async () => () => undefined,
+  }),
+}));
+vi.mock("@/features/repository/RepositoryView", async () => {
+  const { useUiStore: store } = await import("@/lib/stores/ui");
+  return {
+    RepositoryView: () => <div>{store((state) => state.repoTab)}</div>,
+  };
+});
 vi.mock("@/lib/git/api/repo", async (original) => ({
   ...(await original<typeof import("@/lib/git/api/repo")>()),
   validateRepo: async (path: string) => ({ root: path, name: "project" }),
@@ -160,6 +186,76 @@ describe("repository window lifecycle", () => {
       label,
       landed: false,
     });
+  });
+
+  it("waits for the Settings leave decision before focusing the owner on Changes", async () => {
+    mocked.call.mockResolvedValue(true);
+    rememberRepoWindow(id, label);
+    useUiStore.setState(useUiStore.getInitialState(), true);
+    ui().openSettings("notifications");
+    let resume: (() => void) | undefined;
+    const guard = vi.fn((proposed: () => void) => {
+      resume = proposed;
+    });
+    ui().setSettingsLeaveGuard(guard);
+    const onApplied = vi.fn();
+
+    ui().openRepo(checkout, { tab: "changes", onApplied });
+    expect(guard).toHaveBeenCalledOnce();
+    expect(mocked.call).not.toHaveBeenCalled();
+    expect(onApplied).not.toHaveBeenCalled();
+    expect(ui().view).toBe("settings");
+
+    // Cancelling this choice means the guard does not run its resume callback.
+    resume = undefined;
+    ui().openRepo(checkout, { tab: "changes", onApplied });
+    expect(mocked.call).not.toHaveBeenCalled();
+    expect(resume).toBeDefined();
+    ui().setSettingsLeaveGuard(null);
+    await act(async () => resume?.());
+
+    expect(mocked.call).toHaveBeenCalledExactlyOnceWith("repo_window_focus", {
+      id,
+      tab: "changes",
+    });
+    expect(onApplied).toHaveBeenCalledOnce();
+    expect(ui().workDocuments.repositories ?? []).toHaveLength(0);
+    expect(ui().view).toBe("settings");
+  });
+
+  it("lands on Changes in the existing detached window and preserves the draft after a refused return", async () => {
+    ui().setRepoTab("worktrees");
+    setDraft("draft stays in detached window");
+    const snapshot = captureRepoWindow(id);
+    useUiStore.setState(useUiStore.getInitialState(), true);
+    mocked.call.mockImplementation(async (command) => {
+      if (command === "repo_window_boot") return { phase: "active", snapshot };
+    });
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity } },
+    });
+    client.setQueryData(settingsKeys.settings, DEFAULT_SETTINGS);
+    render(
+      <QueryClientProvider client={client}>
+        <DetachedRepoWindow />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("worktrees")).toBeVisible();
+    act(() => emit("repo-window-focus-tab", "changes"));
+    expect(screen.getByText("changes")).toBeVisible();
+    expect(ui().workDocuments.activeId).toBe(id);
+
+    const dock = screen.getByRole("button", { name: "Move to Main Window" });
+    await act(async () => fireEvent.click(dock));
+    expect(dock).toBeDisabled();
+    act(() => emit("repo-window-return-cancelled", label));
+    expect(dock).toBeEnabled();
+    expect(ui().repoTab).toBe("changes");
+    expect(ui().commitDrafts[`${checkout.root}:main`]?.title).toBe(
+      "draft stays in detached window",
+    );
+    sessionStorage.clear();
   });
 
   it("recovers an in-flight return while the main store remounts", async () => {

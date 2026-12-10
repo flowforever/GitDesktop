@@ -45,9 +45,17 @@ export function repoWindowMatches(id: string, label: string) {
 
 /** Keep main-window opens on the owning checkout and reject navigation out
  * of a detached checkout; only the explicit return path bypasses this gate. */
-export function interceptRepoWindowOpen(id: string): boolean {
+export function interceptRepoWindowOpen(
+  id: string,
+  tab?: RepoTab,
+  onApplied?: () => void,
+): boolean {
   if (ownCheckout !== undefined) return ownCheckout !== id;
   if (!detached.has(id)) return false;
-  void invoke("repo_window_focus", { id }).catch(() => undefined);
+  void invoke<boolean>("repo_window_focus", { id, tab })
+    .then((focused) => {
+      if (focused) onApplied?.();
+    })
+    .catch(toastError);
   return true;
 }

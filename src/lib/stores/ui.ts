@@ -988,8 +988,8 @@ export const useUiStore = create<UiState>()((set, get) => {
             },
       ),
     openRepositories: () => {
-      if (forwardRepoWindowNavigation({ kind: "repositories" })) return;
       if (interceptSettingsLeave(() => get().openRepositories())) return;
+      if (forwardRepoWindowNavigation({ kind: "repositories" })) return;
       bumpEpochNow();
       startViewTransition(() =>
         set({
@@ -1156,15 +1156,6 @@ export const useUiStore = create<UiState>()((set, get) => {
     setSettingsLeaveGuard: (guard) => set({ settingsLeaveGuard: guard }),
 
     openRepo: (info, opts) => {
-      const target = repositoryDocumentId({ repoPath: info.root });
-      if (!opts?.returningRepository && interceptRepoWindowOpen(target)) {
-        forwardRepoWindowNavigation({
-          kind: "checkout",
-          path: info.root,
-          tab: opts?.tab,
-        });
-        return;
-      }
       if (
         !opts?.bypassLeaveGuard &&
         interceptSettingsLeave(() => get().openRepo(info, opts))
@@ -1176,7 +1167,24 @@ export const useUiStore = create<UiState>()((set, get) => {
         startViewTransition(() => {
           if (opts?.stillValid?.(epochAtRequest) === false) return;
           const id = repositoryDocumentId({ repoPath: info.root });
-          if (!opts?.returningRepository && interceptRepoWindowOpen(id)) return;
+          const acknowledgeDetachedOpen = opts?.onApplied;
+          if (
+            !opts?.returningRepository &&
+            interceptRepoWindowOpen(id, opts?.tab, () => {
+              if (
+                get().interactionEpoch === epochAtRequest &&
+                opts?.stillValid?.(epochAtRequest) !== false
+              )
+                acknowledgeDetachedOpen?.();
+            })
+          ) {
+            forwardRepoWindowNavigation({
+              kind: "checkout",
+              path: info.root,
+              tab: opts?.tab,
+            });
+            return;
+          }
           const handedOff = opts?.returningRepository;
           if (handedOff && repositoryDocumentId(handedOff) !== id) return;
           const saved =
@@ -1232,8 +1240,8 @@ export const useUiStore = create<UiState>()((set, get) => {
       });
     },
     closeRepo: () => {
-      if (forwardRepoWindowNavigation({ kind: "repositories" })) return;
       if (interceptSettingsLeave(() => get().closeRepo())) return;
+      if (forwardRepoWindowNavigation({ kind: "repositories" })) return;
       get().closeRepoUnguarded();
     },
     closeRepoUnguarded: () => {
@@ -1276,17 +1284,6 @@ export const useUiStore = create<UiState>()((set, get) => {
       }
     },
     openPr: (target) => {
-      if (
-        target.kind === "remote" &&
-        target.document &&
-        forwardRepoWindowNavigation({
-          kind: "review",
-          path: target.repoPath,
-          number: Number(target.ref),
-          section: target.section,
-        })
-      )
-        return;
       if (interceptSettingsLeave(() => get().openPr(target))) return;
       const epochAtRequest = bumpEpochNow();
       // Read at request time (repoViewMotion), so a warm-up hold can't move it.
@@ -1298,6 +1295,17 @@ export const useUiStore = create<UiState>()((set, get) => {
           // at request time. The caller gets this navigation's own epoch to compare
           // against.
           if (target.stillValid?.(epochAtRequest) === false) return;
+          if (
+            target.kind === "remote" &&
+            target.document &&
+            forwardRepoWindowNavigation({
+              kind: "review",
+              path: target.repoPath,
+              number: Number(target.ref),
+              section: target.section,
+            })
+          )
+            return;
           if (
             target.document &&
             focusDetachedReview(
@@ -1703,8 +1711,8 @@ export const useUiStore = create<UiState>()((set, get) => {
       );
     },
     openHelp: () => {
-      if (forwardRepoWindowNavigation({ kind: "help" })) return;
       if (interceptSettingsLeave(() => get().openHelp())) return;
+      if (forwardRepoWindowNavigation({ kind: "help" })) return;
       bumpEpochNow();
       startViewTransition(() => {
         const { view } = get();
