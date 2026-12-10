@@ -73,6 +73,13 @@ check. The stable application and its release workflow are unchanged.
 
 ## CI without release secrets
 
+The PR macOS DMG fixture runs for updater, packaging and relevant dependency
+changes. The scope job reports the decision in the Actions run. It uses the
+verified PR merge diff and can skip frontend-only tests or a shared Rust file
+change limited to audited unrelated command registrations. Missing or unexpected
+diffs and manual runs still run the fixture. The remaining PR checks and the
+stable release signing and validation stages are unchanged.
+
 The read-only `preview-updater-check` workflow runs focused UI/consent and
 version tests, then `bash .github/scripts/check-preview-signature.sh`. The
 script generates an ephemeral test key, uses the real Tauri signer to sign
