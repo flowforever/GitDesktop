@@ -895,7 +895,7 @@ describe("RemotePrView header disclosure", () => {
     const overview = within(title.closest("header")!);
     const fields = overview
       .getByRole("group", { name: "Assignees" })
-      .closest(".review-workbench-summary-fields")!;
+      .closest<HTMLElement>(".review-workbench-summary-fields")!;
     expect(
       within(fields)
         .getAllByRole("group")
