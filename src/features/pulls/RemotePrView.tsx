@@ -4981,9 +4981,10 @@ export function RemotePrView({
                   </Button>
                 </div>
               </div>
-              <h2 className="review-workbench-title min-w-0 text-xl font-bold tracking-tight sm:text-[28px]/9">
-                {pr.title}
-              </h2>
+              <DetailTitleRow
+                heading={pr.title}
+                headingClassName="review-workbench-title min-w-0 text-xl font-bold tracking-tight sm:text-[28px]/9"
+              />
               <div className="review-workbench-meta flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
                 <span
                   className={cn(
