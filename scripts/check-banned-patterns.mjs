@@ -5629,8 +5629,6 @@ export const CHECKS = [
       // Recording the last-seen version, single-arg: a failure only shows the
       // notes again next launch.
       "src/features/updates/WhatsNew.tsx",
-      // Dismissing the guide nudge, single-arg: a cosmetic preference.
-      "src/features/welcome/WelcomeScreen.tsx",
     ],
     message:
       "react-query gates per-call mutation callbacks on the observer still having listeners, so a dialog close, a Settings rail switch, an <Activity> tab hide, or a keyed pane remount mid-flight drops the toast, teardown, and navigation that lived in them — await mutateAsync and put the outcome in the continuation (re-checking the live repo before closing, clearing, or deselecting anything: RepositoryView survives a repo switch), so a bare .mutate( (or a `const { mutate }` destructure that reaches one) needs an allowlist entry with rationale",

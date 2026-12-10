@@ -7,6 +7,7 @@ import {
   GearIcon,
   GitForkIcon,
 } from "@phosphor-icons/react";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -15,12 +16,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { appDisplayName } from "@/lib/app-display-name";
 import { formatBinding } from "@/lib/hotkeys/binding";
 import { dispatchAction, useEffectiveBindings } from "@/lib/hotkeys/hotkeys";
-import { useT } from "@/lib/i18n/runtime";
-import { useSaveSettings, useSettings } from "@/lib/settings/queries";
+import { useLanguage, useT } from "@/lib/i18n/runtime";
+import { useSettings } from "@/lib/settings/queries";
 import { useUiStore } from "@/lib/stores/ui";
+import { toastErrorWithNote } from "@/lib/toast";
 import { RecentRepoList } from "./RecentRepoList";
 import { RecentWorktreesPanel } from "./RecentWorktreesPanel";
 import { RepositoryAutoScan } from "./RepositoryAutoScan";
@@ -50,16 +51,16 @@ const ACTIONS = [
 export function WelcomeScreen() {
   const t = useT();
   const openSettings = useUiStore((s) => s.openSettings);
-  const openHelp = useUiStore((s) => s.openHelp);
+  const language = useLanguage();
   const openExplore = useUiStore((s) => s.openExplore);
   const settings = useSettings();
-  const saveSettings = useSaveSettings();
   const bindings = useEffectiveBindings();
 
-  function dismissNudge() {
-    if (settings.data) {
-      saveSettings.mutate({ ...settings.data, seenGuideNudge: true });
-    }
+  function openGuide() {
+    const suffix = language === "zh-CN" ? "" : "en/";
+    void openUrl(`https://flowforever.github.io/GitDesktop/${suffix}`).catch(
+      (error) => toastErrorWithNote(error, t("Couldn't open the user guide")),
+    );
   }
 
   return (
@@ -67,10 +68,7 @@ export function WelcomeScreen() {
       <ScrollArea className="repositories-outer min-h-0 flex-1 overflow-hidden">
         <main className="repositories-frame">
           <header className="repositories-header">
-            <div>
-              <h1>{t("Repositories")}</h1>
-              <p>Open a local repository or pick up where you left off.</p>
-            </div>
+            <h1 className="sr-only">{t("Repositories")}</h1>
             <div
               className="repositories-actions"
               role="group"
@@ -116,7 +114,7 @@ export function WelcomeScreen() {
                     <GearIcon aria-hidden />
                     {t("Settings")}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={openHelp}>
+                  <DropdownMenuItem onClick={openGuide}>
                     <BookOpenIcon aria-hidden />
                     {t("User guide")}
                   </DropdownMenuItem>
@@ -124,25 +122,6 @@ export function WelcomeScreen() {
               </DropdownMenu>
             </div>
           </header>
-          {settings.data && !settings.data.seenGuideNudge && (
-            <div className="repositories-guide">
-              <span>
-                Get familiar with {appDisplayName} in the built-in guide.
-              </span>
-              <Button size="xs" variant="ghost" onClick={dismissNudge}>
-                Dismiss
-              </Button>
-              <Button
-                size="xs"
-                onClick={() => {
-                  dismissNudge();
-                  openHelp();
-                }}
-              >
-                Open guide
-              </Button>
-            </div>
-          )}
           <div className="repositories-layout" aria-busy={settings.isPending}>
             {!settings.isPending && <RecentRepoList />}
             <aside

@@ -22,6 +22,7 @@ import {
   DEFAULT_SETTINGS,
   loadSettings,
   type RecentRepo,
+  setRepoPinned,
 } from "@/lib/settings/api";
 import { settingsKeys } from "@/lib/settings/queries";
 import { useUiStore } from "@/lib/stores/ui";
@@ -39,6 +40,7 @@ vi.mock("@/lib/last-checkout/hint", () => ({ useReopenHint: () => null }));
 vi.mock("@/lib/settings/api", async (original) => ({
   ...(await original<typeof import("@/lib/settings/api")>()),
   loadSettings: vi.fn(),
+  setRepoPinned: vi.fn(),
 }));
 
 const ROOT = "/repos/alpha";
@@ -74,6 +76,7 @@ const clients: QueryClient[] = [];
 let previousTransport: ReturnType<typeof getTransport>;
 let previousOnline: boolean;
 let calls: { command: string; args?: Record<string, unknown> }[];
+let observed: { repoPath: string; timestamp: number; editing: boolean }[];
 let readTrees: () => Promise<UserWorktree[]>;
 
 Element.prototype.scrollIntoView ??= () => undefined;
@@ -89,6 +92,7 @@ beforeEach(() => {
   });
   useUiStore.setState(useUiStore.getInitialState(), true);
   calls = [];
+  observed = [];
   readTrees = async () => TREES;
   previousOnline = onlineManager.isOnline();
   previousTransport = getTransport();
@@ -98,6 +102,8 @@ beforeEach(() => {
       args?: Record<string, unknown>,
     ): Promise<T> {
       calls.push({ command, args });
+      if (command === "agent_progress_recent_repositories")
+        return observed as T;
       if (command === "git_worktree_list_user") return (await readTrees()) as T;
       throw new Error(`Unexpected command: ${command}`);
     },
@@ -110,7 +116,7 @@ afterEach(() => {
   installTransport(previousTransport);
 });
 
-function show(showWorktrees = true) {
+function show(showWorktrees = true, workbench = false) {
   const settings: AppSettings = {
     ...structuredClone(DEFAULT_SETTINGS),
     recentRepos: RECENTS,
@@ -135,6 +141,7 @@ function show(showWorktrees = true) {
     <QueryClientProvider client={client}>
       <RepoList
         showWorktrees={showWorktrees}
+        workbench={workbench}
         onAliasRepo={() => undefined}
         onRemoveRepo={() => undefined}
       />
@@ -333,4 +340,29 @@ describe("repository row worktree dropdown", () => {
     await act(async () => finish(false));
     expect(option("alpha")).toBeEnabled();
   });
+});
+
+it("shows tracked edits above pinned checkouts and pins from the repository menu", async () => {
+  observed = [{ repoPath: ROOT, timestamp: Date.now() - 2_000, editing: true }];
+  const { settings, user } = show(true, true);
+  vi.mocked(setRepoPinned).mockImplementation(async (_path, pinned) => {
+    const committed = {
+      ...settings,
+      recentRepos: [RECENTS[0], { ...RECENTS[1], pinned }],
+    };
+    vi.mocked(loadSettings).mockResolvedValue(committed);
+    return committed;
+  });
+  expect(await screen.findByText("AI editing")).toBeVisible();
+  expect(screen.getByRole("button", { name: /Recent activity/ })).toBeVisible();
+  expect(screen.queryByText("Recently opened")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Actions for bravo" }));
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Pin repository" }),
+  );
+  await waitFor(() =>
+    expect(setRepoPinned).toHaveBeenCalledWith("/repos/bravo", true),
+  );
+  expect(await screen.findByRole("button", { name: /Pinned/ })).toBeVisible();
+  expect(screen.getAllByRole("option", { name: /bravo/ })).toHaveLength(1);
 });
