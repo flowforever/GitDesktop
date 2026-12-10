@@ -779,22 +779,10 @@ const WRITER_HOOKS = {
 };
 const TRANSCRIPT_FILE = "src/features/sessions/AgentTranscript.tsx";
 const WRITER_ROSTER = {
-  [SURFACE]: { useSetHideWhitespace: 1, useDiffViewMode: 2 },
+  [SURFACE]: { useSetHideWhitespace: 1, useDiffViewMode: 1 },
   [VIEWER]: { useSetHideWhitespace: 1, useDiffViewMode: 1 },
   [TRANSCRIPT_FILE]: { useSetHideWhitespace: 1 },
 };
-/** Writes held instead by a `readOnly` the probe sets when the sheet opens:
- *  [file, the write's trimmed line, the source lines the hold rides]. */
-const HELD_BY_READONLY = [
-  [
-    SURFACE,
-    'if (value === "unified" || value === "split") mode.write(value);',
-    [
-      "          layout: lineComposerOpen(),\n",
-      "            readOnly={held.layout}\n            value={mode.effective}\n",
-    ],
-  ],
-];
 /** Where each hook is defined, so its own declaration isn't read as a use. */
 const HOOK_DEFINITIONS = {
   useSetHideWhitespace: "src/lib/settings/hide-whitespace.ts",
@@ -849,18 +837,6 @@ function pinWriterGuards(files) {
             throw new Error(
               `${rel}: ${name} is used as a value; call it where ${probe}() is checked`,
             );
-          const line = text
-            .slice(text.lastIndexOf("\n", pos) + 1, text.indexOf("\n", pos))
-            .trim();
-          const exempt = HELD_BY_READONLY.find(
-            ([f, l]) => f === rel && l === line,
-          );
-          if (exempt !== undefined) {
-            for (const hold of exempt[2])
-              if (!text.includes(hold))
-                throw new Error(`${rel}: the held write lost ${hold.trim()}`);
-            continue;
-          }
           const block = masked.slice(innermostBlock(masked, pos), pos);
           if (!block.includes(`if (${probe}()) {`))
             throw new Error(
@@ -871,6 +847,14 @@ function pinWriterGuards(files) {
     }
   }
   assert.deepEqual(seen, WRITER_ROSTER, "writers of the diff settings");
+  const sheet = files.get(SURFACE);
+  for (const held of [
+    "          layout: lineComposerOpen(),\n",
+    "            readOnly={held.layout}\n            value=",
+  ]) {
+    if (!sheet?.includes(held))
+      throw new Error(`the sheet's layout hold lost ${held.trim()}`);
+  }
 }
 
 test("every diff-settings writer checks its composer probe first", () => {
@@ -932,7 +916,7 @@ test("every diff-settings writer checks its composer probe first", () => {
       VIEWER,
       swap(
         files.get(VIEWER),
-        "      if (lineComposerOpen()) {\n        toast.info(LAYOUT_COMPOSER_HELD);\n        return;\n      }\n",
+        "    if (lineComposerOpen()) {\n      toast.info(LAYOUT_COMPOSER_HELD);\n      return;\n    }\n",
         "",
       ),
     ),

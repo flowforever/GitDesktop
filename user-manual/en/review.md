@@ -6,6 +6,8 @@
 
 ![An inline discussion expanded inside the Changes diff](../assets/screenshots/review-discussion-01543.webp)
 
+![The active file header puts navigation and the view switch after the line counts](../assets/screenshots/review-inline-file-header.webp)
+
 ![Merge, split Checkout and Conversation actions](../assets/screenshots/review-action-buttons.webp)
 
 ![Provider/model pickers and AI review actions](../assets/screenshots/review-ai-pickers.webp)
@@ -15,7 +17,7 @@ Review actions use the same rounded controls as the repository toolbar. **Checko
 The grouped tabs are always at the top of the Review Page. **Changes** (previously **Files**) shows the changed-file count when the full list is known.
 
 - **Conversation**: read the description and metadata, then the discussion timeline below it. Collapse metadata to make room. Hide non-discussion events if needed. Inline threads include a diff excerpt when the referenced revision can be verified. For supported file types, excerpts and suggested changes use syntax colors while keeping their `+`/`−` markers. To highlight a Markdown code block in a comment, specify its language after the opening backticks.
-- **Commits**: inspect changes commit by commit. **Changes**: use the file list and diff, switch changed/all files, and open relevant file context without checking out a different branch.
+- **Commits**: inspect changes commit by commit. **Changes**: use the file list and diff, switch changed/all files, and open relevant file context without checking out a different branch. Added and deleted text files open in **Unified** (inline); selecting **Split** in **Diff options** for one of these files does not change your saved layout.
 - **LGTM** adds a line to a nonempty comment draft, or posts a comment directly if the draft is empty. It is not GitLab **Approve**.
 
 Keep multiple MRs open. To compare them side by side, use **Open in New Window** from a review tab's context menu; reopening the same MR should focus the existing view. An Activity notification for a detached MR focuses that window and opens the requested Review section or conversation instead of creating another tab. The selected Review tab grows to show more of its title and scrolls into view. The available rail width caps how far it can grow. Keep unsent comments and check the MR, pipelines, and project permissions before posting, approving, or merging.
@@ -26,7 +28,7 @@ Use [MR AI Chat](ai-chat.md) for review prompts, attachments and saved conversat
 
 In a TypeScript, JavaScript, TSX or JSX file, **Cmd-click** (macOS), **Ctrl-click** (Windows or Linux), or use **Go to definition** from the code context menu. The definition opens to its line inside Review without changing your checkout. **Back to review** restores the original diff. The selected side supplies the revision; old-side jumps require a verified GitLab comparison. Files or dependencies missing from that revision cannot be resolved.
 
-Inline discussions appear under the matching code line in **Diff** and **Full file** when the comparison is available. A collapsed discussion adds no row; click the participant avatars by the line number to reopen it. Hover or focus the control to identify the participants. Expanded comments and replies use the provider’s avatar when available. Switching Diff / Full file retains expansion and draft replies. Older, outdated anchors remain in **Conversation** instead of being moved to a different line.
+Inline discussions appear under the matching code line in **Diff** and **Full file** when the comparison is available. A collapsed discussion adds no row; click the participant avatars by the line number to reopen it. Hover or focus the control to identify the participants. Expanded comments and replies use the provider’s avatar when available. Switching Diff / Full file retains expansion and draft replies. Each file remembers its own view while you scroll through the same MR revision. The active file header has **Previous / Next Change** and **Diff / Full file** on the same line, after the line counts. Older, outdated anchors remain in **Conversation** instead of being moved to a different line.
 
 ## Review keyboard controls
 

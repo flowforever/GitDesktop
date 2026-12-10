@@ -63,7 +63,7 @@ type FileRow = {
   deletions?: number;
 };
 
-const STICKY_INSET = 24;
+const STICKY_INSET = 4;
 const noGate = () => () => undefined;
 
 /** Keep the existing changed-file order. A preview goes by path immediately
@@ -105,6 +105,7 @@ export function PrContinuousFiles({
   onVisible,
   onClosePreview,
   renderFile,
+  renderHeaderActions,
 }: {
   rows: readonly FileRow[];
   active: string | null;
@@ -115,6 +116,7 @@ export function PrContinuousFiles({
   onVisible: (path: string) => void;
   onClosePreview: (path: string) => void;
   renderFile: (row: FileRow) => ReactNode;
+  renderHeaderActions?: (row: FileRow) => ReactNode;
 }) {
   const t = useT();
   const [nearby, setNearby] = useState<ReadonlySet<string>>(() => new Set());
@@ -326,7 +328,12 @@ export function PrContinuousFiles({
       data-follow-content={follow}
       data-mr-review-scroller
       data-mr-review-flow
-      style={{ "--review-file-min": `${viewport}px` } as CSSProperties}
+      style={
+        {
+          "--review-file-min": `${viewport}px`,
+          "--review-sticky-inset": `${STICKY_INSET}px`,
+        } as CSSProperties
+      }
       onFocusCapture={(event) => {
         const path =
           event.target.closest<HTMLElement>("[data-review-flow-path]")?.dataset
@@ -370,7 +377,10 @@ export function PrContinuousFiles({
                 : undefined
             }
           >
-            <header className="review-continuous-file-header">
+            <header
+              className="review-continuous-file-header"
+              data-review-file-header
+            >
               <PathText
                 path={row.path}
                 className="min-w-0 flex-1 font-mono text-xs"
@@ -396,9 +406,10 @@ export function PrContinuousFiles({
                     added: row.additions ?? 0,
                     deleted: row.deletions ?? 0,
                   }}
-                  className="font-mono text-xs"
+                  className="shrink-0 whitespace-nowrap font-mono text-xs"
                 />
               )}
+              {current && !row.temporary && renderHeaderActions?.(row)}
             </header>
             {draw && (
               <DiffPaneHold.Provider

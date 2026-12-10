@@ -58,6 +58,7 @@ import {
   type HeaderOnlyDiff,
   headerOnlyMessage,
   modeChangeMessage,
+  oneSidedTextDiff,
   sectionOldFilePath,
   type TypechangeHalves,
   typechangeHalves,
@@ -310,23 +311,41 @@ function pastSyntaxCap(diffText: string): boolean {
 
 type DiffViewMode = AppSettings["diffViewMode"];
 
-/**
- * The persisted Unified/Split preference as the pane shows it, and its writer.
- * While `splitDisabled` (the pane is too narrow, see
- * {@link SPLIT_MIN_CONTAINER_PX}) the pane shows unified and the writer is
- * withheld: a persisted `split` must survive the narrow pane that hid it.
- */
-export function useDiffViewMode(splitDisabled: boolean): {
+type DiffLayout = {
   effective: DiffViewMode;
   write: (value: DiffViewMode) => void;
-} {
+};
+
+/** A one-sided file starts unified; its layout switch is local, not a preference write. */
+export function useDiffViewMode(
+  splitDisabled: boolean,
+  fileKey: string,
+  text: string,
+): DiffLayout {
   const settings = useSettings();
   const saveSettings = useSaveSettings();
+  const kind = useMemo(() => oneSidedTextDiff(text), [text]);
+  const scope = kind === null ? null : JSON.stringify([fileKey, kind]);
+  const [choice, setChoice] = useState<{
+    scope: string | null;
+    mode: DiffViewMode;
+  }>({ scope, mode: "unified" });
+  if (choice.scope !== scope) setChoice({ scope, mode: "unified" });
+
   const effective = splitDisabled
     ? "unified"
-    : (settings.data?.diffViewMode ?? "unified");
+    : scope === null
+      ? (settings.data?.diffViewMode ?? "unified")
+      : choice.scope === scope
+        ? choice.mode
+        : "unified";
   const write = (value: DiffViewMode) => {
-    if (splitDisabled || !settings.data) return;
+    if (splitDisabled) return;
+    if (scope !== null) {
+      setChoice({ scope, mode: value });
+      return;
+    }
+    if (!settings.data) return;
     void saveSettings
       .mutateAsync({ ...settings.data, diffViewMode: value })
       .catch(toastError);
@@ -352,6 +371,7 @@ export function GitDiffView({
   lineAnchors,
   lineWidget,
   forceUnified,
+  layoutOverride,
   revealLanding,
   scrollerRef,
   rebuildsOnWhitespace,
@@ -377,6 +397,7 @@ export function GitDiffView({
   /** Render unified whatever the preference says — the measuring pane sets this
    *  when it's too narrow for split. Omitted = follow the preference. */
   forceUnified?: boolean;
+  layoutOverride?: DiffViewMode;
   /** Where focus lands when Show full diff takes its own button away and the
    *  diff's own group isn't mounted to take it (the host's path-row controls).
    *  Omitted = a sink rendered beside the diff. */
@@ -409,6 +430,7 @@ export function GitDiffView({
           lineAnchors={lineAnchors}
           lineWidget={lineWidget}
           forceUnified={forceUnified}
+          layoutOverride={layoutOverride}
           revealLanding={revealLanding ?? sinkRef}
           scrollerRef={scrollerRef}
           rebuildsOnWhitespace={rebuildsOnWhitespace}
@@ -1158,6 +1180,7 @@ function RenderedDiff({
   lineAnchors,
   lineWidget,
   forceUnified,
+  layoutOverride,
   revealLanding,
   scrollerRef,
   rebuildsOnWhitespace = false,
@@ -1173,6 +1196,7 @@ function RenderedDiff({
   lineAnchors?: DiffLineAnchor[];
   lineWidget?: LineWidget;
   forceUnified?: boolean;
+  layoutOverride?: DiffViewMode;
   revealLanding?: { readonly current: HTMLElement | null };
   scrollerRef?: { readonly current: HTMLElement | null };
   rebuildsOnWhitespace?: boolean;
@@ -1180,11 +1204,14 @@ function RenderedDiff({
   const settings = useSettings();
   const isDark = useIsDark();
   const composerHeld = useLineComposerOpen();
+  const oneSided = useMemo(() => oneSidedTextDiff(text) !== null, [text]);
   // The narrow-pane override renders unified without ever writing the setting,
   // so widening the pane restores the user's split preference on its own.
   const viewMode = forceUnified
     ? "unified"
-    : (settings.data?.diffViewMode ?? "unified");
+    : (layoutOverride ??
+      (oneSided ? "unified" : settings.data?.diffViewMode) ??
+      "unified");
 
   // Large diffs are capped (the renderer isn't virtualized — see cap-diff.ts);
   // "Show full diff" opts into the whole thing. Reset when the file changes so
@@ -1945,11 +1972,15 @@ const SPLIT_NARROW_REASON = "Pane too narrow for split view";
  */
 export function DiffOptionsSheet({
   splitDisabled,
+  mode,
+  onModeChange,
   whitespace,
   stagingSide,
 }: {
   /** The pane is too narrow for split (the host's `narrowPane`). */
   splitDisabled: boolean;
+  mode: DiffViewMode;
+  onModeChange: (next: DiffViewMode) => void;
   /** Absent: the host has no whitespace mode, so its section, the gear's dot
    *  and the hidden-state name are all absent too. */
   whitespace?: {
@@ -1962,7 +1993,6 @@ export function DiffOptionsSheet({
   stagingSide?: StagingSide;
 }) {
   const hidden = useHideWhitespace();
-  const mode = useDiffViewMode(splitDisabled);
   // An open line composer holds the radios wherever it is (`lineComposerOpen`)
   // and the checkbox only on a diff a whitespace flip re-reads
   // (`whitespaceComposerOpen`). One can't open or close while focus is in the
@@ -2093,11 +2123,11 @@ export function DiffOptionsSheet({
           <RadioGroup
             aria-labelledby={displayId}
             readOnly={held.layout}
-            value={mode.effective}
+            value={mode}
             onValueChange={(value) => {
               // Base UI types the group's value as `any`; the writer refuses
               // every pick while the narrow pane overrides the preference.
-              if (value === "unified" || value === "split") mode.write(value);
+              if (value === "unified" || value === "split") onModeChange(value);
             }}
           >
             <div
@@ -2483,22 +2513,22 @@ export function DiffContent({
     () => flipWhitespace(!hideWhitespace),
     interactive && whitespaceControl,
   );
-  const viewMode = useDiffViewMode(narrowPane);
+  const viewMode = useDiffViewMode(narrowPane, filePath, data?.text ?? "");
   // The layout flip rebuilds the view too, so an open composer refuses it the
   // same way, probed at fire time (opening one re-renders nothing here).
-  function flipMode() {
+  function setViewMode(next: DiffViewMode) {
     if (lineComposerOpen()) {
       toast.info(LAYOUT_COMPOSER_HELD);
       return;
     }
-    viewMode.write(viewMode.effective === "unified" ? "split" : "unified");
+    viewMode.write(next);
   }
   // Offered only while a diff is laid out (the toolbar arm, outside Preview),
   // so the flip shows where it is asked; the sheet also takes a pick on the
   // whitespace-only and stale arms. Never under the narrow pane's override.
   useHotkeyAction(
     "toggle-diff-view-mode",
-    flipMode,
+    () => setViewMode(viewMode.effective === "unified" ? "split" : "unified"),
     interactive && showsToolbar && !previewOn && !narrowPane,
   );
   // The two arms below with a blank body: a pending read (a parked one says so
@@ -2574,6 +2604,8 @@ export function DiffContent({
         {!previewOn && (showsToolbar || whitespaceOnly || modeStale) && (
           <span className="contents" ref={captureHeldRef}>
             <DiffOptionsSheet
+              mode={viewMode.effective}
+              onModeChange={setViewMode}
               splitDisabled={narrowPane}
               // The note shows on the whitespace-only arm, whose flip off
               // returns to the staging view. Gap: readViewDiff drops the plain
@@ -2877,6 +2909,7 @@ export function DiffContent({
               lineAnchors={lineAnchors}
               lineWidget={lineWidget}
               forceUnified={narrowPane}
+              layoutOverride={viewMode.effective}
               revealLanding={controlsRef}
               scrollerRef={scrollerRef}
               rebuildsOnWhitespace={whitespaceControl}

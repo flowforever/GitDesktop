@@ -628,9 +628,6 @@ function WorkingTreeDiff({
   // measured, which stays on the preference so the first paint doesn't flash).
   const [paneRef, paneWidth] = useContainerWidth<HTMLDivElement>();
   const narrowPane = paneWidth !== null && paneWidth < SPLIT_MIN_CONTAINER_PX;
-  const viewMode = narrowPane
-    ? "unified"
-    : (settings.data?.diffViewMode ?? "unified");
   const [discard, setDiscard] = useState<{
     label: string;
     run: () => void;
@@ -1243,18 +1240,22 @@ function WorkingTreeDiff({
   // This toolbar's own registration too, offered only where its sheet's Diff
   // display section takes a pick (never under the narrow pane's override).
   // The layout is app-wide as well, so an open composer refuses it the same way.
-  const diffViewMode = useDiffViewMode(narrowPane);
+  const diffViewMode = useDiffViewMode(
+    narrowPane,
+    JSON.stringify([repoPath, file.path, file.staged]),
+    shownView?.text ?? "",
+  );
+  function setViewMode(next: typeof diffViewMode.effective) {
+    if (lineComposerOpen()) {
+      toast.info(LAYOUT_COMPOSER_HELD);
+      return;
+    }
+    diffViewMode.write(next);
+  }
   useHotkeyAction(
     "toggle-diff-view-mode",
-    () => {
-      if (lineComposerOpen()) {
-        toast.info(LAYOUT_COMPOSER_HELD);
-        return;
-      }
-      diffViewMode.write(
-        diffViewMode.effective === "unified" ? "split" : "unified",
-      );
-    },
+    () =>
+      setViewMode(diffViewMode.effective === "unified" ? "split" : "unified"),
     interactive &&
       shownView !== null &&
       selection === null &&
@@ -1522,6 +1523,8 @@ function WorkingTreeDiff({
                     />
                   </span>
                   <DiffOptionsSheet
+                    mode={diffViewMode.effective}
+                    onModeChange={setViewMode}
                     splitDisabled={narrowPane}
                     stagingSide={stagingSide}
                     whitespace={{
@@ -1644,7 +1647,7 @@ function WorkingTreeDiff({
               oldPath={shownView.oldPath}
               diffText={shownView.text}
               contentRevs={workingRevs}
-              viewMode={viewMode}
+              viewMode={diffViewMode.effective}
               isDark={isDark}
               hunks={shownView.hunks}
               staged={file.staged}

@@ -586,7 +586,6 @@
 }
 
 .review-continuous-flow {
-  --review-sticky-inset: 24px;
   flex: 1 1 0%;
   min-block-size: 0;
   min-inline-size: 0;

@@ -479,6 +479,21 @@ function endLine(
   };
 }
 
+/** Detect a missing file side, not merely a hunk containing only + or - rows. */
+export function oneSidedTextDiff(text: string): "added" | "deleted" | null {
+  const hunk = /^@@ /m.exec(text);
+  if (!hunk || text.indexOf("\ndiff --git ", hunk.index) !== -1) return null;
+  const paths = /^--- ([^\r\n]+)\r?\n\+\+\+ ([^\r\n]+)\r?\n$/m.exec(
+    text.slice(0, hunk.index),
+  );
+  if (!paths || paths.index + paths[0].length !== hunk.index) return null;
+  const absent = (path: string) => path.split("\t", 1)[0] === "/dev/null";
+  const oldAbsent = absent(paths[1]);
+  const newAbsent = absent(paths[2]);
+  if (oldAbsent === newAbsent) return null;
+  return oldAbsent ? "added" : "deleted";
+}
+
 /** True when a FileDiff's text holds two sections of the row's own path: git
  *  splits a file↔symlink typechange into a deletion and a creation of it. */
 export function isTypechangeDiff(text: string, path: string): boolean {

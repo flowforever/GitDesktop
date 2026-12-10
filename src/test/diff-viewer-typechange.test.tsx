@@ -48,12 +48,15 @@ const STAGING = /Stage|Unstage|Discard/;
  *  the diff renderer's rows, which jsdom never lays out. */
 const LINE_STAGING_HINT = /Drag across the line numbers to/;
 
-function renderViewer(diff: FileDiff) {
+function renderViewer(diff: FileDiff, mode: "unified" | "split" = "unified") {
   vi.mocked(gitDiffFile).mockResolvedValue(diff);
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  client.setQueryData(settingsKeys.settings, DEFAULT_SETTINGS);
+  client.setQueryData(settingsKeys.settings, {
+    ...DEFAULT_SETTINGS,
+    diffViewMode: mode,
+  });
   return render(
     <QueryClientProvider client={client}>
       <DiffViewer repoPath="/repo" />
@@ -107,6 +110,33 @@ describe("DiffViewer on a typechange with a binary half", () => {
     });
     expect(await screen.findByText(LINE_STAGING_HINT)).toBeTruthy();
     expect(screen.queryByText("Binary file added")).toBeNull();
+  });
+});
+
+describe("one-sided layout in the local staging viewer", () => {
+  it.each([
+    "--- /dev/null\n+++ b/x\n@@ -0,0 +1 @@\n+new-line\n",
+    "--- a/x\n+++ /dev/null\n@@ -1 +0,0 @@\n-old-line\n",
+  ])("uses Unified despite a saved Split preference (%s)", async (patch) => {
+    renderViewer(
+      {
+        filePath: "x",
+        text: `diff --git a/x b/x\n${patch}`,
+        isBinary: false,
+        isTruncated: false,
+      },
+      "split",
+    );
+    expect(await screen.findByText(LINE_STAGING_HINT)).toBeTruthy();
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Diff options" }));
+    expect(screen.getByRole("radio", { name: "Unified" })).toBeChecked();
+    expect(
+      screen.queryByRole("separator", {
+        name: "Resize old and new diff panes",
+      }),
+    ).toBeNull();
   });
 });
 

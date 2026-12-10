@@ -354,6 +354,90 @@ describe("changed-file full source", () => {
     },
   );
 
+  it("keeps each file's mode through continuous scroll and lazy remount", async () => {
+    const user = userEvent.setup();
+    const view = mountPane({
+      continuous: { follow: true, lineWidgetFor: () => undefined },
+      fileDiffLookup: (path) => patch(path).text,
+    });
+    comparison.mockImplementation(async (_repo, _number, headSha, path) => ({
+      baseSha: BASE,
+      headSha,
+      oldPath: path,
+      newPath: path,
+      before: fileBytes("prefix\nbefore\nsuffix\n"),
+      after: fileBytes("prefix\nafter\nsuffix\n"),
+      patch: NATIVE_PATCH,
+    }));
+    const host = screen.getByRole("region", {
+      name: "Continuous file changes",
+    });
+    Object.defineProperties(host, {
+      clientHeight: { value: 600 },
+      scrollHeight: { value: 3000 },
+    });
+    vi.spyOn(host, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 800, 600),
+    );
+    const cards = Array.from(
+      host.querySelectorAll<HTMLElement>("[data-review-flow-path]"),
+    );
+    cards.forEach((card, index) => {
+      vi.spyOn(card, "getBoundingClientRect").mockImplementation(
+        () => new DOMRect(0, index * 760 - host.scrollTop, 800, 760),
+      );
+    });
+    const full = () => screen.getByRole("button", { name: "Full file" });
+    const isFull = (value: boolean) =>
+      expect(full()).toHaveAttribute("aria-pressed", String(value));
+    const scroll = async (index: number, path: string) => {
+      host.scrollTop = index * 760;
+      await act(async () => {
+        fireEvent.scroll(host);
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => resolve()),
+        );
+      });
+      expect(host.querySelector('[data-flow-current="true"]')).toHaveAttribute(
+        "data-review-flow-path",
+        path,
+      );
+    };
+    const activeHeader = () =>
+      host.querySelector(
+        '[data-flow-current="true"] [data-review-file-header]',
+      );
+    expect(activeHeader()).toContainElement(full());
+    expect(
+      view.container.querySelector(".review-workbench-file-controls"),
+    ).toBeNull();
+    await user.click(full());
+    await fullSource();
+    fireEvent.blur(full(), { relatedTarget: document.body });
+    await scroll(1, "other.txt");
+    isFull(false);
+    expect(
+      host.querySelector(`[data-review-flow-path="${PATH}"]`),
+    ).toHaveAttribute("data-review-flow-body", "false");
+    await user.click(full());
+    expect(
+      await screen.findByRole("region", {
+        name: "Full comparison of other.txt",
+      }),
+    ).toBeTruthy();
+
+    await scroll(0, PATH);
+    isFull(true);
+    await fullSource();
+    await user.click(screen.getByRole("button", { name: "Diff" }));
+    await scroll(1, "other.txt");
+    isFull(true);
+    await scroll(0, PATH);
+    isFull(false);
+    view.update({ blameRev: NEXT_HEAD });
+    isFull(false);
+  });
+
   it("offers retry when head preparation fails and leaves Diff reachable", async () => {
     snapshot.mockRejectedValueOnce(new Error("Head fetch unavailable"));
     mountPane();

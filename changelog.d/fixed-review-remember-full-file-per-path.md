@@ -1,0 +1,1 @@
+- Review remembers Diff or Full file for each changed file when you scroll away and return within the same MR version. The active file header now puts navigation and the Diff / Full file switch next to its line counts.
