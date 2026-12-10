@@ -827,6 +827,12 @@ fn identifier(input: &Value) -> Option<&str> {
     })
 }
 
+fn hook_json_bytes(input: &[u8]) -> &[u8] {
+    // Windows PowerShell's .NET Framework child pipe may prepend a UTF-8
+    // preamble even when copying raw bytes to the underlying stream.
+    input.strip_prefix(b"\xef\xbb\xbf").unwrap_or(input)
+}
+
 async fn receive(data: &Path, store: Option<&Path>, provider: Provider, input: &[u8]) -> AppResult<()> {
     let config = preferences(data)?;
     if !config.installed.contains_key(&provider) {
@@ -836,7 +842,7 @@ async fn receive(data: &Path, store: Option<&Path>, provider: Provider, input: &
     if !has_tracking_scope(&config, &registered) {
         return Ok(());
     }
-    let payload = parse(input)?;
+    let payload = parse(hook_json_bytes(input))?;
     let session = identifier(&payload["session_id"])
         .ok_or_else(|| invalid("Missing or invalid agent session ID."))?;
     let event_name = payload["hook_event_name"].as_str().unwrap_or("");
@@ -1292,6 +1298,15 @@ mod tests {
         assert!(!automatic_hook_setup(Provider::Claude));
     }
 
+    #[test]
+    fn hook_json_accepts_at_most_one_utf8_preamble() {
+        let raw = br#"{"tool_name":"apply_patch"}"#;
+        let bom = b"\xef\xbb\xbf";
+        assert_eq!(hook_json_bytes(raw), raw);
+        assert_eq!(parse(hook_json_bytes(&[bom.as_slice(), raw].concat())).unwrap()["tool_name"], "apply_patch");
+        assert!(parse(hook_json_bytes(&[bom.as_slice(), bom.as_slice(), raw].concat())).is_err());
+    }
+
     #[cfg(windows)]
     #[test]
     fn windows_launcher_relays_exact_hook_input_to_a_child_process() {
@@ -1355,7 +1370,12 @@ fn main() -> std::io::Result<()> {
             }
             std::thread::sleep(Duration::from_millis(25));
         }
-        assert_eq!(std::fs::read(dir.join("received.bin")).unwrap(), event);
+        let received = std::fs::read(dir.join("received.bin")).unwrap();
+        assert_eq!(hook_json_bytes(&received), event);
+        assert_eq!(
+            parse(hook_json_bytes(&received)).unwrap()["path"],
+            "测试.rs"
+        );
         assert_eq!(
             std::fs::read_to_string(dir.join("received.args")).unwrap(),
             format!("agent-progress\ncodex\n{HOOK_ARG}"),
