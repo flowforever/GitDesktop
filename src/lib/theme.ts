@@ -6,6 +6,11 @@ export const COLOR_LIGHT_THEMES = [
   "mist-blue",
   "sage",
   "soft-lavender",
+  "teal",
+  "indigo",
+  "amber",
+  "rose",
+  "ink-gray",
 ] as const;
 // These are separate selectable themes, not a global background toggle.
 const WHITE_WORKSPACE_BASE = {
@@ -14,6 +19,11 @@ const WHITE_WORKSPACE_BASE = {
   "mist-blue-white": "mist-blue",
   "sage-white": "sage",
   "soft-lavender-white": "soft-lavender",
+  "teal-white": "teal",
+  "indigo-white": "indigo",
+  "amber-white": "amber",
+  "rose-white": "rose",
+  "ink-gray-white": "ink-gray",
 } as const satisfies Record<string, (typeof COLOR_LIGHT_THEMES)[number]>;
 type WhiteWorkspaceTheme = keyof typeof WHITE_WORKSPACE_BASE;
 export const WHITE_WORKSPACE_THEMES = Object.keys(
@@ -30,6 +40,11 @@ export const DARK_THEMES = [
   "warm-graphite",
   "deep-ocean",
   "smoked-violet",
+  "teal-dark",
+  "indigo-dark",
+  "amber-dark",
+  "rose-dark",
+  "ink-gray-dark",
 ] as const;
 export const THEME_ORDER = ["system", ...LIGHT_THEMES, ...DARK_THEMES] as const;
 
@@ -61,6 +76,21 @@ export const THEME_LABELS: Record<ThemeSetting, string> = {
   "warm-graphite": "Warm Graphite",
   "deep-ocean": "Deep Ocean",
   "smoked-violet": "Smoked Violet",
+  teal: "Teal",
+  "teal-white": "Teal · White workspace",
+  "teal-dark": "Teal Dark",
+  indigo: "Indigo",
+  "indigo-white": "Indigo · White workspace",
+  "indigo-dark": "Indigo Dark",
+  amber: "Amber",
+  "amber-white": "Amber · White workspace",
+  "amber-dark": "Amber Dark",
+  rose: "Rose",
+  "rose-white": "Rose · White workspace",
+  "rose-dark": "Rose Dark",
+  "ink-gray": "Ink Gray",
+  "ink-gray-white": "Ink Gray · White workspace",
+  "ink-gray-dark": "Ink Gray Dark",
 };
 
 type Palette = {
@@ -79,10 +109,53 @@ const LIGHT_ACCENTS = {
   "mist-blue": { primary: "#225D95", soft: "#E4EFFA", ring: "#376DA1" },
   sage: { primary: "#35634A", soft: "#E7F1E9", ring: "#49785B" },
   "soft-lavender": { primary: "#6D4691", soft: "#F0E8F7", ring: "#8053A2" },
+  teal: { primary: "#087367", soft: "#E5F4EF", ring: "#087367" },
+  indigo: { primary: "#4846B3", soft: "#EDEBFC", ring: "#4846B3" },
+  amber: { primary: "#855700", soft: "#FCF0D2", ring: "#855700" },
+  rose: { primary: "#9A315D", soft: "#FBE9F2", ring: "#9A315D" },
+  "ink-gray": { primary: "#45515E", soft: "#EAF0F4", ring: "#45515E" },
 } as const satisfies Record<
   Exclude<(typeof COLOR_LIGHT_THEMES)[number], "light">,
   { primary: string; soft: string; ring: string }
 >;
+
+const NEW_VARIANT_ACCENTS = {
+  "teal-white": { ...LIGHT_ACCENTS["teal"], foreground: "#FFFFFF" },
+  "teal-dark": {
+    primary: "#6CD7C0",
+    soft: "#29453F",
+    ring: "#6CD7C0",
+    foreground: "#13181D",
+  },
+  "indigo-white": { ...LIGHT_ACCENTS["indigo"], foreground: "#FFFFFF" },
+  "indigo-dark": {
+    primary: "#B2AEFF",
+    soft: "#383B61",
+    ring: "#B2AEFF",
+    foreground: "#13181D",
+  },
+  "amber-white": { ...LIGHT_ACCENTS["amber"], foreground: "#FFFFFF" },
+  "amber-dark": {
+    primary: "#FFC971",
+    soft: "#4B3A24",
+    ring: "#FFC971",
+    foreground: "#13181D",
+  },
+  "rose-white": { ...LIGHT_ACCENTS["rose"], foreground: "#FFFFFF" },
+  "rose-dark": {
+    primary: "#FF9AC8",
+    soft: "#4B3746",
+    ring: "#FF9AC8",
+    foreground: "#13181D",
+  },
+  "ink-gray-white": { ...LIGHT_ACCENTS["ink-gray"], foreground: "#FFFFFF" },
+  "ink-gray-dark": {
+    primary: "#C0CEDD",
+    soft: "#384149",
+    ring: "#C0CEDD",
+    foreground: "#13181D",
+  },
+} as const;
 
 const PAPER_RED_RAIL: Palette = {
   bg: "#FFFFFF",
@@ -134,6 +207,86 @@ const PALETTES: Record<
     secondary: "#605171",
     muted: "#EAE0F3",
   },
+  teal: {
+    bg: "#FFFFFF",
+    rail: "#E8F3EF",
+    border: "#C2D7CD",
+    fg: "#192129",
+    secondary: "#596470",
+    muted: "#E5F4EF",
+  },
+  "teal-dark": {
+    bg: "#142724",
+    rail: "#1C3430",
+    border: "#3A5850",
+    fg: "#F5F4F3",
+    secondary: "#C1C5C9",
+    muted: "#29453F",
+  },
+  indigo: {
+    bg: "#FFFFFF",
+    rail: "#ECEEFB",
+    border: "#CCD2ED",
+    fg: "#192129",
+    secondary: "#596470",
+    muted: "#EDEBFC",
+  },
+  "indigo-dark": {
+    bg: "#20223B",
+    rail: "#2B2E4E",
+    border: "#4A4D70",
+    fg: "#F5F4F3",
+    secondary: "#C1C5C9",
+    muted: "#383B61",
+  },
+  amber: {
+    bg: "#FFFFFF",
+    rail: "#F7F0DD",
+    border: "#DDD2B8",
+    fg: "#192129",
+    secondary: "#596470",
+    muted: "#FCF0D2",
+  },
+  "amber-dark": {
+    bg: "#2C2317",
+    rail: "#3B2E1C",
+    border: "#635039",
+    fg: "#F5F4F3",
+    secondary: "#C1C5C9",
+    muted: "#4B3A24",
+  },
+  rose: {
+    bg: "#FFFFFF",
+    rail: "#F7EAF1",
+    border: "#E4CCD9",
+    fg: "#192129",
+    secondary: "#596470",
+    muted: "#FBE9F2",
+  },
+  "rose-dark": {
+    bg: "#2D2028",
+    rail: "#3B2936",
+    border: "#62505C",
+    fg: "#F5F4F3",
+    secondary: "#C1C5C9",
+    muted: "#4B3746",
+  },
+  "ink-gray": {
+    bg: "#FFFFFF",
+    rail: "#EDEFF2",
+    border: "#D2D8DE",
+    fg: "#192129",
+    secondary: "#596470",
+    muted: "#EAF0F4",
+  },
+  "ink-gray-dark": {
+    bg: "#202428",
+    rail: "#2B3137",
+    border: "#4C5965",
+    fg: "#F5F4F3",
+    secondary: "#C1C5C9",
+    muted: "#384149",
+  },
   "warm-graphite": {
     bg: "#251F1D",
     rail: "#302724",
@@ -176,6 +329,21 @@ export const THEME_SWATCHES: Record<PaletteTheme, string> = {
   "warm-graphite": PALETTES["warm-graphite"].bg,
   "deep-ocean": PALETTES["deep-ocean"].bg,
   "smoked-violet": PALETTES["smoked-violet"].bg,
+  teal: whiteAccentSwatch(LIGHT_ACCENTS["teal"].primary),
+  "teal-white": `linear-gradient(90deg, ${PALETTES["teal"].rail} 50%, #FFFFFF 50%)`,
+  "teal-dark": `linear-gradient(90deg, ${PALETTES["teal-dark"].bg} 56%, ${NEW_VARIANT_ACCENTS["teal-dark"].primary} 56%)`,
+  indigo: whiteAccentSwatch(LIGHT_ACCENTS["indigo"].primary),
+  "indigo-white": `linear-gradient(90deg, ${PALETTES["indigo"].rail} 50%, #FFFFFF 50%)`,
+  "indigo-dark": `linear-gradient(90deg, ${PALETTES["indigo-dark"].bg} 56%, ${NEW_VARIANT_ACCENTS["indigo-dark"].primary} 56%)`,
+  amber: whiteAccentSwatch(LIGHT_ACCENTS["amber"].primary),
+  "amber-white": `linear-gradient(90deg, ${PALETTES["amber"].rail} 50%, #FFFFFF 50%)`,
+  "amber-dark": `linear-gradient(90deg, ${PALETTES["amber-dark"].bg} 56%, ${NEW_VARIANT_ACCENTS["amber-dark"].primary} 56%)`,
+  rose: whiteAccentSwatch(LIGHT_ACCENTS["rose"].primary),
+  "rose-white": `linear-gradient(90deg, ${PALETTES["rose"].rail} 50%, #FFFFFF 50%)`,
+  "rose-dark": `linear-gradient(90deg, ${PALETTES["rose-dark"].bg} 56%, ${NEW_VARIANT_ACCENTS["rose-dark"].primary} 56%)`,
+  "ink-gray": whiteAccentSwatch(LIGHT_ACCENTS["ink-gray"].primary),
+  "ink-gray-white": `linear-gradient(90deg, ${PALETTES["ink-gray"].rail} 50%, #FFFFFF 50%)`,
+  "ink-gray-dark": `linear-gradient(90deg, ${PALETTES["ink-gray-dark"].bg} 56%, ${NEW_VARIANT_ACCENTS["ink-gray-dark"].primary} 56%)`,
 };
 
 export function nextTheme(current: ThemeSetting): ThemeSetting {
@@ -283,16 +451,21 @@ function apply(): void {
     : coloredLight || base === "dark" || base === "slate" || base === "light"
       ? null
       : PALETTES[base];
-  const accent = Object.hasOwn(LIGHT_ACCENTS, resolved)
-    ? LIGHT_ACCENTS[resolved as keyof typeof LIGHT_ACCENTS]
-    : null;
+  const accent = Object.hasOwn(NEW_VARIANT_ACCENTS, resolved)
+    ? NEW_VARIANT_ACCENTS[resolved as keyof typeof NEW_VARIANT_ACCENTS]
+    : Object.hasOwn(LIGHT_ACCENTS, resolved)
+      ? {
+          ...LIGHT_ACCENTS[resolved as keyof typeof LIGHT_ACCENTS],
+          foreground: "#FFFFFF",
+        }
+      : null;
   const accentTokens = {
     "--primary": accent?.primary,
-    "--primary-foreground": accent ? "#FFFFFF" : undefined,
+    "--primary-foreground": accent?.foreground,
     "--accent": accent?.soft,
     "--ring": accent?.ring,
     "--sidebar-primary": accent?.primary,
-    "--sidebar-primary-foreground": accent ? "#FFFFFF" : undefined,
+    "--sidebar-primary-foreground": accent?.foreground,
     "--sidebar-accent": accent?.soft,
     "--sidebar-ring": accent?.ring,
   };
