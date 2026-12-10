@@ -1401,7 +1401,7 @@ mod tests {
         assert!(repository_activity(&data, store, clock_ms()).unwrap().is_empty());
         let mut manual = preferences(&data).unwrap();
         manual.scopes.push(Scope {
-            root: outside.clone(),
+            root: dunce::canonicalize(&outside).unwrap(),
             common: worktree(&outside, true).await.unwrap().common,
         });
         save_preferences(&data, &manual).unwrap();
