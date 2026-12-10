@@ -1421,7 +1421,7 @@ const PR_COMMIT = `${PULLS}/PrCommitDetail.tsx`;
  *  text only, never the binary arm. */
 const PR_ANCHOR_HOPS = {
   DiffContent: 3,
-  PrFileDiffSlot: 1,
+  PrFileDiffSlot: 2,
   BinaryFileSummary: 0,
   DiffSurface: 0,
   DiffViewer: 0,
@@ -1430,6 +1430,7 @@ const PR_ANCHOR_HOPS = {
 /** Each PR hop passes a defined anchor; a file slot uses its captured head. */
 function prAnchorViolations(files) {
   const problems = [];
+  const slots = [];
   const seen = Object.fromEntries(
     Object.keys(PR_ANCHOR_HOPS).map((name) => [name, 0]),
   );
@@ -1451,15 +1452,17 @@ function prAnchorViolations(files) {
         const value = flat(raw.slice(open + 1, matchBrace(masked, open)));
         if (value === "" || value === "undefined")
           problems.push(`${where} passes an empty anchorCommit`);
-        else if (
-          path === PR_PARTS &&
-          name === "PrFileDiffSlot" &&
-          value !== "view.file.headSha"
-        )
-          problems.push(`${where} must anchor the slot's captured headSha`);
+        else if (path === PR_PARTS && name === "PrFileDiffSlot")
+          slots.push(value);
       }
     }
   }
+  // The continuous pane is scoped by the displayed MR head (blameRev);
+  // the legacy two-slot pane must keep its own captured head when held.
+  if (slots.filter((value) => value === "view.file.headSha").length !== 1)
+    problems.push("The legacy PR file diff must anchor the slot's captured headSha");
+  if (slots.filter((value) => value === "blameRev").length !== 1)
+    problems.push("The continuous PR file diff must anchor its displayed MR head");
   for (const [name, count] of Object.entries(PR_ANCHOR_HOPS))
     if (seen[name] !== count)
       problems.push(`${PULLS} renders <${name}> ${seen[name]}x, not ${count}x`);
@@ -1616,6 +1619,12 @@ test("pull request hosts hand every binary-size hop an anchor commit", () => {
       "export function PrCommitDetail(",
       'function NewHost() {\n  return <ns.DiffContent filePath="x" />;\n}\n\nexport function PrCommitDetail(',
       "renders a namespaced <…DiffContent>",
+    ],
+    [
+      PR_PARTS,
+      "anchorCommit={blameRev}",
+      "anchorCommit={previewRev}",
+      "must anchor its displayed MR head",
     ],
   ]) {
     const got = prAnchorViolations(mutate(file, from, to));

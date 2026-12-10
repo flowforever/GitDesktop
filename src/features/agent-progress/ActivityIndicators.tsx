@@ -1,4 +1,4 @@
-import { RobotIcon } from "@phosphor-icons/react";
+import { CheckIcon, RobotIcon } from "@phosphor-icons/react";
 import { PathText } from "@/components/path-text";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n/runtime";
@@ -50,12 +50,14 @@ export function AgentActivityStrip({
   events,
   changed,
   following = false,
+  highlight,
   onFollowChange,
   onOpenDiff,
 }: {
   events: AgentFileEvent[];
   changed: ReadonlySet<string>;
   following?: boolean;
+  highlight?: { path: string; timestamp: number };
   onFollowChange?: (value: boolean) => void;
   onOpenDiff?: (path: string) => void;
 }) {
@@ -75,7 +77,10 @@ export function AgentActivityStrip({
         active ? "border-primary/25 bg-primary/5" : "bg-muted/25",
       )}
     >
-      <summary className="cursor-pointer list-none px-3 py-2 focus-visible:outline-ring">
+      <summary
+        data-agent-follow-control
+        className="cursor-pointer list-none px-3 py-2 focus-visible:outline-ring"
+      >
         <span className="flex flex-wrap items-center gap-2">
           <RobotIcon
             className={cn("size-4", active && "text-primary")}
@@ -88,8 +93,22 @@ export function AgentActivityStrip({
             {" · "}
             {sessions} {t(sessions === 1 ? "session" : "sessions")}
           </span>
+          {highlight && (
+            <span
+              key={highlight.timestamp}
+              data-agent-follow-highlight
+              className="flex min-w-0 items-center gap-1 rounded bg-primary/10 px-1.5 text-primary ring-1 ring-primary/25 ring-inset motion-safe:animate-[pulse_650ms_ease-out_2]"
+            >
+              <CheckIcon aria-hidden className="size-3 shrink-0" />
+              <span className="shrink-0">{t("Just followed")}:</span>
+              <PathText path={highlight.path} />
+            </span>
+          )}
         </span>
       </summary>
+      <span role="status" className="sr-only">
+        {highlight ? `${t("Just followed")}: ${highlight.path}` : ""}
+      </span>
       <div className="max-h-44 space-y-1 overflow-y-auto border-t bg-card px-3 pt-1.5 pb-2 text-muted-foreground">
         <div className="flex items-center justify-between gap-2">
           <p className="font-medium text-foreground">{t("Recent activity")}</p>

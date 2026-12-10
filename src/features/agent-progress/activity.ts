@@ -15,6 +15,7 @@ export type AgentConnection = {
 };
 export type AgentProgressSettings = {
   scopeRoots: string[];
+  autoTrackRegistered?: boolean;
   providers: AgentConnection[];
 };
 export type AgentProgressConfig = AgentConnection & { changes: string[] };
@@ -56,8 +57,9 @@ export function useAgentProgressSettings(
 export function useWorktreeActivity(repoPath: string, visible: boolean) {
   const aiVisible = useAiEnabled();
   const settings = useAgentProgressSettings(aiVisible && visible);
+  const auto = settings.data?.autoTrackRegistered === true;
   const enabled =
-    aiVisible && visible && Boolean(settings.data?.scopeRoots.length);
+    aiVisible && visible && (auto || Boolean(settings.data?.scopeRoots.length));
   const query = useQuery({
     queryKey: ["agent-progress", "events", repoPath],
     queryFn: () => invoke<WorktreeEvents>("agent_progress_read", { repoPath }),
@@ -65,7 +67,7 @@ export function useWorktreeActivity(repoPath: string, visible: boolean) {
     networkMode: "always",
     retry: false,
     refetchInterval: (query) =>
-      query.state.data?.scopeEnabled === false ? false : 1500,
+      query.state.data?.scopeEnabled === false ? (auto ? 4000 : false) : 1500,
   });
   return enabled && !query.isError && query.data?.scopeEnabled
     ? query.data.events
@@ -88,7 +90,10 @@ export function useActiveAgentEdits(visible = true) {
   const aiVisible =
     visible && Boolean(uiSettings.data && !uiSettings.data.hideAi);
   const settings = useAgentProgressSettings(aiVisible, queryClient);
-  const enabled = aiVisible && Boolean(settings.data?.scopeRoots.length);
+  const enabled =
+    aiVisible &&
+    (settings.data?.autoTrackRegistered === true ||
+      Boolean(settings.data?.scopeRoots.length));
   const query = useQuery(
     {
       queryKey: ["agent-progress", "active"],
@@ -130,20 +135,21 @@ export function recentAgentFiles(
     }));
 }
 
-export function latestFollowableFile(
+export function followableFiles(
   events: readonly AgentFileEvent[],
   changed: ReadonlySet<string>,
   afterMs: number,
   confirmedAtMs: number,
-): { path: string; timestamp: number } | undefined {
-  const ready = recentAgentFiles(events, changed, 256).find(
-    (file) =>
-      file.hasDiff &&
-      file.mark === "reported" &&
-      file.timestamp > afterMs &&
-      file.timestamp <= confirmedAtMs,
-  );
-  return ready;
+): { path: string; timestamp: number }[] {
+  return recentAgentFiles(events, changed, 256)
+    .filter(
+      (file) =>
+        file.hasDiff &&
+        file.mark === "reported" &&
+        file.timestamp > afterMs &&
+        file.timestamp <= confirmedAtMs,
+    )
+    .sort((a, b) => a.timestamp - b.timestamp || a.path.localeCompare(b.path));
 }
 
 export const EMPTY_EVENTS: AgentFileEvent[] = [];

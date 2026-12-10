@@ -1,6 +1,6 @@
 # Settings, keyboard and navigation
 
-Open **Settings** from the gear, the command palette, or **⌘,** on macOS / **Ctrl+,** on Windows and Linux. All entry points share one Settings tab, including links that go directly to a section. When you switch work tabs, Settings stays open and remembers its section. Close it from the tab or with **⌘W / Ctrl+W** while it is active. If you tab to the close button of an inactive Settings tab and press Enter, focus returns to the selected work tab. Switching away or closing still prompts if there are unsaved changes.
+Open **Settings** from the gear, the command palette, or **⌘,** on macOS / **Ctrl+,** on Windows and Linux. All entry points share one Settings tab, including links that go directly to a section. When you switch work tabs, Settings stays open and remembers its section. Close it from the tab or with **⌘W / Ctrl+W** while it is active. If you tab to the close button of an inactive Settings tab and press Enter, focus returns to the selected work tab. Switching away or closing still prompts if there are unsaved changes. The section rail sits directly beneath the app tab bar. The breadcrumb names the selected section without a repeated page heading.
 
 The fixed sidebar groups all sections under **Application**, **Git & tools**, **AI & automation**, and **Help**. If AI features are hidden, the AI group is hidden too. Appearance changes (theme, language, and zoom) apply immediately; staged changes such as keyboard bindings show a bottom **Save changes** / **Discard** bar.
 
@@ -20,7 +20,7 @@ The fixed sidebar groups all sections under **Application**, **Git & tools**, **
 
 In **Settings → Appearance → Interface language**, select **System**, **English**, or **简体中文**. The interface updates once the preference saves; no restart is needed. System selects Simplified Chinese where supported and otherwise uses English. Untranslated app strings stay in English, and the app does not translate native system dialogs, code, branch names, comments, or tool output.
 
-Choose one of **15 themes**: five light, five light with a white workspace, or five dark. The white workspace variants are separate choices that keep the original top bar and sidebar palette and make the main content white. **Follow system** uses **Classic White** or **Classic Black** until you select another theme of that kind. For example, choose **Warm Paper** and then **Deep Ocean**. After switching back to **Follow system**, a light OS uses Warm Paper and a dark OS uses Deep Ocean. Both choices persist across restarts. Brand accents and the meaning of diff additions/deletions stay the same.
+Choose one of **15 themes**: five white light themes with different accent colors, five white-workspace variants with tinted navigation, or five dark themes. The first group uses identical white and neutral surfaces. The **Classic White · White workspace** variant uses a soft red tint for navigation and retains GitEverything’s original red accent. **Follow system** uses **Classic White** or **Classic Black** until you pick another light or dark theme. Your choices persist across restarts. Status colors and the meaning of diff additions and deletions are unchanged.
 
 ![Appearance settings with immediate-apply controls](../assets/screenshots/core-settings-appearance.webp)
 
@@ -46,6 +46,8 @@ Click the keyboard icon in the title bar, or press **Cmd+/ / Ctrl+/**, to see cu
 
 ## Local agent integrations
 
-![Connected agents and tracked repositories in Agent integrations](../assets/screenshots/settings-agent-01543.webp)
+![Connected agents and the enabled automatic tracking switch in Agent integrations](../assets/screenshots/settings-agent-01543.webp)
 
-In **Settings → Agent integrations**, choose **Connect** for Codex or Claude Code. Review the configuration path and the proposed hooks before confirming. Existing hooks are kept. In Codex, review and trust the installed hook in **Settings → Hooks** (desktop) or `/hooks` (CLI). You can specify a custom Codex Home if the agent uses one. The connection shows the last event only after an opted-in local repository receives real activity. Select repositories under **Tracked repositories** before running an edit; **Disconnect** removes only the GitEverything hook entries. Setup is available on macOS and Linux and requires the agent and GitEverything on the same machine.
+In **Settings → Agent integrations**, choose **Connect** for Codex or Claude Code. Review the configuration path and the proposed hooks before confirming. Existing hooks are kept. In Codex, review and trust the installed hook in **Settings → Hooks** (desktop) or `/hooks` (CLI). You can specify a custom Codex Home if the agent uses one. The connection shows the last event only after an opted-in local repository receives real activity. Choose a tracking mode below before running an edit; **Disconnect** removes only the GitEverything hook entries. Setup is available on macOS and Linux and requires the agent and GitEverything on the same machine.
+
+Under **Tracked repositories**, turn on **Automatically track added repositories** to see edits in your GitEverything repositories and their linked worktrees, including repositories added later. Removing a repository excludes it unless another checkout from that same Git worktree group is still listed. The switch is off by default; turning it off restores your previous manual selections. An edit event never adds a repository.

@@ -167,6 +167,56 @@ pub async fn scan_local_repositories(path: String) -> AppResult<RepoScan> {
         .map_err(AppError::from)
 }
 
+// Device / inode identifies an actual checkout directory independent of how
+// the user spelled it on case-insensitive volumes. Linked worktrees have
+// distinct directories even though they share Git storage.
+#[cfg(unix)]
+fn checkout_directory_key(path: &Path) -> Option<String> {
+    use std::os::unix::fs::MetadataExt;
+    let metadata = fs::metadata(path).ok()?;
+    (metadata.is_dir() && metadata.ino() != 0)
+        .then(|| format!("{}:{}", metadata.dev(), metadata.ino()))
+}
+
+#[cfg(not(unix))]
+fn checkout_directory_key(path: &Path) -> Option<String> {
+    let canonical = dunce::canonicalize(path).ok()?;
+    if !canonical.is_dir() {
+        return None;
+    }
+    Some(canonical.to_str()?.to_owned())
+}
+
+/// Read-only, bounded lookup for Repositories registration; never opens Git
+/// or assumes that two differently spelled paths refer to one directory.
+#[tauri::command]
+pub async fn local_checkout_directory_keys(paths: Vec<String>) -> AppResult<Vec<Option<String>>> {
+    if paths.len() > MAX_REPOS + 400 {
+        return Err(AppError::InvalidArgument(
+            "Too many checkout directories.".into(),
+        ));
+    }
+    let budget = Duration::from_secs(4);
+    let lookup = tokio::task::spawn_blocking(move || {
+        let started = Instant::now();
+        paths
+            .iter()
+            .map(|path| {
+                let path = Path::new(path);
+                if started.elapsed() < budget && path.is_absolute() {
+                    checkout_directory_key(path)
+                } else {
+                    None
+                }
+            })
+            .collect()
+    });
+    tokio::time::timeout(budget, lookup)
+        .await
+        .map_err(|_| AppError::Command("Checkout directory lookup timed out.".into()))?
+        .map_err(|e| AppError::Command(format!("Could not identify checkout directories: {e}")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -175,6 +225,30 @@ mod tests {
         fs::create_dir_all(path.join("objects")).unwrap();
         fs::create_dir_all(path.join("refs")).unwrap();
         fs::write(path.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+    }
+
+    #[test]
+    fn directory_identity_distinguishes_checkouts_and_matches_real_aliases() {
+        let tmp = tempfile::tempdir().unwrap();
+        let upper = tmp.path().join("Project");
+        let lower = tmp.path().join("project");
+        let linked = tmp.path().join("project-linked");
+        fs::create_dir(&upper).unwrap();
+        fs::create_dir(&linked).unwrap();
+        fs::write(linked.join(".git"), b"gitdir: ../Project/.git/worktrees/linked").unwrap();
+        let upper_key = checkout_directory_key(&upper).unwrap();
+        assert_eq!(
+            checkout_directory_key(&upper.join(".")),
+            Some(upper_key.clone())
+        );
+        assert_ne!(checkout_directory_key(&linked), Some(upper_key.clone()));
+        match fs::create_dir(&lower) {
+            Ok(()) => assert_ne!(checkout_directory_key(&lower), Some(upper_key)),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                assert_eq!(checkout_directory_key(&lower), Some(upper_key))
+            }
+            Err(error) => panic!("could not create checkout fixture: {error}"),
+        }
     }
 
     #[test]

@@ -2,6 +2,8 @@
 
 ![Insights 的提交、贡献者与活动时间分析](../assets/screenshots/tools-insights.webp)
 
+使用 Insights 图表上方的时间范围按钮切换统计周期。
+
 ![Code TODOs 扫描结果和导航](../assets/screenshots/tools-code-todos.webp)
 
 ![Findings 中的安全发现与选项](../assets/screenshots/tools-findings.webp)

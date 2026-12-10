@@ -1,5 +1,10 @@
 // App-owned strings only. Keep the English key stable when editing a translation.
 export const zhCN = {
+  "Read-only preview": "只读预览",
+  "Continuous file changes": "连续文件改动",
+  "Follow file content": "跟随内容",
+  "Temporary preview": "临时预览",
+  "Close preview": "关闭预览",
   "Interface language": "界面语言",
   "Applies immediately. Text without a translation stays in English.":
     "立即生效。尚未翻译的文案会保留英文。",
@@ -206,6 +211,22 @@ export const zhCN = {
   "Open repository": "打开仓库",
   "Auto Scan": "自动扫描",
   "Open {name}": "打开 {name}",
+  "Select all available repositories": "全选可加入的仓库",
+  "Available to add: {count}": "可加入 {count} 个仓库",
+  "Could not add": "加入失败",
+  "Ready to add": "可加入",
+  "No new repositories to add.": "没有新的仓库可加入。",
+  "Adds to Repositories without opening tabs.":
+    "加入 Repositories，不打开项目标签页。",
+  "Adding repositories…": "正在加入仓库…",
+  "{count} selected": "已选 {count} 个",
+  "Repositories added: {count}.": "已加入 {count} 个仓库。",
+  "Could not add: {count}. You can retry.":
+    "有 {count} 个仓库加入失败，可以重试。",
+  "Repository list has room for {count} more. Choose fewer to continue.":
+    "仓库列表还能加入 {count} 个，请减少选中数量。",
+  "Add all ({count})": "全部加入（{count}）",
+  "Add selected ({count})": "加入所选（{count}）",
   "Auto Scan results": "自动扫描结果",
   "Choose a folder to scan for Git repositories": "选择要扫描 Git 仓库的文件夹",
   "Scanning for Git repositories…": "正在扫描 Git 仓库…",
@@ -292,6 +313,9 @@ export const zhCN = {
   "Find a tool": "查找工具",
   "Resize repository sidebar": "调整仓库侧栏宽度",
   "Find a tool…": "查找工具…",
+  "Customize…": "自定义…",
+  "No matching tools": "没有匹配的工具",
+  Navigate: "导航",
   "Customize Tabs": "自定义标签页",
   "Customize repository tabs": "自定义仓库工具栏",
   "Pin views and actions to the toolbar. Unpinned tools stay in Tools.":
@@ -463,6 +487,11 @@ export const zhCN = {
   "Optional. Leave blank to use the detected Codex Home.":
     "可选。留空使用检测到的 Codex Home。",
   "Tracked repositories": "跟踪的仓库",
+  "Automatically track added repositories": "自动跟踪已添加的仓库",
+  "Track local edits only in repositories already added to GitEverything and their linked worktrees. Turning this off restores your manual selections.":
+    "只跟踪已添加到 GitEverything 的仓库及其关联 worktree 的本地改动。关闭后恢复手动选择。",
+  "Source code, prompts, and patch contents are not sent.":
+    "不会发送源代码、提示词或补丁内容。",
   "Only selected repositories and their linked worktrees are tracked. Source code, prompts, and patch contents are not sent.":
     "只跟踪所选仓库及其关联的 Worktree。不发送源码、提示词或补丁内容。",
   "Open a repository to make it available here.":
@@ -483,6 +512,7 @@ export const zhCN = {
   "Recent agent activity": "近期 Agent 活动",
   "Recent activity": "近期活动",
   "Follow latest": "跟随最新改动",
+  "Just followed": "刚刚跟随",
   "Git change": "已有 Git 改动",
   sessions: "个会话",
   session: "个会话",

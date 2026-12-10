@@ -1,5 +1,4 @@
 import {
-  ArrowLeftIcon,
   BellIcon,
   BracketsAngleIcon,
   CodeIcon,
@@ -198,7 +197,7 @@ export function SettingsScreen() {
       : (settingsTarget ?? rememberedPanel);
   const [confirmClose, setConfirmClose] = useState(false);
   const confirmCloseRef = useLatestRef(confirmClose);
-  // The move the Unsaved changes dialog holds for its answer (null: Back/Esc,
+  // The move the Unsaved changes dialog holds for its answer (null: Esc,
   // whose move is closing Settings).
   const pendingLeave = useRef<(() => void) | null>(null);
   // The repository opens claimed when that move was asked about: a Save landing
@@ -515,7 +514,7 @@ export function SettingsScreen() {
     return ok;
   }
 
-  // The one leave route, for the guard's intercepts and Back/Esc (`move` null:
+  // The one leave route, for the guard's intercepts and Esc (`move` null:
   // closing Settings), deciding from live values. An open prompt takes the move
   // as its held one, and unsaved edits ask, except during "Save and close",
   // where the move replaces where that save continues. With nothing unsaved but
@@ -523,7 +522,7 @@ export function SettingsScreen() {
   // land and nothing happened since. A later move replaces any held one.
   function requestLeave(move: (() => void) | null) {
     heldForAutomations.current = null;
-    // Back and Esc are user requests of their own, so they retire older
+    // Esc is a user request of its own, so it retires older
     // pending continuations; every other move's intercept already bumped.
     if (move === null) useUiStore.getState().noteUserInteraction();
     const run = move ?? closeSettings;
@@ -594,7 +593,7 @@ export function SettingsScreen() {
   }, [guardOn, setSettingsLeaveGuard]);
 
   // A Save that lands under the open prompt leaves nothing to ask about: close
-  // it and continue to the move it held (Back's being closing Settings). Not
+  // it and continue to the move it held (Esc closes Settings). Not
   // while any write is still in flight: the Automations patch reads clean
   // before its write lands, and a failure must still find the draft on screen.
   // A repository open claimed since the move was asked about wins instead: the
@@ -669,7 +668,7 @@ export function SettingsScreen() {
     automationsAtSave.current =
       saveAutomationsRef.current?.({ quiet: true }) ?? null;
     // Stamped at this press (already past the bump of the request it continues:
-    // the intercept's, or Back's or Esc's own): the resume bumps when it runs at
+    // the intercept's, or Esc's own): the resume bumps when it runs at
     // settle, and runs only if no user action or repository open came since.
     leaveAfterSave.current = after && {
       run: after,
@@ -724,7 +723,7 @@ export function SettingsScreen() {
     applyDiscard();
   }
 
-  // Esc closes settings through the same route as Back. Base UI popups handle
+  // Esc uses the shared settings leave route. Base UI popups handle
   // their own Esc and mark the event consumed, so this only fires when nothing
   // else claimed it. The listener subscribes once and reads the latest route.
   useEffect(() => {
@@ -736,7 +735,7 @@ export function SettingsScreen() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // The Unsaved changes answers, one dialog for Back, Esc and every intercepted
+  // The Unsaved changes answers, one dialog for Esc and every intercepted
   // navigation: "…and close" continues to the held move, else closes Settings.
   function takePendingLeave() {
     const leave = pendingLeave.current ?? closeSettings;
@@ -781,22 +780,6 @@ export function SettingsScreen() {
 
   return (
     <div ref={rootRef} className="flex min-h-0 flex-1 flex-col font-sans">
-      <header className="relative grid min-h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b bg-card px-4 py-2">
-        <span className="col-start-2 text-center text-sm font-semibold">
-          {t("Settings")}
-        </span>
-        <Button
-          variant="outline"
-          size="sm"
-          className="col-start-3 justify-self-end rounded-lg"
-          aria-label={t("Back")}
-          onClick={() => requestLeave(null)}
-        >
-          <ArrowLeftIcon />
-          <span>{t("Back")}</span>
-        </Button>
-      </header>
-
       {settings.isPending ? (
         <div className="mx-auto w-full max-w-2xl space-y-3 p-6">
           <Skeleton className="h-6 w-40" />
@@ -818,9 +801,7 @@ export function SettingsScreen() {
             <div className="mx-auto flex w-full max-w-5xl items-center gap-2 px-4 pt-6 text-xs text-muted-foreground sm:px-7 lg:px-11">
               {t("Settings")}
               <span aria-hidden="true">›</span>
-              <span className="font-semibold text-primary">
-                {current?.label}
-              </span>
+              <h1 className="font-semibold text-primary">{current?.label}</h1>
             </div>
             <main className="mx-auto w-full max-w-5xl min-w-0 space-y-6 px-4 py-6 sm:px-7 lg:px-11">
               {/* Stays mounted, hidden, while its draft is unsaved or writing, so

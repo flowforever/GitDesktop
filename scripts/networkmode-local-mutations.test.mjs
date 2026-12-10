@@ -195,6 +195,7 @@ const LOCAL_CALLEES = [
   "fundingSet",
   "fundingDelete",
   "persistRepoOwners",
+  "registerScannedRepos",
   "relocateRecentRepo",
   // Under a network family, but local: `gh auth switch` rewrites gh's own config,
   // and clearing the review-bot token only drops it from the keychain.

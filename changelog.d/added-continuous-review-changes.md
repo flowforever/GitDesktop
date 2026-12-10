@@ -1,0 +1,1 @@
+- Scroll through Review Changes continuously with sticky file headings, an optional content-height layout, and closable previews for unchanged files. Large reviews mount file contents as you approach them.

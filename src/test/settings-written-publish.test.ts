@@ -6,6 +6,8 @@ import {
   type AppSettings,
   addRecentRepo,
   loadSettings,
+  MAX_RECENT_REPOS,
+  registerScannedRepos,
   saveSettingsMerged,
   setBitbucketTokenExpiresAt,
   setDefaultReviewCheckout,
@@ -37,6 +39,16 @@ vi.mock("@/lib/plugin-store", () => {
     reloadToleratingEmptyStore: async () => undefined,
   };
 });
+vi.mock("@/lib/tauri/invoke", () => ({
+  invoke: async (_cmd: string, { paths }: { paths: string[] }) =>
+    paths.map((path) => {
+      if (path === "C:/work/checkout" || path === "c:\\work\\checkout")
+        return "windows:checkout";
+      if (path === "/insensitive/Project" || path === "/insensitive/project")
+        return "macos:checkout";
+      return null;
+    }),
+}));
 vi.mock("@/lib/app-store-lock", () => ({
   withAppStoreLock: (_file: string, fn: () => Promise<unknown>) => fn(),
 }));
@@ -152,5 +164,79 @@ describe("default Review checkout persistence", () => {
       ["/old", undefined],
       ["/other", other],
     ]);
+  });
+});
+
+describe("registerScannedRepos", () => {
+  it("appends new paths without refreshing matching entries or dropping local clones", async () => {
+    const existing = {
+      path: "C:/work/checkout",
+      name: "workspace",
+      alias: "Keep this",
+      lastOpenedAt: "2026-12-01",
+    };
+    disk.settings = { ...base(), recentRepos: [existing] };
+    const next = await registerScannedRepos([
+      { path: "c:\\work\\checkout", name: "duplicate" },
+      { path: "/another/checkout", name: "checkout" },
+    ]);
+    expect(next.recentRepos).toEqual([
+      existing,
+      { path: "/another/checkout", name: "checkout", lastOpenedAt: "" },
+    ]);
+  });
+
+  it("keeps case-distinct and linked directories on registration and reopen", async () => {
+    const existing = {
+      path: "/scan/Project",
+      name: "Project",
+      alias: "Keep",
+      lastOpenedAt: "2026-12-01",
+    };
+    const aliases = { path: "/insensitive/Project", name: "Project" };
+    disk.settings = {
+      ...base(),
+      recentRepos: [existing, { ...aliases, lastOpenedAt: "" }],
+    };
+    const project = { path: "/scan/project", name: "project" };
+    const linked = { path: "/scan/project-linked", name: "project-linked" };
+    const next = await registerScannedRepos([
+      project,
+      linked,
+      { path: "/insensitive/project", name: "project" },
+    ]);
+    expect(next.recentRepos.map((repo) => repo.path)).toEqual([
+      existing.path,
+      aliases.path,
+      project.path,
+      linked.path,
+    ]);
+    await addRecentRepo(project);
+    expect((await loadSettings()).recentRepos).toEqual([
+      expect.objectContaining(project),
+      existing,
+      expect.objectContaining(aliases),
+      expect.objectContaining(linked),
+    ]);
+    await addRecentRepo({ path: "/insensitive/project", name: "project" });
+    expect((await loadSettings()).recentRepos.map(({ path }) => path)).toEqual([
+      "/insensitive/project",
+      project.path,
+      existing.path,
+      linked.path,
+    ]);
+  });
+
+  it("rejects a batch that would exceed the limit without evicting an existing row", async () => {
+    const recentRepos = Array.from({ length: MAX_RECENT_REPOS }, (_, i) => ({
+      path: "/repo/" + i,
+      name: "repo " + i,
+      lastOpenedAt: "2026-12-01",
+    }));
+    disk.settings = { ...base(), recentRepos };
+    await expect(
+      registerScannedRepos([{ path: "/new", name: "new" }]),
+    ).rejects.toThrow("not have enough room");
+    expect((await loadSettings()).recentRepos).toEqual(recentRepos);
   });
 });

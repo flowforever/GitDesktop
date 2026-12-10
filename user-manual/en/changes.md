@@ -11,12 +11,14 @@ Under **Tools → Code & history**, open the current checkout in your configured
 3. Expand **Commit** at the bottom of Changes to enter a title and message, then check the destination branch. The form starts collapsed and shows the staged-file count; collapsing it does not clear your draft. The adjacent button still opens the full commit dialog. A commit includes staged changes. AI-generated messages are drafts for you to review.
 4. **Discard** changes working files; it does not just unstage them. Confirm the selection and available recovery options first. Save edits you may need.
 
+For supported text diffs, click **Full file** to reveal all unchanged lines around the changes in one step. Click it again to return to the compact diff. Staged compares HEAD with the index; unstaged compares the index with the current worktree. The control is unavailable when the full text cannot be safely rendered; it does not stage or discard anything.
+
 A file can have both staged and unstaged changes. Select the right side. With **All files** on, select an unchanged file to open a read-only worktree preview. Code and Markdown source have syntax highlighting; PNG, JPEG, GIF, WebP, and SVG display as images. Unknown text formats are still readable; unsupported binary files and oversized files show a message. Changed files still open their diff. To inspect a past commit without switching branches, use [History](history.md).
 
 ## Local agent activity
 
 For repositories opted in under **Settings → Agent integrations**, Changes labels files that Codex or Claude Code is editing. An edit may appear in the activity strip before it reaches Git. **Agent reported · Git change** means a matching hook event and a Git change are both present; it does not prove who authored the entire diff. Overlapping or uncertain events are not attributed to a single agent. File actions are still based on actual Git status.
 
-Expand **Recent activity** to open a file with a confirmed Git diff. **Follow latest** is off by default. When enabled, only a newly confirmed change can switch the selection; using the mouse, scroll wheel or keyboard pauses following.
+Expand **Recent activity** to open a file with a confirmed Git diff. **Follow latest** is on by default. It opens and briefly highlights each newly confirmed file, one at a time, with about 2.5 seconds between files. Added and deleted lines in the displayed Git diff briefly brighten; unchanged lines stay still. This highlights the displayed diff, not proof of which lines an individual Agent call authored. Reduced-motion settings disable the line animation. Clicking a file, scrolling or pressing a key stops the current sequence without turning off **Follow latest**. The next new batch follows automatically. Use the switch to turn it off.
 
 ![Active Codex edits shown in the worktree’s Changes list](../assets/screenshots/agent-working-changes-01543.webp)

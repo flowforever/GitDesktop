@@ -1,0 +1,1 @@
+- Optionally track Codex and Claude Code edits across added repositories and their linked worktrees with one switch. Changes follows confirmed Agent edits file by file by default and briefly highlights changed lines; manual browsing pauses the current sequence without disabling it.
