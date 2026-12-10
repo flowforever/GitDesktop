@@ -77,6 +77,8 @@ export const zhCN = {
   General: "常规",
   Appearance: "外观",
   "Slash commands": "斜杠命令",
+  "Chat actions": "聊天操作",
+  "Stop response": "停止回复",
   "This Codex turn cannot accept live follow-ups. Your draft is kept.":
     "这个 Codex 回合不支持即时跟进，草稿已保留。",
   "Waiting for this Codex turn to accept follow-ups.":

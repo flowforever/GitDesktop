@@ -858,7 +858,18 @@ describe("MR chat scope", () => {
     await user.type(editor(), "Start Codex{Enter}");
     await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
     expect(running.liveSteering).toBe(true);
-    await user.type(editor(), "Adjust direction{Enter}");
+    expect(screen.getByRole("button", { name: "Stop response" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Send message" })).toBeNull();
+    await user.type(editor(), "Adjust direction");
+    expect(screen.queryByRole("button", { name: "Stop response" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Send message" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Chat actions" }));
+    expect(
+      await screen.findByRole("menuitem", { name: "Stop response" }),
+    ).toBeVisible();
+    await user.keyboard("{Escape}");
+    expect(editor()).toHaveValue("Adjust direction");
+    await user.click(screen.getByRole("button", { name: "Send message" }));
     await screen.findByText("Adjust direction");
     expect(editor()).toHaveValue("");
     expect(external.steer).toHaveBeenCalledWith(
@@ -871,6 +882,7 @@ describe("MR chat scope", () => {
     await screen.findByText("Keep the fallback");
     expect(external.steer).toHaveBeenCalledTimes(2);
     expect(external.run).toHaveBeenCalledTimes(1);
+    expect(external.cancel).not.toHaveBeenCalled();
     expect(screen.queryByText("Queued next message")).not.toBeInTheDocument();
     await act(async () => {
       running.onEvent({

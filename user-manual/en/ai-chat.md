@@ -8,7 +8,9 @@ Use **/** at the start of the composer to choose commands for the selected harne
 
 ## Sending follow-ups and attaching files
 
-You can keep writing a draft while a response is streaming. In Codex **Auto** or **Read-only**, use **Send** as soon as the active turn accepts follow-ups. The follow-up is sent into the running turn, not queued locally; if Codex rejects it, your draft stays in the box. **Queue** still sends after the current turn for other harnesses and Codex **Full Access**. In supported Codex sessions, paste an image or add a file with the picker. Review attachments and confirm that you may send them to the selected AI service.
+The Codex composer has one action slot: **Stop** for an empty draft during a run, **Send** once there is a draft. To stop without losing a draft, open **Chat actions → Stop response**. You can keep writing a draft while a response is streaming. In Codex **Auto** or **Read-only**, use **Send** as soon as the active turn accepts follow-ups. The follow-up is sent into the running turn, not queued locally; if Codex rejects it, your draft stays in the box. **Queue** still sends after the current turn for other harnesses and Codex **Full Access**. In supported Codex sessions, paste an image or add a file with the picker. Review attachments and confirm that you may send them to the selected AI service.
+
+A Codex App Server with incompatible settings may still use the legacy transport; a draft is never queued automatically in that case. GitEverything can disable unselected MCP servers for its private connection when the installed Codex supports those overrides. Your Codex configuration is not edited.
 
 ## Codex action approval
 

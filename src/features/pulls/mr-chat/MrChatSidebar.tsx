@@ -1,6 +1,7 @@
 import {
   ArrowUpIcon,
   CaretRightIcon,
+  DotsThreeIcon,
   FilePlusIcon,
   PaperclipIcon,
   SelectionIcon,
@@ -23,6 +24,12 @@ import { usePanelActive } from "@/components/panel-portal";
 import { PathText } from "@/components/path-text";
 import { SelectClipText } from "@/components/select-clip-text";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -1032,6 +1039,15 @@ function ScopedMrChat({
                       : !draft.value.trim()
                         ? "Type a message about this MR."
                         : lookupReason;
+  const hasFollowUpDraft = Boolean(draft.value.trim() || uploads.length);
+  const showComposerStop = Boolean(
+    session?.running &&
+      (agent !== "codex" || session.cancelling || !hasFollowUpDraft),
+  );
+  const stopResponse = () => {
+    if (session?.running && !session.cancelling)
+      useMrChatStore.getState().cancel(session.id, context);
+  };
   const busyHintId = useId();
   const queuePaused =
     queued &&
@@ -1542,40 +1558,41 @@ function ScopedMrChat({
               else setStartEffort({ agent, value });
             }}
           />
-          {session?.running && (
+          {showComposerStop && (
             <Button
               size="icon-sm"
               variant="outline"
               aria-label="Stop response"
               title="Stop response"
               className="shrink-0 rounded-full"
-              onClick={() =>
-                useMrChatStore.getState().cancel(session.id, context)
-              }
+              disabled={session?.cancelling === true}
+              onClick={stopResponse}
             >
               <StopIcon aria-hidden />
             </Button>
           )}
-          <DisabledReasonButton
-            size={preparingContext || (busy && !liveCodex) ? "sm" : "icon-sm"}
-            aria-label={busy && !liveCodex ? "Queue message" : "Send message"}
-            title={busy && !liveCodex ? "Queue message" : "Send message"}
-            disabled={pendingReason !== null}
-            reason={pendingReason}
-            wrapperClassName="shrink-0"
-            className="rounded-full"
-            onClick={submit}
-          >
-            {preparingContext ? (
-              <>
-                <Spinner className="size-3" /> Preparing…
-              </>
-            ) : busy && !liveCodex ? (
-              "Queue"
-            ) : (
-              <ArrowUpIcon aria-hidden weight="bold" />
-            )}
-          </DisabledReasonButton>
+          {(agent !== "codex" || !showComposerStop) && (
+            <DisabledReasonButton
+              size={preparingContext || (busy && !liveCodex) ? "sm" : "icon-sm"}
+              aria-label={busy && !liveCodex ? "Queue message" : "Send message"}
+              title={busy && !liveCodex ? "Queue message" : "Send message"}
+              disabled={pendingReason !== null}
+              reason={pendingReason}
+              wrapperClassName="shrink-0"
+              className="rounded-full"
+              onClick={submit}
+            >
+              {preparingContext ? (
+                <>
+                  <Spinner className="size-3" /> Preparing…
+                </>
+              ) : busy && !liveCodex ? (
+                "Queue"
+              ) : (
+                <ArrowUpIcon aria-hidden weight="bold" />
+              )}
+            </DisabledReasonButton>
+          )}
         </div>
       </div>
     </div>
@@ -1708,6 +1725,27 @@ function ScopedMrChat({
                 </SelectGroup>
               </SelectContent>
             </Select>
+          )}
+          {agent === "codex" && session?.running && !showComposerStop && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={t("Chat actions")}
+                  />
+                }
+              >
+                <DotsThreeIcon aria-hidden="true" weight="bold" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={stopResponse}>
+                  <StopIcon aria-hidden="true" />
+                  {t("Stop response")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
           {onCollapse && (
             <Button
