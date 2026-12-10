@@ -64,6 +64,22 @@ describe("stack member disclosure", () => {
     expect(props.onSelect).not.toHaveBeenCalled();
   });
 
+  it("opens from the summary text and keeps Dissolve outside the disclosure", async () => {
+    const user = userEvent.setup();
+    const onDissolve = vi.fn();
+    render(<StackSection {...stackProps({ onDissolve })} />);
+    const disclosure = screen.getByRole("button", {
+      name: "Show stack members",
+    });
+    const summary = screen.getByText("Stack · 2 of 3");
+    expect(disclosure).toContainElement(summary);
+    await user.click(summary);
+    expect(disclosure).toHaveAttribute("aria-expanded", "true");
+    await user.click(screen.getByRole("button", { name: "Dissolve" }));
+    expect(onDissolve).toHaveBeenCalledOnce();
+    expect(disclosure).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("shows and hides members with the keyboard while keeping focus on the control", async () => {
     const user = userEvent.setup();
     const props = stackProps();

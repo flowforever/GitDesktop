@@ -1,0 +1,1 @@
+- Group Review Conversation actions on the top row, put Pipeline Status above Stack, and surface conflicts without a clean confirmation. Assignees, reviewers, and labels stay visible; click the Stack summary to expand it or copy either full branch name with one click.

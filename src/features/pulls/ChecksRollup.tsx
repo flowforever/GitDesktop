@@ -15,6 +15,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   type Dispatch,
   type KeyboardEvent,
+  type ReactNode,
   type SetStateAction,
   useEffect,
   useRef,
@@ -593,6 +594,7 @@ function RunJobsFetcher({
  * window.
  */
 export function ChecksRollup({
+  summaryLead,
   checks,
   checksUnknown,
   checksTruncated,
@@ -606,6 +608,8 @@ export function ChecksRollup({
   held = false,
   unmetRequiredContexts = [],
 }: {
+  /** Optional inline status label for the Conversation pipeline row. */
+  summaryLead?: ReactNode;
   checks: PrCheckOut[];
   /** The checks read failed or may be incomplete — never present `checks`
    *  as complete. Empty and not truncated, it is a missing list, not a PR
@@ -1447,7 +1451,9 @@ export function ChecksRollup({
         onRetry={notice.onRetry}
         className="px-0 pb-0"
       />
-      {checks.length === 0 ? null : (
+      {checks.length === 0 ? (
+        summaryLead
+      ) : (
         <div className="text-[11px]">
           {blockedRunIds.length > 0 && (
             <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border bg-warning/10 px-2.5 py-1.5">
@@ -1486,13 +1492,18 @@ export function ChecksRollup({
               type="button"
               onClick={() => setOpen((v) => !v)}
               aria-expanded={open}
-              className="flex cursor-pointer items-center gap-2 text-muted-foreground hover:text-foreground"
+              className={cn(
+                "flex cursor-pointer items-center gap-2 text-muted-foreground hover:text-foreground",
+                summaryLead &&
+                  "review-workbench-disclosure min-w-0 flex-1 flex-wrap text-left",
+              )}
             >
               {open ? (
                 <CaretDownIcon className="size-3 shrink-0" />
               ) : (
                 <CaretRightIcon className="size-3 shrink-0" />
               )}
+              {summaryLead}
               <span className="flex items-center gap-x-2.5">
                 {summary.map((s, i) => (
                   <span key={s.key} className="flex items-center gap-x-2.5">
