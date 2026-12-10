@@ -166,6 +166,7 @@ fn item_from_intake(raw: GhSearchItem, default_is_pull_request: bool) -> Option<
         // gh emits Z-suffixed RFC 3339 already, but the merge compares these as
         // strings ACROSS providers, so every arm folds through the one normalizer.
         updated_at: normalize_updated_at(&raw.updated_at.unwrap_or_default()),
+        created_at: None,
         author_login: raw.author.and_then(|a| a.login).filter(|l| !l.is_empty()),
         labels: Vec::new(),
         label_colors: Default::default(),

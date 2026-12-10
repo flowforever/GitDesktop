@@ -112,6 +112,8 @@ export interface MyWorkItem {
   host: string;
   url: string;
   updatedAt: string;
+  /** True creation time if available; never inferred from updatedAt. */
+  createdAt?: string | null;
   authorLogin?: string | null;
   labels?: string[];
   labelColors?: Record<string, string>;

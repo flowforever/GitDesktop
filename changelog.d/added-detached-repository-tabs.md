@@ -1,0 +1,1 @@
+- Open repository and worktree tabs in separate windows and move them back without losing the commit draft.

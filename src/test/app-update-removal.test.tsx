@@ -56,6 +56,8 @@ vi.mock("@/lib/git/queries", async (original) => ({
 }));
 vi.mock("@/lib/git/queries/gitlab-work", () => ({
   useGitLabWorkBackground: () => undefined,
+  useGitLabWorkHosts: () => ({ data: undefined }),
+  useGitLabWorkAccounts: () => ({ data: undefined }),
 }));
 vi.mock("@/lib/last-checkout/subscribe", () => ({}));
 vi.mock("@/lib/analytics", async (original) => ({

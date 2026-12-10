@@ -8,7 +8,7 @@ use serde_json::Value;
 use tauri_plugin_clipboard_manager::ClipboardExt;
 
 use super::my_work::{
-    merge_legs, normalize_updated_at, MyWorkItem, MyWorkLeg, MyWorkPage, MY_WORK_LIMIT,
+    merge_legs, merge_new_legs, normalize_updated_at, MyWorkItem, MyWorkLeg, MyWorkPage, MY_WORK_LIMIT,
 };
 use super::{encode_query_value, futures_join_all, gitlab, glab};
 use crate::error::{AppError, AppResult};
@@ -474,11 +474,21 @@ where
     Ok((rows, true))
 }
 
+fn creation_query(endpoint: String, cutoff: &str) -> String {
+    // Keep each Mine or Team leg unchanged except its sort and date bound.
+    format!(
+        "{}&created_after={}",
+        endpoint.replace("&order_by=updated_at&", "&order_by=created_at&"),
+        encode_query_value(cutoff)
+    )
+}
+
 async fn host_items(
     host: &str,
     section: WorkSection,
     labels: &[String],
     status: MrListStatus,
+    creation_cutoff: Option<&str>,
 ) -> AppResult<MyWorkPage> {
     let user = read_json(host, "user").await?;
     let viewer = user
@@ -486,7 +496,10 @@ async fn host_items(
         .and_then(Value::as_str)
         .filter(|v| !v.trim().is_empty())
         .ok_or_else(|| unreadable("GitLab did not report your username."))?;
-    let scopes = scope_endpoints(section, labels, viewer, status)?;
+    let mut scopes = scope_endpoints(section, labels, viewer, status)?;
+    if let Some(cutoff) = creation_cutoff {
+        scopes = scopes.into_iter().map(|endpoint| creation_query(endpoint, cutoff)).collect();
+    }
     let mut raw = Vec::new();
     let mut capped = false;
     for batch in scopes.chunks(CONCURRENCY) {
@@ -528,7 +541,12 @@ async fn host_items(
             gitlab::my_work_item_from_value(row, section != WorkSection::Issues)
         }));
     }
-    Ok(merge_legs(vec![MyWorkLeg { items, capped }], MY_WORK_LIMIT))
+    let legs = vec![MyWorkLeg { items, capped }];
+    Ok(if creation_cutoff.is_some() {
+        merge_new_legs(legs, MY_WORK_LIMIT)
+    } else {
+        merge_legs(legs, MY_WORK_LIMIT)
+    })
 }
 
 #[tauri::command]
@@ -563,7 +581,7 @@ pub async fn gitlab_work_items(
         });
     }
     let mut results =
-        futures_join_all(hosts.iter().map(|host| host_items(host, section, &labels, status))).await;
+        futures_join_all(hosts.iter().map(|host| host_items(host, section, &labels, status, None))).await;
     if section == WorkSection::Mine && !watched_urls.is_empty() {
         results.push(
             watched_items_with(&watched_urls, &hosts, status, |host, endpoint| async move {
@@ -573,6 +591,37 @@ pub async fn gitlab_work_items(
         );
     }
     fold_results(results)
+}
+
+/// Read the native tray's created-recently slice, not the main inbox's
+/// updated-recently result. The two retain separate request and cache scopes.
+#[tauri::command]
+pub async fn gitlab_work_recent_for_tray(
+    window: tauri::WebviewWindow,
+    section: WorkSection,
+    labels: Vec<String>,
+    days: u8,
+) -> AppResult<MyWorkPage> {
+    if window.label() != "main"
+        || !matches!(section, WorkSection::Mine | WorkSection::Team)
+        || !matches!(days, 1 | 3 | 7)
+    {
+        return Err(AppError::InvalidArgument("Invalid tray merge request filter.".into()));
+    }
+    scope_endpoints(section, &labels, "viewer", MrListStatus::Open)?;
+    if section == WorkSection::Team && labels.is_empty() {
+        return Ok(MyWorkPage::empty());
+    }
+    let hosts = gitlab_work_hosts().await;
+    if hosts.is_empty() {
+        return Ok(MyWorkPage::empty());
+    }
+    let cutoff = (chrono::Utc::now() - chrono::Duration::days(i64::from(days)))
+        .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let pages = futures_join_all(
+        hosts.iter().map(|host| host_items(host, section, &labels, MrListStatus::Open, Some(&cutoff))),
+    ).await;
+    fold_results_ordered(pages, true)
 }
 
 fn clipboard_mr_url(text: &str, hosts: &[String]) -> Option<String> {
@@ -638,6 +687,13 @@ pub async fn gitlab_work_watch_mr(url: String) -> AppResult<WatchedMergeRequest>
 }
 
 fn fold_results(results: Vec<AppResult<MyWorkPage>>) -> AppResult<MyWorkPage> {
+    fold_results_ordered(results, false)
+}
+
+fn fold_results_ordered(
+    results: Vec<AppResult<MyWorkPage>>,
+    by_creation: bool,
+) -> AppResult<MyWorkPage> {
     let mut legs = Vec::new();
     let mut failure = None;
     let mut seen = HashSet::new();
@@ -663,7 +719,11 @@ fn fold_results(results: Vec<AppResult<MyWorkPage>>) -> AppResult<MyWorkPage> {
     if legs.is_empty() {
         return Err(failure.unwrap_or_else(|| unreadable("GitLab work could not be loaded.")));
     }
-    let mut page = merge_legs(legs, MY_WORK_LIMIT);
+    let mut page = if by_creation {
+        merge_new_legs(legs, MY_WORK_LIMIT)
+    } else {
+        merge_legs(legs, MY_WORK_LIMIT)
+    };
     page.truncated |= failure.is_some();
     Ok(page)
 }
@@ -739,6 +799,21 @@ pub async fn gitlab_work_todo_done(host: String, id: String) -> AppResult<()> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn tray_query_keeps_queue_scope_but_uses_creation_order_and_cutoff() {
+        let before = scope_endpoints(WorkSection::Mine, &[], "alice", MrListStatus::Open).unwrap();
+        assert_eq!(before.len(), 3);
+        for endpoint in before {
+            let after = creation_query(endpoint.clone(), "2026-12-09T00:00:00Z");
+            assert!(after.contains("order_by=created_at"));
+            assert!(!after.contains("order_by=updated_at"));
+            assert!(after.contains("created_after=2026-12-09T00%3A00%3A00Z"));
+            if endpoint.contains("reviewer_username=alice") {
+                assert!(after.contains("reviewer_username=alice"));
+            }
+        }
+    }
     #[test]
     fn clipboard_only_exposes_a_bounded_configured_mr_link() {
         let hosts = ["git.example.com".to_string()];

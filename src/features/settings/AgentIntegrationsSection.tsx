@@ -158,7 +158,9 @@ export function AgentIntegrationsSection() {
             </p>
             <p>
               {connection.supported === false
-                ? t("Automatic setup is available on macOS and Linux.")
+                ? t(
+                    "Automatic setup for this agent is not available on this platform.",
+                  )
                 : !connection.installed
                   ? t("Not connected")
                   : connection.lastEventAt

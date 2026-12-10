@@ -1,4 +1,9 @@
-import { CaretDownIcon, CaretRightIcon, PlusIcon } from "@phosphor-icons/react";
+import {
+  CaretDownIcon,
+  CaretRightIcon,
+  CheckIcon,
+  PlusIcon,
+} from "@phosphor-icons/react";
 import {
   Fragment,
   type KeyboardEventHandler,
@@ -790,10 +795,20 @@ export function ConversationListPanel<
                   key={s}
                   variant={stateFilter === s ? "secondary" : "ghost"}
                   size="xs"
-                  className="px-1.5"
+                  className={cn(
+                    "px-1.5",
+                    fullWidth && compactNew && "repo-pr-state-segment",
+                  )}
                   aria-pressed={stateFilter === s}
                   onClick={() => onStateFilter(s)}
                 >
+                  {fullWidth && compactNew && (
+                    <CheckIcon
+                      aria-hidden="true"
+                      className={cn("size-3", stateFilter !== s && "invisible")}
+                      weight="bold"
+                    />
+                  )}
                   {stateOptions.labels[s]}
                 </Button>
               ))}

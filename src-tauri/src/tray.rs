@@ -1,8 +1,8 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use tauri::menu::MenuBuilder;
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+#[cfg(not(any(target_os = "macos", windows)))]
+use tauri::{menu::MenuBuilder, tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}};
 use tauri::{AppHandle, Emitter, Manager, State, Window, WindowEvent};
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
@@ -29,43 +29,71 @@ pub fn app_display_name() -> &'static str {
     }
 }
 
-/// Builds the system-tray icon + menu. Left-click restores the window; the
-/// menu (right-click on Windows) offers Open and a real Quit.
-pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
-    let name = app_display_name();
-    let menu = MenuBuilder::new(app)
-        .text("open", format!("Open {name}"))
-        .separator()
-        .text("quit", "Quit")
-        .build()?;
+#[cfg(any(target_os = "macos", windows))]
+mod worktree_activity;
+#[cfg(any(target_os = "macos", windows))]
+use worktree_activity::setup as setup_activity_tray;
 
-    let mut builder = TrayIconBuilder::new()
-        .tooltip(name)
-        .menu(&menu)
-        .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| match event.id.as_ref() {
-            "open" => show_main_window(app),
-            "quit" => {
-                request_quit(app);
-            }
-            _ => {}
-        })
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
-                show_main_window(tray.app_handle());
-            }
-        });
-    if let Some(icon) = app.default_window_icon() {
-        builder = builder.icon(icon.clone());
+/// On macOS and Windows the tray also shows current AI edits. Other desktop
+/// targets retain the ordinary Open/Quit menu.
+pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
+    #[cfg(any(target_os = "macos", windows))]
+    return setup_activity_tray(app);
+
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        let name = app_display_name();
+        let menu = MenuBuilder::new(app)
+            .text("open", format!("Open {name}"))
+            .separator()
+            .text("quit", "Quit")
+            .build()?;
+        let mut builder = TrayIconBuilder::new()
+            .tooltip(name)
+            .menu(&menu)
+            .show_menu_on_left_click(false)
+            .on_menu_event(|app, event| match event.id.as_ref() {
+                "open" => show_main_window(app),
+                "quit" => {
+                    request_quit(app);
+                }
+                _ => {}
+            })
+            .on_tray_icon_event(|tray, event| {
+                if let TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                } = event
+                {
+                    show_main_window(tray.app_handle());
+                }
+            });
+        if let Some(icon) = app.default_window_icon() {
+            builder = builder.icon(icon.clone());
+        }
+        builder.build(app)?;
+        Ok(())
     }
-    builder.build(app)?;
-    Ok(())
 }
+
+#[cfg(any(target_os = "macos", windows))]
+#[tauri::command]
+pub(crate) async fn tray_set_merge_requests(
+    window: tauri::WebviewWindow,
+    days: u8,
+    groups: serde_json::Value,
+) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("Only the main window can update tray merge requests.".into());
+    }
+    let groups = serde_json::from_value(groups).map_err(|_| "Invalid tray merge requests.")?;
+    worktree_activity::replace_merge_requests(window.app_handle(), days, groups)
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+#[tauri::command]
+pub(crate) async fn tray_set_merge_requests(_window: tauri::WebviewWindow, _days: u8, _groups: serde_json::Value) {}
 
 pub(crate) fn show_main_window(app: &AppHandle) {
     // `None` is unreachable today: close-to-tray HIDES "main" (never destroys
@@ -175,6 +203,18 @@ pub fn handle_window_event(window: &Window, event: &WindowEvent) {
                 let _ = window.emit_to(window.label(), "review-window-close-requested", ());
             }
             WindowEvent::Destroyed => crate::review_windows::forget(window.app_handle(), window.label()),
+            _ => {}
+        }
+        return;
+    }
+    #[cfg(desktop)]
+    if window.label().starts_with(crate::repo_windows::PREFIX) {
+        match event {
+            WindowEvent::CloseRequested { api, .. } => {
+                api.prevent_close();
+                let _ = window.emit_to(window.label(), "repo-window-close-requested", ());
+            }
+            WindowEvent::Destroyed => crate::repo_windows::forget(window.app_handle(), window.label()),
             _ => {}
         }
         return;

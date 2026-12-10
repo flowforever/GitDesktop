@@ -38,6 +38,8 @@
 
 正式版可在此页的 **自动检查更新频率** 选择每 1、2、4、8 或 24 小时检查，默认每 4 小时。修改即时保存，只影响应用运行时的后台检查；打开 About 仍会立即检查。
 
+在正式版升级弹窗中，展开 **查看更新内容**，可按从新到旧查看已安装版本之后、待升级版本及之前的更新说明。说明按需加载，即使加载失败也不影响下载和验签。
+
 CLI 未登录会影响对应远端操作，但 GitEverything 正式版检查更新不依赖 `gh` 登录。见[常见问题](troubleshooting.md)。
 
 ## 顶栏标签页导航
@@ -48,6 +50,6 @@ CLI 未登录会影响对应远端操作，但 GitEverything 正式版检查更�
 
 ![Agent 集成中的已连接工具及开启的自动跟踪开关](../assets/screenshots/settings-agent-01543.webp)
 
-在 **Settings → Agent 集成** 为 Codex 或 Claude Code 选择 **连接**。确认前可查看配置文件路径和新增 Hook，已有 Hook 不会被覆盖。Codex 需要在桌面的 **Settings → Hooks** 或 CLI 的 `/hooks` 审核并信任；如果使用自定义 Codex Home，可指定对应目录。设置下方的跟踪方式后再运行一次编辑；只有收到真实事件才显示上次事件。**断开**只移除 GitEverything 添加的条目。自动安装支持 macOS 和 Linux，Agent 和 GitEverything 需在同一台机器上运行。
+在 **Settings → Agent 集成** 为 Codex 或 Claude Code 选择 **连接**。确认前可查看配置文件路径和新增 Hook，已有 Hook 不会被覆盖。Codex 需要在桌面的 **Settings → Hooks** 或 CLI 的 `/hooks` 审核并信任；如果使用自定义 Codex Home，可指定对应目录。设置下方的跟踪方式后再运行一次编辑；只有收到真实事件才显示上次事件。**断开**只移除 GitEverything 添加的条目。Codex 自动安装支持 macOS、Windows 和 Linux；Claude Code 自动安装支持 macOS 和 Linux。Agent 和 GitEverything 需在同一台机器上运行。
 
 在 **跟踪的仓库** 打开 **自动跟踪已添加的仓库** 后，GitEverything 会显示已添加仓库及其关联 worktree 的编辑活动；之后新加入的仓库也会自动纳入。移除仓库后不再跟踪，除非同一 Git worktree 组的另一个 checkout 仍在列表中。开关默认关闭，关闭后恢复原有手动选择。编辑事件不会自动加入仓库。
