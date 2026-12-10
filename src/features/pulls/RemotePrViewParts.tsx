@@ -684,6 +684,9 @@ export function PrFilesPane({
     contentRef.current?.focus({ preventScroll: true });
   }
   const fileActions = (
+    path?: string,
+    scrollToChange?: (target: HTMLElement) => boolean,
+  ) => (
     <div className="flex shrink-0 items-center gap-1">
       <PrChangesNav
         key={
@@ -694,7 +697,8 @@ export function PrFilesPane({
               : "empty"
         }
         contentRef={contentRef}
-        path={continuous ? shownPath : undefined}
+        path={path}
+        scrollToChange={scrollToChange}
         disabled={!interactionEnabled || !fileReadReady}
       />
       <ButtonGroup
@@ -765,14 +769,14 @@ export function PrFilesPane({
             }))
           }
           onClosePreview={closePreview}
-          renderHeaderActions={() => (
+          renderHeaderActions={(row, scrollToChange) => (
             <>
               {fullFile && (
                 <span className="sr-only">
                   Before: MR base · After: MR head
                 </span>
               )}
-              {showFileViewToggle && fileActions}
+              {showFileViewToggle && fileActions(row.path, scrollToChange)}
               {continuous.onToggleHeight && (
                 <Tooltip>
                   <TooltipTrigger
@@ -1088,7 +1092,7 @@ export function PrFilesPane({
                 Before: MR base · After: MR head
               </span>
             )}
-            <div className="ml-auto">{fileActions}</div>
+            <div className="ml-auto">{fileActions()}</div>
           </div>
         )}
         <ReviewDefinitionNavigation

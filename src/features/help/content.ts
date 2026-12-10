@@ -1756,9 +1756,9 @@ Full file. Both file-scope and file-view toggles are also available from the
 command palette while Changes is active. In continuous Changes, the view toggle
 and up/down arrows sit in the active file’s sticky header, after the line counts.
 The syntax language picker and **Diff options** sit at the end of that row.
-The arrows jump between change blocks in
-the file, including in Full file view. File and change navigation are also
-available from the command palette.
+The arrows jump between change blocks in the current file only, including in
+Full file view. Use the separate arrows in the file list to switch files. File
+and change navigation are also available from the command palette.
 
 **Find in diff** uses {{kbd:focus-filter}} while a text diff is visible. Search
 the displayed code on both sides, check the match count, and use {{key:enter}} /
