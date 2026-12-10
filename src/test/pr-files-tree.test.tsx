@@ -12,6 +12,7 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { PrFilesTree, type PrTreeFile } from "@/features/pulls/PrFilesTree";
 import { PrFilesPane } from "@/features/pulls/RemotePrViewParts";
+import { reviewFileIconKind } from "@/features/pulls/ReviewFileIcon";
 import { DEFAULT_SETTINGS } from "@/lib/settings/heal";
 import { settingsKeys } from "@/lib/settings/queries";
 
@@ -27,7 +28,7 @@ vi.mock("@/lib/git/api", async (importOriginal) => ({
 Element.prototype.scrollIntoView ??= () => undefined;
 
 const LONG_NAME =
-  "merge-request-file-with-a-name-that-needs-horizontal-scrolling.test.tsx";
+  "merge-request-file-with-a-name-that-needs-truncation.test.tsx";
 const LONG_PATH = `src/features/${LONG_NAME}`;
 const FILES = [
   { path: "README.md", additions: 3, deletions: 1 },
@@ -140,6 +141,72 @@ const folderRow = (name: string) =>
   screen.getByRole("treeitem", { name, expanded: true });
 
 describe("pull request file tree", () => {
+  it("gives each approved file kind its own icon, independently of Git status", async () => {
+    const names = [
+      "app.ts",
+      "app.tsx",
+      "app.js",
+      "app.jsx",
+      "main.py",
+      "main.go",
+      "main.rs",
+      "Main.java",
+      "Main.kt",
+      "setup.sh",
+      "index.html",
+      "styles.css",
+      "package.json",
+      "ci.yml",
+      "Cargo.toml",
+      ".env.example",
+      "README.md",
+      "LICENSE",
+      "cover.PNG",
+      "logo.svg",
+      "guide.pdf",
+      "metrics.xlsx",
+      "source.tar.gz",
+      "x.unknown",
+    ];
+    expect(new Set(names.map(reviewFileIconKind)).size).toBe(24);
+    const { onSelectPath } = mountScopedTree(
+      [
+        {
+          path: "an-extremely-long-文件名称-that-must-not-hide-counts.ts",
+          additions: 101234,
+          deletions: 93,
+        },
+        { path: "other.ts", sourceOnly: true },
+      ],
+      true,
+    );
+    const changed = fileRow("文件名称");
+    const unchanged = fileRow("other.ts");
+    expect(changed.querySelector("[data-review-file-icon]")).toHaveAttribute(
+      "data-review-file-icon",
+      "ts",
+    );
+    expect(unchanged.querySelector("[data-review-file-icon]")).toHaveAttribute(
+      "data-review-file-icon",
+      "ts",
+    );
+    expect(
+      changed.querySelector("[data-file-tree-name]")?.lastElementChild,
+    ).toHaveTextContent(".ts");
+    expect(changed).toHaveAccessibleName(
+      /101234 lines added, 93 lines deleted/,
+    );
+    const emptyStat = unchanged.querySelector("[data-file-tree-status]");
+    expect(emptyStat).toHaveTextContent(/^Unchanged$/);
+    expect(
+      emptyStat?.querySelector('[aria-hidden="true"]'),
+    ).toBeEmptyDOMElement();
+    expect(unchanged).toHaveAccessibleName(/other.ts.*Unchanged/);
+    expect(onSelectPath).not.toHaveBeenCalled();
+    await userEvent.click(unchanged);
+    expect(onSelectPath).toHaveBeenCalledExactlyOnceWith("other.ts");
+  });
+
   it("reveals a requested file through only its closed ancestors without taking header focus", async () => {
     const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
     try {
@@ -165,8 +232,8 @@ describe("pull request file tree", () => {
           screen.getByRole("treeitem", { name, expanded: false }),
         ).toBeInTheDocument();
       expect(scroll.mock.contexts).toContain(selected);
-      expect(scroll.mock.contexts).toContain(
-        within(selected).getByText("grandchild.ts"),
+      expect(scroll.mock.contexts).not.toContain(
+        selected.querySelector("[data-file-tree-name]"),
       );
       expect(scroll).toHaveBeenLastCalledWith({
         block: "nearest",
@@ -265,8 +332,8 @@ describe("pull request file tree", () => {
       const selected = fileRow("folder-2999.*file.ts");
       expect(selected).toHaveAttribute("tabindex", "0");
       expect(scroll.mock.contexts).toContain(selected);
-      expect(scroll.mock.contexts).toContain(
-        within(selected).getByText("file.ts"),
+      expect(scroll.mock.contexts).not.toContain(
+        selected.querySelector("[data-file-tree-name]"),
       );
       expect(scroll).toHaveBeenLastCalledWith({
         block: "nearest",
@@ -319,7 +386,9 @@ describe("pull request file tree", () => {
     const scroll = vi
       .spyOn(Element.prototype, "scrollIntoView")
       .mockImplementation(function (this: Element) {
-        const viewport = this.closest<HTMLElement>(".overflow-auto");
+        const viewport = this.closest<HTMLElement>(
+          "[data-review-file-tree-viewport]",
+        );
         const row = this.closest<HTMLElement>("[data-file-tree-key]");
         if (!viewport || !row) return;
         const start = Number(
@@ -353,7 +422,9 @@ describe("pull request file tree", () => {
 
       await waitFor(() => {
         const row = fileRow("changed-file-0399.ts");
-        const viewport = row.closest<HTMLElement>(".overflow-auto");
+        const viewport = row.closest<HTMLElement>(
+          "[data-review-file-tree-viewport]",
+        );
         expect(viewport).not.toBeNull();
         const start = Number(
           row.style.transform.match(/translateY\(([\d.]+)px\)/)?.[1],
@@ -395,7 +466,7 @@ describe("pull request file tree", () => {
     const expectMarkedFolder = (name: string, expanded = false) => {
       const folder = screen.getByRole("treeitem", { name, expanded });
       expect(folder).toHaveAttribute("aria-description", "Contains MR changes");
-      expect(within(folder).getByText("Changes")).toBeVisible();
+      expect(within(folder).getByText("Changes")).toHaveClass("sr-only");
       return folder;
     };
     const expectPlainFolder = (name: string) => {
