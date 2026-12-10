@@ -79,7 +79,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
 
 #[cfg(any(target_os = "macos", windows))]
 #[tauri::command]
-pub(crate) fn tray_set_merge_requests(
+pub(crate) async fn tray_set_merge_requests(
     window: tauri::WebviewWindow,
     days: u8,
     groups: serde_json::Value,
@@ -93,7 +93,7 @@ pub(crate) fn tray_set_merge_requests(
 
 #[cfg(not(any(target_os = "macos", windows)))]
 #[tauri::command]
-pub(crate) fn tray_set_merge_requests(_window: tauri::WebviewWindow, _days: u8, _groups: serde_json::Value) {}
+pub(crate) async fn tray_set_merge_requests(_window: tauri::WebviewWindow, _days: u8, _groups: serde_json::Value) {}
 
 pub(crate) fn show_main_window(app: &AppHandle) {
     // `None` is unreachable today: close-to-tray HIDES "main" (never destroys
