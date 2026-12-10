@@ -77,7 +77,7 @@ jobs:
     needs: [plan, verify-source]
     if: >-
       ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.release == 'true' &&
-          needs.verify-source.result == 'success') }}
+          needs.verify-source.result == 'success' }}
     env:
       FORK_STABLE_SOURCE_SHA: ${{ needs.plan.outputs.commit }}
       FORK_STABLE_VERSION: ${{ needs.plan.outputs.version }}
