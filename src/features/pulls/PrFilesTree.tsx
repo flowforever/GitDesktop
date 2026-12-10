@@ -16,7 +16,7 @@ import {
   useState,
 } from "react";
 import { DetailRail } from "@/components/detail-rail";
-import { DiffStat } from "@/components/diff-stat";
+import { DiffStatSlot } from "@/components/diff-stat";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Tooltip,
@@ -493,19 +493,23 @@ function PrFileStatus({
       data-file-tree-status
       className="w-[10.2ch] shrink-0 text-right tabular-nums"
     >
-      {file.sourceOnly ? (
+      {file.sourceOnly && (
         <span className="sr-only">
           {file.undecodable ? "Unreadable name" : sourceLabel}
         </span>
-      ) : (
-        <DiffStat
-          added={file.additions}
-          deleted={file.deletions}
-          isBinary={isBinary}
-          format={reviewFileCount}
-          className={cn("w-full text-right", !isBinary && "grid grid-cols-2")}
-        />
       )}
+      <DiffStatSlot
+        stat={
+          file.sourceOnly
+            ? undefined
+            : { added: file.additions, deleted: file.deletions, isBinary }
+        }
+        format={reviewFileCount}
+        className={cn(
+          "w-full min-w-0 text-right",
+          !file.sourceOnly && !isBinary && "grid grid-cols-2",
+        )}
+      />
     </span>
   );
 }
