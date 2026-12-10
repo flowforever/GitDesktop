@@ -20,6 +20,7 @@ import {
   type ReactNode,
   type Ref,
   useCallback,
+  useContext,
   useDeferredValue,
   useEffect,
   useId,
@@ -97,7 +98,11 @@ import {
 } from "./cap-diff";
 import { DiffErrorBoundary } from "./DiffErrorBoundary";
 import { DiffLanguagePicker } from "./DiffLanguagePicker";
-import { DIFF_PANE_ROOT_CLASS, DiffPathRow } from "./DiffPathRow";
+import {
+  DIFF_PANE_ROOT_CLASS,
+  DiffPathControlsHost,
+  DiffPathRow,
+} from "./DiffPathRow";
 import { DiffPlaceholder } from "./DiffPlaceholder";
 import { diffLang, fileExt } from "./diff-lang";
 import {
@@ -1993,6 +1998,7 @@ export function DiffOptionsSheet({
   stagingSide?: StagingSide;
 }) {
   const hidden = useHideWhitespace();
+  const inStickyHeader = useContext(DiffPathControlsHost) !== null;
   // An open line composer holds the radios wherever it is (`lineComposerOpen`)
   // and the checkbox only on a diff a whitespace flip re-reads
   // (`whitespaceComposerOpen`). One can't open or close while focus is in the
@@ -2064,7 +2070,16 @@ export function DiffOptionsSheet({
           />
         )}
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-64">
+      <PopoverContent
+        align="end"
+        className="w-64"
+        // Mouse-open must not scroll the sticky header away to focus a menu radio.
+        initialFocus={
+          inStickyHeader
+            ? (interaction) => interaction === "keyboard"
+            : undefined
+        }
+      >
         <PopoverHeader>
           <PopoverTitle>Diff options</PopoverTitle>
         </PopoverHeader>
@@ -2585,7 +2600,7 @@ export function DiffContent({
                 where the picker renders nothing. */}
             <span
               ref={langWrapRef}
-              className="hidden @md/diff-pane:flex empty:hidden has-[[data-popup-open]]:flex"
+              className="review-diff-language hidden @md/diff-pane:flex empty:hidden has-[[data-popup-open]]:flex"
             >
               <DiffLanguagePicker
                 filePath={filePath}

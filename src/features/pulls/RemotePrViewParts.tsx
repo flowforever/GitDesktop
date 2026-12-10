@@ -34,6 +34,11 @@ import {
 } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   DegradedListNotice,
   useRetryFocusRescue,
 } from "@/features/conversations/ConversationListPanel";
@@ -241,6 +246,7 @@ export function PrFilesPane({
   navigationRequest?: MrChatFileNavigationRequest;
   continuous?: {
     follow: boolean;
+    onToggleHeight?: () => void;
     lineWidgetFor: (path: string) => LineWidget | undefined;
   };
   onNavigationConsumed?: (id: string) => void;
@@ -718,21 +724,52 @@ export function PrFilesPane({
             }))
           }
           onClosePreview={closePreview}
-          renderHeaderActions={() =>
-            showFileViewToggle ? (
-              <>
-                {fullFile && (
-                  <span
-                    className="sr-only"
-                    title="Before: MR base · After: MR head"
+          renderHeaderActions={() => (
+            <>
+              {fullFile && (
+                <span className="sr-only">
+                  Before: MR base · After: MR head
+                </span>
+              )}
+              {showFileViewToggle && fileActions}
+              {continuous.onToggleHeight && (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        role="switch"
+                        aria-checked={continuous.follow}
+                        aria-label={t("Fit file height")}
+                        aria-disabled={!interactionEnabled || undefined}
+                        onClick={
+                          interactionEnabled
+                            ? continuous.onToggleHeight
+                            : undefined
+                        }
+                        className="review-workbench-follow"
+                      />
+                    }
                   >
-                    Before: MR base · After: MR head
-                  </span>
-                )}
-                {fileActions}
-              </>
-            ) : null
-          }
+                    <span
+                      aria-hidden
+                      className="review-workbench-follow-track"
+                    />
+                    <span className="review-workbench-follow-label">
+                      {t("Fit file height")}
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" align="end">
+                    {t(
+                      "On: fit each file to its content. Off: each file takes up at least one screen.",
+                    )}
+                  </TooltipContent>
+                </Tooltip>
+              )}
+            </>
+          )}
           renderFile={(row) => {
             const active = row.path === shownPath;
             if (row.temporary && blameRev) {

@@ -28,7 +28,7 @@ Use [MR AI Chat](ai-chat.md) for review prompts, attachments and saved conversat
 
 In a TypeScript, JavaScript, TSX or JSX file, **Cmd-click** (macOS), **Ctrl-click** (Windows or Linux), or use **Go to definition** from the code context menu. The definition opens to its line inside Review without changing your checkout. **Back to review** restores the original diff. The selected side supplies the revision; old-side jumps require a verified GitLab comparison. Files or dependencies missing from that revision cannot be resolved.
 
-Inline discussions appear under the matching code line in **Diff** and **Full file** when the comparison is available. A collapsed discussion adds no row; click the participant avatars by the line number to reopen it. Hover or focus the control to identify the participants. Expanded comments and replies use the provider’s avatar when available. Switching Diff / Full file retains expansion and draft replies. Each file remembers its own view while you scroll through the same MR revision. The active file header has **Previous / Next Change** and **Diff / Full file** on the same line, after the line counts. Older, outdated anchors remain in **Conversation** instead of being moved to a different line.
+Inline discussions appear under the matching code line in **Diff** and **Full file** when the comparison is available. A collapsed discussion adds no row; click the participant avatars by the line number to reopen it. Hover or focus the control to identify the participants. Expanded comments and replies use the provider’s avatar when available. Switching Diff / Full file retains expansion and draft replies. Each file remembers its own view while you scroll through the same MR revision. The active file header has **Previous / Next Change** and **Diff / Full file** on the same line, after the line counts. The syntax language picker and **Diff options** are at the far right. Older, outdated anchors remain in **Conversation** instead of being moved to a different line.
 
 ## Review keyboard controls
 
@@ -36,11 +36,8 @@ Inline discussions appear under the matching code line in **Diff** and **Full fi
 
 **Cmd+F / Ctrl+F** searches loaded text in the current section; in Changes it searches the displayed diff, or opens MR change search when there is no text diff. **Option/Alt+↑ / ↓** moves to the previous/next loaded change in the selected file. **Cmd/Ctrl+Shift+L** toggles the file list. Focus **MR chat** and **Comment box** actions can be found in the command palette and assigned keys. These commands do not submit comments or change review state.
 
-
 Use **Search MR changes** in the Review toolbar, or **Cmd+Shift+F** on Mac (**Ctrl+Shift+F** on Windows/Linux with the default shortcuts), to search across changed files from any Review section. It is separate from **Find**, which searches only the current section or file.
 
-In **Changes**, scroll into the next file or click a path in the file list to jump there. The active file header stays near the top and hands off to the next header. Short files fill the viewport by default. Turn on **Follow file content** between **MR Link** and the chat button to use each file’s natural height with space between files. In **All files**, opening an unchanged file inserts a read-only preview; close it from its header. It does not become part of the MR or its global search.
-
-![Continuous Changes with Follow file content and a temporary source preview](../assets/screenshots/review-continuous-changes.webp)
+In **Changes**, scroll into the next file or click a path in the file list to jump there. The active file header stays near the top and hands off to the next header. Short files fill the viewport by default. Turn on **Fit file height** beside **Diff / Full file** in the active file header to fit each file to its content, with space between files. Hover over the switch or focus it from the keyboard for an explanation. In **All files**, opening an unchanged file inserts a read-only preview; close it from its header. It does not become part of the MR or its global search.
 
 ![Search matches inside the current Review section](../assets/screenshots/review-keyboard-search.webp)

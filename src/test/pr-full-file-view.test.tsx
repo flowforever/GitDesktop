@@ -438,6 +438,38 @@ describe("changed-file full source", () => {
     isFull(false);
   });
 
+  it("puts Fit file height beside the active file's view switch", async () => {
+    rendering.defaultDiff = true;
+    const toggle = vi.fn();
+    const continuous = {
+      follow: false,
+      onToggleHeight: toggle,
+      lineWidgetFor: () => undefined,
+    };
+    const view = mountPane({
+      continuous,
+      fileDiffLookup: (path) => patch(path).text,
+    });
+    const full = screen.getByRole("button", { name: "Full file" });
+    const height = screen.getByRole("switch", { name: "Fit file height" });
+    const header = full.closest("[data-review-file-header]");
+    expect(header).toContainElement(height);
+    const options = await screen.findByRole("button", { name: "Diff options" });
+    expect(header).toContainElement(options);
+    expect(
+      height.compareDocumentPosition(options) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      full.compareDocumentPosition(height) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(height).toHaveAttribute("aria-checked", "false");
+    await userEvent.click(height);
+    expect(toggle).toHaveBeenCalledTimes(1);
+    view.update({ continuous: { ...continuous, follow: true } });
+    expect(height).toHaveAttribute("aria-checked", "true");
+  });
+
   it("offers retry when head preparation fails and leaves Diff reachable", async () => {
     snapshot.mockRejectedValueOnce(new Error("Head fetch unavailable"));
     mountPane();

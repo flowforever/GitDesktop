@@ -1,4 +1,5 @@
-import type { ReactNode, Ref } from "react";
+import { createContext, type ReactNode, type Ref, useContext } from "react";
+import { createPortal } from "react-dom";
 import { PathText } from "@/components/path-text";
 
 // Boot-path file: the lazy wrappers' Suspense fallback renders from here, so it
@@ -12,6 +13,9 @@ import { PathText } from "@/components/path-text";
  *  see. */
 export const DIFF_PANE_ROOT_CLASS =
   "ph-no-capture @container/diff-pane flex h-full flex-col";
+
+/** The continuous Review header owns the active file's toolbar position. */
+export const DiffPathControlsHost = createContext<HTMLElement | null>(null);
 
 /**
  * The diff pane's path row: the file's path, optional `meta` beside it, then
@@ -29,6 +33,17 @@ export function DiffPathRow({
   controlsRef?: Ref<HTMLSpanElement>;
   children?: ReactNode;
 }) {
+  const host = useContext(DiffPathControlsHost);
+  // A silent focus landing for swaps and for a picker that closes while hidden.
+  const controls = (
+    <span
+      ref={controlsRef}
+      tabIndex={-1}
+      className="flex min-h-7 shrink-0 items-center gap-1.5 outline-none"
+    >
+      {children}
+    </span>
+  );
   return (
     <div
       data-diff-path-row
@@ -38,20 +53,20 @@ export function DiffPathRow({
         path={filePath}
         className="flex-1 font-mono text-xs text-muted-foreground"
       />
-      {meta}
-      {/* min-h-7 pins the cluster to the language picker's h-7 trigger, so
-          the row keeps one height in every arm and in the lazy fallback: an
-          extensionless file keeps only the size-6 options gear, and the arms
-          without controls keep none. tabIndex/outline-none make it a silent
-          landing spot for focus when the picker closes with its trigger
-          already hidden, or when the toolbar comes back. */}
-      <span
-        ref={controlsRef}
-        tabIndex={-1}
-        className="flex min-h-7 shrink-0 items-center gap-1.5 outline-none"
-      >
-        {children}
-      </span>
+      {host ? (
+        createPortal(
+          <>
+            {meta}
+            {controls}
+          </>,
+          host,
+        )
+      ) : (
+        <>
+          {meta}
+          {controls}
+        </>
+      )}
     </div>
   );
 }

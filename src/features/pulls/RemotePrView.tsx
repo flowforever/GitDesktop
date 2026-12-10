@@ -4655,24 +4655,6 @@ export function RemotePrView({
             <span>{provider === "gitlab" ? "MR Link" : "PR Link"}</span>
           </Button>
         </div>
-        {section === "files" && (
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            role="switch"
-            aria-checked={followFileContent}
-            aria-label={t("Follow file content")}
-            title={t("Follow file content")}
-            onClick={toggleFollowFileContent}
-            className="review-workbench-follow"
-          >
-            <span aria-hidden className="review-workbench-follow-track" />
-            <span className="review-workbench-follow-label">
-              {t("Follow file content")}
-            </span>
-          </Button>
-        )}
         <div ref={setChatExpandHost} className="review-workbench-chat-toggle" />
       </nav>
     </>
@@ -6053,6 +6035,7 @@ export function RemotePrView({
               number={shownNumber}
               continuous={{
                 follow: followFileContent,
+                onToggleHeight: toggleFollowFileContent,
                 lineWidgetFor: reviewLineWidget,
               }}
               onQuote={quoteHeld ? undefined : quoteReply}

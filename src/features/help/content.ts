@@ -1749,6 +1749,7 @@ read from that message. Finish or cancel an open line-comment draft before switc
 Full file. Both file-scope and file-view toggles are also available from the
 command palette while Changes is active. In continuous Changes, the view toggle
 and up/down arrows sit in the active file’s sticky header, after the line counts.
+The syntax language picker and **Diff options** sit at the end of that row.
 The arrows jump between change blocks in
 the file, including in Full file view. File and change navigation are also
 available from the command palette.
@@ -1770,7 +1771,7 @@ more. **Find in diff** and **Search MR changes** also appear in the command
 palette, and can have separate bindings under **Settings → Keyboard**.
 
 **Changes** scrolls continuously between files. The filename stays near the
-top while you read. **Follow file content**, beside **MR Link**, uses each
+top while you read. **Fit file height**, beside **Diff / Full file**, uses each
 file's natural height with a gap between files. Leave it off to give short
 files a full viewport. In **All files**, opening an unchanged file inserts a
 read-only preview; close it from its header. It isn't part of the MR patch or

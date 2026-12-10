@@ -1,5 +1,5 @@
 import { CaretDownIcon } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -48,6 +48,7 @@ export function LanguagePicker({
     onOpenChange?.(next);
   }
   const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const customIds = customLanguages.map((c) => c.id).filter(Boolean);
   const customSet = new Set(customIds);
@@ -123,10 +124,17 @@ export function LanguagePicker({
         <span className="truncate">{current}</span>
         <CaretDownIcon className="size-3 shrink-0 text-muted-foreground" />
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-60 gap-0 p-0">
+      <PopoverContent
+        align="end"
+        className="w-60 gap-0 p-0"
+        initialFocus={() => {
+          searchRef.current?.focus({ preventScroll: true });
+          return false;
+        }}
+      >
         <div className="border-b p-1">
           <Input
-            autoFocus
+            ref={searchRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search languages…"

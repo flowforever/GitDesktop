@@ -530,7 +530,7 @@
   min-width: 14px;
 }
 
-/* The height control has a reserved slot between the external link and chat. */
+/* Keep the height control beside the file-view switch in the sticky header. */
 .review-workbench-follow {
   flex: none;
   gap: 0.275rem;
@@ -568,7 +568,7 @@
   inset-inline-end: 1px;
   background: var(--primary-foreground);
 }
-@container (max-width: 660px) {
+@container review-diff (max-width: 660px) {
   .review-workbench-follow-label {
     display: none;
   }
@@ -580,6 +580,8 @@
     overflow: auto hidden;
     scrollbar-width: none;
   }
+}
+@container review-diff (max-width: 410px) {
   .review-workbench-follow {
     padding-inline: 0.25rem;
   }
@@ -642,12 +644,29 @@
 .review-continuous-card [data-mr-review-scroller] {
   overflow: visible;
 }
+/* The active card portals its controls into the sticky filename row. */
 .review-continuous-card [data-diff-path-row] {
-  justify-content: flex-end;
-}
-.review-continuous-card [data-diff-path-row]:not(:has([tabindex="-1"] > *)) {
   display: none;
 }
-.review-continuous-card [data-diff-path-row] > :first-child {
+.review-continuous-header-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.review-continuous-header-controls:not(:has(button)) {
   display: none;
+}
+.review-continuous-header-controls .review-diff-language:not(:empty) {
+  display: flex;
+}
+@container review-diff (max-width: 530px) {
+  .review-continuous-header-controls .review-diff-language button > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
