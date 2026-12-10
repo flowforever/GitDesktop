@@ -1,14 +1,18 @@
 # GitEverything stable release notes
 
-Routine stable releases run automatically after a push to `master` introduces a
-packaged application change with a user-facing `changelog.d/` fragment in the
-same merge. The workflow selects the next patch version from the latest public
+GitHub Actions checks `master` every four hours, starting at midnight in
+Asia/Shanghai (00:00, 04:00, 08:00, 12:00, 16:00 and 20:00). Merge eligible,
+tested PRs without waiting for a release; a merge does not start a build.
+An unreleased packaged application change must have a user-facing
+`changelog.d/` fragment in the same merge to be included. The workflow selects the next patch version from the latest public
 stable release. Docs, screenshots, tests, CI and internal refactors without a
 user-facing fragment do not start a new release. Several changes merged while a
-release is running can ship together in the next version.
+release is running ship together in a later version. The time slots start
+checks, not publication; GitHub may delay scheduled runs.
 
 The automatic release body uses only the applicable fragments since the last
-stable tag, unless a curated file exists for that version. Manual publication requires a real app change too, plus a curated file. Name it `<version>.md`.
+stable tag. A curated file never overrides scheduled release notes. Manual
+publication requires a real app change and a curated file named `<version>.md`.
 Use the version without `fork-v` in the filename and heading. For example:
 
 ```markdown
@@ -37,13 +41,13 @@ existing changelog fragments or user-manual updates.
 
 ## Operations
 
-- In Actions, a docs-only push completes the planning job and skips testing,
+- A scheduled check with no releasable app changes skips source testing,
   packaging and publication. It does not create a tag or consume a version.
-- A push with releaseable changes must pass frontend checks on the selected
+- Scheduled and manual runs must pass frontend checks on the selected
   source and the signed three-platform build/validation before publishing.
   No Apple ID or OS signing change is involved; existing environment gates apply.
 - If a run fails, fix the cause and rerun the whole workflow, or merge the
-  correction on `master`; a queued run rechecks the newest eligible changes.
+  correction on `master`; the next scheduled run checks eligible changes.
   Review any failed draft before retrying. The workflow never overwrites a tag
   or release.
 - Maintainers can pause automatic runs by setting the repository variable

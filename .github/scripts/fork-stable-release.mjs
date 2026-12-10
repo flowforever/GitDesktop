@@ -119,13 +119,13 @@ const shaPattern = /^[0-9a-f]{40}$/;
 function event() {
   assert.equal(process.env.GITHUB_REPOSITORY, repository);
   assert.equal(process.env.GITHUB_REF, "refs/heads/master");
-  assert.ok(["workflow_dispatch", "push"].includes(process.env.GITHUB_EVENT_NAME));
+  assert.ok(["workflow_dispatch", "schedule"].includes(process.env.GITHUB_EVENT_NAME));
   return process.env.GITHUB_EVENT_NAME;
 }
 
 function current() {
   const mode = event();
-  const commit = mode === "push" ? process.env.FORK_STABLE_SOURCE_SHA : process.env.GITHUB_SHA;
+  const commit = mode === "schedule" ? process.env.FORK_STABLE_SOURCE_SHA : process.env.GITHUB_SHA;
   const version = process.env.FORK_STABLE_VERSION;
   assert.match(commit, shaPattern);
   nextRelease(version, []);
@@ -306,13 +306,13 @@ function plan() {
     return;
   }
   checkAvailableVersion(draft.version);
-  notesForPlan(draft);
+  scheduledReleaseNotes(draft);
   writeOutput({ release: true, commit, version: draft.version, base_tag: tag });
 }
 
 function preflight() {
   const { commit, version } = current();
-  if (event() === "push") {
+  if (event() === "schedule") {
     const base = process.env.FORK_STABLE_BASE_TAG;
     assert.equal(latestStable(), base, "Stable baseline moved after planning");
     const status = gh("api", `repos/${repository}/compare/${commit}...master`, "--jq", ".status");
@@ -353,13 +353,8 @@ function validatedNotes(version, notes) {
   return `${notes}\n\n${installDisclosure}`;
 }
 
-function notesForPlan(plan) {
-  try {
-    return stableReleaseNotes(plan.version);
-  } catch (err) {
-    if (err.cause?.code !== "ENOENT") throw err;
-    return validatedNotes(plan.version, automaticNotes(plan));
-  }
+export function scheduledReleaseNotes(plan, cwd) {
+  return validatedNotes(plan.version, automaticNotes(plan, cwd));
 }
 
 function assertRelease(data, tag, commit, digests, draft, notes) {
@@ -376,14 +371,14 @@ function publish(out) {
   assert.equal(process.env.FORK_STABLE_PUBLISH, "true");
   assert.equal(process.env.FORK_STABLE_ACCEPT_OS_SIGNING, "true");
   const { commit, version } = current();
-  const automatic = event() === "push";
+  const automatic = event() === "schedule";
   const plan = automatic ? releasePlan(process.env.FORK_STABLE_BASE_TAG, commit) : null;
   if (automatic) {
     assert.ok(plan.release);
     assert.equal(plan.version, version);
     assert.equal(git(["rev-parse", "HEAD"]).trim(), commit);
   }
-  const notes = automatic ? notesForPlan(plan) : stableReleaseNotes(version);
+  const notes = automatic ? scheduledReleaseNotes(plan) : stableReleaseNotes(version);
   const names = [...assets, manifestName, "BUILD.json"];
   checkNames(out, names);
   for (const name of names) regular(join(out, name));

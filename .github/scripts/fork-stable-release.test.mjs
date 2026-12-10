@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  automaticNotes, compareVersions, configFor, endpoint, identifier, manifestFor, nextRelease,
+  automaticNotes, scheduledReleaseNotes, compareVersions, configFor, endpoint, identifier, manifestFor, nextRelease,
   productName, releasePlan, shipsInApp, stableReleaseNotes,
 } from "./fork-stable-release.mjs";
 
@@ -247,12 +247,11 @@ test("release planner fails closed on an invalid stable base or malformed change
   assert.throws(() => releasePlan("fork-v0.15.21", base, cwd));
 });
 
-test("push entry point emits no build for docs and pins a commit and version for a feature", (t) => {
+test("scheduled planner skips unchanged/docs-only ranges and pins the selected master commit", (t) => {
   if (process.platform === "win32") return t.skip("fixture uses a POSIX gh executable");
   const { cwd, tag, base, commit } = fixture(t);
   const helper = join(cwd, "gh");
   const output = join(cwd, "outputs");
-  commit("Update docs only", { "README.md": "documentation" });
   writeFileSync(helper, `#!/bin/sh
 case "$*" in
   *releases/latest*) echo '{"draft":false,"prerelease":false,"tag_name":"${tag}"}';;
@@ -263,23 +262,39 @@ esac
 `, { mode: 0o700 });
   const env = { ...process.env, PATH: `${cwd}:${process.env.PATH}`,
     GITHUB_REPOSITORY: "flowforever/GitDesktop", GITHUB_REF: "refs/heads/master",
-    GITHUB_EVENT_NAME: "push", GITHUB_SHA: base, GITHUB_OUTPUT: output };
+    GITHUB_EVENT_NAME: "schedule", GITHUB_SHA: base, GITHUB_OUTPUT: output };
   const entry = fileURLToPath(new URL("./fork-stable-release.mjs", import.meta.url));
   execFileSync(process.execPath, [entry, "plan"], { cwd, env });
   assert.equal(readFileSync(output, "utf8"), "release=false\n");
   rmSync(output);
-  rmSync(helper);
+  commit("Update docs only", { "README.md": "documentation" });
+  execFileSync(process.execPath, [entry, "plan"], { cwd, env });
+  assert.equal(readFileSync(output, "utf8"), "release=false\n");
+  rmSync(output);
   const sha = commit("Add shipped feature", {
     "src/feature.ts": "new", "changelog.d/added-feature.md": "- Add a shipped feature.",
   });
-  writeFileSync(helper, `#!/bin/sh
-case "$*" in
-  *releases/latest*) echo '{"draft":false,"prerelease":false,"tag_name":"${tag}"}';;
-  *commits/${tag}*) echo '${base}';;
-  *git/matching-refs/tags/fork-v*|*releases?per_page=100*) echo '${tag}';;
-  *) exit 91;;
-esac
-`, { mode: 0o700 });
   execFileSync(process.execPath, [entry, "plan"], { cwd, env });
   assert.equal(readFileSync(output, "utf8"), `release=true\ncommit=${sha}\nversion=0.15.21\nbase_tag=${tag}\n`);
+  const curated = commit("Leave a stale curated draft", {
+    "release-notes/0.15.21.md": "# GitEverything 0.15.21\n\n- A change that is not in the build.",
+  });
+  const notes = scheduledReleaseNotes(releasePlan(tag, curated, cwd), cwd);
+  assert.match(notes, /Add a shipped feature/);
+  assert.doesNotMatch(notes, /A change that is not in the build/);
+
+});
+
+
+test("release workflow starts on schedule or manual dispatch and requires exact-source CI for both", () => {
+  const workflow = readFileSync(new URL("../workflows/fork-stable-release.yml", import.meta.url), "utf8")
+    .replace(/\r\n/g, "\n");
+  assert.match(workflow, /^  schedule:\n    - cron: "0 \*\/4 \* \* \*"$/m);
+  assert.match(workflow, /^  workflow_dispatch:$/m);
+  assert.doesNotMatch(workflow, /^  (push|pull_request|pull_request_target):$/m);
+  assert.match(workflow, /verify-source:\n    needs: plan\n    if: needs\.plan\.outputs\.release == 'true'/);
+  assert.match(workflow, /source_sha: \$\{\{ needs\.plan\.outputs\.commit \}\}/);
+  assert.match(workflow, /needs\.verify-source\.result == 'success'/);
+  assert.doesNotMatch(workflow, /needs\.verify-source\.result == 'skipped'/);
+  assert.match(workflow, /github\.event_name == 'schedule' \|\| \(inputs\.publish && inputs\.accept_os_signing_status\)/);
 });
