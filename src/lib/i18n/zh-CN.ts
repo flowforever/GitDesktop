@@ -1,8 +1,8 @@
 // App-owned strings only. Keep the English key stable when editing a translation.
 export const zhCN = {
   "GitLab file changes": "GitLab 文件改动",
-  "GitLab did not include this file’s diff in the merge request response.":
-    "GitLab 的合并请求响应未包含此文件的差异。",
+  "This file’s diff wasn’t loaded with the merge request.":
+    "此文件的差异未随合并请求加载。",
   "Expand file": "展开文件",
   "Open MR Link to review this file in GitLab.":
     "可通过 MR Link 在 GitLab 查看此文件。",
@@ -13,7 +13,9 @@ export const zhCN = {
     "无法安全显示此文件对比。可通过 MR Link 在 GitLab 查看。",
   "Read-only preview": "只读预览",
   "Continuous file changes": "连续文件改动",
-  "Follow file content": "跟随内容",
+  "Fit file height": "按内容调整高度",
+  "On: fit each file to its content. Off: each file takes up at least one screen.":
+    "开启：文件高度随内容变化。关闭：每个文件至少占一屏。",
   "Temporary preview": "临时预览",
   "Close preview": "关闭预览",
   "Interface language": "界面语言",
@@ -70,6 +72,21 @@ export const zhCN = {
   "Warm Graphite": "暖石墨",
   "Deep Ocean": "深海蓝",
   "Smoked Violet": "烟紫",
+  Teal: "蓝绿",
+  "Teal · White workspace": "蓝绿 · 白色工作区",
+  "Teal Dark": "蓝绿 · 深色",
+  Indigo: "靛蓝",
+  "Indigo · White workspace": "靛蓝 · 白色工作区",
+  "Indigo Dark": "靛蓝 · 深色",
+  Amber: "琥珀",
+  "Amber · White workspace": "琥珀 · 白色工作区",
+  "Amber Dark": "琥珀 · 深色",
+  Rose: "玫瑰",
+  "Rose · White workspace": "玫瑰 · 白色工作区",
+  "Rose Dark": "玫瑰 · 深色",
+  "Ink Gray": "墨灰",
+  "Ink Gray · White workspace": "墨灰 · 白色工作区",
+  "Ink Gray Dark": "墨灰 · 深色",
   "Follow system uses your last selected light and dark themes.":
     "跟随系统时，分别使用你上次选择的浅色和深色主题。",
   "Light: {light} · Dark: {dark}": "浅色：{light} · 深色：{dark}",
@@ -265,12 +282,6 @@ export const zhCN = {
   "Detached worktree": "分离 HEAD 的工作树",
   "Main workspace": "主工作区",
   "Recently opened": "最近打开",
-  Pinned: "已置顶",
-  "Pin repository": "置顶仓库",
-  "Unpin repository": "取消置顶仓库",
-  "AI editing": "AI 正在编辑",
-  "Couldn't update repository pin": "无法更新仓库置顶状态",
-  "Couldn't open the user guide": "无法打开用户手册",
   "Review default": "默认审查",
   "Use as default Review clone": "设为默认审查克隆",
   "Reset Review clone to automatic": "恢复自动选择审查克隆",

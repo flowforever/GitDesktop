@@ -1,0 +1,1 @@
+- Repositories → Auto Scan now shows only main worktrees, so linked worktree paths and bare repositories no longer clutter the results.

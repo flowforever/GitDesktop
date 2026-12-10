@@ -6,6 +6,8 @@
 
 ![在 Changes 的 diff 中展开行内讨论](../assets/screenshots/review-discussion-01543.webp)
 
+![当前文件标题右侧依次是增删行数、改动导航和视图切换](../assets/screenshots/review-inline-file-header.webp)
+
 ![合并、检出组合按钮与讨论操作](../assets/screenshots/review-action-buttons.webp)
 
 ![提供方、模型选择器与 AI 评审操作](../assets/screenshots/review-ai-pickers.webp)
@@ -14,7 +16,7 @@
 
 ![评审文件列表的类型图标与对齐的增删行数](../assets/screenshots/review-file-type-icons.webp)
 
-如果 GitLab 列出了改动文件，但合并请求响应未包含其 diff（例如折叠的生成文件），可点 **展开文件**，对比 MR 对应的 base 和 head 版本。只按需读取这一个文件，不会切换分支或修改工作区。如果无法读取或安全显示对比，可通过 **MR Link** 到 GitLab 查看。
+如果 GitLab 改动文件的差异未随合并请求加载（例如折叠的生成文件），可点 **展开文件**，对比 MR 对应的 base 和 head 版本。只按需读取这一个文件，不会切换分支或修改工作区。如果无法读取或安全显示对比，可通过 **MR Link** 到 GitLab 查看。
 
 ## 浏览和评审 MR
 
@@ -23,7 +25,7 @@
 Review Page 顶部的分组标签可直接切换。**Changes（更改）**原名 **Files**；完整文件列表可用时，标签会显示改动文件数。
 
 - **Conversation**：查看作者、分支、评审者、指派人、标签与讨论。MR 信息与讨论一起滚动，可折叠。讨论时间线可隐藏非讨论事件；对于能验证到对应版本的行内讨论，会显示相关 diff 上下文。支持的文件类型会对 diff 片段和建议改动做语法高亮，并保留增删标记。评论中的 Markdown 代码块可在开头的反引号后填上语言名来启用高亮。
-- **Commits**：按提交核对改动。**Changes**：把空间留给文件树和 diff；用文件列表的开关切换改动文件与全部文件。
+- **Commits**：按提交核对改动。**Changes**：把空间留给文件树和 diff；用文件列表的开关切换改动文件与全部文件。新增或删除的文本文件默认用 **Unified**（行内）；在 **Diff options** 为当前文件选 **Split**（并排）不会更改已保存的布局。
 - **LGTM**：输入框已有正文时，在最后追加一行；为空时直接发出一条 LGTM 评论。它不等同于 GitLab 的 **Approve**。审批或合并前仍需按项目要求核对 CI 和权限。
 
 主窗口可保留多个 MR 标签。需要对照时，可以用 MR 标签的 **Open in New Window** 把它移到独立窗口；再次打开同一 MR 会聚焦已有视图。在 Activity 点击已独立打开的 MR 通知时，会聚焦该窗口并跳到对应的评审子页或讨论，不会再开标签。选中的 Review 标签会加宽、显示更多标题，并自动滚动到可见位置。窄窗口下，标签宽度最多占满可滚动区域。
@@ -34,19 +36,16 @@ Review Page 顶部的分组标签可直接切换。**Changes（更改）**原名
 
 在 TypeScript、JavaScript、TSX 或 JSX 文件中，按住 **⌘**（macOS）或 **Ctrl**（Windows / Linux）点击符号，也可以右键选择 **Go to definition**。定义会在 Review 内按对应版本打开并定位到行，不切换本地分支；点 **Back to review** 返回原来的 diff。旧侧只在 GitLab 对比版本已验证时支持，缺少的依赖不会用当前工作区猜测。
 
-行内讨论会显示在 **Diff** 或 **Full file** 中原本对应的代码行下方。收起后不插入空行，点击行号旁的作者头像可展开；悬停或聚焦可识别参与者。展开后，每条评论和回复优先显示平台头像。切换 Diff / Full file 会保留展开状态和未发出的回复草稿。过期的评论仍可在 **Conversation** 查看，不会被挪到其他行。
+行内讨论会显示在 **Diff** 或 **Full file** 中原本对应的代码行下方。收起后不插入空行，点击行号旁的作者头像可展开；悬停或聚焦可识别参与者。展开后，每条评论和回复优先显示平台头像。切换 Diff / Full file 会保留展开状态和未发出的回复草稿。在同一个 MR 版本中连续滚动时，每个文件会记住自己的 Diff / Full file 状态。只有当前活动文件的标题行显示完整的审查控件。文件名、增删行数、上一处／下一处改动和 **Diff / Full file** 开关都在同一行，语法语言和 **Diff options** 在最右侧。过期的评论仍可在 **Conversation** 查看，不会被挪到其他行。
 
 ## 评审页键盘操作
 
 在任意 Review 子页，都可以点工具栏的 **Search MR changes** 跨文件搜索整个 MR 的改动。默认快捷键为 Mac 的 **⌘⇧F** 或 Windows/Linux 的 **Ctrl+Shift+F**。普通 **Find** 只搜索当前子页或文件。
 
-在 **Changes** 中可以连续滚动到下一个文件，或点击左侧路径直接跳转。文件标题在靠近顶部时吸附，并由下一文件的标题接替。默认每个短文件至少占满一屏；打开 **MR Link** 与聊天图标之间的 **跟随内容** 后，高度跟随内容，文件间保留间距。在 **All files** 点击未改动的文件会插入只读预览，可以从文件标题处关闭；它不会加入 MR 的改动或全局搜索。
-
-![连续改动视图：跟随内容开关和未改动文件的临时预览](../assets/screenshots/review-continuous-changes.webp)
+在 **Changes** 中可以连续滚动到下一个文件，或点击左侧路径直接跳转。文件标题在靠近顶部时吸附，并由下一文件的标题接替。默认每个短文件至少占满一屏；打开当前文件标题行中 **Diff / Full file** 旁的 **按内容调整高度** 后，文件高度随内容变化，文件间保留间距。**按内容调整高度**对整个 Changes 列表生效。悬停或用键盘聚焦开关可看说明。在 **All files** 点击未改动的文件会插入只读预览，可以从文件标题处关闭；它不会加入 MR 的改动或全局搜索。
 
 Mac 上用 **Option+1/2/3/4**，Windows/Linux 上用 **Alt+1/2/3/4** 切换 **Conversation / Commits / Changes / Review**。Review 不可用时不会响应对应键位。悬停各 Tab 可查看当前快捷键。
 
 **⌘/Ctrl+F** 查找当前区域已加载的文字。在 Changes 中先查当前 diff；没有可搜索的文本 diff 时，打开 MR 改动搜索。**Option/Alt+↑ / ↓** 跳到当前文件上一处或下一处已加载的改动，**⌘/Ctrl+Shift+L** 折叠或展开文件列表。聚焦 AI Chat 和评论框可在命令面板找到，也可自行设键；不会提交评论或改变评审状态。
-
 
 ![在当前评审区查看搜索匹配](../assets/screenshots/review-keyboard-search.webp)

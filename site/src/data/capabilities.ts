@@ -62,7 +62,8 @@ export const capabilities: Capability[] = [
   },
   {
     group: "Diffs & staging",
-    label: "Unified & split diffs, syntax-highlighted in ~190 languages",
+    label:
+      "Syntax-highlighted unified and split diffs; new and deleted files open inline",
   },
   {
     group: "Diffs & staging",

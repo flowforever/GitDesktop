@@ -235,6 +235,16 @@ const LIGHT_THEME_MEMBERS = {
   "mist-blue-white": true,
   "sage-white": true,
   "soft-lavender-white": true,
+  teal: true,
+  "teal-white": true,
+  indigo: true,
+  "indigo-white": true,
+  amber: true,
+  "amber-white": true,
+  rose: true,
+  "rose-white": true,
+  "ink-gray": true,
+  "ink-gray-white": true,
 } satisfies Record<AppSettings["lightTheme"], true>;
 const DARK_THEME_MEMBERS = {
   dark: true,
@@ -242,6 +252,11 @@ const DARK_THEME_MEMBERS = {
   "warm-graphite": true,
   "deep-ocean": true,
   "smoked-violet": true,
+  "teal-dark": true,
+  "indigo-dark": true,
+  "amber-dark": true,
+  "rose-dark": true,
+  "ink-gray-dark": true,
 } satisfies Record<AppSettings["darkTheme"], true>;
 const LIGHT_THEMES = Object.keys(
   LIGHT_THEME_MEMBERS,

@@ -1,0 +1,1 @@
+- Add Teal, Indigo, Amber, Rose, and Ink Gray to each Appearance group, bringing the total to 30 themes without changing the existing defaults.

@@ -6,6 +6,8 @@
 
 ![An inline discussion expanded inside the Changes diff](../assets/screenshots/review-discussion-01543.webp)
 
+![The active file header puts navigation and the view switch after the line counts](../assets/screenshots/review-inline-file-header.webp)
+
 ![Merge, split Checkout and Conversation actions](../assets/screenshots/review-action-buttons.webp)
 
 ![Provider/model pickers and AI review actions](../assets/screenshots/review-ai-pickers.webp)
@@ -15,7 +17,7 @@ Review actions use the same rounded controls as the repository toolbar. **Checko
 The grouped tabs are always at the top of the Review Page. **Changes** (previously **Files**) shows the changed-file count when the full list is known.
 
 - **Conversation**: read the description and metadata, then the discussion timeline below it. Collapse metadata to make room. Hide non-discussion events if needed. Inline threads include a diff excerpt when the referenced revision can be verified. For supported file types, excerpts and suggested changes use syntax colors while keeping their `+`/`−` markers. To highlight a Markdown code block in a comment, specify its language after the opening backticks.
-- **Commits**: inspect changes commit by commit. **Changes**: use the file list and diff, switch changed/all files, and open relevant file context without checking out a different branch.
+- **Commits**: inspect changes commit by commit. **Changes**: use the file list and diff, switch changed/all files, and open relevant file context without checking out a different branch. Added and deleted text files open in **Unified** (inline); selecting **Split** in **Diff options** for one of these files does not change your saved layout.
 - **LGTM** adds a line to a nonempty comment draft, or posts a comment directly if the draft is empty. It is not GitLab **Approve**.
 
 In **Changes**, the file list uses the same icon for each file type in both scopes. Folders use a neutral outline. Hover or focus a row to see its full path. Unchanged files open a read-only source preview and have no added/deleted line totals.
@@ -30,9 +32,9 @@ Use [MR AI Chat](ai-chat.md) for review prompts, attachments and saved conversat
 
 In a TypeScript, JavaScript, TSX or JSX file, **Cmd-click** (macOS), **Ctrl-click** (Windows or Linux), or use **Go to definition** from the code context menu. The definition opens to its line inside Review without changing your checkout. **Back to review** restores the original diff. The selected side supplies the revision; old-side jumps require a verified GitLab comparison. Files or dependencies missing from that revision cannot be resolved.
 
-Inline discussions appear under the matching code line in **Diff** and **Full file** when the comparison is available. A collapsed discussion adds no row; click the participant avatars by the line number to reopen it. Hover or focus the control to identify the participants. Expanded comments and replies use the provider’s avatar when available. Switching Diff / Full file retains expansion and draft replies. Older, outdated anchors remain in **Conversation** instead of being moved to a different line.
+Inline discussions appear under the matching code line in **Diff** and **Full file** when the comparison is available. A collapsed discussion adds no row; click the participant avatars by the line number to reopen it. Hover or focus the control to identify the participants. Expanded comments and replies use the provider’s avatar when available. Switching Diff / Full file retains expansion and draft replies. Each file remembers its own view while you scroll through the same MR revision. Only the active file header shows the full set of review controls: **Previous / Next Change** and **Diff / Full file** on the same line, after the line counts. The syntax language picker and **Diff options** are at the far right. Older, outdated anchors remain in **Conversation** instead of being moved to a different line.
 
-If GitLab lists a changed file but does not include its patch, select **Expand file** to compare the MR’s verified base and head versions. This can happen with generated files or other omitted patches. Only the selected file is loaded; the app does not change your checkout. If the comparison cannot be loaded or safely displayed, use **MR Link** to check the file in GitLab.
+If a changed GitLab file’s diff was not loaded with the merge request, select **Expand file** to compare the MR’s verified base and head versions. This can happen with generated files or other omitted patches. Only the selected file is loaded; the app does not change your checkout. If the comparison cannot be loaded or safely displayed, use **MR Link** to check the file in GitLab.
 
 ## Review keyboard controls
 
@@ -40,11 +42,8 @@ If GitLab lists a changed file but does not include its patch, select **Expand f
 
 **Cmd+F / Ctrl+F** searches loaded text in the current section; in Changes it searches the displayed diff, or opens MR change search when there is no text diff. **Option/Alt+↑ / ↓** moves to the previous/next loaded change in the selected file. **Cmd/Ctrl+Shift+L** toggles the file list. Focus **MR chat** and **Comment box** actions can be found in the command palette and assigned keys. These commands do not submit comments or change review state.
 
-
 Use **Search MR changes** in the Review toolbar, or **Cmd+Shift+F** on Mac (**Ctrl+Shift+F** on Windows/Linux with the default shortcuts), to search across changed files from any Review section. It is separate from **Find**, which searches only the current section or file.
 
-In **Changes**, scroll into the next file or click a path in the file list to jump there. The active file header stays near the top and hands off to the next header. Short files fill the viewport by default. Turn on **Follow file content** between **MR Link** and the chat button to use each file’s natural height with space between files. In **All files**, opening an unchanged file inserts a read-only preview; close it from its header. It does not become part of the MR or its global search.
-
-![Continuous Changes with Follow file content and a temporary source preview](../assets/screenshots/review-continuous-changes.webp)
+In **Changes**, scroll into the next file or click a path in the file list to jump there. The active file header stays near the top and hands off to the next header. Short files fill the viewport by default. Turn on **Fit file height** beside **Diff / Full file** in the active file header to fit each file to its content, with space between files. **Fit file height** applies to all files in Changes. Hover over the switch or focus it from the keyboard for an explanation. In **All files**, opening an unchanged file inserts a read-only preview; close it from its header. It does not become part of the MR or its global search.
 
 ![Search matches inside the current Review section](../assets/screenshots/review-keyboard-search.webp)

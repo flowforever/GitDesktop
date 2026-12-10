@@ -203,8 +203,7 @@ describe("non-code MR Diff provenance", () => {
       name: "missing GitLab patch",
       text: "",
       isBinary: false,
-      message:
-        "GitLab did not include this file’s diff in the merge request response.",
+      message: "This file’s diff wasn’t loaded with the merge request.",
     },
     {
       name: "header-only",

@@ -1,0 +1,1 @@
+- Review remembers Diff or Full file for each changed file when you scroll away and return within the same MR version. The active file header now puts navigation and the Diff / Full file switch next to its line counts. The renamed Fit file height switch sits next to them and explains both height modes on hover. The syntax picker and Diff options now share the same filename row.

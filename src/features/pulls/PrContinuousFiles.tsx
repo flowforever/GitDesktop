@@ -3,6 +3,7 @@ import {
   type CSSProperties,
   type ReactNode,
   type RefObject,
+  useCallback,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -14,6 +15,7 @@ import {
 import { DiffStatSlot } from "@/components/diff-stat";
 import { PathText } from "@/components/path-text";
 import { Button } from "@/components/ui/button";
+import { DiffPathControlsHost } from "@/features/diff/DiffPathRow";
 import { DiffPaneHold } from "@/features/diff/diff-pane-hold";
 import { lineComposerOpen } from "@/features/diff/whitespace-mode";
 import { useT } from "@/lib/i18n/runtime";
@@ -63,7 +65,7 @@ type FileRow = {
   deletions?: number;
 };
 
-const STICKY_INSET = 24;
+const STICKY_INSET = 4;
 const noGate = () => () => undefined;
 
 /** Keep the existing changed-file order. A preview goes by path immediately
@@ -105,6 +107,7 @@ export function PrContinuousFiles({
   onVisible,
   onClosePreview,
   renderFile,
+  renderHeaderActions,
 }: {
   rows: readonly FileRow[];
   active: string | null;
@@ -115,11 +118,24 @@ export function PrContinuousFiles({
   onVisible: (path: string) => void;
   onClosePreview: (path: string) => void;
   renderFile: (row: FileRow) => ReactNode;
+  renderHeaderActions?: (row: FileRow) => ReactNode;
 }) {
   const t = useT();
   const [nearby, setNearby] = useState<ReadonlySet<string>>(() => new Set());
   const [viewport, setViewport] = useState(0);
   const [retained, setRetained] = useState<string | null>(null);
+  const [headerTarget, setHeaderTarget] = useState<{
+    path: string;
+    node: HTMLElement;
+  } | null>(null);
+  const attachHeader = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (!node || !active) return;
+      setHeaderTarget({ path: active, node });
+      return () => setHeaderTarget((old) => (old?.node === node ? null : old));
+    },
+    [active],
+  );
   const elements = useRef(new Map<string, HTMLElement>());
   const committed = useRef(0);
   const previousFollow = useRef(follow);
@@ -128,6 +144,16 @@ export function PrContinuousFiles({
   const visible = useEffectEvent((path: string) => {
     if (enabled && path !== active) onVisible(path);
   });
+
+  const headerMenuOpen = useEffectEvent(
+    () =>
+      active !== null &&
+      Boolean(
+        elements.current
+          .get(active)
+          ?.querySelector('[data-review-file-header] [aria-expanded="true"]'),
+      ),
+  );
 
   useLayoutEffect(() => {
     const host = scrollRef.current;
@@ -268,13 +294,21 @@ export function PrContinuousFiles({
     const host = scrollRef.current;
     if (!host) return;
     let frame = 0;
-    const cancel = () => {
+    const cancel = (event: Event) => {
+      if (
+        event.type === "pointerdown" &&
+        event.target instanceof Element &&
+        event.target.closest("[data-review-file-header] button")
+      )
+        return;
       lock.current = null;
     };
     const read = () => {
       frame = 0;
       if (!host.clientHeight) return;
       if (lock.current && performance.now() < lock.current.until) return;
+      // A focus move into a file's popup must not swap the file beneath it.
+      if (headerMenuOpen()) return;
       const maxScroll = host.scrollHeight - host.clientHeight;
       if (maxScroll <= 1) return;
       const nodes = host.children;
@@ -326,7 +360,12 @@ export function PrContinuousFiles({
       data-follow-content={follow}
       data-mr-review-scroller
       data-mr-review-flow
-      style={{ "--review-file-min": `${viewport}px` } as CSSProperties}
+      style={
+        {
+          "--review-file-min": `${viewport}px`,
+          "--review-sticky-inset": `${STICKY_INSET}px`,
+        } as CSSProperties
+      }
       onFocusCapture={(event) => {
         const path =
           event.target.closest<HTMLElement>("[data-review-flow-path]")?.dataset
@@ -370,7 +409,10 @@ export function PrContinuousFiles({
                 : undefined
             }
           >
-            <header className="review-continuous-file-header">
+            <header
+              className="review-continuous-file-header"
+              data-review-file-header
+            >
               <PathText
                 path={row.path}
                 className="min-w-0 flex-1 font-mono text-xs"
@@ -396,7 +438,14 @@ export function PrContinuousFiles({
                     added: row.additions ?? 0,
                     deleted: row.deletions ?? 0,
                   }}
-                  className="font-mono text-xs"
+                  className="shrink-0 whitespace-nowrap font-mono text-xs"
+                />
+              )}
+              {current && renderHeaderActions?.(row)}
+              {current && !row.temporary && (
+                <div
+                  ref={attachHeader}
+                  className="review-continuous-header-controls"
                 />
               )}
             </header>
@@ -408,7 +457,15 @@ export function PrContinuousFiles({
                   reportSettled: noGate,
                 }}
               >
-                {renderFile(row)}
+                <DiffPathControlsHost.Provider
+                  value={
+                    current && headerTarget?.path === row.path
+                      ? headerTarget.node
+                      : null
+                  }
+                >
+                  {renderFile(row)}
+                </DiffPathControlsHost.Provider>
               </DiffPaneHold.Provider>
             )}
           </section>

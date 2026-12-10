@@ -56,7 +56,7 @@ A few things worth knowing up front:
   API token** (created at id.atlassian.com, used with your Atlassian account email) —
   the token is stored in your OS keychain. Then browse & clone your repositories, and
   read and act on pull requests and Pipelines. (See **Bitbucket repositories** below.)
-- **Make it yours.** Choose from five light, five white workspace, and five dark themes in
+- **Make it yours.** Choose from ten light, ten white workspace, and ten dark themes in
   **Settings → Appearance**. **Follow system** remembers your last selection in
   each of the light and dark families. You can also cycle themes from the command palette
   ({{kbd:command-palette}}).
@@ -135,13 +135,13 @@ Internal agent-session worktrees stay hidden, and the list does not prune.
 ## Scan a local folder
 
 In **Repositories**, choose **Auto Scan** and pick a folder. The scan checks
-that folder and its subfolders, then lists Git repositories with their paths.
+that folder and its subfolders for main worktrees with their own \`.git\` directory.
+It leaves linked worktrees, Git metadata pointers, bare repositories, and already
+registered checkouts out of the results. Separate clones still have separate rows.
 Choose **Add all** or select the checkouts you want and choose **Add selected**.
-Already registered checkouts are hidden. Separate checkout directories, including
-linked worktrees, stay separate. Bare repositories cannot be selected.
-Adding updates Repositories without opening any tabs. Failed items stay selected for retry. The scan skips
-linked folders, does not modify repositories, and warns if a limit or unreadable
-path prevents complete results. Choose a smaller folder if it reaches a limit.
+Adding does not open any repository tabs. Failed items stay selected for retry.
+The read-only scan skips symbolic links and warns if a limit or unreadable path
+prevents complete results. Use **Worktrees** in a repository to see its linked checkouts.
 
 ## Switching repos
 
@@ -747,6 +747,8 @@ the last list up, with a line above it saying it couldn't refresh.
   during a line selection, a discard confirmation or Markdown preview. While you're
   writing a line comment, Unified and Split stay locked until you finish or close
   it, so the draft isn't lost.
+- Added and deleted text files open in **Unified** (inline). Choosing **Split**
+  for that file does not change the saved layout for modified files.
 - **Split renders as unified** while the pane is too narrow for two readable columns;
   hovering the sheet's **Split** option shows why, and screen readers read the reason
   with it. Your preference is kept either way, so widening the pane brings the split
@@ -1734,7 +1736,9 @@ Files outside the changes have an **Unchanged**
 marker and open as read-only source; changing the scope back restores your selected diff.
 If the changes list is incomplete, the marker says **Not in loaded changes**.
 Images have a preview, binary files have a notice, and large text uses a plain source view.
-If a changed GitLab file has no patch in the MR response, choose **Expand file** to compare its verified base and head versions without switching branches. For files the app cannot compare safely, use **MR Link**.
+Changes remembers each file’s **Diff / Full file** choice as you scroll in the same MR revision.
+
+If a changed GitLab file’s diff was not loaded with the merge request, choose **Expand file** to compare its verified base and head versions without switching branches. For files the app cannot compare safely, use **MR Link**.
 
 For a changed GitLab MR file, **Diff / Full file** switches between its patch and a
 complete before-and-after comparison, keeping unchanged lines and change
@@ -1746,8 +1750,10 @@ its selected file before Changes mounts, and a visible loading message tracks
 preparation while the partial diff stays available. Retry a failed nearby-code
 read from that message. Finish or cancel an open line-comment draft before switching to
 Full file. Both file-scope and file-view toggles are also available from the
-command palette while Changes is active. **Before / After** labels share the top
-toolbar with the view toggle. Its up/down arrows jump between change blocks in
+command palette while Changes is active. In continuous Changes, the view toggle
+and up/down arrows sit in the active file’s sticky header, after the line counts.
+The syntax language picker and **Diff options** sit at the end of that row.
+The arrows jump between change blocks in
 the file, including in Full file view. File and change navigation are also
 available from the command palette.
 
@@ -1768,9 +1774,11 @@ more. **Find in diff** and **Search MR changes** also appear in the command
 palette, and can have separate bindings under **Settings → Keyboard**.
 
 **Changes** scrolls continuously between files. The filename stays near the
-top while you read. **Follow file content**, beside **MR Link**, uses each
+top while you read. **Fit file height**, beside **Diff / Full file**, uses each
 file's natural height with a gap between files. Leave it off to give short
-files a full viewport. In **All files**, opening an unchanged file inserts a
+files a full viewport. This height setting applies across Changes. Only the active
+file header shows all review controls; each file remembers Diff or Full file for
+the same MR revision. In **All files**, opening an unchanged file inserts a
 read-only preview; close it from its header. It isn't part of the MR patch or
 MR-wide search.
 
@@ -4667,8 +4675,8 @@ Sections:
 - **Appearance** — **Interface language** switches the desktop interface between
   **System**, **English**, and **简体中文** without a restart. Untranslated app strings
   stay in English; repository data, comments, and tool output are unchanged.
-  The five **Light themes** share white surfaces and differ by accent color.
-  The five **Light themes with white workspace** keep tinted navigation on a
+  The ten **Light themes** share white surfaces and differ by accent color.
+  The ten **Light themes with white workspace** keep tinted navigation on a
   white canvas; **Classic White · White workspace** uses a pale red tint.
   **Follow system** uses **Classic White**
   or **Classic Black** until you choose a theme of that kind. It remembers the

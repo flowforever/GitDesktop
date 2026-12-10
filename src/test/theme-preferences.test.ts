@@ -46,13 +46,13 @@ describe("GitEverything themes", () => {
     vi.unstubAllEnvs();
   });
 
-  it("lists five light, five independent white workspace and five dark presets", () => {
-    expect(COLOR_LIGHT_THEMES).toHaveLength(5);
-    expect(WHITE_WORKSPACE_THEMES).toHaveLength(5);
-    expect(LIGHT_THEMES).toHaveLength(10);
-    expect(DARK_THEMES).toHaveLength(5);
-    expect(new Set(THEME_ORDER).size).toBe(16);
-    expect(nextTheme("smoked-violet")).toBe("system");
+  it("lists ten light, ten independent white workspace and ten dark presets", () => {
+    expect(COLOR_LIGHT_THEMES).toHaveLength(10);
+    expect(WHITE_WORKSPACE_THEMES).toHaveLength(10);
+    expect(LIGHT_THEMES).toHaveLength(20);
+    expect(DARK_THEMES).toHaveLength(10);
+    expect(new Set(THEME_ORDER).size).toBe(31);
+    expect(nextTheme("ink-gray-dark")).toBe("system");
   });
 
   it("tints the real repository rail, not the full-width MR list", () => {
@@ -129,7 +129,18 @@ describe("GitEverything themes", () => {
 
   it("shares Classic White surfaces and changes only first-group accent tokens", () => {
     const root = document.documentElement;
-    const accents = ["", "#86501E", "#225D95", "#35634A", "#6D4691"];
+    const accents = [
+      "",
+      "#86501E",
+      "#225D95",
+      "#35634A",
+      "#6D4691",
+      "#087367",
+      "#4846B3",
+      "#855700",
+      "#9A315D",
+      "#45515E",
+    ];
     for (const [i, theme] of COLOR_LIGHT_THEMES.entries()) {
       commitTheme(selectTheme(defaults, theme));
       for (const token of [
@@ -152,14 +163,37 @@ describe("GitEverything themes", () => {
 
   it("uses white canvases and distinct tinted rails in the second light group", () => {
     const root = document.documentElement;
-    const rails = ["#FAEDF0", "#F0E7D8", "#E5EEF9", "#E7EFE3", "#EDE4F5"];
+    const rails = [
+      "#FAEDF0",
+      "#F0E7D8",
+      "#E5EEF9",
+      "#E7EFE3",
+      "#EDE4F5",
+      "#E8F3EF",
+      "#ECEEFB",
+      "#F7F0DD",
+      "#F7EAF1",
+      "#EDEFF2",
+    ];
+    const accents = [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "#087367",
+      "#4846B3",
+      "#855700",
+      "#9A315D",
+      "#45515E",
+    ];
     for (const [i, theme] of WHITE_WORKSPACE_THEMES.entries()) {
       commitTheme(selectTheme(defaults, "mist-blue"));
       commitTheme(selectTheme(defaults, theme));
       expect(root.dataset.theme).toBe(theme);
       expect(root.style.getPropertyValue("--sidebar")).toBe(rails[i]);
       expect(root.style.getPropertyValue("--workbench-base")).toBe("#FFFFFF");
-      expect(root.style.getPropertyValue("--primary")).toBe("");
+      expect(root.style.getPropertyValue("--primary")).toBe(accents[i]);
       expect(root.hasAttribute("data-white-workspace")).toBe(true);
     }
     commitTheme({
@@ -176,6 +210,43 @@ describe("GitEverything themes", () => {
     expect(root.hasAttribute("data-white-workspace")).toBe(false);
     osDark(false);
     expect(root.dataset.theme).toBe("mist-blue-white");
+  });
+
+  it("keeps new dark accents readable without changing semantic colors", () => {
+    const root = document.documentElement;
+    const expected = [
+      ["#142724", "#1C3430", "#6CD7C0"],
+      ["#20223B", "#2B2E4E", "#B2AEFF"],
+      ["#2C2317", "#3B2E1C", "#FFC971"],
+      ["#2D2028", "#3B2936", "#FF9AC8"],
+      ["#202428", "#2B3137", "#C0CEDD"],
+    ];
+    for (const [i, theme] of DARK_THEMES.slice(5).entries()) {
+      commitTheme(selectTheme(defaults, theme));
+      expect(root.classList.contains("dark")).toBe(true);
+      expect(root.style.getPropertyValue("--background")).toBe(expected[i][0]);
+      expect(root.style.getPropertyValue("--sidebar")).toBe(expected[i][1]);
+      expect(root.style.getPropertyValue("--primary")).toBe(expected[i][2]);
+      expect(root.style.getPropertyValue("--primary-foreground")).toBe(
+        "#13181D",
+      );
+      expect(root.style.getPropertyValue("--destructive")).toBe("");
+      expect(root.style.getPropertyValue("--success")).toBe("");
+    }
+  });
+
+  it("restores a new white workspace and dark pair after restarting", () => {
+    commitTheme({
+      theme: "system",
+      lightTheme: "teal-white",
+      darkTheme: "amber-dark",
+    });
+    initTheme();
+    expect(document.documentElement.dataset.theme).toBe("teal-white");
+    osDark(true);
+    expect(document.documentElement.dataset.theme).toBe("amber-dark");
+    osDark(false);
+    expect(document.documentElement.dataset.theme).toBe("teal-white");
   });
 
   it("keeps explicit themes pinned and heals an invalid cached family", () => {
