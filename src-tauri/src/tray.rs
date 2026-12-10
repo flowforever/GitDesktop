@@ -77,6 +77,24 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     }
 }
 
+#[cfg(any(target_os = "macos", windows))]
+#[tauri::command]
+pub(crate) fn tray_set_merge_requests(
+    window: tauri::WebviewWindow,
+    days: u8,
+    groups: serde_json::Value,
+) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("Only the main window can update tray merge requests.".into());
+    }
+    let groups = serde_json::from_value(groups).map_err(|_| "Invalid tray merge requests.")?;
+    worktree_activity::replace_merge_requests(window.app_handle(), days, groups)
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+#[tauri::command]
+pub(crate) fn tray_set_merge_requests(_window: tauri::WebviewWindow, _days: u8, _groups: serde_json::Value) {}
+
 pub(crate) fn show_main_window(app: &AppHandle) {
     // `None` is unreachable today: close-to-tray HIDES "main" (never destroys
     // it), so the window always exists while the process runs. If the app ever

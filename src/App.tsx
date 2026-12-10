@@ -7,6 +7,7 @@ import { ConfirmDialogHost } from "@/components/confirm-dialog-host";
 import { Spinner } from "@/components/ui/spinner";
 import { ReconnectDialog } from "@/features/accounts/ReconnectDialog";
 import { ActivityStrip } from "@/features/activity/ActivityDock";
+import { useTrayMergeRequests } from "@/features/agent-progress/use-tray-merge-requests";
 import { useTrayWorktreeNavigation } from "@/features/agent-progress/use-tray-worktree-navigation";
 import { useMacAppMenu } from "@/features/app-menu/useMacAppMenu";
 import { AutomationHistoryDialogHost } from "@/features/automations/AutomationHistoryDialog";
@@ -258,6 +259,11 @@ function App() {
     gitInstalled.isSuccess,
     settings.data?.myWorkTeamLabels ?? [],
     settings.data?.myWorkWatchedMergeRequests ?? [],
+  );
+
+  useTrayMergeRequests(
+    gitInstalled.isSuccess && settings.isSuccess,
+    settings.data?.myWorkTeamLabels ?? [],
   );
 
   // The app-wide hotkey dispatcher plus the always-available actions.

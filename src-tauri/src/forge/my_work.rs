@@ -57,6 +57,8 @@ pub struct MyWorkItem {
     /// [`normalize_updated_at`] — the merge sorts on this as a STRING, so every
     /// arm must normalize or mixed spellings mis-order silently.
     pub updated_at: String,
+    /// True provider creation time when the inbox row includes it.
+    pub created_at: Option<String>,
     pub author_login: Option<String>,
     pub labels: Vec<String>,
     pub label_colors: BTreeMap<String, String>,
@@ -163,6 +165,19 @@ pub fn normalize_updated_at(raw: &str) -> String {
 /// repo ORs that into `truncated` afterwards — the legs it would have contributed
 /// never reach here.
 pub fn merge_legs(legs: Vec<MyWorkLeg>, limit: usize) -> MyWorkPage {
+    merge_legs_by(legs, limit, sort_key)
+}
+
+/// The tray is a creation inbox rather than an activity inbox.
+pub fn merge_new_legs(legs: Vec<MyWorkLeg>, limit: usize) -> MyWorkPage {
+    merge_legs_by(legs, limit, |item| item.created_at.as_deref().unwrap_or_default())
+}
+
+fn merge_legs_by(
+    legs: Vec<MyWorkLeg>,
+    limit: usize,
+    key: impl Fn(&MyWorkItem) -> &str,
+) -> MyWorkPage {
     let leg_capped = legs.iter().any(|l| l.capped);
     let mut seen: HashSet<String> = HashSet::new();
     let mut merged: Vec<MyWorkItem> = Vec::new();
@@ -171,7 +186,7 @@ pub fn merge_legs(legs: Vec<MyWorkLeg>, limit: usize) -> MyWorkPage {
             merged.push(item);
         }
     }
-    merged.sort_by(|a, b| sort_key(b).cmp(sort_key(a)));
+    merged.sort_by(|a, b| key(b).cmp(key(a)));
     let truncated = leg_capped || merged.len() > limit;
     merged.truncate(limit);
     MyWorkPage {
@@ -199,6 +214,7 @@ mod tests {
             host: "gitlab.com".into(),
             url: url.into(),
             updated_at: updated.into(),
+            created_at: None,
             author_login: Some("someone".into()),
             labels: Vec::new(),
             label_colors: Default::default(),
@@ -234,6 +250,7 @@ mod tests {
             keys,
             [
                 "authorLogin",
+                "createdAt",
                 "host",
                 "isDraft",
                 "isPullRequest",

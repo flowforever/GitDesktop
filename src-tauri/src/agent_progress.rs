@@ -1063,7 +1063,7 @@ fn tray_rows(entries: Vec<ScopedEvent>, prefs: &Preferences, registered: &BTreeS
         };
         let group = groups.entry(e.worktree_path.clone()).or_insert_with(|| WorktreeActivity {
             timestamp: 0,
-            project: label(project_root.unwrap_or(path)),
+            project: label(project_root.map(PathBuf::as_path).unwrap_or(path)),
             files: BTreeSet::new(),
         });
         group.timestamp = group.timestamp.max(e.timestamp);
