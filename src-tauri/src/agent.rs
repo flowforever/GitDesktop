@@ -5219,7 +5219,7 @@ pub async fn agent_session(
         .await?
         {
             codex_live::Outcome::Finished(event) => return Ok(event),
-            codex_live::Outcome::UseExec => {
+            codex_live::Outcome::UseExec | codex_live::Outcome::RetryWithoutAmbientMcp(_) => {
                 if codex_approval.is_some() {
                     return Err(AppError::Command("This Codex setup cannot enforce the chosen approval mode. Update Codex or choose Checkout only.".into()));
                 }

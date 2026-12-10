@@ -92,6 +92,8 @@ export const zhCN = {
   General: "常规",
   Appearance: "外观",
   "Slash commands": "斜杠命令",
+  "Chat actions": "聊天操作",
+  "Stop response": "停止回复",
   "This Codex turn cannot accept live follow-ups. Your draft is kept.":
     "这个 Codex 回合不支持即时跟进，草稿已保留。",
   "Waiting for this Codex turn to accept follow-ups.":
@@ -267,6 +269,12 @@ export const zhCN = {
   "Detached worktree": "分离 HEAD 的工作树",
   "Main workspace": "主工作区",
   "Recently opened": "最近打开",
+  Pinned: "已置顶",
+  "Pin repository": "置顶仓库",
+  "Unpin repository": "取消置顶仓库",
+  "AI editing": "AI 正在编辑",
+  "Couldn't update repository pin": "无法更新仓库置顶状态",
+  "Couldn't open the user guide": "无法打开用户手册",
   "Review default": "默认审查",
   "Use as default Review clone": "设为默认审查克隆",
   "Reset Review clone to automatic": "恢复自动选择审查克隆",

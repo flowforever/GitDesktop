@@ -4,7 +4,11 @@
 
 **Repositories** is the entry point for local repositories and does not close open review pages. Open a directory, clone a remote, or create a repo from the top of the list. Search by name, owner, or path. Removing an entry from the recent list does not delete it from disk.
 
-**Recently opened** shows up to five repositories, newest first. The remaining rows in each group sort alphabetically by repository name, then local path, ignoring case.
+**Recent activity** shows registered repositories with tracked AI file edits in the last four hours, newest first. **AI editing** means an edit is still active. This section uses local agent integration events, not open times or commit times, and is hidden when AI features are hidden.
+
+Use **Pin repository** in a row's menu to keep that local checkout in **Pinned**; use **Unpin repository** to remove the shortcut. A pinned checkout with recent activity appears only once, in **Recent activity**, until its activity expires. Other rows group by owner and sort by repository name, then local path, ignoring case.
+
+The compact toolbar's **User guide** item opens the matching English or Chinese online manual.
 
 ## All worktrees
 
@@ -23,7 +27,7 @@ Check the path in **Repositories**, especially when several checkouts have the s
 ## Find repositories in a folder
 ![Auto Scan results for an example folder](../assets/screenshots/repository-auto-scan.webp)
 
-Click **Auto Scan** at the top of **Repositories** and pick a local folder. GitEverything searches that folder and its subfolders for Git repositories. Results show each new checkout’s name and path. Choose **Add all** to register all eligible results, or select specific rows and choose **Add selected**. Already registered checkouts are hidden. Separate local directories, including linked worktrees, stay separate. Bare repositories remain visible but cannot be selected. Adding does not open any repository tabs. If a checkout cannot be added, it remains selected for retry. When the list is almost full, choose a smaller batch so existing repositories are not removed.
+Click **Auto Scan** at the top of **Repositories** and pick a local folder. GitEverything searches that folder and its subfolders for main worktrees with their own `.git` directory. Results show each new checkout’s name and path. Linked worktrees, Git metadata pointers, bare repositories, and already registered checkouts are omitted. Separate clones still appear as separate rows. Choose **Add all** to register all results, or select specific rows and choose **Add selected**. To see linked checkouts, open the repository’s **Worktrees** page. Adding does not open any repository tabs. If a checkout cannot be added, it remains selected for retry. When the list is almost full, choose a smaller batch so existing repositories are not removed.
 
 Scanning is local and read-only. It skips symbolic links and Git's internal storage. If paths cannot be read or the scan reaches a limit, results are marked as incomplete. Choose a smaller folder to continue.
 

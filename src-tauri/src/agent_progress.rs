@@ -24,6 +24,7 @@ const MAX_REPOS: usize = 64;
 const MAX_REGISTERED_REPOS: usize = 200;
 const PENDING_MS: u64 = 120_000;
 const RETENTION_MS: u64 = 2 * 60 * 60 * 1000;
+const REPOSITORY_ACTIVITY_MS: u64 = 4 * 60 * 60 * 1000;
 const GIT_TIMEOUT: Duration = Duration::from_millis(550);
 const HOOK_ARG: &str = "giteverything-agent-progress-v1";
 static CONFIG_WRITER: Mutex<()> = Mutex::new(());
@@ -727,12 +728,12 @@ fn entries(data: &Path, now: u64) -> AppResult<Vec<(u64, PathBuf)>> {
         if file.extension().is_none_or(|e| e != "json") {
             // tempfile's random side files are only ever left by a killed
             // process. Never sweep a live concurrent writer.
-            if now.saturating_sub(modified) > RETENTION_MS {
+            if now.saturating_sub(modified) > REPOSITORY_ACTIVITY_MS {
                 let _ = fs::remove_file(file);
             }
             continue;
         }
-        if now.saturating_sub(modified) > RETENTION_MS {
+        if now.saturating_sub(modified) > REPOSITORY_ACTIVITY_MS {
             let _ = fs::remove_file(file);
             continue;
         }
@@ -743,13 +744,17 @@ fn entries(data: &Path, now: u64) -> AppResult<Vec<(u64, PathBuf)>> {
 }
 
 fn recent(data: &Path, now: u64) -> AppResult<Vec<ScopedEvent>> {
+    recent_with_window(data, now, RETENTION_MS)
+}
+
+fn recent_with_window(data: &Path, now: u64, window: u64) -> AppResult<Vec<ScopedEvent>> {
     let mut result: Vec<ScopedEvent> = entries(data, now)?
         .into_iter()
         .take(MAX_ENTRIES)
         .filter_map(|(_, path)| {
             let bytes = read_bytes(&path, MAX_EVENT).ok().flatten()?;
             let item: ScopedEvent = serde_json::from_slice(&bytes).ok()?;
-            (now.saturating_sub(item.event.timestamp) <= RETENTION_MS).then_some(item)
+            (item.event.timestamp <= now && now - item.event.timestamp <= window).then_some(item)
         })
         .collect();
     result.sort_unstable_by_key(|entry| Reverse(entry.event.timestamp));
@@ -985,6 +990,64 @@ pub(crate) async fn agent_progress_active() -> AppResult<Vec<Event>> {
     active_inbox(&data_root()?, repository_store_path().as_deref(), clock_ms())
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct RepositoryActivity {
+    repo_path: String,
+    timestamp: u64,
+    editing: bool,
+}
+
+fn repository_activity(data: &Path, store: Option<&Path>, now: u64) -> AppResult<Vec<RepositoryActivity>> {
+    let prefs = preferences(data)?;
+    let registered = registered_roots(store, &prefs);
+    if prefs.installed.is_empty() || !has_tracking_scope(&prefs, &registered) {
+        return Ok(Vec::new());
+    }
+    let mut repos: BTreeMap<PathBuf, (u64, bool)> = BTreeMap::new();
+    for entry in recent_with_window(data, now, REPOSITORY_ACTIVITY_MS)? {
+        let event = entry.event;
+        if event.paths.is_empty()
+            || !matches!(event.status, Status::Pending | Status::Reported)
+            || !prefs.installed.contains_key(&event.provider)
+            || !scope_matches(&prefs, &registered, &entry.common, &entry.registered_anchors)
+        {
+            continue;
+        }
+        let mut attribute = |root: &Path| {
+            let item = repos.entry(root.to_path_buf()).or_default();
+            item.0 = item.0.max(event.timestamp);
+            item.1 |= event.status == Status::Pending;
+        };
+        if prefs.auto_track_registered {
+            for anchor in entry.registered_anchors.iter().filter(|path| registered.contains(*path)) {
+                attribute(anchor);
+            }
+        } else {
+            for scope in prefs.scopes.iter().filter(|scope| scope.common == entry.common) {
+                attribute(&scope.root);
+            }
+        }
+    }
+    let mut result: Vec<_> = repos
+        .into_iter()
+        .filter_map(|(root, (timestamp, editing))| {
+            Some(RepositoryActivity {
+                repo_path: root.into_os_string().into_string().ok()?,
+                timestamp,
+                editing,
+            })
+        })
+        .collect();
+    result.sort_unstable_by_key(|item| Reverse(item.timestamp));
+    Ok(result)
+}
+
+#[tauri::command]
+pub(crate) async fn agent_progress_recent_repositories() -> AppResult<Vec<RepositoryActivity>> {
+    repository_activity(&data_root()?, repository_store_path().as_deref(), clock_ms())
+}
+
 async fn checkout_activity(data: &Path, store: Option<&Path>, repo_path: &Path) -> AppResult<ReadView> {
     let prefs = preferences(data)?;
     let registered = registered_roots(store, &prefs);
@@ -1147,10 +1210,10 @@ mod tests {
         let sandbox = tempfile::tempdir().unwrap();
         let main = sandbox.path().join("main");
         let linked = sandbox.path().join("linked");
-        let outside = sandbox.path().join("not-enabled");
+        let outside = sandbox.path().join("other/main");
         let data = sandbox.path().join("app");
         fs::create_dir(&main).unwrap();
-        fs::create_dir(&outside).unwrap();
+        fs::create_dir_all(&outside).unwrap();
         sandbox_git(&main, &["init"]).await;
         sandbox_git(&outside, &["init"]).await;
         sandbox_git(
@@ -1272,6 +1335,16 @@ mod tests {
             .unwrap()
             .contains("fixture-denial-do-not-store"));
 
+        let now = clock_ms();
+        let active_repos = repository_activity(&data, None, now).unwrap();
+        assert_eq!(active_repos.len(), 1);
+        assert_eq!(Path::new(&active_repos[0].repo_path), prefs.scopes[0].root);
+        assert!(active_repos[0].editing);
+        let three_hours = now + 3 * 60 * 60 * 1000;
+        assert!(recent(&data, three_hours).unwrap().is_empty());
+        let retained = repository_activity(&data, None, three_hours).unwrap();
+        assert_eq!(retained.len(), 1);
+        assert!(!retained[0].editing);
         prefs.installed.remove(&Provider::Claude);
         save_preferences(&data, &prefs).unwrap();
         let active = active_inbox(&data, None, clock_ms()).unwrap();
@@ -1281,6 +1354,8 @@ mod tests {
         save_preferences(&data, &prefs).unwrap();
         assert!(active_inbox(&data, None, clock_ms()).unwrap().is_empty());
 
+        assert!(repository_activity(&data, None, now).unwrap().is_empty());
+
         // The headless receiver reads the current persisted catalog. It
         // requires neither an open window nor per-repo enablement.
         let settings_path = sandbox.path().join("settings.json");
@@ -1288,10 +1363,6 @@ mod tests {
             let items: Vec<_> = repos.iter().map(|path| json!({ "path": path })).collect();
             write_private(&settings_path, &encode(&json!({ "settings": { "recentRepos": items } })).unwrap()).unwrap();
         };
-        prefs.scopes.push(Scope {
-            root: outside.clone(),
-            common: worktree(&outside, true).await.unwrap().common,
-        });
         prefs.installed.insert(Provider::Claude, Installed {
             config_path: sandbox.path().join("unused.json"),
             command: "test".into(),
@@ -1305,10 +1376,21 @@ mod tests {
         receive(&data, store, Provider::Claude, &automatic).await.unwrap();
         assert!(active_inbox(&data, store, clock_ms()).unwrap().iter().any(|event| event.tool_use_id == "automatic-edit"));
         assert!(checkout_activity(&data, store, &linked).await.unwrap().scope_enabled);
+        assert!(preferences(&data).unwrap().scopes.is_empty());
+        let shelf = repository_activity(&data, store, clock_ms()).unwrap();
+        assert_eq!(shelf.len(), 1);
+        assert_eq!(Path::new(&shelf[0].repo_path), dunce::canonicalize(&main).unwrap());
+        assert!(shelf[0].editing);
+        receive(&data, store, Provider::Claude, &claude_edit("PostToolUse", "automatic-edit")).await.unwrap();
+        let after = clock_ms();
+        let shelf = repository_activity(&data, store, after).unwrap();
+        assert_eq!(shelf.len(), 1);
+        assert!(!shelf[0].editing);
         receive(&data, store, Provider::Claude, &claude_payload("PreToolUse", &outside)).await.unwrap();
         assert!(!checkout_activity(&data, store, &outside).await.unwrap().scope_enabled);
         assert!(!recent(&data, clock_ms()).unwrap().iter().any(|entry| Path::new(&entry.event.worktree_path) == outside));
         write_catalog(&[&outside]);
+        assert!(repository_activity(&data, store, clock_ms()).unwrap().is_empty());
         assert!(active_inbox(&data, store, clock_ms()).unwrap().is_empty());
         assert!(!checkout_activity(&data, store, &linked).await.unwrap().scope_enabled);
         receive(&data, store, Provider::Claude, &claude_payload("PreToolUse", &outside)).await.unwrap();
@@ -1316,8 +1398,19 @@ mod tests {
         write_private(&settings_path, b"not json").unwrap();
         assert!(active_inbox(&data, store, clock_ms()).unwrap().is_empty());
         set_auto_tracking(&data, false).unwrap();
+        assert!(repository_activity(&data, store, clock_ms()).unwrap().is_empty());
+        let mut manual = preferences(&data).unwrap();
+        manual.scopes.push(Scope {
+            root: dunce::canonicalize(&outside).unwrap(),
+            common: worktree(&outside, true).await.unwrap().common,
+        });
+        save_preferences(&data, &manual).unwrap();
+        let shelf = repository_activity(&data, store, clock_ms()).unwrap();
+        assert_eq!(shelf.len(), 1);
+        assert_eq!(Path::new(&shelf[0].repo_path), dunce::canonicalize(&outside).unwrap());
         assert!(checkout_activity(&data, store, &outside).await.unwrap().scope_enabled);
         assert!(!checkout_activity(&data, store, &linked).await.unwrap().scope_enabled);
         assert!(recent(&data, clock_ms() + RETENTION_MS + 1).unwrap().is_empty());
+        assert!(repository_activity(&data, store, clock_ms() + REPOSITORY_ACTIVITY_MS + 1).unwrap().is_empty());
     }
 }
