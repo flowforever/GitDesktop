@@ -839,3 +839,108 @@ describe("changed-file full source", () => {
     expect(bytes).not.toHaveBeenCalled();
   });
 });
+
+describe("GitLab changes omitted from the loaded patch", () => {
+  it.each([
+    [
+      "a hunk-less generated file",
+      `diff --git a/${PATH} b/${PATH}\n--- a/${PATH}\n+++ b/${PATH}\n`,
+    ],
+    ["an ordinary changed file with a missing section", ""],
+  ])(
+    "expands %s from the exact MR versions only on demand",
+    async (_name, text) => {
+      const user = userEvent.setup();
+      mountPane({
+        files: [{ path: PATH, additions: 0, deletions: 0 }],
+        fileDiff: { ...patch(), text },
+      });
+      const expand = await screen.findByRole("button", { name: "Expand file" });
+      expect(
+        screen.getByText(/GitLab did not include this file/),
+      ).toBeVisible();
+      expect(comparison).not.toHaveBeenCalled();
+      expand.focus();
+      await user.keyboard("{Enter}");
+      await fullSource();
+      expect(comparison).toHaveBeenCalledTimes(1);
+      expect(comparison).toHaveBeenCalledWith(REPO, 7, HEAD, PATH, "origin");
+      expect(screen.queryByText("No changes to show")).not.toBeInTheDocument();
+    },
+  );
+
+  it("expands just the requested file in continuous Changes", async () => {
+    mountPane({
+      files: FILES,
+      fileDiff: { ...patch(), text: "" },
+      continuous: { follow: false, lineWidgetFor: () => undefined },
+      fileDiffLookup: (path) => (path === PATH ? "" : patch(path).text),
+    });
+    const expand = await screen.findByRole("button", { name: "Expand file" });
+    expect(expand.closest("[data-review-flow-path]")).toHaveAttribute(
+      "data-review-flow-path",
+      PATH,
+    );
+    expect(comparison).not.toHaveBeenCalled();
+    await userEvent.click(expand);
+    await fullSource();
+    expect(comparison).toHaveBeenCalledTimes(1);
+    expect(comparison).toHaveBeenCalledWith(REPO, 7, HEAD, PATH, "origin");
+  });
+
+  it("does not guess a patch when comparison belongs to an older revision", async () => {
+    comparison.mockResolvedValue({
+      baseSha: BASE,
+      headSha: NEXT_HEAD,
+      oldPath: PATH,
+      newPath: PATH,
+      before: fileBytes("prefix\nbefore\nsuffix\n"),
+      after: fileBytes("prefix\nafter\nsuffix\n"),
+      patch: NATIVE_PATCH,
+    });
+    mountPane({ fileDiff: { ...patch(), text: "" } });
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Expand file" }),
+    );
+    expect(
+      await screen.findByText(/Could not display this file comparison safely/),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("group", { name: `Diff of ${PATH}` }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["a normal patch", patch().text],
+    [
+      "a mode-only change",
+      `diff --git a/${PATH} b/${PATH}\nold mode 100644\nnew mode 100755\n`,
+    ],
+    [
+      "a binary patch",
+      `diff --git a/${PATH} b/${PATH}\nBinary files a/${PATH} and b/${PATH} differ\n`,
+    ],
+  ])("keeps %s on its normal rendering path", (_name, text) => {
+    mountPane({ fileDiff: { ...patch(), text } });
+    expect(
+      screen.queryByRole("button", { name: "Expand file" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/GitLab did not include this file/),
+    ).not.toBeInTheDocument();
+  });
+
+  it("leaves non-GitLab requests and loading states alone", () => {
+    const { update } = mountPane({
+      provider: "github",
+      fileDiff: { ...patch(), text: "" },
+    });
+    expect(
+      screen.queryByRole("button", { name: "Expand file" }),
+    ).not.toBeInTheDocument();
+    update({ provider: "gitlab", isPending: true });
+    expect(
+      screen.queryByRole("button", { name: "Expand file" }),
+    ).not.toBeInTheDocument();
+  });
+});

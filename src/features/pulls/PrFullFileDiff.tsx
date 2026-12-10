@@ -20,6 +20,7 @@ import { presentError } from "@/lib/error-summary";
 import { FULL_OID_RE } from "@/lib/git/oid";
 import { prSnapshotComparisonOptions } from "@/lib/git/queries/pr-snapshot";
 import type { RemoteLens, ReviewThreadOut } from "@/lib/git/types";
+import { useT } from "@/lib/i18n/runtime";
 import {
   type DiffThreadWiring,
   groupInlineDiscussions,
@@ -72,6 +73,7 @@ export function PrFullFileDiff({
   onRetry,
   onOpenImport,
   importDisabled,
+  recovery = false,
 }: {
   repoPath: string;
   number: number;
@@ -86,7 +88,9 @@ export function PrFullFileDiff({
   onRetry?: () => void;
   onOpenImport?: ComponentProps<typeof PrCodeImportLinks>["onOpen"];
   importDisabled?: boolean;
+  recovery?: boolean;
 }) {
+  const t = useT();
   const enabled = repoPath !== "" && number > 0 && FULL_OID_RE.test(headSha);
   const read = useQuery({
     ...prSnapshotComparisonOptions(repoPath, number, headSha, path, lens),
@@ -145,7 +149,11 @@ export function PrFullFileDiff({
       Retry
     </Button>
   );
-  const ready = enabled && result?.kind === "ready";
+  const identical =
+    recovery &&
+    result?.kind === "ready" &&
+    result.content.old === result.content.new;
+  const ready = enabled && result?.kind === "ready" && !identical;
   const oldPath = fileContent?.versions.before.path;
   const discussionThreads = discussions?.threads;
   const groups = useMemo(
@@ -207,6 +215,12 @@ export function PrFullFileDiff({
         }
       />
     );
+  else if (identical)
+    body = (
+      <DiffPlaceholder
+        message={t("The two MR versions have identical text.")}
+      />
+    );
   else if (result?.kind === "ready") {
     body = (
       <DiffContent
@@ -250,7 +264,13 @@ export function PrFullFileDiff({
     body = (
       <DiffPlaceholder
         message={
-          REFUSAL[result?.kind === "unavailable" ? result.reason : "invalid"]
+          recovery
+            ? t(
+                "Could not display this file comparison safely. Open MR Link to review it in GitLab.",
+              )
+            : REFUSAL[
+                result?.kind === "unavailable" ? result.reason : "invalid"
+              ]
         }
         action={retryable ? retryButton : undefined}
       />
