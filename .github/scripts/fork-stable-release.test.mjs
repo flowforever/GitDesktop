@@ -289,7 +289,7 @@ esac
 test("release workflow starts on schedule or manual dispatch and requires exact-source CI for both", () => {
   const workflow = readFileSync(new URL("../workflows/fork-stable-release.yml", import.meta.url), "utf8")
     .replace(/\r\n/g, "\n");
-  assert.match(workflow, /^  schedule:\n    - cron: "0 \*\/4 \* \* \*"$/m);
+  assert.match(workflow, /^  schedule:\n    - cron: "11 \*\/4 \* \* \*"$/m);
   assert.match(workflow, /^  workflow_dispatch:$/m);
   assert.doesNotMatch(workflow, /^  (push|pull_request|pull_request_target):$/m);
   assert.match(workflow, /verify-source:\n    needs: plan\n    if: needs\.plan\.outputs\.release == 'true'/);

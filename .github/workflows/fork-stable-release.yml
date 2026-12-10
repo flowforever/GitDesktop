@@ -1,11 +1,11 @@
 name: fork-stable-release
 
-# Check every four hours (00:00, 04:00, …, 20:00 Asia/Shanghai).
+# Check every four hours (00:11, 04:11, …, 20:11 Asia/Shanghai).
 # Merges do not trigger a release; the planner skips non-product changes.
 # Never use a pull-request trigger: signing and publishing use protected environments.
 on:
   schedule:
-    - cron: "0 */4 * * *"
+    - cron: "11 */4 * * *"
   workflow_dispatch:
     inputs:
       version:
