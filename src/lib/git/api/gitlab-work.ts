@@ -4,6 +4,7 @@ import type {
   GitLabWorkSection,
   MrListStatus,
   WatchedMergeRequest,
+  WorkMergeRequestStatus,
   WorkTodoPage,
 } from "../types/gitlab-work";
 
@@ -31,3 +32,6 @@ export const gitlabWatchMergeRequest = gitlabResolveMergeRequest;
 export const gitlabWorkTodos = () => invoke<WorkTodoPage>("gitlab_work_todos");
 export const gitlabWorkTodoDone = (host: string, id: string) =>
   invoke<void>("gitlab_work_todo_done", { host, id });
+
+export const gitlabWorkMrStatuses = (urls: string[]) =>
+  invoke<WorkMergeRequestStatus[]>("gitlab_work_mr_statuses", { urls });

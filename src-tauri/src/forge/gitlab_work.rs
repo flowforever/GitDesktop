@@ -376,6 +376,108 @@ fn parse_todo(raw: &Value, host: &str) -> Option<WorkTodo> {
     })
 }
 
+const MR_STATUS_BATCH_LIMIT: usize = 20;
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkMergeRequestStatus {
+    url: String,
+    pipeline_status: Option<String>,
+    approved: Option<bool>,
+}
+
+fn mr_status_query(targets: &[(&str, WatchTarget)]) -> String {
+    let mut fields = String::new();
+    for (index, (_, target)) in targets.iter().enumerate() {
+        let path = Value::String(target.project.clone());
+        fields.push_str(&format!(
+            "slot{index}: project(fullPath: {path}) {{ fullPath mergeRequest(iid: \"{}\") {{ iid approved headPipeline {{ status }} }} }} ",
+            target.iid
+        ));
+    }
+    format!("query {{ {fields} }}")
+}
+
+fn parse_mr_statuses(
+    response: &Value,
+    targets: &[(&str, WatchTarget)],
+) -> Vec<WorkMergeRequestStatus> {
+    let Some(data) = response.get("data").and_then(Value::as_object) else {
+        return Vec::new();
+    };
+    targets
+        .iter()
+        .enumerate()
+        .filter_map(|(index, (url, target))| {
+            let project = data.get(&format!("slot{index}"))?;
+            if project.get("fullPath")?.as_str()? != target.project {
+                return None;
+            }
+            let mr = project.get("mergeRequest")?;
+            if mr.get("iid")?.as_str()?.parse::<u64>().ok()? != target.iid {
+                return None;
+            }
+            Some(WorkMergeRequestStatus {
+                url: (*url).to_string(),
+                pipeline_status: mr
+                    .get("headPipeline")
+                    .and_then(|head| head.get("status"))
+                    .and_then(Value::as_str)
+                    .map(str::to_ascii_lowercase),
+                approved: mr.get("approved").and_then(Value::as_bool),
+            })
+        })
+        .collect()
+}
+
+/// Read one bounded batch on an already configured GitLab host. Failure here
+/// never changes the ordinary My Works list or its partial-provider behavior.
+#[tauri::command]
+pub async fn gitlab_work_mr_statuses(urls: Vec<String>) -> AppResult<Vec<WorkMergeRequestStatus>> {
+    if urls.len() > MR_STATUS_BATCH_LIMIT {
+        return Err(AppError::InvalidArgument(
+            "Too many merge requests in one status batch.".into(),
+        ));
+    }
+    let hosts = gitlab_work_hosts().await;
+    let mut batches: std::collections::BTreeMap<String, Vec<(&str, WatchTarget)>> =
+        std::collections::BTreeMap::new();
+    let mut seen = HashSet::new();
+    for url in &urls {
+        if !seen.insert(url) {
+            continue;
+        }
+        if let Ok(target) = watch_target(url, &hosts) {
+            batches
+                .entry(target.host.clone())
+                .or_default()
+                .push((url, target));
+        }
+    }
+    let batches: Vec<_> = batches.into_iter().collect();
+    let mut result = Vec::new();
+    for batch in batches.chunks(CONCURRENCY) {
+        for statuses in futures_join_all(batch.iter().map(|(host, targets)| async move {
+            let query = format!("query={}", mr_status_query(targets));
+            let Ok(out) = glab::run_glab_api_for_host(
+                host,
+                &["graphql", "-f", &query],
+                glab::GLAB_NETWORK_TIMEOUT,
+            )
+            .await
+            else {
+                return Vec::new();
+            };
+            serde_json::from_str::<Value>(&out.stdout_lossy())
+                .map(|response| parse_mr_statuses(&response, targets))
+                .unwrap_or_default()
+        })).await {
+            result.extend(statuses);
+        }
+    }
+    Ok(result)
+}
+
 async fn read_json(host: &str, endpoint: &str) -> AppResult<Value> {
     let out = glab::run_glab_api_for_host(host, &[endpoint], glab::GLAB_NETWORK_TIMEOUT).await?;
     serde_json::from_str(&out.stdout_lossy())
@@ -799,6 +901,37 @@ pub async fn gitlab_work_todo_done(host: String, id: String) -> AppResult<()> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn mr_status_query_uses_validated_targets_and_parses_only_matching_results() {
+        let first = "https://git.example.com/team/alpha/-/merge_requests/5";
+        let second = "https://git.example.com/team/beta/-/merge_requests/5";
+        let hosts = ["git.example.com".to_string()];
+        let targets = [
+            (first, watch_target(first, &hosts).unwrap()),
+            (second, watch_target(second, &hosts).unwrap()),
+        ];
+        let query = mr_status_query(&targets);
+        assert!(query.contains("slot0: project(fullPath: \"team/alpha\")"));
+        assert!(query.contains("slot1: project(fullPath: \"team/beta\")"));
+        assert!(query.contains("headPipeline { status }"));
+        let rows = parse_mr_statuses(&json!({
+            "data": {
+                "slot0": {"fullPath": "team/alpha", "mergeRequest": {"iid": "5", "approved": false, "headPipeline": {"status": "SUCCESS"}}},
+                "slot1": {"fullPath": "team/alpha", "mergeRequest": {"iid": "5", "approved": true}}
+            },
+            "errors": [{"message": "a partial response"}]
+        }), &targets);
+        assert_eq!(rows, vec![WorkMergeRequestStatus {
+            url: first.into(), pipeline_status: Some("success".into()), approved: Some(false),
+        }]);
+        let unknown = parse_mr_statuses(&json!({"data": {
+            "slot0": {"fullPath": "team/alpha", "mergeRequest": {"iid": "5", "approved": null, "headPipeline": null}}
+        }}), &targets);
+        assert_eq!(unknown[0].approved, None);
+        assert_eq!(unknown[0].pipeline_status, None);
+        assert!(parse_mr_statuses(&json!({"errors": []}), &targets).is_empty());
+    }
 
     #[test]
     fn tray_query_keeps_queue_scope_but_uses_creation_order_and_cutoff() {

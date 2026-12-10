@@ -1,0 +1,1 @@
+- See each GitLab merge request’s head pipeline and approval status at a glance in My Works, without opening the review.
