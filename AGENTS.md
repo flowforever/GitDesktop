@@ -39,7 +39,7 @@ requests; use the verified head SHA when merging.
 
 Merge eligible PRs once local self-tests and required GitHub checks pass;
 do not wait for an earlier release to finish. This fork checks `master` at
-00:00, 04:00, 08:00, 12:00, 16:00 and 20:00 Asia/Shanghai through GitHub
+00:11, 04:11, 08:11, 12:11, 16:11 and 20:11 Asia/Shanghai through GitHub
 Actions, not on each merge. The updater DMG fixture keeps its existing
 scope-based triggers and runs when the classifier is unsure.
 Only real functionality, UI, performance or bug fixes for the packaged app
