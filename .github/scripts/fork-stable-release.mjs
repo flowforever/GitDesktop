@@ -119,13 +119,39 @@ const shaPattern = /^[0-9a-f]{40}$/;
 function event() {
   assert.equal(process.env.GITHUB_REPOSITORY, repository);
   assert.equal(process.env.GITHUB_REF, "refs/heads/master");
-  assert.ok(["workflow_dispatch", "schedule"].includes(process.env.GITHUB_EVENT_NAME));
-  return process.env.GITHUB_EVENT_NAME;
+  assert.equal(process.env.GITHUB_EVENT_NAME, "workflow_dispatch");
+  const automatic = process.env.FORK_STABLE_AUTOMATIC === "true";
+  if (automatic) {
+    assert.equal(process.env.GITHUB_ACTOR_ID, "1191872", "Automatic dispatch is owner-only");
+    parseSlot(process.env.FORK_STABLE_RELEASE_SLOT);
+  }
+  return automatic;
+}
+
+function parseSlot(slot) {
+  assert.match(slot, /^\d{4}-\d{2}-\d{2}T(?:00|04|08|12|16|20):11\+08:00$/);
+  const instant = new Date(slot);
+  const local = new Date(instant.getTime() + 8 * 60 * 60 * 1000).toISOString();
+  assert.equal(local.slice(0, 16), slot.slice(0, 16), "Invalid release slot date");
+  return instant.toISOString();
+}
+
+function duplicateAutomaticSlot() {
+  const slot = process.env.FORK_STABLE_RELEASE_SLOT;
+  const since = encodeURIComponent(">=" + parseSlot(slot));
+  const title = "Fork stable automatic " + slot;
+  const id = Number(process.env.GITHUB_RUN_ID);
+  assert.ok(Number.isSafeInteger(id) && id > 0, "Missing workflow run ID");
+  const ids = apiLines(
+    "actions/workflows/fork-stable-release.yml/runs?event=workflow_dispatch&branch=master&created=" + since + "&per_page=100",
+    ".workflow_runs[] | select(.display_title == " + JSON.stringify(title) + ") | .id",
+  );
+  return ids.some((value) => Number(value) < id);
 }
 
 function current() {
-  const mode = event();
-  const commit = mode === "schedule" ? process.env.FORK_STABLE_SOURCE_SHA : process.env.GITHUB_SHA;
+  const automatic = event();
+  const commit = automatic ? process.env.FORK_STABLE_SOURCE_SHA : process.env.GITHUB_SHA;
   const version = process.env.FORK_STABLE_VERSION;
   assert.match(commit, shaPattern);
   nextRelease(version, []);
@@ -280,11 +306,11 @@ function checkAvailableVersion(version) {
 }
 
 function plan() {
-  const mode = event();
+  const automatic = event();
   const commit = git(["rev-parse", "HEAD"]).trim();
   const writeOutput = (data) => writeFileSync(process.env.GITHUB_OUTPUT,
     Object.entries(data).map(([k, v]) => `${k}=${v}\n`).join(""), { flag: "a" });
-  if (mode === "workflow_dispatch") {
+  if (!automatic) {
     const { commit: manual, version } = current();
     assert.equal(commit, manual);
     if (process.env.PUBLISH === "true") {
@@ -297,6 +323,11 @@ function plan() {
     writeOutput({ release: true, commit, version, base_tag: "" });
     return;
   }
+  if (duplicateAutomaticSlot()) {
+    console.log("Automatic release slot already checked.");
+    writeOutput({ release: false });
+    return;
+  }
   const tag = latestStable();
   const draft = releasePlan(tag, commit);
   assert.equal(gh("api", `repos/${repository}/commits/${tag}`, "--jq", ".sha"), draft.base);
@@ -306,13 +337,13 @@ function plan() {
     return;
   }
   checkAvailableVersion(draft.version);
-  scheduledReleaseNotes(draft);
+  automaticReleaseNotes(draft);
   writeOutput({ release: true, commit, version: draft.version, base_tag: tag });
 }
 
 function preflight() {
   const { commit, version } = current();
-  if (event() === "schedule") {
+  if (event()) {
     const base = process.env.FORK_STABLE_BASE_TAG;
     assert.equal(latestStable(), base, "Stable baseline moved after planning");
     const status = gh("api", `repos/${repository}/compare/${commit}...master`, "--jq", ".status");
@@ -353,7 +384,7 @@ function validatedNotes(version, notes) {
   return `${notes}\n\n${installDisclosure}`;
 }
 
-export function scheduledReleaseNotes(plan, cwd) {
+export function automaticReleaseNotes(plan, cwd) {
   return validatedNotes(plan.version, automaticNotes(plan, cwd));
 }
 
@@ -371,14 +402,14 @@ function publish(out) {
   assert.equal(process.env.FORK_STABLE_PUBLISH, "true");
   assert.equal(process.env.FORK_STABLE_ACCEPT_OS_SIGNING, "true");
   const { commit, version } = current();
-  const automatic = event() === "schedule";
+  const automatic = event();
   const plan = automatic ? releasePlan(process.env.FORK_STABLE_BASE_TAG, commit) : null;
   if (automatic) {
     assert.ok(plan.release);
     assert.equal(plan.version, version);
     assert.equal(git(["rev-parse", "HEAD"]).trim(), commit);
   }
-  const notes = automatic ? scheduledReleaseNotes(plan) : stableReleaseNotes(version);
+  const notes = automatic ? automaticReleaseNotes(plan) : stableReleaseNotes(version);
   const names = [...assets, manifestName, "BUILD.json"];
   checkNames(out, names);
   for (const name of names) regular(join(out, name));
@@ -414,7 +445,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   else if (mode === "config") configure(a);
   else if (mode === "collect") collect(a);
   else if (mode === "preflight") {
-    if (event() === "workflow_dispatch" && process.env.PUBLISH === "true") stableReleaseNotes(current().version);
+    if (!event() && process.env.PUBLISH === "true") stableReleaseNotes(current().version);
     preflight();
   }
   else if (mode === "validate") validate(a, b);

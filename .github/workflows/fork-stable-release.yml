@@ -1,13 +1,20 @@
 name: fork-stable-release
+run-name: ${{ inputs.automatic && format('Fork stable automatic {0}', inputs.release_slot) || 'Fork stable manual' }}
 
-# Check every four hours (00:11, 04:11, …, 20:11 Asia/Shanghai).
+# An independent timer dispatches the four-hour checks; no GitHub cron.
 # Merges do not trigger a release; the planner skips non-product changes.
 # Never use a pull-request trigger: signing and publishing use protected environments.
 on:
-  schedule:
-    - cron: "11 */4 * * *"
   workflow_dispatch:
     inputs:
+      automatic:
+        description: Use automatic version planning and release notes for the supplied slot
+        default: false
+        type: boolean
+      release_slot:
+        description: Automatic slot in Beijing time (YYYY-MM-DDTHH:11+08:00)
+        default: ''
+        type: string
       version:
         description: New fork stable version (for example 0.15.0)
         required: true
@@ -31,13 +38,18 @@ concurrency:
   queue: max
 
 env:
+  FORK_STABLE_AUTOMATIC: ${{ inputs.automatic }}
+  FORK_STABLE_RELEASE_SLOT: ${{ inputs.release_slot }}
   GITDESKTOP_FORK_STABLE_UPDATER_PUBKEY: ${{ vars.GITDESKTOP_FORK_STABLE_UPDATER_PUBKEY }}
 
 jobs:
   plan:
     if: >-
       github.repository == 'flowforever/GitDesktop' && github.ref == 'refs/heads/master' &&
-      (github.event_name == 'workflow_dispatch' || vars.GITDESKTOP_STABLE_AUTORELEASE_DISABLED != 'true')
+      (!inputs.automatic || (github.actor_id == '1191872' && vars.GITDESKTOP_STABLE_AUTORELEASE_DISABLED != 'true'))
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -48,8 +60,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # Resolve current master when the serialized run starts, not when the scheduled event was queued.
-          ref: ${{ github.event_name == 'schedule' && 'refs/heads/master' || github.sha }}
+          # Resolve current master when a serialized automatic run starts.
+          ref: ${{ inputs.automatic && 'refs/heads/master' || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -201,7 +213,7 @@ jobs:
 
   publish:
     needs: [plan, validate]
-    if: github.event_name == 'schedule' || (inputs.publish && inputs.accept_os_signing_status)
+    if: inputs.automatic || (inputs.publish && inputs.accept_os_signing_status)
     env:
       FORK_STABLE_SOURCE_SHA: ${{ needs.plan.outputs.commit }}
       FORK_STABLE_VERSION: ${{ needs.plan.outputs.version }}
@@ -227,5 +239,5 @@ jobs:
       - run: node .github/scripts/fork-stable-release.mjs publish stable-assets
         env:
           GH_TOKEN: ${{ github.token }}
-          FORK_STABLE_PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish }}
-          FORK_STABLE_ACCEPT_OS_SIGNING: ${{ github.event_name == 'schedule' || inputs.accept_os_signing_status }}
+          FORK_STABLE_PUBLISH: ${{ inputs.automatic || inputs.publish }}
+          FORK_STABLE_ACCEPT_OS_SIGNING: ${{ inputs.automatic || inputs.accept_os_signing_status }}
