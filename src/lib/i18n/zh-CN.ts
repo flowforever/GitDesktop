@@ -598,6 +598,7 @@ export const zhCN = {
   Running: "运行中",
   Passed: "通过",
   "Not available": "不可用",
+  "Merge blocked": "合并受阻",
   "Not approved": "未批准",
   Approved: "已批准",
   Approval: "审批",

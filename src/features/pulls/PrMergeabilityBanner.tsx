@@ -27,6 +27,7 @@ import {
   shownProviderLabel,
   UNKNOWN_HOST,
 } from "@/lib/git/types";
+import { useT } from "@/lib/i18n/runtime";
 import { PR_NOUN } from "@/lib/pulls/pr-state";
 import { useAiEnabled, useReviewConfigured } from "@/lib/settings/queries";
 import { cn } from "@/lib/utils";
@@ -467,6 +468,7 @@ export function PrMergeabilityBanner({
   blockedRequirements,
   blockedApprovals,
   blockedReason,
+  prominentBlocker = false,
   pendingOffline,
   updateBlockedReason,
   updateHeldReason,
@@ -524,6 +526,7 @@ export function PrMergeabilityBanner({
    *  (GitLab). Non-null replaces the rules-derived line — the two describe different
    *  refusals and only one provider can be answering. */
   blockedReason: string | null;
+  prominentBlocker?: boolean;
   /** The `pending` arm's reads are parked offline, so it says so rather than claim
    *  a check is running. */
   pendingOffline: boolean;
@@ -554,6 +557,7 @@ export function PrMergeabilityBanner({
 }) {
   // Same gating pair as ConflictBanner's batch AI action, so the two surfaces offer
   // AI resolution under identical conditions.
+  const t = useT();
   const aiEnabled = useAiEnabled();
   const reviewConfigured = useReviewConfigured();
 
@@ -566,7 +570,8 @@ export function PrMergeabilityBanner({
   // The AI walk gets its file list from the merge outcome, not this prediction, so it
   // stays offered even when the preview couldn't name the files.
   const canResolveWithAi = aiEnabled && reviewConfigured;
-  const Icon = ARM_ICON[arm];
+  const showBlockedAlert = prominentBlocker && arm === "blocked";
+  const Icon = showBlockedAlert ? WarningIcon : ARM_ICON[arm];
   const updateDisabled =
     updateBusy ||
     updateBlockedReason !== undefined ||
@@ -597,21 +602,46 @@ export function PrMergeabilityBanner({
   const updateOptionsLabel = "Other ways to update this branch";
 
   return (
-    <div className={STRIP_ROOT_CLASS}>
-      {/* Every arm's first line is ONE line of one height (`min-h-6` matches a row
-          of xs buttons): the sentence takes the room left by its actions
-          (`basis-0`, so they never wrap under it) and truncates, titled only
-          when clipped. Swapping arms never moves what sits below the strip. */}
+    <div
+      className={cn(
+        STRIP_ROOT_CLASS,
+        showBlockedAlert &&
+          "review-workbench-blocked my-2 rounded-md border border-destructive/20 border-l-[3px] border-l-destructive bg-destructive/10",
+      )}
+    >
+      {/* Routine states stay on one line. The prominent blocker may wrap so
+          the reason is readable without hover, even when the pane is narrow. */}
       <span
         className={cn(
           STRIP_LINE_CLASS,
-          conflicting ? "text-warning" : "text-muted-foreground",
+          showBlockedAlert
+            ? "items-start py-1 text-foreground"
+            : conflicting
+              ? "text-warning"
+              : "text-muted-foreground",
         )}
       >
         {/* Decorative throughout — the sentence carries the meaning, and the `updating`
             arm's spinner would otherwise announce a bare "Loading" beside it. */}
-        <Icon aria-hidden className="size-3.5 shrink-0" />
-        <span className="min-w-0 truncate" onMouseEnter={clipTitleFromText}>
+        <Icon
+          aria-hidden
+          className={cn(
+            "size-3.5 shrink-0",
+            showBlockedAlert && "mt-0.5 text-destructive",
+          )}
+        />
+        <span
+          className={cn(
+            "min-w-0",
+            showBlockedAlert ? "break-words" : "truncate",
+          )}
+          onMouseEnter={showBlockedAlert ? undefined : clipTitleFromText}
+        >
+          {showBlockedAlert && (
+            <strong className="mr-2 text-destructive">
+              {t("Merge blocked")}
+            </strong>
+          )}
           {ARM_MESSAGE[arm]({
             base,
             head,
@@ -621,7 +651,9 @@ export function PrMergeabilityBanner({
             forgeUnreachable,
             blockedRequirements,
             blockedApprovals,
-            blockedReason,
+            blockedReason: showBlockedAlert
+              ? (blockedReason?.replace(/^Merge is blocked — /, "") ?? null)
+              : blockedReason,
             promotionKind,
             pendingOffline,
           })}
