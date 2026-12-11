@@ -355,7 +355,10 @@ describe("changed-file full source", () => {
   );
 
   it("pages from Full file in both directions with only code inside the scroll region", async () => {
-    const files = [{ path: "a.txt" }, ...FILES.slice(0, 2)];
+    const files = [
+      { path: "a.txt", additions: 1, deletions: 1 },
+      ...FILES.slice(0, 2),
+    ];
     mountPane({
       files,
       continuous: { follow: false, lineWidgetFor: () => undefined },
