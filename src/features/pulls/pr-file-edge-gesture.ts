@@ -29,12 +29,11 @@ export const emptyFileEdgeGesture: FileEdgeGesture = {
   switched: false,
 };
 
-export function fileEdgePullOffset(
-  direction: FileScrollDirection,
-  distance: number,
-) {
+/** Keep the approved top pull. At the bottom, lift the current viewer so
+ *  its lower edge makes room for the next file to enter from underneath. */
+export function fileEdgePullOffset(distance: number) {
   const progress = Math.max(0, Math.min(1, distance / SWITCH_DISTANCE));
-  return direction * MAX_PULL * (1 - (1 - progress) ** 1.45);
+  return -MAX_PULL * (1 - (1 - progress) ** 1.45);
 }
 
 export function advanceFileEdgeGesture(

@@ -134,10 +134,10 @@ it("counts 80 pixels of fresh edge input, not progress toward the edge", () => {
   expect(result.slice(0, 16).every((event) => !event.switchFile)).toBe(true);
   expect(result[16].switchFile).toBe(true);
 });
-it("dampens visual movement in either direction and caps it at 20 pixels", () => {
-  expect(fileEdgePullOffset(1, 0)).toBe(0);
-  expect(fileEdgePullOffset(1, 24)).toBeGreaterThan(0);
-  expect(fileEdgePullOffset(1, 24)).toBeLessThan(20);
-  expect(fileEdgePullOffset(1, 80)).toBe(20);
-  expect(fileEdgePullOffset(-1, 150)).toBe(-20);
+it("lifts the viewer with damping and caps the lift at 20 pixels", () => {
+  expect(fileEdgePullOffset(0)).toBeCloseTo(0);
+  expect(fileEdgePullOffset(24)).toBeLessThan(0);
+  expect(fileEdgePullOffset(24)).toBeGreaterThan(-20);
+  expect(fileEdgePullOffset(80)).toBe(-20);
+  expect(fileEdgePullOffset(150)).toBe(-20);
 });

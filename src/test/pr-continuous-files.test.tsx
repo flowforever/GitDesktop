@@ -308,7 +308,7 @@ it("only paints the active file and pages after continued wheel input, not on re
       screen.getByText("Next file").closest(".review-file-edge-cue"),
     );
     expect(sheet?.querySelector("[data-review-file-header]")).toBeVisible();
-    expect(sheet).toHaveStyle("--review-edge-translation: 0 20px");
+    expect(sheet).toHaveStyle("--review-edge-translation: 0 -20px");
     wheel(-8);
     expect(sheet).not.toHaveAttribute("data-edge-pulling");
     expect(screen.queryByText("Next file")).toBeNull();

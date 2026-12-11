@@ -649,7 +649,7 @@ function PrPagedFiles({
         view.setAttribute("data-edge-pulling", "");
         view.style.setProperty(
           "--review-edge-translation",
-          `0 ${fileEdgePullOffset(direction, result.next.distance)}px`,
+          `0 ${fileEdgePullOffset(result.next.distance)}px`,
         );
       }
       setCue((previous) =>
