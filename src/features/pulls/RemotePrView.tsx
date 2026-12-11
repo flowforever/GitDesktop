@@ -65,6 +65,7 @@ import {
   USER_CHIP_CLASS,
   UserChip,
 } from "@/components/meta-field-cells";
+import { RepositoryLabel } from "@/components/repository-label";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -102,7 +103,6 @@ import {
   unknownListNotice,
   unknownListsNotice,
 } from "@/features/conversations/remote-section-state";
-import { LabelChip } from "@/features/conversations/Thread";
 import { useCancelOnIdentityChange } from "@/features/conversations/useAiStream";
 import { useMentionCandidates } from "@/features/conversations/useMentionCandidates";
 import { useThreadJumpHotkeys } from "@/features/conversations/useThreadJumpHotkeys";
@@ -4313,6 +4313,7 @@ export function RemotePrView({
       <LabelsPopover
         key={`labels-${entityKey}`}
         cells
+        compactChips
         repoPath={repoPath}
         enabled
         number={shownNumber}
@@ -4329,7 +4330,11 @@ export function RemotePrView({
         <MetaFieldLabel>{t("Labels")}</MetaFieldLabel>
         <MetaValueCell label="Labels">
           {pr.labels.map((label) => (
-            <LabelChip key={label.name} label={label} />
+            <RepositoryLabel
+              key={label.name}
+              name={label.name}
+              color={label.color}
+            />
           ))}
         </MetaValueCell>
       </Fragment>,
@@ -5046,7 +5051,70 @@ export function RemotePrView({
                   <ReviewBranchCopy branch={pr.baseRefName} kind="target" />
                 </span>
               </div>
-              <div className="space-y-2 border-t py-3">
+              <div className="review-workbench-mergeability min-w-0">
+                <PrMergeabilityBanner
+                  arm={bannerArm === "clean" ? null : bannerArm}
+                  base={pr.baseRefName}
+                  head={pr.headRefName}
+                  promotionKind={promotionKind}
+                  provider={shown}
+                  forkBlocked={!!pr.crossRepository}
+                  hasResolveWorktree={resolveWorktree !== null}
+                  busy={
+                    resolveMergePending ||
+                    abortResolvePending ||
+                    detailsPlaceholder
+                  }
+                  // Ranked like `busy` above it, then offline; the running write outranks it.
+                  resolveHeldReason={(() => {
+                    switch (true) {
+                      case detailsPlaceholder:
+                        return staleReason;
+                      case resolveMergePending:
+                        return ACT_PENDING_REASON;
+                      // A Discard holds Resolve too, but isn't Resolve's own write.
+                      case abortResolvePending:
+                        return "Discarding the resolution…";
+                      default:
+                        return offlineHold;
+                    }
+                  })()}
+                  conflictFiles={predictedFiles}
+                  predictedClean={false}
+                  forgeUnreachable={forgeUnreachable}
+                  prominentBlocker
+                  behindBy={behindBy}
+                  blockedRequirements={blockedRequirements}
+                  blockedApprovals={blockedApprovals}
+                  blockedReason={gitlabBlockedNote}
+                  pendingOffline={pendingOffline}
+                  updateBlockedReason={updateBlockedReason}
+                  // A placeholder holds the update without its spinner, which only real
+                  // waits draw; a hold leaves it as it was, the frame being inert.
+                  updateHeldReason={staleReason ?? offlineHold}
+                  // Busy-shaped, not a reason — the banner supplies its own words for the wait,
+                  // which now spans GitHub's whole queued update rather than one CLI call.
+                  updateBusy={
+                    updateBranchPending ||
+                    updatingBranch ||
+                    defaultBranchSettling ||
+                    rulesSettling
+                  }
+                  // The two waits the generic busy wording would misdescribe, so each gets its
+                  // own arm rather than claiming the pull request is still loading.
+                  updateAwaitingDefault={defaultBranchSettling}
+                  updateAwaitingRules={rulesSettling}
+                  updateSubmitting={updateBranchPending}
+                  onResolve={() => void runResolve(false)}
+                  onResolveWithAi={() => void runResolve(true)}
+                  onDiscard={() => void discardResolve()}
+                  onRetry={mergeability.retry}
+                  onUpdateBranch={() => void runUpdateBranch(false)}
+                  onUpdateWithRebase={() => void runUpdateBranch(true)}
+                  retryBusy={mergeability.isFetching}
+                />
+              </div>
+              <div className="space-y-2 py-2">
                 <div className="review-workbench-summary-fields">
                   {(
                     [
@@ -5057,6 +5125,7 @@ export function RemotePrView({
                   ).map(([key, label, cells]) => (
                     <div
                       className="review-workbench-primary-field grid min-w-0 items-start"
+                      data-field={key}
                       key={key}
                     >
                       {cells.length > 0 ? (
@@ -5138,68 +5207,6 @@ export function RemotePrView({
             </header>
             <div className="review-workbench-operation-strip">
               <div className="review-workbench-status flex min-w-0 flex-[1_1_18rem] flex-wrap items-center font-sans">
-                <div className="review-workbench-mergeability min-w-0 flex-1">
-                  <PrMergeabilityBanner
-                    arm={bannerArm === "clean" ? null : bannerArm}
-                    base={pr.baseRefName}
-                    head={pr.headRefName}
-                    promotionKind={promotionKind}
-                    provider={shown}
-                    forkBlocked={!!pr.crossRepository}
-                    hasResolveWorktree={resolveWorktree !== null}
-                    busy={
-                      resolveMergePending ||
-                      abortResolvePending ||
-                      detailsPlaceholder
-                    }
-                    // Ranked like `busy` above it, then offline; the running write outranks it.
-                    resolveHeldReason={(() => {
-                      switch (true) {
-                        case detailsPlaceholder:
-                          return staleReason;
-                        case resolveMergePending:
-                          return ACT_PENDING_REASON;
-                        // A Discard holds Resolve too, but isn't Resolve's own write.
-                        case abortResolvePending:
-                          return "Discarding the resolution…";
-                        default:
-                          return offlineHold;
-                      }
-                    })()}
-                    conflictFiles={predictedFiles}
-                    predictedClean={false}
-                    forgeUnreachable={forgeUnreachable}
-                    behindBy={behindBy}
-                    blockedRequirements={blockedRequirements}
-                    blockedApprovals={blockedApprovals}
-                    blockedReason={gitlabBlockedNote}
-                    pendingOffline={pendingOffline}
-                    updateBlockedReason={updateBlockedReason}
-                    // A placeholder holds the update without its spinner, which only real
-                    // waits draw; a hold leaves it as it was, the frame being inert.
-                    updateHeldReason={staleReason ?? offlineHold}
-                    // Busy-shaped, not a reason — the banner supplies its own words for the wait,
-                    // which now spans GitHub's whole queued update rather than one CLI call.
-                    updateBusy={
-                      updateBranchPending ||
-                      updatingBranch ||
-                      defaultBranchSettling ||
-                      rulesSettling
-                    }
-                    // The two waits the generic busy wording would misdescribe, so each gets its
-                    // own arm rather than claiming the pull request is still loading.
-                    updateAwaitingDefault={defaultBranchSettling}
-                    updateAwaitingRules={rulesSettling}
-                    updateSubmitting={updateBranchPending}
-                    onResolve={() => void runResolve(false)}
-                    onResolveWithAi={() => void runResolve(true)}
-                    onDiscard={() => void discardResolve()}
-                    onRetry={mergeability.retry}
-                    onUpdateBranch={() => void runUpdateBranch(false)}
-                    onUpdateWithRebase={() => void runUpdateBranch(true)}
-                    retryBusy={mergeability.isFetching}
-                  />
-                </div>
                 {discussionCount !== undefined && discussionCount > 0 && (
                   <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
                     <ChatCircleIcon aria-hidden className="size-3.5" />
