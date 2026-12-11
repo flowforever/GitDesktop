@@ -23,6 +23,8 @@ const {
   platform,
   showInfo,
   focusChanged,
+  httpFetch,
+  openUrl,
 } = vi.hoisted(() => ({
   check: vi.fn(),
   getIdentifier: vi.fn(),
@@ -31,7 +33,11 @@ const {
   platform: { isMac: false },
   showInfo: vi.fn(),
   focusChanged: vi.fn(),
+  httpFetch: vi.fn(),
+  openUrl: vi.fn(),
 }));
+vi.mock("@tauri-apps/plugin-http", () => ({ fetch: httpFetch }));
+vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl }));
 vi.mock("@tauri-apps/api/app", () => ({ getIdentifier }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke, isTauri }));
 vi.mock("@tauri-apps/api/window", async (importOriginal) => ({
@@ -370,6 +376,7 @@ describe("GitEverything stable title-bar updates", () => {
     enableStable();
     const update = { ...stableCandidate("0.15.66"), currentVersion: "0.15.63" };
     check.mockResolvedValue(update);
+    httpFetch.mockRejectedValueOnce(new Error("offline"));
     const fetch = vi
       .fn()
       .mockRejectedValueOnce(new Error("offline"))
@@ -427,6 +434,12 @@ describe("GitEverything stable title-bar updates", () => {
       dialog.getByRole("button", { name: "Download update" }),
     ).toBeEnabled();
     await user.click(
+      dialog.getByRole("button", { name: "Open GitHub Releases" }),
+    );
+    expect(openUrl).toHaveBeenCalledWith(
+      "https://github.com/flowforever/GitDesktop/releases",
+    );
+    await user.click(
       dialog.getByRole("button", { name: "Retry loading release notes" }),
     );
     await dialog.findByText("Latest change");
@@ -447,6 +460,61 @@ describe("GitEverything stable title-bar updates", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
     await user.click(dialog.getByRole("button", { name: "Download update" }));
     expect(update.downloadAndInstall).toHaveBeenCalledOnce();
+  });
+
+  it("loads recent public notes through native HTTP when GitHub rate-limits the update popup", async () => {
+    enableStable();
+    check.mockResolvedValue({
+      ...stableCandidate("0.15.67"),
+      currentVersion: "0.15.65",
+    });
+    const fetch = vi.fn().mockResolvedValue(new Response("", { status: 403 }));
+    vi.stubGlobal("fetch", fetch);
+    const url = "https://github.com/flowforever/GitDesktop/releases";
+    const entry = (version: string, encodedBody: string) =>
+      `<entry><link rel="alternate" href="${url}/tag/fork-v${version}"/><content type="html">${encodedBody}</content></entry>`;
+    httpFetch.mockResolvedValueOnce(
+      new Response(
+        `<feed xmlns="http://www.w3.org/2005/Atom">
+          ${entry("0.15.68", "After candidate")}
+          ${entry("0.15.66", "Earlier change")}
+          ${entry("0.15.67", "&lt;li&gt;Header arrows stay within a file&lt;/li&gt;&lt;script&gt;Injected text&lt;/script&gt;")}
+          ${entry("0.15.67-rc.1", "Preview change")}
+          ${entry("0.15.65", "Installed change")}
+        </feed>`,
+      ),
+    );
+
+    const user = userEvent.setup();
+    render(<StableUpdateHarness />);
+    await user.click(
+      await screen.findByRole("button", { name: "Update available: 0.15.67" }),
+    );
+    expect(httpFetch).not.toHaveBeenCalled();
+    await user.click(
+      screen.getByRole("button", { name: "View release notes" }),
+    );
+    expect(
+      await screen.findByText(/Header arrows stay within a file/),
+    ).toBeVisible();
+    expect(screen.getByText("Showing recent releases only.")).toBeVisible();
+    expect(
+      screen
+        .getAllByRole("heading", { level: 3 })
+        .map((item) => item.textContent),
+    ).toEqual(["v0.15.67", "v0.15.66"]);
+    expect(
+      screen.queryByText(
+        /After candidate|Preview change|Installed change|Injected text/,
+      ),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Download update" }),
+    ).toBeEnabled();
+    expect(httpFetch).toHaveBeenCalledWith(
+      `${url}.atom`,
+      expect.objectContaining({ credentials: "omit", maxRedirections: 0 }),
+    );
   });
 
   it("offers the same collapsed release notes from the passive title-bar reminder", async () => {

@@ -1,13 +1,18 @@
 import { CaretRightIcon } from "@phosphor-icons/react";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useId, useState } from "react";
 import { recordDiagnostic } from "@/lib/diagnostics";
 import { useT } from "@/lib/i18n/runtime";
-import { loadReleaseHistory, type ReleaseNote } from "./release-history";
+import {
+  loadReleaseHistory,
+  RELEASES_PAGE,
+  type ReleaseNote,
+} from "./release-history";
 
 type Result =
   | { state: "pending" }
   | { state: "failed" }
-  | { state: "ready"; notes: ReleaseNote[] };
+  | { state: "ready"; notes: ReleaseNote[]; recentOnly: boolean };
 
 export function UpdateReleaseHistory({
   installed,
@@ -29,8 +34,8 @@ export function UpdateReleaseHistory({
     const deadline = setTimeout(() => lifetime.abort(), 15_000);
     let current = true;
     void loadReleaseHistory(installed, candidate, lifetime.signal)
-      .then((notes) => {
-        if (current) setResult({ state: "ready", notes });
+      .then((history) => {
+        if (current) setResult({ state: "ready", ...history });
       })
       .catch(() => {
         if (current) setResult({ state: "failed" });
@@ -88,6 +93,23 @@ export function UpdateReleaseHistory({
               }}
             >
               {t("Retry loading release notes")}
+            </button>
+          </div>
+        )}
+        {(result.state === "failed" ||
+          (result.state === "ready" && result.recentOnly)) && (
+          <div className="flex flex-wrap items-center gap-2 py-1 text-xs">
+            {result.state === "ready" && (
+              <span className="text-muted-foreground">
+                {t("Showing recent releases only.")}
+              </span>
+            )}
+            <button
+              type="button"
+              className="rounded-sm underline focus-visible:outline-2 focus-visible:outline-ring"
+              onClick={() => void openUrl(RELEASES_PAGE)}
+            >
+              {t("Open GitHub Releases")}
             </button>
           </div>
         )}

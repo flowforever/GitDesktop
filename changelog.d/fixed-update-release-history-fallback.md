@@ -1,0 +1,1 @@
+- When GitHub limits release-history requests, the update popup can show recent release notes and offers a link to the full GitHub history. The signed download remains available.
