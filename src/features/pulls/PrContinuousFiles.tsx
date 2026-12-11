@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { DiffPathControlsHost } from "@/features/diff/DiffPathRow";
 import { DiffPaneHold } from "@/features/diff/diff-pane-hold";
 import { lineComposerOpen } from "@/features/diff/whitespace-mode";
+import { isModWheel } from "@/lib/hotkeys/binding";
 import { useT } from "@/lib/i18n/runtime";
 import {
   advanceFileEdgeGesture,
@@ -572,11 +573,7 @@ function PrPagedFiles({
   const handleWheel = useEffectEvent((event: WheelEvent) => {
     const host = scrollRef.current;
     if (!host || !path || !enabled || lineComposerOpen()) return;
-    if (
-      event.ctrlKey ||
-      event.metaKey ||
-      Math.abs(event.deltaX) >= Math.abs(event.deltaY)
-    ) {
+    if (isModWheel(event) || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) {
       setCue(null);
       wheel.current = emptyFileEdgeGesture;
       return;
