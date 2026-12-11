@@ -274,13 +274,17 @@ function mount(options: { windowTitleSuffix?: string } = {}) {
   return client;
 }
 
-it.each([
-  { change: "new source head", retarget: false, sameHead: false },
-  { change: "same-head retarget", retarget: true, sameHead: true },
-  { change: "same-head updated base", retarget: false, sameHead: true },
-])(
-  "keeps the Review tab and draft through $change",
-  async ({ retarget, sameHead }) => {
+it.each(
+  [
+    { change: "new source head", retarget: false, sameHead: false },
+    { change: "same-head retarget", retarget: true, sameHead: true },
+    { change: "same-head updated base", retarget: false, sameHead: true },
+  ].flatMap((scenario) =>
+    [false, true].map((fitHeight) => ({ ...scenario, fitHeight })),
+  ),
+)(
+  "keeps the Review tab and draft through $change (Fit file height: $fitHeight)",
+  async ({ retarget, sameHead, fitHeight }) => {
     const storeBefore = useUiStore.getState();
     const doc = {
       host: "gitlab.com",
@@ -410,8 +414,14 @@ it.each([
       expect(screen.getByText("Updated same revision")).toBeVisible();
 
       fireEvent.click(button("Changes (1)"));
+      const heightSwitch = await screen.findByRole("switch", {
+        name: "Fit file height",
+      });
+      if ((heightSwitch.getAttribute("aria-checked") === "true") !== fitHeight)
+        fireEvent.click(heightSwitch);
+      const paneName = fitHeight ? "Continuous file changes" : "File changes";
       const changedPane = await screen.findByRole("region", {
-        name: "Continuous file changes",
+        name: paneName,
       });
       const fileCard = (name: string) =>
         originalPanel.querySelector(`[data-review-flow-path="${name}"]`);
@@ -458,7 +468,8 @@ it.each([
       ).toBeNull();
 
       expect(fileCard(path)).toBeVisible();
-      expect(changedPane?.scrollTop).toBe(42);
+      expect(screen.getByRole("region", { name: paneName })).toBe(changedPane);
+      expect(changedPane.scrollTop).toBe(42);
       await act(async () => nextDiff.resolve(patch(nextPath)));
       expect(fileCard(path)).toBeVisible();
       expect(fileCard(nextPath)).toBeNull();
