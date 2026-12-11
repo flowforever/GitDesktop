@@ -1749,6 +1749,9 @@ Changes remembers each file’s **Diff / Full file** choice as you scroll in the
 
 If a changed GitLab file’s diff was not loaded with the merge request, choose **Expand file** to compare its verified base and head versions without switching branches. For files the app cannot compare safely, use **MR Link**.
 
+GitLab MR changes on origin can show supported images directly in Diff.
+SVG files switch between **Text** (source diff) and **Image** (rendered preview).
+
 For a changed GitLab MR file, **Diff / Full file** switches between its patch and a
 complete before-and-after comparison, keeping unchanged lines and change
 highlights even when both versions are identical. In Diff view, click the context

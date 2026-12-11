@@ -1,14 +1,53 @@
 import { type ReactNode, useState } from "react";
 import { ImageLightbox, type LightboxImage } from "@/components/image-lightbox";
-import { IMAGE_CAPTION_REASON } from "@/components/markdown/markdown-images";
+import {
+  IMAGE_CAPTION_REASON,
+  renderableImageMime,
+} from "@/components/markdown/markdown-images";
 import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
 import { useRetryFocusRescue } from "@/features/conversations/ConversationListPanel";
 import { formatBytes } from "@/lib/format-bytes";
 import type { FileBytes } from "@/lib/git/api";
 import { useFileAtRev } from "@/lib/git/queries";
+import { useT } from "@/lib/i18n/runtime";
 import { isAppError } from "@/lib/tauri/invoke";
 import { cn } from "@/lib/utils";
 import { useReportPaneSettled } from "./diff-pane-hold";
+
+export function isSvgDiffPath(path: string): boolean {
+  return /\.svg$/i.test(path);
+}
+
+export function SvgViewToggle({
+  image,
+  onChange,
+}: {
+  image: boolean;
+  onChange: (image: boolean) => void;
+}) {
+  const t = useT();
+  return (
+    <ButtonGroup aria-label={t("SVG view")}>
+      <Button
+        size="xs"
+        variant={image ? "ghost" : "secondary"}
+        aria-pressed={!image}
+        onClick={() => onChange(false)}
+      >
+        {t("Text")}
+      </Button>
+      <Button
+        size="xs"
+        variant={image ? "secondary" : "ghost"}
+        aria-pressed={image}
+        onClick={() => onChange(true)}
+      >
+        {t("Image")}
+      </Button>
+    </ButtonGroup>
+  );
+}
 
 const IMAGE_MIME: Record<string, string> = {
   png: "image/png",
@@ -241,10 +280,7 @@ interface PanesState {
   viewing?: number;
 }
 
-/**
- * The old/new comparison panes by themselves — also embedded above the text
- * diff for SVGs, which are text but deserve a rendered preview too.
- */
+/** Read the local old/new image versions only when this pane is mounted. */
 export function ImagePanes({
   repoPath,
   filePath,
@@ -259,17 +295,49 @@ export function ImagePanes({
 }) {
   const oldFile = useFileAtRev(repoPath, revs.old, oldPath, true);
   const newFile = useFileAtRev(repoPath, revs.new, filePath, true);
+  return (
+    <ImageComparisonPanes
+      id={JSON.stringify([repoPath, filePath, oldPath, revs])}
+      filePath={filePath}
+      oldPath={oldPath}
+      oldRead={sideRead(oldFile)}
+      newRead={sideRead(newFile)}
+      pending={
+        (oldFile.isPending && oldFile.errorUpdateCount === 0) ||
+        (newFile.isPending && newFile.errorUpdateCount === 0)
+      }
+      retryOld={() => void oldFile.refetch()}
+      retryNew={() => void newFile.refetch()}
+    />
+  );
+}
+
+/** Paint either local image reads or a committed, already verified MR pair. */
+export function ImageComparisonPanes({
+  id,
+  filePath,
+  oldPath,
+  oldRead,
+  newRead,
+  pending = false,
+  retryOld,
+  retryNew,
+  verified = false,
+}: {
+  id: string;
+  filePath: string;
+  oldPath: string;
+  oldRead: SideRead;
+  newRead: SideRead;
+  pending?: boolean;
+  retryOld?: () => void;
+  retryNew?: () => void;
+  verified?: boolean;
+}) {
   // Keyed by the pair being shown, so a switch to another file drops the
   // previous one's measurements and viewer index during render.
   const [state, setState] = useState<PanesState>({ id: "" });
 
-  // Only a first read holds the pair back; a side reading again after a failure
-  // (Retry, a focus refetch) pends on its own while the other stays shown.
-  const pending =
-    (oldFile.isPending && oldFile.errorUpdateCount === 0) ||
-    (newFile.isPending && newFile.errorUpdateCount === 0);
-  const oldRead = sideRead(oldFile);
-  const newRead = sideRead(newFile);
   // Absent only when the read answered so: a failed side might exist.
   const oldAbsent = "bytes" in oldRead && oldRead.bytes === null;
   const newAbsent = "bytes" in newRead && newRead.bytes === null;
@@ -286,7 +354,6 @@ export function ImagePanes({
     newRescue.hostRef(node);
   };
 
-  const id = [filePath, oldPath, revs.old, revs.new].join("|");
   const current = state.id === id ? state : null;
   const patch = (next: Partial<PanesState>) =>
     setState((prev) =>
@@ -314,6 +381,18 @@ export function ImagePanes({
   ): Pane | null => {
     if ("pending" in read) return { key, label, src: null, pending: true };
     if ("error" in read) return { key, label, src: null, error: read.error };
+    if (verified && read.bytes?.base64 != null) {
+      const mime = renderableImageMime(read.bytes, path);
+      if (!mime || !Object.values(IMAGE_MIME).includes(mime)) {
+        return { key, label, src: null, error: "notImage" };
+      }
+      return {
+        key,
+        label,
+        src: `data:${mime};base64,${read.bytes.base64}`,
+        bytes: read.bytes.size,
+      };
+    }
     return read.bytes === null
       ? null
       : {
@@ -331,7 +410,8 @@ export function ImagePanes({
   // A refused side has nothing to show fullscreen, so the viewer indexes only
   // the sides that rendered an image.
   const shown = panes.filter(
-    (pane): pane is Pane & { src: string } => pane.src !== null,
+    (pane): pane is Pane & { src: string } =>
+      pane.src !== null && !current?.failed?.[pane.key],
   );
   // A data: URL decodes after the bytes land, and the box sizes (and the w × h
   // caption appears) only then, so settle waits for every shown image of THIS
@@ -353,7 +433,7 @@ export function ImagePanes({
       ref={hostRef}
       tabIndex={-1}
       className={cn(
-        "flex items-start justify-center gap-8 outline-none",
+        "ph-no-capture flex items-start justify-center gap-8 outline-none",
         !pending && "p-6",
       )}
     >
@@ -383,15 +463,15 @@ export function ImagePanes({
         if (pane.pending) {
           return <PendingSide key={key} label={pane.label} />;
         }
-        if (pane.error !== undefined) {
-          const read = pane.key === "old" ? oldFile : newFile;
+        if (pane.error !== undefined || current?.failed?.[pane.key]) {
+          const retry = pane.key === "old" ? retryOld : retryNew;
           const rescue = pane.key === "old" ? oldRescue : newRescue;
           return (
             <FailedSide
               key={key}
               label={pane.label}
-              error={pane.error}
-              onRetry={() => void read.refetch()}
+              error={pane.error ?? "notImage"}
+              onRetry={retry ?? (() => undefined)}
               retryRef={rescue.retryRef}
             />
           );

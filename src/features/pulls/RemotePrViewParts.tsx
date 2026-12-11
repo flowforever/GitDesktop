@@ -65,6 +65,7 @@ import {
   useSlotRetained,
   useSlotWidget,
 } from "@/features/diff/file-slot";
+import { imageMime, isSvgDiffPath } from "@/features/diff/ImageDiff";
 import { subscribeLineComposer } from "@/features/diff/line-composer-store";
 import {
   LAYOUT_COMPOSER_HELD,
@@ -131,6 +132,9 @@ type PrFile = { path: string; additions: number; deletions: number };
 const PrSourceFile = lazy(() =>
   import("./PrSourceFile").then((module) => ({ default: module.PrSourceFile })),
 );
+
+import { PrDiffImage } from "./PrDiffImage";
+
 const PrFullFileDiff = lazy(() =>
   import("./PrFullFileDiff").then((module) => ({
     default: module.PrFullFileDiff,
@@ -1707,6 +1711,27 @@ function PrFileDiffSlot({
         }}
       />
     );
+  const committedImagePreview =
+    provider === "gitlab" &&
+    (lens ?? "origin") === "origin" &&
+    !isPending &&
+    !dataIsPlaceholder &&
+    !composerOpen &&
+    renderData?.filePath === path &&
+    (renderData.isBinary || isSvgDiffPath(path)) &&
+    imageMime(path) &&
+    repoPath &&
+    number &&
+    anchorCommit &&
+    FULL_OID_RE.test(anchorCommit) ? (
+      <PrDiffImage
+        repoPath={repoPath}
+        number={number}
+        headSha={anchorCommit}
+        path={path}
+        lens={lens ?? "origin"}
+      />
+    ) : undefined;
   const codeContent = (
     <div
       className="flex h-full min-h-0 flex-col"
@@ -1725,6 +1750,7 @@ function PrFileDiffSlot({
           dataIsPlaceholder={dataIsPlaceholder}
           repoPath={repoPath}
           previewRev={previewRev}
+          committedImagePreview={committedImagePreview}
           anchorCommit={anchorCommit}
           fileContent={diffContext?.content}
           lineAnchors={lineAnchors}

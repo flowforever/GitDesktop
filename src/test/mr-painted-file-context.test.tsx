@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PrFullFileDiff } from "@/features/pulls/PrFullFileDiff";
@@ -192,6 +198,126 @@ describe("non-code MR source provenance", () => {
 });
 
 describe("non-code MR Diff provenance", () => {
+  it.each(["added", "modified", "deleted"] as const)(
+    "shows the verified %s image directly in GitLab Diff",
+    async (kind) => {
+      const path = "assets/logo.png";
+      const view = setup();
+      const before = kind === "added" ? null : bytes("old image", "image/png");
+      const after = kind === "deleted" ? null : bytes("new image", "image/png");
+      vi.mocked(gitPrSnapshotComparison).mockResolvedValue({
+        baseSha: BASE,
+        headSha: HEAD,
+        oldPath: before && path,
+        newPath: after && path,
+        before,
+        after,
+        patch: null,
+      });
+      render(
+        <PrFilesPane
+          files={[{ path, additions: 0, deletions: 0 }]}
+          effectivePath={path}
+          onSelectPath={() => undefined}
+          fileDiff={{
+            filePath: path,
+            text: `diff --git a/${path} b/${path}\nBinary files a/${path} and b/${path} differ\n`,
+            isBinary: true,
+            isTruncated: false,
+          }}
+          isPending={false}
+          isError={false}
+          isFetching={false}
+          repoPath={REPO}
+          lens="origin"
+          number={7}
+          blameRev={HEAD}
+          provider="gitlab"
+        />,
+        { wrapper: view.wrapper },
+      );
+      const labels =
+        kind === "modified"
+          ? ["Old", "New"]
+          : [kind === "added" ? "Added" : "Deleted"];
+      for (const label of labels) {
+        const img = await screen.findByAltText(label);
+        expect(img).toHaveAttribute(
+          "src",
+          expect.stringMatching(/^data:image\/png;base64,/),
+        );
+        fireEvent.load(img);
+      }
+      expect(
+        screen.queryByText("Binary file — no text diff available"),
+      ).toBeNull();
+      expect(gitPrSnapshotComparison).toHaveBeenCalledWith(
+        REPO,
+        7,
+        HEAD,
+        path,
+        "origin",
+      );
+    },
+  );
+
+  it("switches SVG between its source diff and verified image without eager reads", async () => {
+    const path = "assets/icon.svg";
+    const view = setup();
+    const svg = bytes('<svg xmlns="http://www.w3.org/2000/svg"/>');
+    vi.mocked(gitPrSnapshotComparison).mockResolvedValue({
+      baseSha: BASE,
+      headSha: HEAD,
+      oldPath: null,
+      newPath: path,
+      before: null,
+      after: svg,
+      patch: null,
+    });
+    render(
+      <PrFilesPane
+        files={[{ path, additions: 1, deletions: 0 }]}
+        effectivePath={path}
+        onSelectPath={() => undefined}
+        fileDiff={{
+          filePath: path,
+          text: `diff --git a/${path} b/${path}\nnew file mode 100644\n--- /dev/null\n+++ b/${path}\n@@ -0,0 +1 @@\n+<svg />\n`,
+          isBinary: false,
+          isTruncated: false,
+        }}
+        isPending={false}
+        isError={false}
+        isFetching={false}
+        repoPath={REPO}
+        lens="origin"
+        number={7}
+        blameRev={HEAD}
+        provider="gitlab"
+        interactionEnabled={false}
+      />,
+      { wrapper: view.wrapper },
+    );
+    const imageButton = await screen.findByRole("button", {
+      name: "Image",
+    });
+    expect(
+      screen.getByRole("button", { name: "Text" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(gitPrSnapshotComparison).not.toHaveBeenCalled();
+    fireEvent.click(imageButton);
+    const img = await screen.findByAltText("Added");
+    expect(img).toHaveAttribute(
+      "src",
+      `data:image/svg+xml;base64,${svg.base64}`,
+    );
+    fireEvent.load(img);
+    fireEvent.click(screen.getByRole("button", { name: "Text" }));
+    await waitFor(() => expect(screen.queryByAltText("Added")).toBeNull());
+    expect(
+      screen.getByRole("button", { name: "Text" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
   it.each([
     {
       name: "binary",
