@@ -1759,6 +1759,9 @@ In **Conversation**, the merge blocker appears directly below the branches when
 merging is blocked, independently of Pipeline Status. Labels use the same
 rounded, color-coded style as in My Works.
 
+GitLab MR changes on origin can show supported images directly in Diff.
+SVG files switch between **Text** (source diff) and **Image** (rendered preview).
+
 For a changed GitLab MR file, **Diff / Full file** switches between its patch and a
 complete before-and-after comparison, keeping unchanged lines and change
 highlights even when both versions are identical. In Diff view, click the context

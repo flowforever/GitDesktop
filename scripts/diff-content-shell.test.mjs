@@ -176,8 +176,11 @@ export function diffShellViolations(surfaceRaw, imageRaw, rowRaw) {
       ? -1
       : (returns.find((r) => r > body.open + g.index) ?? -1);
   };
+  const committedImageAt = armReturn(
+    /\bif\s*\(\s*\(\s*svgImageOn\s*\|\|\s*data\.isBinary\s*\)\s*&&\s*committedImagePreview\s*\)/,
+  );
   const imageAt = armReturn(
-    /\bif\s*\(\s*repoPath\s*&&\s*imageRevs\s*&&\s*imageMime\s*\(\s*filePath\s*\)\s*\)/,
+    /\bif\s*\(\s*\(\s*svgImageOn\s*\|\|\s*data\.isBinary\s*\)\s*&&\s*repoPath\s*&&\s*imageRevs\s*&&\s*imageMime\s*\(\s*filePath\s*\)\s*\)/,
   );
   const headerOnlyAt = armReturn(/\bif\s*\(\s*headerOnly\s*!==\s*null\s*\)/);
   const typechangeAt = armReturn(/\bif\s*\(\s*halves\s*!==\s*null\s*\)/);
@@ -186,6 +189,7 @@ export function diffShellViolations(surfaceRaw, imageRaw, rowRaw) {
     ["pending", armReturn(/\bif\s*\(\s*isPending\s*\)/), false],
     ["stale-path", armReturn(/\bif\s*\(\s*retainedOther\s*\)/), false],
     ["no-data", armReturn(/\bif\s*\(\s*!\s*data\s*\)/), false],
+    ["committed image", committedImageAt, true],
     ["image", imageAt, true],
     // A typechange with one binary half stacks both halves after the image arm.
     ["typechange", typechangeAt > imageAt ? typechangeAt : -1, true],
@@ -207,7 +211,7 @@ export function diffShellViolations(surfaceRaw, imageRaw, rowRaw) {
     arms.every(([, at]) => at >= 0) &&
       new Set(arms.map(([, at]) => at)).size === arms.length &&
       returns.length === arms.length,
-    "every DiffContent return is one of the ten named arms",
+    "every DiffContent return is one of the eleven named arms",
   );
   for (const [name, at, data] of arms) {
     if (at < 0) continue;
@@ -502,16 +506,16 @@ export function diffShellViolations(surfaceRaw, imageRaw, rowRaw) {
     "the held record has exactly two writes: the cleanup's true and the gate's reset",
   );
 
-  // The seven nodes that can hold focus and leave on a watched flip: the text
-  // and typechange scrollers, the Preview body, both toolbar clusters, the
+  // The eight nodes that can hold focus and leave on a watched flip: the text,
+  // typechange and committed image scrollers, the Preview body, both toolbar clusters, the
   // options sheet's gear, and the notice. Each scroller's capture rides the
   // merged ref, shared with the line anchor.
   need(
     codeOccurrences(surfaceRaw, masked, "ref={captureHeldRef}", body).length ===
       5 &&
       codeOccurrences(surfaceRaw, masked, "ref={scrollerCaptureRef}", body)
-        .length === 2,
-    "seven capture nodes carry captureHeldRef, the scrollers through their merged ref",
+        .length === 3,
+    "eight capture nodes carry captureHeldRef, the scrollers through their merged ref",
   );
   // Identity-stable, so a re-render never runs the capture's cleanup; its own
   // cleanup runs the capture's before the scroller stops being readable.
@@ -544,6 +548,14 @@ export function diffShellViolations(surfaceRaw, imageRaw, rowRaw) {
   };
   const CONTENTS = String.raw`<span\s+className="contents"\s+(?<ref>ref=\{captureHeldRef\})>\s*`;
   const placements = [
+    [
+      captureAt(
+        String.raw`<div\s+(?<ref>ref=\{scrollerCaptureRef\})\s+data-mr-review-scroller\s+className="min-h-0 flex-1 overflow-auto"\s*>\s*(?<child>\{committedImagePreview\})`,
+        "{committedImagePreview}",
+        "ref={scrollerCaptureRef}",
+      ),
+      "the committed image scroller is a capture node",
+    ],
     [
       captureAt(
         String.raw`<div\s+(?<ref>ref=\{scrollerCaptureRef\})\s+data-mr-review-scroller\s+className="min-h-0 flex-1 overflow-auto"\s*>\s*(?<child>\{previewOn\b)`,
@@ -959,7 +971,20 @@ test("diff shell: negative controls trip the pin named beside them", () => {
       '<div className="min-h-0 flex-1 overflow-auto">',
     ),
     image,
-    "seven capture nodes carry captureHeldRef",
+    "eight capture nodes carry captureHeldRef",
+  );
+  caught(
+    swap(
+      swap(
+        surface,
+        '<div\n        ref={scrollerCaptureRef}\n        data-mr-review-scroller\n        className="min-h-0 flex-1 overflow-auto"\n      >\n        {committedImagePreview}',
+        '<div className="min-h-0 flex-1 overflow-auto">\n        {committedImagePreview}',
+      ),
+      '<InfoNote className="shrink-0">',
+      '<InfoNote ref={scrollerCaptureRef} className="shrink-0">',
+    ),
+    image,
+    "the committed image scroller is a capture node",
   );
   // The merged ref dropping the capture's cleanup, or its stable identity.
   caught(
@@ -1005,14 +1030,14 @@ test("diff shell: negative controls trip the pin named beside them", () => {
       '<span className="contents" ref={captureHeldRef}>\n            <MarkdownDocPreview',
     ),
     image,
-    "seven capture nodes carry captureHeldRef",
+    "eight capture nodes carry captureHeldRef",
   );
   caught(
     swap(
       swap(
         surface,
-        '<div\n        ref={scrollerCaptureRef}\n        data-mr-review-scroller\n        className="min-h-0 flex-1 overflow-auto"\n      >',
-        '<div className="min-h-0 flex-1 overflow-auto">',
+        '<div\n        ref={scrollerCaptureRef}\n        data-mr-review-scroller\n        className="min-h-0 flex-1 overflow-auto"\n      >\n        {previewOn',
+        '<div className="min-h-0 flex-1 overflow-auto">\n        {previewOn',
       ),
       '<InfoNote className="shrink-0">',
       '<InfoNote ref={scrollerCaptureRef} className="shrink-0">',
@@ -1026,8 +1051,8 @@ test("diff shell: negative controls trip the pin named beside them", () => {
         surface,
         '<span className="contents" ref={captureHeldRef}>\n            <MarkdownDocPreview',
       ),
-      '<div className="border-b">\n                <ImagePanes',
-      '<div ref={captureHeldRef} className="border-b">\n                <ImagePanes',
+      '<InfoNote className="shrink-0">',
+      '<InfoNote ref={captureHeldRef} className="shrink-0">',
     ),
     image,
     "the Preview body renders inside a capture node",
@@ -1109,7 +1134,16 @@ test("diff shell: negative controls trip the pin named beside them", () => {
   // arm.
   const NOTICE_TAIL = ",\n      notice,\n    );\n  }\n";
   for (const [arm, from, to] of [
-    ["image", "        </div>,\n        notice,\n", "        </div>,\n"],
+    [
+      "image",
+      "          revs={imageRevs}\n        />\n      </div>,\n      notice,\n",
+      "          revs={imageRevs}\n        />\n      </div>,\n",
+    ],
+    [
+      "committed image",
+      "        {committedImagePreview}\n      </div>,\n      notice,\n",
+      "        {committedImagePreview}\n      </div>,\n",
+    ],
     [
       "binary placeholder",
       `      )${NOTICE_TAIL}  // Ahead of the empty and header-only arms`,
@@ -1127,8 +1161,8 @@ test("diff shell: negative controls trip the pin named beside them", () => {
     ],
     [
       "header-only",
-      `      )${NOTICE_TAIL}\n  // SVGs are text`,
-      "      ),\n    );\n  }\n\n  // SVGs are text",
+      `      )${NOTICE_TAIL}\n  return shell(`,
+      "      ),\n    );\n  }\n\n  return shell(",
     ],
     ["text", "    </Fragment>,\n    notice,\n", "    </Fragment>,\n"],
   ])
@@ -1168,7 +1202,7 @@ test("diff shell: negative controls trip the pin named beside them", () => {
       image,
       `the ${arm} arm passes the shell no notice`,
     );
-  // An eleventh arm the pins above don't name.
+  // A twelfth arm the pins above don't name.
   caught(
     swap(
       surface,
@@ -1176,7 +1210,7 @@ test("diff shell: negative controls trip the pin named beside them", () => {
       "  if (narrowPane) return shell(null);\n  if (emptyDiff) {\n",
     ),
     image,
-    "every DiffContent return is one of the ten named arms",
+    "every DiffContent return is one of the eleven named arms",
   );
   // The typechange arm returning outside the shell, or dropping its notice.
   caught(
@@ -1205,7 +1239,7 @@ test("diff shell: negative controls trip the pin named beside them", () => {
       '<InfoNote ref={scrollerCaptureRef} className="shrink-0">',
     ),
     image,
-    "seven capture nodes carry captureHeldRef",
+    "eight capture nodes carry captureHeldRef",
   );
   caught(
     swap(

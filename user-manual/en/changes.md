@@ -24,3 +24,5 @@ Expand **Recent activity** to open a file with a confirmed Git diff. **Follow la
 ![Follow latest highlighting an opened file after a sample Codex edit](../assets/screenshots/changes-follow-latest.webp)
 
 [Watch the two-file demo](../assets/demos/follow-latest.gif).
+
+In a changed SVG file, choose **Text** for the source diff or **Image** for the rendered comparison. Image mode does not show line-staging controls.

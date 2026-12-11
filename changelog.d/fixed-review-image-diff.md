@@ -1,0 +1,1 @@
+- Preview changed images directly in GitLab MR diffs, and switch SVGs between the source diff and an image comparison.
