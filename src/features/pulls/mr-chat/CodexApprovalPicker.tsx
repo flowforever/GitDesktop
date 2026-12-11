@@ -8,6 +8,7 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuLabel,
@@ -48,10 +49,16 @@ export function CodexApprovalPicker({
   value,
   disabled,
   onChange,
+  readOnly,
+  permissionDescription,
+  onReadOnlyChange,
 }: {
   value: CodexApprovalChoice;
   disabled: boolean;
   onChange: (value: CodexApprovalChoice) => void;
+  readOnly: boolean;
+  permissionDescription: string;
+  onReadOnlyChange: (value: boolean) => void;
 }) {
   const t = useT();
   const label = t(OPTIONS[value].label);
@@ -64,12 +71,13 @@ export function CodexApprovalPicker({
             size="xs"
             disabled={disabled}
             aria-label={t("Codex action approvals")}
-            title={label}
+            title={readOnly ? `${label} · ${t("Read-only")}` : label}
+            aria-description={permissionDescription}
             className="max-w-32 shrink-0 gap-1 rounded-full px-2 text-muted-foreground"
           />
         }
       >
-        <span className="truncate">{label}</span>
+        <span className="truncate">{readOnly ? t("Read-only") : label}</span>
         <CaretDownIcon aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -114,6 +122,21 @@ export function CodexApprovalPicker({
           })}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
+        <DropdownMenuCheckboxItem
+          checked={readOnly}
+          disabled={value === "full-access"}
+          onCheckedChange={(checked) => {
+            if (!disabled && value !== "full-access") onReadOnlyChange(checked);
+          }}
+          aria-label={t("Read-only")}
+          aria-description={t(
+            "Keep this chat from changing files in the checkout.",
+          )}
+          className="rounded-lg"
+        >
+          <LockIcon aria-hidden />
+          {t("Read-only")}
+        </DropdownMenuCheckboxItem>
         <p className="px-2 py-1 text-xs text-muted-foreground">
           {t("Applies to this chat, starting with the next reply.")}
         </p>
