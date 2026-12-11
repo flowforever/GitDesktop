@@ -12,10 +12,13 @@ export const zhCN = {
   "Could not display this file comparison safely. Open MR Link to review it in GitLab.":
     "无法安全显示此文件对比。可通过 MR Link 在 GitLab 查看。",
   "Read-only preview": "只读预览",
+  "File changes": "文件更改",
+  "Next file": "下一个文件",
+  "Previous file": "上一个文件",
   "Continuous file changes": "连续文件改动",
   "Fit file height": "按内容调整高度",
-  "On: fit each file to its content. Off: each file takes up at least one screen.":
-    "开启：文件高度随内容变化。关闭：每个文件至少占一屏。",
+  "On: scroll all files continuously. Off: scroll one file at a time and keep scrolling past an edge to switch.":
+    "开启：连续滚动所有文件。关闭：逐个滚动文件，在边缘继续滚动可切换。",
   "Temporary preview": "临时预览",
   "Close preview": "关闭预览",
   "Interface language": "界面语言",

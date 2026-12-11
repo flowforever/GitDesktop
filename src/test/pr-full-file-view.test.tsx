@@ -508,7 +508,9 @@ describe("changed-file full source", () => {
     await userEvent.click(height);
     expect(toggle).toHaveBeenCalledTimes(1);
     view.update({ continuous: { ...continuous, follow: true } });
-    expect(height).toHaveAttribute("aria-checked", "true");
+    const newHeight = screen.getByRole("switch", { name: "Fit file height" });
+    expect(newHeight).toHaveAttribute("aria-checked", "true");
+    expect(newHeight).toHaveFocus();
   });
 
   it("offers retry when head preparation fails and leaves Diff reachable", async () => {

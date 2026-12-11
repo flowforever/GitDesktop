@@ -1783,10 +1783,11 @@ incomplete file list or missing diffs are called out. Results show the first
 more. **Find in diff** and **Search MR changes** also appear in the command
 palette, and can have separate bindings under **Settings → Keyboard**.
 
-**Changes** scrolls continuously between files. The filename stays near the
-top while you read. **Fit file height**, beside **Diff / Full file**, uses each
-file's natural height with a gap between files. Leave it off to give short
-files a full viewport. This height setting applies across Changes. Only the active
+In **Changes**, turn **Fit file height** on for continuous scrolling with sticky
+headings and gaps between files. With it off, the scrollbar follows only the
+current file. Keep scrolling at its top or bottom to go to the adjacent file.
+Stopping or reversing cancels the move. The next file opens at the top; the
+previous file opens at the bottom. Only the active
 file header shows all review controls; each file remembers Diff or Full file for
 the same MR revision. In **All files**, opening an unchanged file inserts a
 read-only preview; close it from its header. It isn't part of the MR patch or

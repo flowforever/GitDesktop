@@ -1,0 +1,1 @@
+- With Fit file height off, scroll one diff file at a time and keep scrolling at an edge to open its neighbor. Stopping or reversing cancels the move; Fit file height on still scrolls continuously.

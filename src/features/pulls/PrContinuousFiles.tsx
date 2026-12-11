@@ -19,6 +19,12 @@ import { DiffPathControlsHost } from "@/features/diff/DiffPathRow";
 import { DiffPaneHold } from "@/features/diff/diff-pane-hold";
 import { lineComposerOpen } from "@/features/diff/whitespace-mode";
 import { useT } from "@/lib/i18n/runtime";
+import {
+  advanceFileEdgeGesture,
+  emptyFileEdgeGesture,
+  FILE_EDGE_IDLE_MS,
+  type FileScrollDirection,
+} from "./pr-file-edge-gesture";
 
 const HEIGHT_KEY = "gitdesktop.review.follow-file-content";
 const HEIGHT_EVENT = "gitdesktop-review-file-height";
@@ -94,21 +100,7 @@ export type ContinuousFileJump = {
   instant?: boolean;
 };
 
-/** One natural-flow vertical scroller. Only lightweight headings and measured
- * placeholders exist far away. In-range cards own their existing diff model
- * and revision queries; observing an unloaded row never fetches the whole file. */
-export function PrContinuousFiles({
-  rows,
-  active,
-  jump,
-  follow,
-  enabled,
-  scrollRef,
-  onVisible,
-  onClosePreview,
-  renderFile,
-  renderHeaderActions,
-}: {
+type FilesProps = {
   rows: readonly FileRow[];
   active: string | null;
   jump: ContinuousFileJump | null;
@@ -122,7 +114,27 @@ export function PrContinuousFiles({
     row: FileRow,
     scrollToChange: (target: HTMLElement) => boolean,
   ) => ReactNode;
-}) {
+};
+
+export function PrContinuousFiles(props: FilesProps) {
+  return props.follow ? <PrFileFlow {...props} /> : <PrPagedFiles {...props} />;
+}
+
+/** One natural-flow vertical scroller. Only lightweight headings and measured
+ * placeholders exist far away. In-range cards own their existing diff model
+ * and revision queries; observing an unloaded row never fetches the whole file. */
+function PrFileFlow({
+  rows,
+  active,
+  jump,
+  follow,
+  enabled,
+  scrollRef,
+  onVisible,
+  onClosePreview,
+  renderFile,
+  renderHeaderActions,
+}: FilesProps) {
   const t = useT();
   const [nearby, setNearby] = useState<ReadonlySet<string>>(() => new Set());
   const [viewport, setViewport] = useState(0);
@@ -209,6 +221,7 @@ export function PrContinuousFiles({
     if (
       !host ||
       !jump ||
+      jump.path !== active ||
       committed.current === jump.sequence ||
       !order.includes(jump.path)
     )
@@ -264,7 +277,7 @@ export function PrContinuousFiles({
       cancelAnimationFrame(frame);
       timers.forEach(clearTimeout);
     };
-  }, [jump, order, scrollRef]);
+  }, [active, jump, order, scrollRef]);
 
   useLayoutEffect(() => {
     const host = scrollRef.current;
@@ -438,49 +451,18 @@ export function PrContinuousFiles({
                 : undefined
             }
           >
-            <header
-              className="review-continuous-file-header"
-              data-review-file-header
-            >
-              <PathText
-                path={row.path}
-                className="min-w-0 flex-1 font-mono text-xs"
-              />
-              {row.temporary ? (
-                <>
-                  <span className="text-xs text-muted-foreground">
-                    {t("Temporary preview")}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={`${t("Close preview")}: ${row.path}`}
-                    onClick={() => onClosePreview(row.path)}
-                  >
-                    <XIcon aria-hidden />
-                  </Button>
-                </>
-              ) : (
-                <DiffStatSlot
-                  stat={{
-                    added: row.additions ?? 0,
-                    deleted: row.deletions ?? 0,
-                  }}
-                  className="shrink-0 whitespace-nowrap font-mono text-xs"
-                />
-              )}
-              {current &&
+            <ReviewFileHeader
+              row={row}
+              current={current}
+              onClosePreview={onClosePreview}
+              attachHeader={attachHeader}
+              actions={
+                current &&
                 renderHeaderActions?.(row, (target) =>
                   scrollToChange(row.path, target),
-                )}
-              {current && !row.temporary && (
-                <div
-                  ref={attachHeader}
-                  className="review-continuous-header-controls"
-                />
-              )}
-            </header>
+                )
+              }
+            />
             {draw && (
               <DiffPaneHold.Provider
                 value={{
@@ -503,6 +485,288 @@ export function PrContinuousFiles({
           </section>
         );
       })}
+    </div>
+  );
+}
+
+function ReviewFileHeader({
+  row,
+  current,
+  onClosePreview,
+  attachHeader,
+  actions,
+}: {
+  row: FileRow;
+  current: boolean;
+  onClosePreview: FilesProps["onClosePreview"];
+  attachHeader: (node: HTMLDivElement | null) => void | (() => void);
+  actions: ReactNode;
+}) {
+  const t = useT();
+  return (
+    <header className="review-continuous-file-header" data-review-file-header>
+      <PathText path={row.path} className="min-w-0 flex-1 font-mono text-xs" />
+      {row.temporary ? (
+        <>
+          <span className="text-xs text-muted-foreground">
+            {t("Temporary preview")}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={`${t("Close preview")}: ${row.path}`}
+            onClick={() => onClosePreview(row.path)}
+          >
+            <XIcon aria-hidden />
+          </Button>
+        </>
+      ) : (
+        <DiffStatSlot
+          stat={{
+            added: row.additions ?? 0,
+            deleted: row.deletions ?? 0,
+          }}
+          className="shrink-0 whitespace-nowrap font-mono text-xs"
+        />
+      )}
+      {actions}
+      {current && !row.temporary && (
+        <div ref={attachHeader} className="review-continuous-header-controls" />
+      )}
+    </header>
+  );
+}
+
+function PrPagedFiles({
+  rows,
+  active,
+  jump,
+  enabled,
+  scrollRef,
+  onVisible,
+  onClosePreview,
+  renderFile,
+  renderHeaderActions,
+}: FilesProps) {
+  const t = useT();
+  const index = rows.findIndex((row) => row.path === active);
+  const row = rows[Math.max(0, index)];
+  const path = row?.path;
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
+  const [cue, setCue] = useState<{
+    path: string;
+    neighbor: string;
+    direction: FileScrollDirection;
+  } | null>(null);
+  const content = useRef<HTMLElement | null>(null);
+  const landing = useRef<{
+    path: string;
+    direction: FileScrollDirection;
+  } | null>(null);
+  const wheel = useRef(emptyFileEdgeGesture);
+  const lastJumpSequence = useRef<number | undefined>(undefined);
+  const quietTimer = useRef(0);
+  const detachPin = useRef<(() => void) | null>(null);
+
+  const handleWheel = useEffectEvent((event: WheelEvent) => {
+    const host = scrollRef.current;
+    if (!host || !path || !enabled || lineComposerOpen()) return;
+    if (
+      event.ctrlKey ||
+      event.metaKey ||
+      Math.abs(event.deltaX) >= Math.abs(event.deltaY)
+    ) {
+      setCue(null);
+      wheel.current = emptyFileEdgeGesture;
+      return;
+    }
+    if (
+      event.defaultPrevented ||
+      (event.target instanceof Element &&
+        event.target.closest(
+          "textarea, input, select, [contenteditable=true], [role=menu], [role=dialog]",
+        ))
+    ) {
+      setCue(null);
+      wheel.current = emptyFileEdgeGesture;
+      return;
+    }
+    detachPin.current?.();
+    const direction: FileScrollDirection = event.deltaY > 0 ? 1 : -1;
+    const neighbor = rows[Math.max(0, index) + direction];
+    const limit = host.scrollHeight - host.clientHeight;
+    const edge =
+      direction === 1 ? limit - host.scrollTop <= 1 : host.scrollTop <= 1;
+    const pixels =
+      event.deltaY *
+      (event.deltaMode === 1
+        ? 16
+        : event.deltaMode === 2
+          ? host.clientHeight
+          : 1);
+    const result = advanceFileEdgeGesture(wheel.current, {
+      now: performance.now(),
+      delta: pixels,
+      atEdge: edge && Boolean(neighbor),
+      discrete: event.deltaMode !== 0,
+    });
+    wheel.current = result.next;
+    if (edge) event.preventDefault();
+    if (result.cue && neighbor) {
+      setCue((previous) =>
+        previous?.neighbor === neighbor.path && previous.path === path
+          ? previous
+          : { path, neighbor: neighbor.path, direction },
+      );
+    } else setCue(null);
+    window.clearTimeout(quietTimer.current);
+    quietTimer.current = window.setTimeout(() => {
+      wheel.current = emptyFileEdgeGesture;
+      setCue(null);
+    }, FILE_EDGE_IDLE_MS);
+    if (result.switchFile && neighbor) {
+      landing.current = { path: neighbor.path, direction };
+      onVisible(neighbor.path);
+    }
+  });
+
+  useLayoutEffect(() => {
+    const host = scrollRef.current;
+    if (!host) return;
+    setCue(null);
+    const pending = landing.current;
+    const explicitJump = lastJumpSequence.current !== jump?.sequence;
+    lastJumpSequence.current = jump?.sequence;
+    if (explicitJump || !pending || pending.path !== path) {
+      landing.current = null;
+      wheel.current = emptyFileEdgeGesture;
+      host.scrollTop = 0;
+      return;
+    }
+    if (pending.direction > 0) {
+      host.scrollTop = 0;
+      return;
+    }
+    // A lazy-rendered previous file can grow after selection. Pin its bottom
+    // only while it lands, and release immediately on any user input.
+    const align = () => {
+      host.scrollTop = Math.max(0, host.scrollHeight - host.clientHeight);
+    };
+    align();
+    const observer = window.ResizeObserver && new ResizeObserver(align);
+    if (observer && content.current) observer.observe(content.current);
+    const dispose = () => {
+      observer?.disconnect();
+      window.clearTimeout(until);
+      detachPin.current = null;
+    };
+    const until = window.setTimeout(dispose, 1200);
+    detachPin.current = dispose;
+    return dispose;
+  }, [path, jump?.sequence, scrollRef]);
+
+  useEffect(() => {
+    const host = scrollRef.current;
+    if (!host) return;
+    const cancel = () => {
+      detachPin.current?.();
+      wheel.current = emptyFileEdgeGesture;
+      setCue(null);
+    };
+    const onWheel = (event: WheelEvent) => handleWheel(event);
+    host.addEventListener("wheel", onWheel, { passive: false });
+    host.addEventListener("pointerdown", cancel);
+    host.addEventListener("keydown", cancel);
+    host.addEventListener("touchstart", cancel, { passive: true });
+    host.addEventListener("pointerleave", cancel);
+    window.addEventListener("blur", cancel);
+    return () => {
+      window.clearTimeout(quietTimer.current);
+      host.removeEventListener("wheel", onWheel);
+      host.removeEventListener("pointerdown", cancel);
+      host.removeEventListener("keydown", cancel);
+      host.removeEventListener("touchstart", cancel);
+      host.removeEventListener("pointerleave", cancel);
+      window.removeEventListener("blur", cancel);
+    };
+  }, [scrollRef]);
+
+  if (!row) return null;
+  const direction =
+    landing.current?.path === path ? landing.current.direction : undefined;
+  const shownCue = enabled && cue?.path === path ? cue : null;
+  const scrollToChange = (element: HTMLElement) => {
+    const host = scrollRef.current;
+    if (!enabled || !host || !content.current?.contains(element)) return false;
+    detachPin.current?.();
+    const line = element.getBoundingClientRect();
+    const top =
+      line.top -
+      host.getBoundingClientRect().top +
+      (line.height - host.clientHeight) / 2;
+    host.scrollTo?.({ top: host.scrollTop + top, behavior: "instant" });
+    return true;
+  };
+  return (
+    <div className="review-paged-frame">
+      <div
+        ref={scrollRef}
+        role="region"
+        aria-label={t("File changes")}
+        tabIndex={0}
+        className="review-continuous-flow review-paged-scroll ph-no-capture"
+        data-follow-content="false"
+        data-mr-review-scroller
+        data-mr-review-flow
+      >
+        <section
+          key={row.path}
+          ref={content}
+          data-review-flow-path={row.path}
+          data-review-flow-body="true"
+          data-flow-current="true"
+          className="review-continuous-card review-paged-card"
+        >
+          <ReviewFileHeader
+            row={row}
+            current
+            onClosePreview={onClosePreview}
+            attachHeader={setTarget}
+            actions={renderHeaderActions?.(row, scrollToChange)}
+          />
+          <div
+            className="review-paged-content"
+            data-file-enter-direction={direction}
+          >
+            <DiffPaneHold.Provider
+              value={{
+                phase: "shown",
+                interactive: enabled,
+                reportSettled: noGate,
+              }}
+            >
+              <DiffPathControlsHost.Provider value={target}>
+                {renderFile(row)}
+              </DiffPathControlsHost.Provider>
+            </DiffPaneHold.Provider>
+          </div>
+        </section>
+      </div>
+      {shownCue && (
+        <div
+          className="review-file-edge-cue"
+          data-direction={shownCue.direction}
+        >
+          <span>
+            {t(shownCue.direction === 1 ? "Next file" : "Previous file")}
+          </span>
+          <PathText
+            path={shownCue.neighbor}
+            className="min-w-0 truncate font-mono"
+          />
+        </div>
+      )}
     </div>
   );
 }
