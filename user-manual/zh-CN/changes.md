@@ -24,3 +24,5 @@
 ![跟随最新改动高亮打开的文件（Codex 示例事件）](../assets/screenshots/changes-follow-latest.webp)
 
 [观看依次打开两个文件的演示](../assets/demos/follow-latest.gif)。
+
+查看已改动的 SVG 时，可切换 **文本**（源码差异）或 **图片**（渲染对比）。图片模式不显示逐行暂存控件。

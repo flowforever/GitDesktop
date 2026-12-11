@@ -99,7 +99,8 @@ export const capabilities: Capability[] = [
   },
   {
     group: "Diffs & staging",
-    label: "Image diffs with dimensions and file sizes",
+    label:
+      "Image diffs with dimensions and file sizes, including image previews in GitLab MRs and a Text/Image switch for SVG",
   },
   {
     group: "Diffs & staging",

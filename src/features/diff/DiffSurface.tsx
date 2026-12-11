@@ -139,7 +139,13 @@ import {
   installHljsGapIsolation,
 } from "./hljs-gap-isolation";
 import { installPatchedJsGrammars } from "./hljs-ts-no-jsx";
-import { ImageDiff, ImagePanes, type ImageRevs, imageMime } from "./ImageDiff";
+import {
+  ImageDiff,
+  type ImageRevs,
+  imageMime,
+  isSvgDiffPath,
+  SvgViewToggle,
+} from "./ImageDiff";
 import { useLineComposerOpen } from "./line-composer-store";
 import {
   canPreviewMarkdown,
@@ -2278,6 +2284,7 @@ export function DiffContent({
   onRetry,
   repoPath,
   imageRevs,
+  committedImagePreview,
   contentRevs,
   previewRev,
   dataIsPlaceholder,
@@ -2307,6 +2314,8 @@ export function DiffContent({
   /** With `imageRevs`, binary image files render as an image comparison. */
   repoPath?: string;
   imageRevs?: ImageRevs;
+  /** Preview from a verified committed MR pair, mounted only in image mode. */
+  committedImagePreview?: ReactNode;
   /** Revs to read full file text from for highlight context (text diffs). */
   contentRevs?: DiffContentRevs;
   /** Rev to read the NEW side from for markdown preview when the diff is a
@@ -2355,6 +2364,7 @@ export function DiffContent({
   // sticky global "preview" would be meaningless on the non-markdown files
   // that are most of a diff list, so every file opens on Raw.
   const [mdView, setMdView] = useState<MarkdownDiffView>("raw");
+  const [svgImage, setSvgImage] = useState(false);
   const [prevMdPath, setPrevMdPath] = useState(filePath);
   // Guarded same-component reset during render (React's adjust-state-when-
   // props-change idiom, same as RenderedDiff's prevPath resets): it converges
@@ -2362,6 +2372,7 @@ export function DiffContent({
   if (prevMdPath !== filePath) {
     setPrevMdPath(filePath);
     if (mdView !== "raw") setMdView("raw");
+    if (svgImage) setSvgImage(false);
   }
   const {
     wrapRef: langWrapRef,
@@ -2415,7 +2426,16 @@ export function DiffContent({
     (previewRev === undefined ? undefined : { newRev: previewRev });
   const canPreview =
     showsToolbar && canPreviewMarkdown(filePath, repoPath, previewRevs);
-  const previewOn = canPreview && mdView === "preview";
+  const canSwitchSvg =
+    isSvgDiffPath(filePath) &&
+    !isPending &&
+    !retainedOther &&
+    !dataIsPlaceholder &&
+    data !== undefined &&
+    !data.isBinary &&
+    Boolean((repoPath && imageRevs) || committedImagePreview);
+  const svgImageOn = canSwitchSvg && svgImage;
+  const previewOn = (canPreview && mdView === "preview") || svgImageOn;
   // Each capture node records whether it held focus in its own ref cleanup,
   // which runs before that node's removal: never React's deletion order between
   // siblings, nor a blur event that removal may not fire.
@@ -2586,6 +2606,9 @@ export function DiffContent({
             <MarkdownViewToggle view={mdView} onChange={setMdView} />
           </span>
         )}
+        {canSwitchSvg && (
+          <SvgViewToggle image={svgImage} onChange={setSvgImage} />
+        )}
         {/* The picker and the options sheet configure the raw diff, so they
             leave the cluster while Preview is up (the same swap this row
             already does for the working-tree selection actions). */}
@@ -2705,20 +2728,37 @@ export function DiffContent({
   );
   // The binary, image, empty and header-only arms draw retained data too, so
   // they carry the same notice as the text diff.
+  if ((svgImageOn || data.isBinary) && committedImagePreview) {
+    return shell(
+      <div
+        ref={scrollerCaptureRef}
+        data-mr-review-scroller
+        className="min-h-0 flex-1 overflow-auto"
+      >
+        {committedImagePreview}
+      </div>,
+      notice,
+    );
+  }
+  if (
+    (svgImageOn || data.isBinary) &&
+    repoPath &&
+    imageRevs &&
+    imageMime(filePath)
+  ) {
+    return shell(
+      <div key="arm-image" className="min-h-0 flex-1">
+        <ImageDiff
+          repoPath={repoPath}
+          filePath={filePath}
+          oldPath={oldSidePath}
+          revs={imageRevs}
+        />
+      </div>,
+      notice,
+    );
+  }
   if (data.isBinary) {
-    if (repoPath && imageRevs && imageMime(filePath)) {
-      return shell(
-        <div key="arm-image" className="min-h-0 flex-1">
-          <ImageDiff
-            repoPath={repoPath}
-            filePath={filePath}
-            oldPath={oldSidePath}
-            revs={imageRevs}
-          />
-        </div>,
-        notice,
-      );
-    }
     // A file↔symlink typechange with one binary half stacks both halves in
     // git's order. The text half is read-only: hosts that group a binary
     // pane's comments outside it would render an inline anchor twice.
@@ -2855,12 +2895,6 @@ export function DiffContent({
     );
   }
 
-  // SVGs are text, but they're also images: show the rendered old/new
-  // comparison above the code diff when revisions are available.
-  const svgPreview = Boolean(
-    repoPath && imageRevs && filePath.toLowerCase().endsWith(".svg"),
-  );
-
   return shell(
     <Fragment key="arm-text">
       {/* Not gated on Preview, unlike the truncated label: the whole-file
@@ -2890,16 +2924,6 @@ export function DiffContent({
           </span>
         ) : (
           <>
-            {svgPreview && repoPath && imageRevs && (
-              <div className="border-b">
-                <ImagePanes
-                  repoPath={repoPath}
-                  filePath={filePath}
-                  oldPath={oldSidePath}
-                  revs={imageRevs}
-                />
-              </div>
-            )}
             <GitDiffView
               filePath={filePath}
               oldPath={oldSidePath}

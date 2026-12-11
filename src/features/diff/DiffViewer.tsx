@@ -153,7 +153,7 @@ import {
   rowForLine,
 } from "./diff-rows";
 import { FileSlots, useFileSlots } from "./file-slot";
-import { ImagePanes } from "./ImageDiff";
+import { ImagePanes, isSvgDiffPath, SvgViewToggle } from "./ImageDiff";
 import {
   canPreviewMarkdown,
   type MarkdownDiffView,
@@ -664,6 +664,7 @@ function WorkingTreeDiff({
   // Raw ⇄ Preview for markdown/MDX. Never persisted, and this component is
   // keyed per file, so every file opens on Raw.
   const [mdView, setMdView] = useState<MarkdownDiffView>("raw");
+  const [svgImage, setSvgImage] = useState(false);
   // Show full diff past the staging cap. Per file and side: this component is
   // keyed per slot, so it survives the status poll and this file's own stages
   // and resets when the selection moves.
@@ -1164,7 +1165,9 @@ function WorkingTreeDiff({
   // read-only surface, so the two hosts can't drift on what's previewable.
   const canPreview =
     shownView !== null && canPreviewMarkdown(file.path, repoPath, workingRevs);
-  const previewOn = canPreview && mdView === "preview";
+  const svgMode = shownView !== null && isSvgDiffPath(file.path);
+  const svgImageOn = svgMode && svgImage;
+  const previewOn = (canPreview && mdView === "preview") || svgImageOn;
   useFocusOnControlsSwap(previewOn, controlsRef);
   // Swapping between the staging view and the whole-file fallback (the file
   // turned empty, header-only or binary, or back) unmounts the toolbar control
@@ -1351,9 +1354,9 @@ function WorkingTreeDiff({
         filePath={file.path}
         diff={diff}
         repoPath={repoPath}
-        // staged view compares HEAD → index; unstaged compares HEAD → worktree
+        // Staged compares HEAD → index; unstaged compares index → worktree.
         imageRevs={
-          file.staged ? { old: "HEAD", new: ":0" } : { old: "HEAD", new: null }
+          file.staged ? { old: "HEAD", new: ":0" } : { old: ":0", new: null }
         }
         contentRevs={workingRevs}
         stagingSide={stagingSide}
@@ -1496,6 +1499,9 @@ function WorkingTreeDiff({
               {canPreview && (
                 <MarkdownViewToggle view={mdView} onChange={setMdView} />
               )}
+              {svgMode && (
+                <SvgViewToggle image={svgImage} onChange={setSvgImage} />
+              )}
               {/* The picker and the Diff options sheet configure the raw diff,
                   so they leave the cluster while Preview is up — the same swap
                   this row already does for the selection actions. */}
@@ -1581,21 +1587,18 @@ function WorkingTreeDiff({
             : undefined
         }
       >
-        {file.path.toLowerCase().endsWith(".svg") && (
-          <div className="border-b">
-            <ImagePanes
-              repoPath={repoPath}
-              filePath={file.path}
-              oldPath={shownView.oldPath}
-              revs={
-                file.staged
-                  ? { old: "HEAD", new: ":0" }
-                  : { old: "HEAD", new: null }
-              }
-            />
-          </div>
-        )}
-        {previewOn ? (
+        {svgImageOn ? (
+          <ImagePanes
+            repoPath={repoPath}
+            filePath={file.path}
+            oldPath={shownView.oldPath}
+            revs={
+              file.staged
+                ? { old: "HEAD", new: ":0" }
+                : { old: ":0", new: null }
+            }
+          />
+        ) : previewOn ? (
           <MarkdownDocPreview
             repoPath={repoPath}
             filePath={file.path}
