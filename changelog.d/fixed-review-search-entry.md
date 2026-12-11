@@ -1,0 +1,1 @@
+- Use one search button in Review. Find text on the current page, then switch to search across the entire MR without retyping the query.

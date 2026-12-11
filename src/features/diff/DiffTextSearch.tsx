@@ -1,14 +1,17 @@
 import {
   ArrowDownIcon,
   ArrowUpIcon,
+  ArrowUpRightIcon,
   MagnifyingGlassIcon,
   XIcon,
 } from "@phosphor-icons/react";
 import {
+  type Ref,
   type RefObject,
   useDeferredValue,
   useEffect,
   useId,
+  useImperativeHandle,
   useRef,
   useState,
 } from "react";
@@ -28,13 +31,26 @@ import {
 } from "./text-search";
 import "./text-search.css";
 
+export interface DiffFindSeed {
+  query: string;
+  matchCase: boolean;
+}
+
+export interface DiffFindHandle {
+  show: (seed?: DiffFindSeed) => void;
+}
+
 /** One find bar for the staging renderer and every read-only diff layout. */
 export function DiffTextSearch({
   contentRef,
   scope = "diff",
+  ref,
+  onGlobalSearch,
 }: {
   contentRef: RefObject<HTMLDivElement | null>;
   scope?: "diff" | "review";
+  ref?: Ref<DiffFindHandle>;
+  onGlobalSearch?: (seed: DiffFindSeed) => boolean;
 }) {
   const t = useT();
   const searchLabel =
@@ -65,8 +81,9 @@ export function DiffTextSearch({
   const hint = shortcut ? formatBinding(shortcut) : undefined;
   if (!enabled && open) setOpen(false);
 
-  function show() {
+  function show(seed?: DiffFindSeed) {
     if (
+      !enabled ||
       !contentRef.current?.isConnected ||
       contentRef.current.closest('[inert],[hidden],[aria-hidden="true"]')
     )
@@ -76,6 +93,11 @@ export function DiffTextSearch({
         document.activeElement instanceof HTMLElement
           ? document.activeElement
           : null;
+    if (seed) {
+      setQuery(seed.query);
+      setMatchCase(seed.matchCase);
+      setCursor(0);
+    }
     setOpen(true);
     inputRef.current?.focus();
     inputRef.current?.select();
@@ -86,7 +108,8 @@ export function DiffTextSearch({
     if (previousFocus.current?.isConnected)
       previousFocus.current.focus({ preventScroll: true });
   }
-  useHotkeyAction("find-in-diff", show, enabled);
+  useImperativeHandle(ref, () => ({ show }));
+  useHotkeyAction("find-in-diff", () => show(), enabled);
   useSeedOnOpen(open && enabled, () => {
     inputRef.current?.focus();
     inputRef.current?.select();
@@ -134,7 +157,8 @@ export function DiffTextSearch({
       <div
         role="search"
         aria-label={scope === "review" ? searchLabel : "Diff text search"}
-        className="ph-no-capture pointer-events-auto mr-2 mt-1 flex w-full max-w-96 min-w-0 items-center gap-1 border bg-popover p-1 text-popover-foreground shadow-md"
+        className="ph-no-capture pointer-events-auto mr-2 mt-1 flex w-full max-w-[min(100%,30rem)] min-w-0 items-center gap-1 border bg-popover p-1 text-popover-foreground shadow-md"
+        data-mr-scoped-find={onGlobalSearch ? "" : undefined}
         onKeyDown={(event) => {
           if (event.key === "Escape" && !event.nativeEvent.isComposing) {
             event.preventDefault();
@@ -212,6 +236,22 @@ export function DiffTextSearch({
         >
           <ArrowDownIcon aria-hidden />
         </Button>
+        {onGlobalSearch && (
+          <Button
+            variant="link"
+            size="xs"
+            aria-haspopup="dialog"
+            className="shrink-0"
+            onClick={() => {
+              if (!onGlobalSearch({ query, matchCase })) return;
+              setOpen(false);
+              setFound({ query: "", matches: [], capped: false });
+            }}
+          >
+            {t("Search entire MR")}
+            <ArrowUpRightIcon aria-hidden data-icon="inline-end" />
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="icon-xs"
