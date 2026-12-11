@@ -65,6 +65,7 @@ import {
   USER_CHIP_CLASS,
   UserChip,
 } from "@/components/meta-field-cells";
+import { usePanelActive } from "@/components/panel-portal";
 import { RepositoryLabel } from "@/components/repository-label";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -196,6 +197,7 @@ import {
   prUpdateBranchKeys,
   recheckRunsAfterPush,
   repoKeys,
+  revisionPrDiffOptions,
   TRIAGE_ACCESS_ITEM_REASON,
   triageAccessReason,
   useAbortRemotePrResolve,
@@ -238,6 +240,7 @@ import {
   useRepoStatus,
   useRepoWriteAccess,
   useRequestChangesPr,
+  useRevisionPrDiff,
   useSetPrAssignees,
   useSetPrDraft,
   useSetPrReviewers,
@@ -367,6 +370,16 @@ import { ReviewThreadsBlock, type SuggestionApply } from "./ReviewThreads";
 import { repoReviewDocument } from "./repo-review-document";
 import { followReviewMrLink } from "./review-mr-links";
 import "./review-workbench.css";
+import { ReviewComparisonContext } from "./review-comparison-context";
+import {
+  type ReviewRevision,
+  reviewComparison,
+  sameReviewComparison,
+  updateReviewRevision,
+  useQuietRefreshSpinner,
+  useShownReviewDetails,
+  useShownReviewDiff,
+} from "./review-refresh";
 import {
   StackOffer,
   type StackOfferHandle,
@@ -747,13 +760,16 @@ export function RemotePrView({
   repoPath,
   number,
   windowTitleSuffix,
+  retainedDocument = false,
 }: {
   repoPath: string;
   number: number;
   windowTitleSuffix?: string;
+  retainedDocument?: boolean;
 }) {
   const t = useT();
   const titleInWindow = windowTitleSuffix !== undefined;
+  const panelActive = usePanelActive();
   const queryClient = useQueryClient();
   // The read view is provider-neutral; GitHub-only mutations (full reviews,
   // ready-for-review) route through `gh_*` and gate on `canWrite`
@@ -859,6 +875,7 @@ export function RemotePrView({
   };
   // The <Activity> gate every polling read below carries.
   const repoTab = useUiStore((s) => s.repoTab);
+  const currentRepoPath = useUiStore((s) => s.repoPath);
   const selectedPr = useUiStore((s) => s.selectedPr);
   // The PR on screen as of the previous render (`hold.shownKey`, recorded below).
   const [lastShown, setLastShown] = useState(entityKey);
@@ -870,11 +887,12 @@ export function RemotePrView({
   // The store's selection under this repo and lens, urgent: `number` is the
   // deferred one, a render behind it.
   const liveKey =
-    selectedPr?.kind === "remote"
+    selectedPr?.kind === "remote" &&
+    (!retainedDocument || (panelActive && currentRepoPath === repoPath))
       ? `${repoPath}#${lens}#${selectedPr.id}`
       : null;
   const reveal = useRevealGuard({
-    visible: repoTab === "pulls",
+    visible: panelActive && repoTab === "pulls",
     liveKey,
     viewKey: entityKey,
     shownKey: lastShown,
@@ -889,7 +907,50 @@ export function RemotePrView({
     section === "conversation" && !!provider,
     lens,
   );
-  const targetDiff = usePrDiff(repoPath, number, lens);
+  const incomingDetails = targetDetails.isPlaceholderData
+    ? undefined
+    : targetDetails.data;
+  const usesRevisionDiff = retainedDocument && shown === "gitlab";
+  const incomingComparison = usesRevisionDiff
+    ? reviewComparison(incomingDetails)
+    : undefined;
+  const [acceptedRevision, setAcceptedRevision] =
+    useState<ReviewRevision | null>(null);
+  const revision = updateReviewRevision(
+    acceptedRevision,
+    entityKey,
+    usesRevisionDiff ? incomingDetails : undefined,
+  );
+  if (revision !== acceptedRevision) setAcceptedRevision(revision);
+  const currentComparison = usesRevisionDiff
+    ? reviewComparison(revision?.details)
+    : undefined;
+  const sameComparison = sameReviewComparison(
+    currentComparison,
+    incomingComparison,
+  );
+  const newRevision =
+    !!currentComparison && !!incomingDetails && !sameComparison;
+  // If the server previously supplied a verified tuple, a partial refresh must
+  // not downgrade it to a head-only comparison.
+  const missingComparison =
+    newRevision &&
+    (!incomingComparison ||
+      (!!currentComparison?.refs && !incomingComparison.refs));
+  const targetLegacyDiff = usePrDiff(
+    repoPath,
+    incomingComparison ? null : number,
+    lens,
+  );
+  const targetRevisionDiff = useRevisionPrDiff(
+    repoPath,
+    number,
+    lens,
+    incomingComparison,
+    panelActive && !missingComparison,
+  );
+  const targetDiff = incomingComparison ? targetRevisionDiff : targetLegacyDiff;
+
   const targetReactions = usePrReactions(
     repoPath,
     canReact ? number : null,
@@ -925,7 +986,12 @@ export function RemotePrView({
   // per-PR read the view RENDERS keys on it, so nothing of the selected PR paints
   // into the held one; writes keep addressing `number`, and hold through `detailsStale`.
   const shownNumber = entityKeyNumber(hold.shownKey);
-  const details = usePrDetails(repoPath, shownNumber, lens);
+  const details = useShownReviewDetails(
+    repoPath,
+    shownNumber,
+    lens,
+    usesRevisionDiff && shownNumber === number ? revision?.details : undefined,
+  );
   // The rendered details are another PR's placeholder: the loading and offline
   // arms, never a hold (the held PR's details are its own).
   const detailsPlaceholder = details.isPlaceholderData;
@@ -933,9 +999,20 @@ export function RemotePrView({
   // this, so each of their entry points can hold too rather than sit enabled and
   // do nothing. Declared up here beside `details` because the gates that need it
   // (the update-branch derivation among them) run well before the strip does.
-  const detailsStale = hold.holding || detailsPlaceholder;
+  const detailsStale = hold.holding || detailsPlaceholder || newRevision;
+  const visibleComparison =
+    shownNumber === number ? currentComparison : undefined;
+  const visibleComparisonKey = visibleComparison
+    ? JSON.stringify(visibleComparison)
+    : undefined;
   useEffect(() => {
-    if (detailsStale || !details.data || details.data.number !== number) return;
+    if (
+      !panelActive ||
+      detailsStale ||
+      !details.data ||
+      details.data.number !== number
+    )
+      return;
     const state = useUiStore.getState();
     const doc = repoReviewDocument(
       details.data,
@@ -948,8 +1025,37 @@ export function RemotePrView({
         url: doc.url,
       });
     }
-  }, [detailsStale, details.data, number, repoPath]);
-  const prDiff = usePrDiff(repoPath, shownNumber, lens);
+  }, [panelActive, detailsStale, details.data, number, repoPath]);
+  const prDiff = useShownReviewDiff(
+    repoPath,
+    shownNumber,
+    lens,
+    visibleComparison,
+    panelActive && sameComparison,
+  );
+  const loadCurrentDiff = async () =>
+    prDiff.data ??
+    (visibleComparison
+      ? await queryClient.ensureQueryData(
+          revisionPrDiffOptions(repoPath, shownNumber, lens, visibleComparison),
+        )
+      : await queryClient.ensureQueryData(
+          prDiffOptions(repoPath, shownNumber, lens),
+        ));
+  const acceptRevision = () => {
+    if (
+      !newRevision ||
+      missingComparison ||
+      !incomingDetails ||
+      targetRevisionDiff.data === undefined
+    )
+      return;
+    setAcceptedRevision({
+      key: entityKey,
+      details: incomingDetails,
+      source: incomingDetails,
+    });
+  };
   // The selected PR's late reads, warmed while the hold keeps the old one on
   // screen so they are cached when it swaps in, rather than filling it in after.
   // Gated as their consumers are, on the selected PR's own state where known.
@@ -1230,7 +1336,10 @@ export function RemotePrView({
   // Whether this view owns the current selection. Several hint/palette paths
   // gate on it so a still-mounted lagging view (deferredPr) can't answer first.
   const isSelectedPr =
-    selectedPr?.kind === "remote" && selectedPr.id === String(number);
+    panelActive &&
+    (!retainedDocument || currentRepoPath === repoPath) &&
+    selectedPr?.kind === "remote" &&
+    selectedPr.id === String(number);
   const aiEnabled = useAiEnabled();
   // The sub-tabs the strip renders — every writer of `section` gates on this, so
   // no path can select a tab that isn't there. The AI Review tab needs only the
@@ -1360,9 +1469,7 @@ export function RemotePrView({
 
   // Prepare one selected file while the active request opens, rather than
   // starting its committed versions only after the Files section mounts.
-  const contextDetails = targetDetails.isPlaceholderData
-    ? undefined
-    : targetDetails.data;
+  const contextDetails = newRevision ? details.data : incomingDetails;
   const contextPreferredPath =
     hold.shownKey === entityKey ? selectedPath : savedDocument()?.selectedPath;
   const contextPath =
@@ -1381,7 +1488,9 @@ export function RemotePrView({
     lens,
     headSha: contextHead,
     path: contextPath,
-    enabled: provider === "gitlab" && contextDetails !== undefined,
+    comparison: visibleComparison,
+    enabled:
+      provider === "gitlab" && contextDetails !== undefined && !newRevision,
   });
 
   // Palette-only PR actions — mounted here so they live only while a remote PR is
@@ -2896,6 +3005,7 @@ export function RemotePrView({
   }
 
   async function confirmMerge() {
+    if (newRevision) return;
     // The dialog can sit open across a disconnect; its confirm holds on the same
     // verdict, and this refuses a press that lands before the hold repaints.
     if (refuseWhileOffline()) return;
@@ -3160,7 +3270,13 @@ export function RemotePrView({
     onNavigate: () => pickSection("files"),
   });
   const fileHistory = usePrFileHistory(
-    JSON.stringify([repoPath, lens, shownNumber, fileHeadSha ?? null]),
+    JSON.stringify([
+      repoPath,
+      lens,
+      shownNumber,
+      fileHeadSha ?? null,
+      visibleComparisonKey,
+    ]),
     selectedPath ?? effectivePath,
     isSelectedPr &&
       !detailsStale &&
@@ -3226,7 +3342,12 @@ export function RemotePrView({
   // It ranks BELOW any permission or read-error reason wherever both hold: those
   // never lift on their own and are the ones still true once the switch lands. A
   // hold draws none of it: its controls keep their look inside the inert frame.
-  const staleReason = detailsPlaceholder ? PR_SWITCH_LOADING_REASON : undefined;
+  const revisionWriteHold = newRevision
+    ? t("Load the new revision before changing this review")
+    : undefined;
+  const staleReason = detailsPlaceholder
+    ? PR_SWITCH_LOADING_REASON
+    : revisionWriteHold;
   // Which term of `busy` the composer names, ranked: the switch window outranks a
   // write the viewer started, being the hold they can't have caused themselves.
   // Same scoped terms as `busy`, so it only ever names a write that touches this PR.
@@ -3234,7 +3355,7 @@ export function RemotePrView({
   // write pressed offline is parked, not running, until the connection returns.
   const composerReason = (() => {
     switch (true) {
-      case detailsPlaceholder:
+      case detailsPlaceholder || newRevision:
         return staleReason;
       case commentPending:
         return pendingWriteReason(
@@ -3358,6 +3479,26 @@ export function RemotePrView({
     canComment,
     composerHold: conversationHold.composer,
   });
+
+  const quietRefreshFailed =
+    (missingComparison && !details.isFetching) ||
+    refreshFailed(details) ||
+    (prDiff.data !== undefined && refreshFailed(prDiff)) ||
+    (reviewThreads.data !== undefined && refreshFailed(reviewThreads)) ||
+    (timeline.data !== undefined && refreshFailed(timeline)) ||
+    (mergeState.data !== undefined && refreshFailed(mergeState)) ||
+    (newRevision && refreshFailed(targetRevisionDiff));
+  const quietRefreshing = useQuietRefreshSpinner(
+    retainedDocument &&
+      isSelectedPr &&
+      details.data !== undefined &&
+      (details.isFetching ||
+        prDiff.isFetching ||
+        targetRevisionDiff.isFetching ||
+        reviewThreads.isFetching ||
+        timeline.isFetching ||
+        mergeState.isFetching),
+  );
 
   const detailPane = resolveDetailPane({
     pending: details.isPending,
@@ -3508,9 +3649,13 @@ export function RemotePrView({
             )}
             <div ref={reviewSearchRef} className="contents">
               <SuppressNestedDiffSearch>
-                <ReviewMrLinkContext value={routeReviewLink}>
-                  {content}
-                </ReviewMrLinkContext>
+                <ReviewComparisonContext
+                  value={{ comparison: visibleComparison, held: newRevision }}
+                >
+                  <ReviewMrLinkContext value={routeReviewLink}>
+                    {content}
+                  </ReviewMrLinkContext>
+                </ReviewComparisonContext>
               </SuppressNestedDiffSearch>
             </div>
             <MrChatSelectionAction
@@ -3520,7 +3665,11 @@ export function RemotePrView({
               onRequest={chatSelection.enqueue}
             />
           </div>
-          {sidebar}
+          <ReviewComparisonContext
+            value={{ comparison: visibleComparison, held: newRevision }}
+          >
+            {sidebar}
+          </ReviewComparisonContext>
         </div>
       </HeldFrame>
     </div>
@@ -3844,7 +3993,7 @@ export function RemotePrView({
       // so this works for fork PRs / unfetched head branches.
       async (settings) => {
         const [text, exclude] = await Promise.all([
-          queryClient.ensureQueryData(prDiffOptions(repoPath, number, lens)),
+          loadCurrentDiff(),
           aiExcludePatterns(repoPath, settings.aiIgnorePatterns),
         ]);
         // The Files tab's own binary verdict, read from the diff just awaited.
@@ -3949,6 +4098,8 @@ export function RemotePrView({
               fileSection={fileSections.get(path) ?? ""}
               draftCount={draftCount}
               canCreateThread={canCreateThread}
+              comparisonHeld={newRevision}
+              comparisonKey={visibleComparisonKey}
               lens={lens}
               onClose={onClose}
             />
@@ -4223,6 +4374,7 @@ export function RemotePrView({
     busy ||
     writeBlocked ||
     !!offlineHold ||
+    newRevision ||
     pr.isDraft ||
     mergeGuardMissing ||
     allMergeMethodsBlocked;
@@ -4551,13 +4703,50 @@ export function RemotePrView({
     <>
       <DegradedListNotice
         noun={`this ${prNoun}`}
-        degraded={detailPane === "content-degraded"}
+        degraded={!retainedDocument && detailPane === "content-degraded"}
         message={detailNotice}
         onRetry={detailFailed ? () => details.refetch() : undefined}
         className="shrink-0 border-b px-4 py-1.5"
       />
       <nav aria-label={t("Review sections")} className="review-workbench-nav">
         <div className="review-workbench-nav-tabs">{sectionTabs}</div>
+        {retainedDocument && (
+          <>
+            <span className="inline-flex size-3 shrink-0 items-center justify-center">
+              {quietRefreshing && (
+                <Spinner
+                  aria-label={t("Refreshing review")}
+                  className="size-3 motion-reduce:animate-none"
+                />
+              )}
+            </span>
+            {newRevision &&
+            !missingComparison &&
+            targetRevisionDiff.data !== undefined ? (
+              <Button variant="ghost" size="xs" onClick={acceptRevision}>
+                {t("Load new changes")}
+              </Button>
+            ) : quietRefreshFailed ? (
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={() => {
+                  void details.refetch();
+                  if (newRevision && !missingComparison)
+                    void targetRevisionDiff.refetch();
+                  else if (refreshFailed(prDiff)) void prDiff.refetch();
+                  if (refreshFailed(reviewThreads))
+                    void reviewThreads.refetch();
+                  if (section === "conversation" && refreshFailed(timeline))
+                    void timeline.refetch();
+                  if (refreshFailed(mergeState)) void mergeState.refetch();
+                }}
+              >
+                {t("Retry refresh")}
+              </Button>
+            ) : null}
+          </>
+        )}
         {sectionFind}
         {/* MR-wide search is independent of the current Review section. */}
         <PrDiffSearch
@@ -4565,7 +4754,7 @@ export function RemotePrView({
           showTrigger={false}
           returnFocusRef={reviewFindTrigger}
           onReturnToPage={(seed) => pageFind.current?.show(seed)}
-          key={`${repoPath}:${lens}:${shownNumber}:${fileHeadSha ?? ""}`}
+          key={`${repoPath}:${lens}:${shownNumber}:${visibleComparisonKey ?? fileHeadSha ?? ""}`}
           sections={fileSections}
           enabled={
             isSelectedPr && !detailsStale && hold.interactive && !diffStale
@@ -5372,22 +5561,20 @@ export function RemotePrView({
             // Reuse the diff already cached by usePrDiff (mounted above) instead of
             // re-fetching it — PR diffs are among the slowest loads in the app.
             loadDiff: () =>
-              queryClient
-                .ensureQueryData(prDiffOptions(repoPath, shownNumber, lens))
-                .then((text) => {
-                  // The Files tab's own binary verdict, read from this diff.
-                  const bins = binaryRowPaths(pr.files, splitUnifiedDiff(text));
-                  return {
-                    text,
-                    truncated: false,
-                    files: pr.files.map((f) => ({
-                      path: f.path,
-                      added: f.additions,
-                      deleted: f.deletions,
-                      isBinary: bins.has(f.path),
-                    })),
-                  };
-                }),
+              loadCurrentDiff().then((text) => {
+                // The Files tab's own binary verdict, read from this diff.
+                const bins = binaryRowPaths(pr.files, splitUnifiedDiff(text));
+                return {
+                  text,
+                  truncated: false,
+                  files: pr.files.map((f) => ({
+                    path: f.path,
+                    added: f.additions,
+                    deleted: f.deletions,
+                    isBinary: bins.has(f.path),
+                  })),
+                };
+              }),
           }}
           posting={commentPending}
           // The context above is seeded from the rendered PR, so through a switch
@@ -5959,6 +6146,7 @@ export function RemotePrView({
           />
           {!filesMissing && (
             <PrFilesPane
+              key={visibleComparisonKey}
               files={pr.files}
               fileRailWidth={
                 aiEnabled && chatIdentity && !chatCollapsed ? 220 : 258
@@ -5974,8 +6162,8 @@ export function RemotePrView({
               navigationRequest={chatFiles.request}
               onNavigationConsumed={chatFiles.consume}
               fileDiff={fileDiff}
-              isPending={prDiff.isPending}
-              isError={prDiff.isError}
+              isPending={prDiff.data === undefined && prDiff.isPending}
+              isError={prDiff.data === undefined && prDiff.isError}
               isPaused={prDiff.isPaused}
               isFetching={prDiff.isFetching}
               onRetry={() => {
@@ -6031,7 +6219,7 @@ export function RemotePrView({
       )}
 
       <MergePrDialog
-        open={mergeOpen && hold.interactive}
+        open={mergeOpen && hold.interactive && !newRevision}
         onClose={() => setMergeOpen(false)}
         number={number}
         host={remoteLabel}
@@ -6202,7 +6390,11 @@ export function RemotePrView({
         onConfirm={() => void discardPendingReview()}
       />
     </>,
-    aiEnabled && isSelectedPr && !detailsStale && chatIdentity ? (
+    aiEnabled &&
+      (retainedDocument || isSelectedPr) &&
+      !hold.holding &&
+      !detailsPlaceholder &&
+      chatIdentity ? (
       <MrChatPane
         expandHost={chatExpandHost}
         focusShortcut={reviewBindings.get("mr-chat-focus")}

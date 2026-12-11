@@ -38,7 +38,8 @@ use crate::github::actions::{CiRunPage, RunDetail, RunFilters, RunJob, WorkflowR
 use crate::github::issue::{IssueDetails, IssueInfo, IssueReactions, Milestone, Reaction};
 use crate::github::pr::{
     comments_or_unknown, read_or_unknown, ApprovalState, CommitCommentOut, DraftCommentIn,
-    ExternalReviewItem, ExternalReviewsOut, PrAuthor, PrCheckOut, PrCiStatus, PrCommitOut,
+    ExternalReviewItem, ExternalReviewsOut, GitLabReviewDiffRefs, PrAuthor, PrCheckOut, PrCiStatus,
+    PrCommitOut,
     PrDetails, PrFileOut, PrHeadRef, PrInfo, PrListLabel, PrMergeability, PrPollInfo, PrRef,
     PrStackInfo, PrStackMember, PrThreadOut, RepoLabel, ReviewSubmitOut, ReviewThreadOut,
     ReviewThreadsOut, STACKS_TIMEOUT,
@@ -2239,6 +2240,8 @@ struct GlabMrChanges {
     iid: u64,
     #[serde(default, deserialize_with = "null_to_default")]
     sha: String,
+    #[serde(default)]
+    diff_refs: Option<GlabChangesDiffRefs>,
     web_url: String,
     title: String,
     #[serde(default)]
@@ -2798,6 +2801,7 @@ pub async fn view_pr(repo_path: &str, number: u64) -> AppResult<PrDetails> {
         None
     };
 
+    let gitlab_diff_refs = mr.diff_refs.as_ref().and_then(GlabChangesDiffRefs::identity);
     Ok(PrDetails {
         // No GraphQL node id on GitLab; the GitLab mutations key on the iid (labels
         // by name, assignees by resolved numeric id), so an empty id is fine.
@@ -2812,6 +2816,7 @@ pub async fn view_pr(repo_path: &str, number: u64) -> AppResult<PrDetails> {
         base_ref_name: mr.target_branch,
         head_ref_name: mr.source_branch,
         head_sha,
+        gitlab_diff_refs,
         additions,
         deletions,
         url: mr.web_url,
@@ -3530,7 +3535,68 @@ fn gl_range_from_changes(
 
 /// The unified diff for one merge request, rebuilt from `/changes` into the same
 /// `git`-style format `gh pr diff` produces so the frontend diff viewer parses it.
-pub async fn diff_pr(repo_path: &str, number: u64) -> AppResult<String> {
+#[derive(Deserialize)]
+struct GlabChangesDiffRefs {
+    base_sha: Option<String>,
+    start_sha: Option<String>,
+    head_sha: Option<String>,
+}
+
+impl GlabChangesDiffRefs {
+    fn identity(&self) -> Option<GitLabReviewDiffRefs> {
+        Some(GitLabReviewDiffRefs {
+            base_sha: self.base_sha.as_ref().filter(|s| !s.is_empty())?.clone(),
+            start_sha: self.start_sha.as_ref().filter(|s| !s.is_empty())?.clone(),
+            head_sha: self.head_sha.as_ref().filter(|s| !s.is_empty())?.clone(),
+        })
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExpectedReviewComparison {
+    head_sha: String,
+    target_branch: String,
+    refs: Option<GitLabReviewDiffRefs>,
+}
+
+fn mr_changes_match_comparison(
+    mr: &GlabMrChanges,
+    number: u64,
+    expected: &ExpectedReviewComparison,
+) -> bool {
+    mr_changes_match_revision(mr, number, &expected.head_sha)
+        && mr.target_branch == expected.target_branch
+        && expected.refs.as_ref().is_none_or(|refs| {
+            mr.diff_refs.as_ref().and_then(GlabChangesDiffRefs::identity).as_ref() == Some(refs)
+        })
+}
+
+// A /changes payload can describe a source branch that moved while its diff
+// was still being prepared. When GitLab includes diff_refs, verify its actual
+// patch head as well as the current source SHA.
+fn mr_changes_match_revision(mr: &GlabMrChanges, number: u64, expected: &str) -> bool {
+    if mr.iid != number || expected.is_empty() {
+        return false;
+    }
+    let diff_head = mr
+        .diff_refs
+        .as_ref()
+        .and_then(|refs| refs.head_sha.as_deref());
+    if mr.diff_refs.is_some() && diff_head.is_none() {
+        return false;
+    }
+    let source_head = (!mr.sha.is_empty()).then_some(mr.sha.as_str());
+    let mut heads = [diff_head, source_head].into_iter().flatten();
+    heads.next().is_some_and(|head| head.eq_ignore_ascii_case(expected))
+        && heads.all(|head| head.eq_ignore_ascii_case(expected))
+}
+
+pub async fn diff_pr(
+    repo_path: &str,
+    number: u64,
+    expected_comparison: Option<&ExpectedReviewComparison>,
+) -> AppResult<String> {
     let enc = encode_project(&project_path(repo_path).await?);
     let out = run_glab(
         Some(repo_path),
@@ -3547,6 +3613,14 @@ pub async fn diff_pr(repo_path: &str, number: u64) -> AppResult<String> {
             format!("could not parse GitLab merge request changes: {e}"),
         )
     })?;
+    if expected_comparison
+        .is_some_and(|expected| !mr_changes_match_comparison(&mr, number, expected))
+    {
+        return Err(gl_unreadable(
+            "merge request changes",
+            "GitLab returned changes for a different comparison".into(),
+        ));
+    }
     let mut diff = String::new();
     for c in &mr.changes {
         diff.push_str(&reconstruct_file_diff(c));
@@ -17782,6 +17856,49 @@ mod tests {
         );
         assert_eq!(m.state, "checking");
         assert_eq!(m.detail, None);
+    }
+
+    #[test]
+    fn mr_changes_revision_uses_the_patch_head_and_rejects_an_unready_revision() {
+        let json = |fields: &str| {
+            serde_json::from_str::<GlabMrChanges>(&format!(
+                r#"{{"iid":7,"web_url":"u","title":"t","target_branch":"main",
+                    "source_branch":"feat","state":"opened",{fields}}}"#
+            )).unwrap()
+        };
+        let synced = json(r#""sha":"aaa","diff_refs":{"head_sha":"aaa","base_sha":"ccc","start_sha":"ccc"}"#);
+        assert!(mr_changes_match_revision(&synced, 7, "aaa"));
+        assert!(!mr_changes_match_revision(&synced, 8, "aaa"));
+        assert!(!mr_changes_match_revision(&synced, 7, "bbb"));
+        let lagging = json(r#""sha":"bbb","diff_refs":{"head_sha":"aaa","base_sha":"ccc","start_sha":"ccc"}"#);
+        assert!(!mr_changes_match_revision(&lagging, 7, "aaa"));
+        assert!(!mr_changes_match_revision(&lagging, 7, "bbb"));
+        assert!(mr_changes_match_revision(&json(r#""sha":"aaa""#), 7, "aaa"));
+        assert!(!mr_changes_match_revision(&json(r#""sha":null"#), 7, "aaa"));
+    }
+
+    #[test]
+    fn mr_changes_comparison_rejects_same_head_retarget_or_base_change() {
+        let body = |target: &str, base: &str, start: &str| {
+            serde_json::from_str::<GlabMrChanges>(&format!(
+                r#"{{"iid":7,"web_url":"u","title":"t","source_branch":"feat",
+                    "target_branch":"{target}","state":"opened","sha":"aaa",
+                    "diff_refs":{{"head_sha":"aaa","base_sha":"{base}","start_sha":"{start}"}}}}"#
+            )).unwrap()
+        };
+        let old = body("main", "bbb", "ccc");
+        let expected = ExpectedReviewComparison {
+            head_sha: "aaa".into(),
+            target_branch: "main".into(),
+            refs: old.diff_refs.as_ref().and_then(GlabChangesDiffRefs::identity),
+        };
+        assert!(mr_changes_match_comparison(&old, 7, &expected));
+        assert!(!mr_changes_match_comparison(&body("release", "bbb", "ccc"), 7, &expected));
+        assert!(!mr_changes_match_comparison(&body("main", "ddd", "ccc"), 7, &expected));
+        assert!(!mr_changes_match_comparison(&body("main", "bbb", "ddd"), 7, &expected));
+        let mut missing = body("main", "bbb", "ccc");
+        missing.diff_refs = None;
+        assert!(!mr_changes_match_comparison(&missing, 7, &expected));
     }
 
     #[test]

@@ -263,7 +263,12 @@ impl GitDesktopMcp {
         &self,
         Parameters(args): Parameters<NumberArg>,
     ) -> Result<CallToolResult, McpError> {
-        let diff = crate::forge::forge_pr_diff(self.repo.clone(), args.number, self.forge_read_lens().await?)
+        let diff = crate::forge::forge_pr_diff(
+            self.repo.clone(),
+            args.number,
+            self.forge_read_lens().await?,
+            None,
+        )
             .await
             .map_err(app_err)?;
         text_result_untrusted(cap_head(diff, GH_TEXT_MAX_BYTES))

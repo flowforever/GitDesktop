@@ -1,17 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
+import { useCallback, useContext, useMemo } from "react";
 import { usePanelActive } from "@/components/panel-portal";
 import { useDiffPaneHold } from "@/features/diff/diff-pane-hold";
 import type { DiffFileVersions } from "@/features/diff/file-versions";
 import { lineComposerOpen } from "@/features/diff/whitespace-mode";
 import { FULL_OID_RE } from "@/lib/git/oid";
 import { prSnapshotComparisonOptions } from "@/lib/git/queries/pr-snapshot";
-import type { FileDiff, RemoteLens } from "@/lib/git/types";
+import type {
+  ExpectedGitLabComparison,
+  FileDiff,
+  RemoteLens,
+} from "@/lib/git/types";
 import { useRetained } from "@/lib/use-retained";
 import {
   buildPrSnapshotContext,
   type FullContextRefusal,
 } from "./pr-full-context";
+
+import { ReviewComparisonContext } from "./review-comparison-context";
 
 type ContextTarget = {
   repoPath?: string;
@@ -20,6 +26,7 @@ type ContextTarget = {
   lens: RemoteLens;
   path?: string | null;
   enabled: boolean;
+  comparison?: ExpectedGitLabComparison;
 };
 
 type PrDiffContext = {
@@ -71,6 +78,7 @@ export function usePrDiffContextWarmup(target: ContextTarget): void {
       target.headSha ?? "",
       target.path ?? "",
       target.lens,
+      target.comparison,
     ),
     enabled: panelActive && eligibleTarget(target),
   });
@@ -98,6 +106,7 @@ export function usePrDiffContext({
   composerOpen: boolean;
 }): PrDiffContextResource {
   const { phase } = useDiffPaneHold();
+  const review = useContext(ReviewComparisonContext);
   const panelActive = usePanelActive();
   const composerHeld = composerOpen || lineComposerOpen();
   const eligible =
@@ -107,7 +116,12 @@ export function usePrDiffContext({
     !data.isBinary &&
     !data.isTruncated &&
     /^@@ /m.test(data.text);
-  const canRead = eligible && panelActive && phase !== "held" && !composerHeld;
+  const canRead =
+    eligible &&
+    panelActive &&
+    phase !== "held" &&
+    !composerHeld &&
+    !review.held;
   const read = useQuery({
     ...prSnapshotComparisonOptions(
       repoPath ?? "",
@@ -115,6 +129,7 @@ export function usePrDiffContext({
       headSha ?? "",
       path,
       lens,
+      review.comparison,
     ),
     enabled: canRead,
   });
