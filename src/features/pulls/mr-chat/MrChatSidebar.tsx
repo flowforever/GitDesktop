@@ -85,7 +85,7 @@ import { ComposerSuggestions } from "./ComposerSuggestions";
 import {
   type CodexApprovalChoice,
   type CodexApprovalMode,
-  isCodexApprovalMode,
+  DEFAULT_CODEX_CHAT_APPROVAL,
 } from "./codex-approval";
 import { type ComposerChoice, useMrChatCompletion } from "./completion";
 import {
@@ -241,7 +241,9 @@ function ScopedMrChat({
     mode: AgentPermissionMode;
   } | null>(null);
   const [preparingContext, setPreparingContext] = useState(false);
-  const [startApproval, setStartApproval] = useState<CodexApprovalMode>();
+  const [startApproval, setStartApproval] = useState<
+    CodexApprovalMode | "checkout"
+  >(DEFAULT_CODEX_CHAT_APPROVAL);
   const [answeringApproval, setAnsweringApproval] = useState<string | null>(
     null,
   );
@@ -252,12 +254,7 @@ function ScopedMrChat({
     : startPermission?.agent === agent
       ? startPermission.mode
       : defaultAgentPermission(agent);
-  const codexApproval =
-    agent === "codex" && permissionMode !== "full-access"
-      ? session
-        ? session.codexApproval
-        : startApproval
-      : undefined;
+  const codexApproval = session ? session.codexApproval : startApproval;
   const approvalChoice =
     permissionMode === "full-access"
       ? "full-access"
@@ -330,7 +327,7 @@ function ScopedMrChat({
             choice === "full-access" ? choice : defaultAgentPermission(agent),
         });
       }
-      setStartApproval(isCodexApprovalMode(choice) ? choice : undefined);
+      if (choice !== "full-access") setStartApproval(choice);
     }
   };
   const answerApproval = async (approved: boolean) => {
@@ -494,7 +491,7 @@ function ScopedMrChat({
     setSelectedId(id);
     if (id === null) {
       setStartPermission(null);
-      setStartApproval(undefined);
+      setStartApproval(DEFAULT_CODEX_CHAT_APPROVAL);
     }
     setAttachments([]);
     setAttachmentError(null);
@@ -970,7 +967,7 @@ function ScopedMrChat({
           permissionMode,
           metadata,
           uploads,
-          codexApproval,
+          startApproval,
         );
         if (!id) return;
         setSelectedId(id);
@@ -1530,6 +1527,18 @@ function ScopedMrChat({
           {agent === "codex" && (
             <CodexApprovalPicker
               value={approvalChoice}
+              readOnly={permissionMode === "read-only"}
+              permissionDescription={permissionsHint}
+              onReadOnlyChange={(readOnly) => {
+                if (permissionsLocked || permissionMode === "full-access")
+                  return;
+                const mode = defaultAgentPermission(agent, readOnly);
+                if (session)
+                  useMrChatStore
+                    .getState()
+                    .setPermissionMode(session.id, context, mode);
+                else setStartPermission({ agent, mode });
+              }}
               disabled={permissionsLocked}
               onChange={(choice) => void changeApproval(choice)}
             />
@@ -1623,12 +1632,12 @@ function ScopedMrChat({
                   setStartModel(null);
                   setStartEffort(null);
                   setStartPermission(null);
-                  setStartApproval(undefined);
+                  setStartApproval(DEFAULT_CODEX_CHAT_APPROVAL);
                 }}
               />
             )}
           </div>
-          {!history && (
+          {!history && agent !== "codex" && (
             <>
               <Label htmlFor={permissionsId} className="sr-only">
                 Permissions

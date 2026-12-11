@@ -1832,6 +1832,8 @@ attach the file's contents.
 
 Use **Codex action approvals** in the composer to ask before supported
 requests, use Codex automatic review, or explicitly confirm **Full access**.
+New chats default to **Approve for me**. Use **Read-only** in the same menu
+to prevent writing to the checkout; existing chats keep their selections.
 **Checkout only** keeps the existing sandbox without requesting escalation.
 The choice applies only to the current chat and cannot change mid-turn.
 

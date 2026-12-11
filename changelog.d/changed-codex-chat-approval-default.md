@@ -1,0 +1,1 @@
+- New Codex MR chats default to Approve for me. The Read-only control moves from the chat header into the composer’s Codex action approvals menu.
