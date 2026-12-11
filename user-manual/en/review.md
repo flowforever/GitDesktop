@@ -1,5 +1,7 @@
 # Review Page
 
+When you return to an open Review tab, the current section, selected file, and draft stay in place. A small spinner after the section tabs indicates background work. With GitLab, same-revision updates can appear in place. A changed comparison, such as a new commit or target branch, waits until the verified diff is ready; choose **Load new changes** to switch. If a refresh fails, use **Retry refresh** without leaving the page.
+
 ![The Changes diff and docked chat](../assets/screenshots/core-review-files-chat.webp)
 
 ![Conversation timeline, context, and LGTM in Review Page](../assets/screenshots/core-conversation.webp)

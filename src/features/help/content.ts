@@ -1749,6 +1749,12 @@ Changes remembers each file’s **Diff / Full file** choice as you scroll in the
 
 If a changed GitLab file’s diff was not loaded with the merge request, choose **Expand file** to compare its verified base and head versions without switching branches. For files the app cannot compare safely, use **MR Link**.
 
+An open Review tab keeps its current view during a background refresh. A small
+spinner beside the section tabs shows activity. In GitLab, if the source
+revision changes, choose **Load new changes** once its diff is ready. Until
+then you can keep reading the previous changes. **Retry refresh** handles a
+failed refresh without closing the Review tab.
+
 In **Conversation**, the merge blocker appears directly below the branches when
 merging is blocked, independently of Pipeline Status. Labels use the same
 rounded, color-coded style as in My Works.

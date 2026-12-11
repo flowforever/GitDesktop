@@ -342,6 +342,18 @@ export interface PrMergeability {
   detail: string | null;
 }
 
+export interface GitLabReviewDiffRefs {
+  baseSha: string;
+  startSha: string;
+  headSha: string;
+}
+
+export interface ExpectedGitLabComparison {
+  headSha: string;
+  targetBranch: string;
+  refs?: GitLabReviewDiffRefs;
+}
+
 export interface PrDetails {
   /** GraphQL node id, used by the label mutations. */
   id: string;
@@ -401,6 +413,7 @@ export interface PrDetails {
    *  abbreviated); null when none could be read. GitHub lists commits
    *  oldest-first under a cap, so the list's tail is not the head there. */
   headSha: string | null;
+  gitlabDiffRefs?: GitLabReviewDiffRefs;
   /** True when the files read failed or may be incomplete — never present
    *  `files` as complete. A partial list may be retained; an empty one is a
    *  missing list, not a PR without changed files. */

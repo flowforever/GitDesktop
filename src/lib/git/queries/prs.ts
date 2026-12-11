@@ -17,6 +17,7 @@ import type {
   CiStatus,
   CommitCommentOut,
   DraftCommentIn,
+  ExpectedGitLabComparison,
   ForgeStatus,
   IssueDetails,
   PrDetails,
@@ -604,6 +605,46 @@ export function usePrDiff(
     // Lens axis mirrors usePrDetails; the number axis stays placeholder-served so
     // RemotePrView's diffStale keeps gating the Files tab during a PR switch.
     placeholderData: keepPreviousDataForKeyAxes(repo, [[3, lens]]),
+  });
+}
+
+/** Keep an accepted GitLab patch under its own revision, without borrowing
+ * placeholder patches from a different revision or document. */
+export const revisionPrDiffOptions = (
+  repo: string,
+  number: number,
+  lens: RemoteLens,
+  comparison: ExpectedGitLabComparison | undefined,
+) =>
+  queryOptions({
+    queryKey: [
+      "repo",
+      repo,
+      "pr",
+      lens,
+      number,
+      "diff-revision",
+      comparison,
+    ] as const,
+    queryFn: () => {
+      if (!comparison) throw new Error("Missing merge request comparison");
+      return api.forgePrDiff(repo, number, lens, comparison);
+    },
+    // Older GitLab instances can omit comparison refs. A head and target branch
+    // alone must not leave a moving target's patch immutable in the cache.
+    staleTime: comparison?.refs ? Number.POSITIVE_INFINITY : 0,
+  });
+
+export function useRevisionPrDiff(
+  repo: string,
+  number: number,
+  lens: RemoteLens,
+  comparison: ExpectedGitLabComparison | undefined,
+  enabled: boolean,
+) {
+  return useQuery({
+    ...revisionPrDiffOptions(repo, number, lens, comparison),
+    enabled: !!comparison && enabled,
   });
 }
 

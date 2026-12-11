@@ -164,10 +164,10 @@ export const ALLOWLIST = [
     ["defaultBranch", "useDefaultBranch", ["isPending"], QUERY],
     ["conflictPreview", "useConflictPreview", ["isPending"], QUERY],
     ["findResolve", "useFindRemotePrResolve", ["isPending"], QUERY],
-    ["details", "usePrDetails", ["isPending", "isPaused"], QUERY],
+    ["details", "useShownReviewDetails", ["isPending", "isPaused"], QUERY],
     ["reviewThreads", "usePrReviewThreads", ["isPaused"], QUERY],
     ["approvals", "usePrApprovals", ["isPending"], QUERY],
-    ["prDiff", "usePrDiff", ["isPending", "isPaused"], QUERY],
+    ["prDiff", "useShownReviewDiff", ["isPending", "isPaused"], QUERY],
   ]),
   ...entries("src/features/pulls/CommitComments.tsx", "CommitComments", [
     ["comments", "useCommitComments", ["isPaused"], QUERY],

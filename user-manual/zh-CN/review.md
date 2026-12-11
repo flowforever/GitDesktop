@@ -1,5 +1,7 @@
 # Review Page 与 AI Chat
 
+切回已打开的评审标签页时，当前分区、选中的文件和草稿会保留。分区标签右侧的小转圈表示正在后台刷新。GitLab 同一提交版本的信息可局部更新；如果源分支有新提交或比较的目标分支发生变化，等新 Diff 准备好后，点 **载入新变更** 才切换。刷新失败可以点 **重试刷新**，不用离开页面。
+
 ![Changes 差异视图与右侧聊天栏](../assets/screenshots/core-review-files-chat.webp)
 
 ![Review Page 的 Conversation 时间线、上下文和 LGTM](../assets/screenshots/core-conversation.webp)

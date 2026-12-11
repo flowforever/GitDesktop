@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { type ComponentProps, useMemo } from "react";
+import { type ComponentProps, useContext, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import {
   DegradedListNotice,
@@ -38,6 +38,7 @@ import {
   buildPrSnapshotContext,
   type FullContextRefusal,
 } from "./pr-full-context";
+import { ReviewComparisonContext } from "./review-comparison-context";
 
 const REFUSAL: Record<FullContextRefusal, string> = {
   "too-large":
@@ -91,10 +92,18 @@ export function PrFullFileDiff({
   recovery?: boolean;
 }) {
   const t = useT();
+  const review = useContext(ReviewComparisonContext);
   const enabled = repoPath !== "" && number > 0 && FULL_OID_RE.test(headSha);
   const read = useQuery({
-    ...prSnapshotComparisonOptions(repoPath, number, headSha, path, lens),
-    enabled,
+    ...prSnapshotComparisonOptions(
+      repoPath,
+      number,
+      headSha,
+      path,
+      lens,
+      review.comparison,
+    ),
+    enabled: enabled && !review.held,
   });
   useSlotRead(reportRead, {
     isPlaceholderData: read.isPlaceholderData,

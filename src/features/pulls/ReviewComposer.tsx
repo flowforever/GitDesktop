@@ -27,6 +27,8 @@ export interface ReviewComposerProps {
   /** Current pending-review size — drives the Add-to-review button label. */
   draftCount: number;
   canCreateThread: boolean;
+  comparisonHeld?: boolean;
+  comparisonKey?: string;
   /** The origin|upstream lens the parent PR view resolved (scopes the thread). */
   lens: RemoteLens;
   onClose: () => void;
@@ -51,10 +53,12 @@ export function ReviewComposer({
   fileSection,
   draftCount,
   canCreateThread,
+  comparisonHeld = false,
+  comparisonKey,
   lens,
   onClose,
 }: ReviewComposerProps) {
-  const textKey = `${repoPath}#${lens}#${number}|review|${path}|${side}|${line}|${fromLine ?? line}`;
+  const textKey = `${repoPath}#${lens}#${number}|review|${path}|${side}|${line}|${fromLine ?? line}${comparisonKey ? `|${comparisonKey}` : ""}`;
   const draft = useMrScopedKeyedDraft(textKey);
   const body = draft.value;
   const setBody = draft.set;
@@ -110,7 +114,7 @@ export function ReviewComposer({
   }
 
   async function addSingleComment() {
-    if (!canCreateThread || !body.trim() || pending) return;
+    if (!canCreateThread || comparisonHeld || !body.trim() || pending) return;
     setPending(true);
     const submittedBody = body;
     // Posting is optimistic (the thread lands in the cache immediately), so close
@@ -130,7 +134,7 @@ export function ReviewComposer({
   }
 
   async function addToReview() {
-    if (!body.trim() || pending) return;
+    if (comparisonHeld || !body.trim() || pending) return;
     setPending(true);
     const submittedBody = body;
     try {
@@ -219,7 +223,7 @@ export function ReviewComposer({
             <Button
               variant="outline"
               size="sm"
-              disabled={!body.trim() || pending}
+              disabled={comparisonHeld || !body.trim() || pending}
               onClick={addSingleComment}
             >
               Add single comment
@@ -238,7 +242,7 @@ export function ReviewComposer({
           <Button
             variant={canCreateThread ? "secondary" : "outline"}
             size="sm"
-            disabled={!body.trim() || pending}
+            disabled={comparisonHeld || !body.trim() || pending}
             onClick={addToReview}
           >
             {addToReviewLabel}

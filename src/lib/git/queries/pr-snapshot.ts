@@ -4,7 +4,7 @@ import {
   gitPrSnapshotFile,
   gitPrSnapshotFiles,
 } from "../api/pr-snapshot";
-import type { RemoteLens } from "../types";
+import type { ExpectedGitLabComparison, RemoteLens } from "../types";
 
 export function prSnapshotComparisonOptions(
   repoPath: string,
@@ -12,6 +12,7 @@ export function prSnapshotComparisonOptions(
   headSha: string,
   path: string,
   lens: RemoteLens = "origin",
+  comparison?: ExpectedGitLabComparison,
 ) {
   return queryOptions({
     queryKey: [
@@ -23,9 +24,21 @@ export function prSnapshotComparisonOptions(
       "snapshot-comparison",
       headSha,
       path,
+      ...(comparison ? [comparison] : []),
     ] as const,
-    queryFn: () =>
-      gitPrSnapshotComparison(repoPath, number, headSha, path, lens),
+    queryFn: async () => {
+      const snapshot = await gitPrSnapshotComparison(
+        repoPath,
+        number,
+        headSha,
+        path,
+        lens,
+      );
+      if (comparison?.refs && snapshot.baseSha !== comparison.refs.baseSha) {
+        throw new Error("GitLab returned a different comparison");
+      }
+      return snapshot;
+    },
     networkMode: "online",
     staleTime: 30_000,
     refetchOnWindowFocus: true,
