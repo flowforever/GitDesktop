@@ -1,0 +1,1 @@
+- Let light, continued trackpad scrolling at the edge of a Review diff move to the previous or next file when Fit file height is off.

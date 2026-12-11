@@ -572,7 +572,12 @@ function PrPagedFiles({
 
   const handleWheel = useEffectEvent((event: WheelEvent) => {
     const host = scrollRef.current;
-    if (!host || !path || !enabled || lineComposerOpen()) return;
+    if (!host || !path) return;
+    if (!enabled || host.querySelector("[data-diff-line-widget]")) {
+      setCue(null);
+      wheel.current = emptyFileEdgeGesture;
+      return;
+    }
     if (isModWheel(event) || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) {
       setCue(null);
       wheel.current = emptyFileEdgeGesture;
