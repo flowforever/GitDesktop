@@ -1,27 +1,9 @@
 import { UserIcon } from "@phosphor-icons/react";
-import type { CSSProperties } from "react";
-import { Badge } from "@/components/ui/badge";
+import { RepositoryLabel } from "@/components/repository-label";
 import type { MyWorkItem } from "@/lib/git/types";
 import { cn } from "@/lib/utils";
 
 type ItemMetadata = Pick<MyWorkItem, "authorLogin" | "labels" | "labelColors">;
-
-function labelStyle(rawColor: unknown): CSSProperties | undefined {
-  const color = typeof rawColor === "string" ? rawColor.replace(/^#/, "") : "";
-  if (!/^[\da-f]{6}$/i.test(color)) return undefined;
-  const rgb = Number.parseInt(color, 16);
-  const channel = (shift: number) => {
-    const value = ((rgb >> shift) & 0xff) / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  };
-  const luminance =
-    0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0);
-  return {
-    backgroundColor: `#${color}`,
-    borderColor: `#${color}`,
-    color: luminance > 0.179 ? "#000000" : "#ffffff",
-  };
-}
 
 export function WorkItemAuthor({ login }: { login?: string | null }) {
   if (!login) return null;
@@ -55,16 +37,11 @@ export function WorkItemLabels({
       title={labels.join(", ")}
     >
       {labels.map((label) => (
-        <Badge
+        <RepositoryLabel
           key={label}
-          variant="outline"
-          className="h-4 min-w-0 max-w-full bg-muted/40 font-normal text-foreground"
-          style={labelStyle(item.labelColors?.[label])}
-        >
-          <span className="truncate" title={label}>
-            {label}
-          </span>
-        </Badge>
+          name={label}
+          color={item.labelColors?.[label]}
+        />
       ))}
     </span>
   );

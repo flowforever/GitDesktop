@@ -701,6 +701,38 @@ describe("RemotePrView header disclosure", () => {
     expect(await screen.findByText(/has conflicts with/)).toBeVisible();
   });
 
+  it("puts the merge blocker ahead of the metadata even when CI passed", async () => {
+    vi.mocked(forgePrView).mockResolvedValue({
+      ...pr(),
+      labels: [{ id: "", name: "Team", color: "553399" }],
+      checks: [{ name: "CI build", status: "success" }],
+    });
+    vi.mocked(forgePrMergeability).mockResolvedValueOnce({
+      state: "mergeable",
+      detail: "discussions_not_resolved",
+    });
+    mount();
+    const heading = await screen.findByRole("heading", {
+      name: "Merge request seven",
+    });
+    const header = heading.closest("header")!;
+    const blocked = await within(header).findByText("Merge blocked");
+    expect(blocked.closest(".review-workbench-blocked")).toHaveTextContent(
+      "all discussions must be resolved first",
+    );
+    const metadata = within(header).getByRole("group", { name: "Labels" });
+    expect(
+      blocked.compareDocumentPosition(metadata) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      within(metadata).getByText("Team").closest("[data-slot=badge]"),
+    ).toHaveClass("rounded-[4px]");
+    expect(
+      screen.getByRole("group", { name: "Pipeline Status" }),
+    ).toHaveTextContent("1 passed");
+  });
+
   it("keeps the reopen action in the Conversation action strip of a closed MR", async () => {
     vi.mocked(forgePrView).mockResolvedValue({ ...pr(), state: "CLOSED" });
     mount();

@@ -123,6 +123,8 @@ export const zhCN = {
   "Ask for approval": "先询问",
   "Ask before Codex can run supported actions outside its sandbox.":
     "在 Codex 执行受支持的沙盒外操作前询问。",
+  "Keep this chat from changing files in the checkout.":
+    "不允许此聊天修改工作区文件。",
   "Approve for me": "替我审批",
   "Use Codex automatic review for actions that require approval.":
     "由 Codex 自动审核需要批准的操作。",
@@ -601,6 +603,7 @@ export const zhCN = {
   Running: "运行中",
   Passed: "通过",
   "Not available": "不可用",
+  "Merge blocked": "合并受阻",
   "Not approved": "未批准",
   Approved: "已批准",
   Approval: "审批",

@@ -1749,6 +1749,10 @@ Changes remembers each file’s **Diff / Full file** choice as you scroll in the
 
 If a changed GitLab file’s diff was not loaded with the merge request, choose **Expand file** to compare its verified base and head versions without switching branches. For files the app cannot compare safely, use **MR Link**.
 
+In **Conversation**, the merge blocker appears directly below the branches when
+merging is blocked, independently of Pipeline Status. Labels use the same
+rounded, color-coded style as in My Works.
+
 For a changed GitLab MR file, **Diff / Full file** switches between its patch and a
 complete before-and-after comparison, keeping unchanged lines and change
 highlights even when both versions are identical. In Diff view, click the context
@@ -1836,6 +1840,8 @@ attach the file's contents.
 
 Use **Codex action approvals** in the composer to ask before supported
 requests, use Codex automatic review, or explicitly confirm **Full access**.
+New chats default to **Approve for me**. Use **Read-only** in the same menu
+to prevent writing to the checkout; existing chats keep their selections.
 **Checkout only** keeps the existing sandbox without requesting escalation.
 The choice applies only to the current chat and cannot change mid-turn.
 

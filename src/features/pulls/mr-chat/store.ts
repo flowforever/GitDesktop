@@ -30,6 +30,7 @@ import { errorMessage } from "@/lib/tauri/invoke";
 import {
   type CodexApprovalChoice,
   type CodexApprovalMode,
+  DEFAULT_CODEX_CHAT_APPROVAL,
   isCodexApprovalMode,
 } from "./codex-approval";
 import {
@@ -112,7 +113,7 @@ interface MrChatState {
     permissionMode?: AgentPermissionMode,
     file?: MrChatFileContext | null,
     uploads?: readonly MrChatUpload[],
-    codexApproval?: CodexApprovalMode,
+    codexApproval?: CodexApprovalMode | "checkout",
   ) => string | null;
   openReview: (
     context: MrChatContext,
@@ -655,7 +656,7 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
       permissionMode = defaultAgentPermission(agent),
       file,
       uploads = [],
-      codexApproval,
+      codexApproval = DEFAULT_CODEX_CHAT_APPROVAL,
     ) => {
       const message = prompt.trim();
       if (
@@ -715,6 +716,9 @@ export const useMrChatStore = create<MrChatState>((set, get) => {
         purpose: "review",
         readOnly: true,
         permissionMode,
+        ...(agent === "codex"
+          ? { codexApproval: DEFAULT_CODEX_CHAT_APPROVAL }
+          : {}),
         nativeSessionId: null,
         ...(agent === "claude"
           ? { claudeSessionId: id, claudeSessionReady: false }
