@@ -1,5 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
+import { recordDiagnostic } from "@/lib/diagnostics";
 
 const RELEASES = "https://api.github.com/repos/flowforever/GitDesktop/releases";
 export const RELEASES_PAGE =
@@ -8,6 +9,9 @@ const ATOM_NAMESPACE = "http://www.w3.org/2005/Atom";
 const PAGE_SIZE = 50;
 const MAX_PAGES = 12;
 const PRIMARY_TIMEOUT_MS = 6_000;
+
+class ReleaseApiTimeout extends Error {}
+class ReleaseApiRateLimit extends Error {}
 
 type Version = [number, number, number];
 export interface ReleaseNote {
@@ -42,9 +46,14 @@ async function loadBoundedApiHistory(
   const primary = new AbortController();
   const cancel = () => primary.abort();
   signal.addEventListener("abort", cancel, { once: true });
-  const deadline = setTimeout(cancel, PRIMARY_TIMEOUT_MS);
+  const deadline = setTimeout(
+    () => primary.abort(new ReleaseApiTimeout()),
+    PRIMARY_TIMEOUT_MS,
+  );
   try {
     return await loadApiHistory(low, high, primary.signal);
+  } catch (error) {
+    throw primary.signal.aborted ? primary.signal.reason : error;
   } finally {
     clearTimeout(deadline);
     signal.removeEventListener("abort", cancel);
@@ -68,6 +77,13 @@ async function loadApiHistory(
         signal,
       },
     );
+    if (
+      result.status === 429 ||
+      (result.status === 403 &&
+        result.headers.get("x-ratelimit-remaining") === "0")
+    ) {
+      throw new ReleaseApiRateLimit();
+    }
     if (!result.ok) throw new Error("Release history was unavailable.");
     const rows: unknown = await result.json();
     if (!Array.isArray(rows)) throw new Error("Invalid release history.");
@@ -205,15 +221,27 @@ export async function loadReleaseHistory(
   if (!low || !high || compare(high, low) <= 0)
     return { notes: [], recentOnly: false };
   try {
-    return {
-      notes: await loadBoundedApiHistory(low, high, signal),
-      recentOnly: false,
-    };
+    const notes = await loadBoundedApiHistory(low, high, signal);
+    if (!signal.aborted) recordDiagnostic("release_notes_api_loaded");
+    return { notes, recentOnly: false };
   } catch (error) {
     if (signal.aborted) throw error;
-    return {
-      notes: await loadRecentHistory(low, high, signal),
-      recentOnly: true,
-    };
+    if (error instanceof ReleaseApiRateLimit) {
+      recordDiagnostic("release_notes_api_rate_limited");
+    } else if (error instanceof ReleaseApiTimeout) {
+      recordDiagnostic("release_notes_api_timeout");
+    } else {
+      recordDiagnostic("release_notes_api_failed");
+    }
+    try {
+      const notes = await loadRecentHistory(low, high, signal);
+      if (!signal.aborted) recordDiagnostic("release_notes_feed_loaded");
+      return { notes, recentOnly: true };
+    } catch (fallbackError) {
+      if (!signal.aborted || signal.reason?.name === "TimeoutError") {
+        recordDiagnostic("release_notes_feed_failed");
+      }
+      throw fallbackError;
+    }
   }
 }

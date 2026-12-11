@@ -30,7 +30,13 @@ export function UpdateReleaseHistory({
   useEffect(() => {
     if (attempt === null || loaded) return;
     const lifetime = new AbortController();
-    const deadline = setTimeout(() => lifetime.abort(), 15_000);
+    const deadline = setTimeout(
+      () =>
+        lifetime.abort(
+          new DOMException("Release notes deadline", "TimeoutError"),
+        ),
+      15_000,
+    );
     let current = true;
     void loadReleaseHistory(installed, candidate, lifetime.signal)
       .then((history) => {

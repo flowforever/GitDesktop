@@ -29,6 +29,8 @@ import {
   useSystemHealth,
 } from "@/lib/system/health";
 
+import { DiagnosticsSection } from "./DiagnosticsSection";
+
 /** Per-tool display metadata. `auth` marks tools that have a login concept;
  *  git (always local) doesn't. */
 const TOOL_META: Record<
@@ -321,6 +323,8 @@ export function AboutSection() {
           )}
         </dd>
       </dl>
+
+      <DiagnosticsSection />
 
       <div>
         <div className="mb-1 flex items-center justify-between">
