@@ -374,6 +374,8 @@ import {
   type ReviewRevision,
   updateReviewRevision,
   useQuietRefreshSpinner,
+  useShownReviewDetails,
+  useShownReviewDiff,
 } from "./review-refresh";
 import {
   StackOffer,
@@ -971,11 +973,12 @@ export function RemotePrView({
   // per-PR read the view RENDERS keys on it, so nothing of the selected PR paints
   // into the held one; writes keep addressing `number`, and hold through `detailsStale`.
   const shownNumber = entityKeyNumber(hold.shownKey);
-  const shownDetails = usePrDetails(repoPath, shownNumber, lens);
-  const details =
-    usesRevisionDiff && shownNumber === number && revision
-      ? { ...shownDetails, data: revision.details, isPlaceholderData: false }
-      : shownDetails;
+  const details = useShownReviewDetails(
+    repoPath,
+    shownNumber,
+    lens,
+    usesRevisionDiff && shownNumber === number ? revision?.details : undefined,
+  );
   // The rendered details are another PR's placeholder: the loading and offline
   // arms, never a hold (the held PR's details are its own).
   const detailsPlaceholder = details.isPlaceholderData;
@@ -1006,34 +1009,13 @@ export function RemotePrView({
       });
     }
   }, [panelActive, detailsStale, details.data, number, repoPath]);
-  const legacyDiff = usePrDiff(
-    repoPath,
-    visibleHead ? null : shownNumber,
-    lens,
-  );
-  const acceptedDiff = useRevisionPrDiff(
+  const prDiff = useShownReviewDiff(
     repoPath,
     shownNumber,
     lens,
     visibleHead,
     panelActive && visibleHead === incomingHead,
   );
-  const [shownPatch, setShownPatch] = useState<{
-    key: string;
-    text: string;
-  } | null>(null);
-  const patchKey = JSON.stringify([entityKey, visibleHead]);
-  const patch = shownPatch?.key === patchKey ? shownPatch.text : undefined;
-  if (
-    visibleHead &&
-    acceptedDiff.data !== undefined &&
-    acceptedDiff.data !== patch
-  ) {
-    setShownPatch({ key: patchKey, text: acceptedDiff.data });
-  }
-  const prDiff = visibleHead
-    ? { ...acceptedDiff, data: acceptedDiff.data ?? patch }
-    : legacyDiff;
   const loadCurrentDiff = async () =>
     prDiff.data ??
     (visibleHead
