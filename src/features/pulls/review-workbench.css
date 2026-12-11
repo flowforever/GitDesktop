@@ -688,6 +688,17 @@
   column-gap: 0.5rem;
 }
 
+/* People stay visually lightweight in Conversation without changing their
+ * chip geometry, avatars, approval icons, or editing controls. */
+.review-workbench-primary-field:is(
+    [data-field="assignees"],
+    [data-field="reviewers"]
+  )
+  > [role="group"]
+  > span.border {
+  border-color: transparent;
+}
+
 .review-workbench-primary-field[data-field="labels"] {
   grid-column: 1 / -1;
 }

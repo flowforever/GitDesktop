@@ -1,0 +1,1 @@
+- Remove the outlines around Assignee and Reviewer names in Review Conversation without changing the edit controls.
