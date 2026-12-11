@@ -37,16 +37,22 @@ describe("stable release history", () => {
     const signal = new AbortController().signal;
     await expect(
       loadReleaseHistory("0.15.8", "0.15.11", signal),
-    ).resolves.toEqual([
-      { version: "0.15.11", body: "Release 0.15.11" },
-      { version: "0.15.10", body: "Release 0.15.10" },
-      { version: "0.15.9", body: "Release 0.15.9" },
-    ]);
+    ).resolves.toEqual({
+      recentOnly: false,
+      notes: [
+        { version: "0.15.11", body: "Release 0.15.11" },
+        { version: "0.15.10", body: "Release 0.15.10" },
+        { version: "0.15.9", body: "Release 0.15.9" },
+      ],
+    });
     expect(fetch).toHaveBeenCalledTimes(2);
+    const primarySignal = fetch.mock.calls[0]?.[1].signal;
+    expect(primarySignal).toBeInstanceOf(AbortSignal);
+    expect(primarySignal).not.toBe(signal);
     expect(fetch).toHaveBeenLastCalledWith(
       "https://api.github.com/repos/flowforever/GitDesktop/releases?per_page=50&page=2",
       expect.objectContaining({
-        signal,
+        signal: primarySignal,
         credentials: "omit",
         redirect: "error",
       }),
@@ -60,7 +66,7 @@ describe("stable release history", () => {
     expect(hasReleaseHistoryRange("0.15.7", "0.15.6")).toBe(false);
     await expect(
       loadReleaseHistory("0.15.7", "0.15.8-rc.1", new AbortController().signal),
-    ).resolves.toEqual([]);
+    ).resolves.toEqual({ notes: [], recentOnly: false });
     expect(fetch).not.toHaveBeenCalled();
   });
 });
