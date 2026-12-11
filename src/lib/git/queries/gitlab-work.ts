@@ -9,10 +9,12 @@ import { useEffect } from "react";
 import { useMutation } from "@/lib/started-mutation";
 import { COLD_START_NO_GH } from "@/lib/test-mode";
 import * as api from "../api/gitlab-work";
+import type { MyWorkItem } from "../types/forge-repos";
 import type {
   GitLabWorkSection,
   MrListStatus,
   WorkCustomFilter,
+  WorkMergeRequestStatus,
   WorkQueueId,
   WorkTodoPage,
 } from "../types/gitlab-work";
@@ -222,4 +224,38 @@ export function useCompleteWorkTodo() {
       ]);
     },
   });
+}
+
+const MR_STATUS_BATCH_SIZE = 20;
+
+export function useGitLabWorkMrStatuses(
+  items: readonly MyWorkItem[],
+  visibleUrls: ReadonlySet<string>,
+) {
+  const urls = [
+    ...new Set(
+      items
+        .filter((item) => item.isPullRequest && item.provider === "gitlab")
+        .map((item) => item.url),
+    ),
+  ].sort();
+  const batches = Array.from(
+    { length: Math.ceil(urls.length / MR_STATUS_BATCH_SIZE) },
+    (_, i) =>
+      urls.slice(i * MR_STATUS_BATCH_SIZE, (i + 1) * MR_STATUS_BATCH_SIZE),
+  );
+  const pages = useQueries({
+    queries: batches.map((batch) => ({
+      queryKey: [...GITLAB_WORK_KEY, "mr-statuses", batch],
+      queryFn: () => api.gitlabWorkMrStatuses(batch),
+      enabled: batch.some((url) => visibleUrls.has(url)) && !COLD_START_NO_GH,
+      staleTime: 60_000,
+      retry: false,
+    })),
+  });
+  return new Map<string, WorkMergeRequestStatus>(
+    pages.flatMap((query) =>
+      (query.data ?? []).map((status) => [status.url, status] as const),
+    ),
+  );
 }

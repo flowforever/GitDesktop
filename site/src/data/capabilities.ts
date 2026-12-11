@@ -641,7 +641,7 @@ export const capabilities: Capability[] = [
   {
     group: "Repository & workspace",
     label:
-      "My works — five GitLab categories in a sidebar, repository-grouped MRs, Open / Merged filters, author and status metadata, native Todos and complete MR detail tabs",
+      "My works — five GitLab categories in a sidebar, repository-grouped MRs, Open / Merged / Closed filters, author, pipeline and approval status, native Todos and complete MR detail tabs",
     ai: false,
     highlight: true,
   },

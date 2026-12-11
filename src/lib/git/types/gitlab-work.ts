@@ -31,3 +31,9 @@ export interface WorkTodoPage {
   items: WorkTodo[];
   truncated: boolean;
 }
+
+export interface WorkMergeRequestStatus {
+  url: string;
+  pipelineStatus: string | null;
+  approved: boolean | null;
+}

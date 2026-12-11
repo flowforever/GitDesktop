@@ -82,6 +82,7 @@ import {
   useGitLabWorkCategoryCounts,
   useGitLabWorkHosts,
   useGitLabWorkItems,
+  useGitLabWorkMrStatuses,
   useGitLabWorkTodos,
 } from "@/lib/git/queries/gitlab-work";
 import {
@@ -95,6 +96,7 @@ import type {
   MrListStatus,
   WorkCategory,
   WorkCustomFilter,
+  WorkMergeRequestStatus,
   WorkQueueId,
 } from "@/lib/git/types/gitlab-work";
 import { listUserWorktrees, type UserWorktree } from "@/lib/git/worktree";
@@ -130,6 +132,7 @@ import { TeamLabelsDialog } from "./TeamLabelsDialog";
 import { WatchMrDialog } from "./WatchMrDialog";
 import type { WorkQueueFlyoutHost } from "./WorkDocumentBar";
 import { WorkItemAuthor, WorkItemLabels } from "./WorkItemMetadata";
+import { WorkMrStatus } from "./WorkMrStatuses";
 import { WorkTodosList } from "./WorkTodosList";
 import { NO_CUSTOM_WORK_FILTERS, workQueueItems } from "./work-categories";
 import {
@@ -153,6 +156,9 @@ const WORK_CATEGORY_ICONS = {
 
 const WORK_ROW_COLUMNS =
   "grid grid-cols-[minmax(0,1fr)_minmax(3.5rem,13%)_minmax(4rem,14%)_1rem] @min-[40rem]/work-list:grid-cols-[minmax(0,1fr)_minmax(5rem,16%)_minmax(4.25rem,12%)_minmax(5rem,15%)_1rem]";
+
+const WORK_MR_ROW_COLUMNS =
+  "grid grid-cols-[minmax(0,1fr)_minmax(3.5rem,13%)_minmax(4rem,14%)_1rem] @min-[40rem]/work-list:grid-cols-[minmax(0,1fr)_minmax(5rem,16%)_minmax(4.25rem,12%)_minmax(5rem,15%)_1rem] @min-[50rem]/work-list:grid-cols-[minmax(0,1fr)_minmax(5rem,13%)_minmax(4.25rem,9%)_minmax(5rem,11%)_minmax(6rem,12%)_minmax(4rem,10%)_1rem]";
 
 // Per-provider copy as Records rather than ternary chains, so adding a forge is
 // one entry per surface and no sentence can silently keep another's wording.
@@ -1661,6 +1667,18 @@ function MyWorkList({
     overscan: 12,
   });
 
+  const virtualItems = virtualizer.getVirtualItems();
+  const visibleUrls = new Set(
+    virtualItems.flatMap(({ index }) => {
+      const row = rows[index];
+      return row.kind === "item" ? [row.item.url] : [];
+    }),
+  );
+  const mrStatuses = useGitLabWorkMrStatuses(items, visibleUrls);
+  const showMrStatuses = items.some(
+    (item) => item.provider === "gitlab" && item.isPullRequest,
+  );
+
   // Armed by a right-click, consumed by the very next run of the align effect:
   // the menu opens anchored to the cursor, so aligning the row it selected would
   // slide the list out from under it.
@@ -1710,7 +1728,7 @@ function MyWorkList({
       <div
         aria-hidden
         className={cn(
-          WORK_ROW_COLUMNS,
+          showMrStatuses ? WORK_MR_ROW_COLUMNS : WORK_ROW_COLUMNS,
           "shrink-0 items-center gap-2 border-b bg-muted/50 px-3 py-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase",
         )}
       >
@@ -1721,6 +1739,16 @@ function MyWorkList({
           {t("Author")}
         </span>
         <span>Status</span>
+        {showMrStatuses && (
+          <>
+            <span className="hidden @min-[50rem]/work-list:inline">
+              {t("Pipeline")}
+            </span>
+            <span className="hidden @min-[50rem]/work-list:inline">
+              {t("Approval")}
+            </span>
+          </>
+        )}
         <span>Updated</span>
       </div>
       <ContextMenu>
@@ -1751,7 +1779,7 @@ function MyWorkList({
                 aria-label="Your work"
                 className="absolute inset-0"
               >
-                {virtualizer.getVirtualItems().map((v) => {
+                {virtualItems.map((v) => {
                   const row = rows[v.index];
                   if (row.kind !== "item") return null;
                   return (
@@ -1765,6 +1793,8 @@ function MyWorkList({
                     >
                       <MyWorkRow
                         item={row.item}
+                        showMrStatuses={showMrStatuses}
+                        mrStatusInfo={mrStatuses.get(row.item.url)}
                         local={hasOpenableMatch(row.item, recents)}
                         active={row.item.url === activeItemUrl}
                         pending={row.item.url === pendingOpenUrl}
@@ -1776,7 +1806,7 @@ function MyWorkList({
                   );
                 })}
               </div>
-              {virtualizer.getVirtualItems().map((v) => {
+              {virtualItems.map((v) => {
                 const row = rows[v.index];
                 if (row.kind !== "repository") return null;
                 return (
@@ -2015,6 +2045,8 @@ function MyWorkRepositoryHeader({
 function MyWorkRow({
   item,
   local,
+  showMrStatuses,
+  mrStatusInfo,
   active,
   pending,
   mrStatus,
@@ -2023,6 +2055,8 @@ function MyWorkRow({
 }: {
   item: MyWorkItem;
   local: boolean;
+  showMrStatuses: boolean;
+  mrStatusInfo?: WorkMergeRequestStatus;
   active: boolean;
   pending: boolean;
   mrStatus: MrListStatus;
@@ -2035,6 +2069,7 @@ function MyWorkRow({
       Boolean(state.labels[detachedReviewKey(documentId(item))]),
   );
   const t = useT();
+  const supportsMrStatuses = item.isPullRequest && item.provider === "gitlab";
   const isClosed = item.isPullRequest && mrStatus === "closed";
   const Icon = item.isPullRequest ? GitPullRequestIcon : CircleDashedIcon;
   const typeLabel = item.isPullRequest ? "Merge request" : "Issue";
@@ -2063,7 +2098,7 @@ function MyWorkRow({
         onOpen(item, { preferWorktree: !e.shiftKey });
       }}
       className={cn(
-        WORK_ROW_COLUMNS,
+        showMrStatuses ? WORK_MR_ROW_COLUMNS : WORK_ROW_COLUMNS,
         "min-h-[52px] w-full items-center gap-2 border-b px-3 py-1.5 text-left text-xs",
         active
           ? "work-row-current bg-accent text-accent-foreground shadow-[inset_3px_0_var(--color-ring)]"
@@ -2101,6 +2136,12 @@ function MyWorkRow({
               className="flex-nowrap overflow-hidden [&_[data-slot=badge]]:rounded-[4px]"
             />
           </span>
+          {supportsMrStatuses && (
+            <span className="flex min-w-0 flex-wrap gap-1 @min-[50rem]/work-list:hidden">
+              <WorkMrStatus kind="pipeline" status={mrStatusInfo} />
+              <WorkMrStatus kind="approval" status={mrStatusInfo} />
+            </span>
+          )}
           <span className="sr-only">
             {item.repoFullName}, {providerLabel(item.provider)}, {item.host}
           </span>
@@ -2131,6 +2172,20 @@ function MyWorkRow({
                 : "Open"}
         </Badge>
       </span>
+      {showMrStatuses && (
+        <>
+          <span className="hidden min-w-0 @min-[50rem]/work-list:inline">
+            {supportsMrStatuses && (
+              <WorkMrStatus kind="pipeline" status={mrStatusInfo} />
+            )}
+          </span>
+          <span className="hidden min-w-0 @min-[50rem]/work-list:inline">
+            {supportsMrStatuses && (
+              <WorkMrStatus kind="approval" status={mrStatusInfo} />
+            )}
+          </span>
+        </>
+      )}
       <span className="truncate text-[11px] text-muted-foreground">
         {parseableDate(item.updatedAt) && (
           <RelativeTime date={item.updatedAt} />
