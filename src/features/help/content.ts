@@ -364,6 +364,8 @@ the discussion while the toolbar stays visible. When open, the AI chat stays
 docked at the right. Collapsing it frees the full width; use the chat icon at
 the right end of the toolbar to reopen it.
 
+Use the copy icon next to a sent chat message or an AI reply to copy its text.
+
 The AI chat picker shows saved chats for this merge request, even if you open
 it from a different checkout. Chats from another checkout show their original
 path and are read-only here. Reopen the MR from that checkout to continue, or
