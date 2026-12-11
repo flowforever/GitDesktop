@@ -578,6 +578,11 @@ export const capabilities: Capability[] = [
   {
     group: "CI, tags & releases",
     label:
+      "Local diagnostic logs — preview and export a text report for a selected time range, with no automatic upload",
+  },
+  {
+    group: "CI, tags & releases",
+    label:
       "GitEverything stable: title-bar update reminder with a configurable check frequency in About",
   },
   {

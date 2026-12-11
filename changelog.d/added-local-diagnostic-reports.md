@@ -1,0 +1,1 @@
+- Generate, preview, copy, or save a local diagnostic text report from Settings → About for the last two hours, last 24 hours, or a custom range. GitEverything keeps up to 30 days of selected events and never uploads the report.

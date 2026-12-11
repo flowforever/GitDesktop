@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { recordDiagnostic } from "@/lib/diagnostics";
 
 interface State {
   error: Error | null;
@@ -10,6 +11,10 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
 
   static getDerivedStateFromError(error: Error): State {
     return { error };
+  }
+
+  componentDidCatch() {
+    recordDiagnostic("ui_error");
   }
 
   render() {

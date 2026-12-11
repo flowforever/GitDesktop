@@ -4819,6 +4819,8 @@ running app catches up when a check is overdue. When a new version is available,
 choose **Update available** in the title bar to download it. **Later** closes the panel and leaves the
 reminder in the title bar. In the update dialog, expand **View release notes** to see the changes through the offered version. Notes load separately from the signed download. Opening **Settings → About** also checks immediately; use **Check for updates** to retry.
 
+To troubleshoot, open **Settings → About → Diagnostic logs**, choose a range, and generate a text report. Preview it before copying it or saving a .txt file. Selected events are kept on this device for up to 30 days; no report is uploaded automatically.
+
 **Settings → About** shows the installed app and component versions. **What's new**
 shows the changelog for the version you have installed.`,
   },

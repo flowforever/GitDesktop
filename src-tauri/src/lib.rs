@@ -7,6 +7,7 @@ mod app_store;
 mod attachments;
 mod automation_claims;
 mod dependabot;
+mod diagnostics;
 mod error;
 mod forge;
 mod fsops;
@@ -111,6 +112,7 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
+            diagnostics::start(app.handle());
             // Desktop-only auto-updater (GitHub Releases). No-op on mobile.
             #[cfg(desktop)]
             {
@@ -173,6 +175,9 @@ pub fn run() {
         .manage(pty::PtyState::default())
         .manage(store_lock_commands::StoreLockState::default())
         .invoke_handler(tauri::generate_handler![
+            diagnostics::record_diagnostic_event,
+            diagnostics::create_diagnostic_report,
+            diagnostics::save_diagnostic_report,
             preview_update::preview_open_signed_dmg,
             agent_progress::agent_progress_settings,
             agent_progress::agent_progress_configure,
