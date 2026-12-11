@@ -14,6 +14,15 @@ import "./diff-columns.css";
 
 const DiffSearchScope = createContext(false);
 
+/** A containing page owns the find action for the diff renderers it hosts. */
+export function SuppressNestedDiffSearch({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return <DiffSearchScope value>{children}</DiffSearchScope>;
+}
+
 /** Adjusts either library split layout without replacing its tables or widgets. */
 export function DiffColumns({
   mode,

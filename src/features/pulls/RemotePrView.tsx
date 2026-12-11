@@ -44,6 +44,7 @@ import {
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DetailTitleRow } from "@/components/detail-title-row";
+import { SuppressNestedDiffSearch } from "@/components/diff-columns";
 import { DiffStat } from "@/components/diff-stat";
 import { DisabledReasonButton } from "@/components/disabled-reason-button";
 import { ForgeUserAvatar } from "@/components/forge-user-avatar";
@@ -107,7 +108,10 @@ import { useMentionCandidates } from "@/features/conversations/useMentionCandida
 import { useThreadJumpHotkeys } from "@/features/conversations/useThreadJumpHotkeys";
 import { DiffPlaceholder } from "@/features/diff/DiffPlaceholder";
 import type { LineWidget } from "@/features/diff/DiffSurface";
-import { DiffTextSearch } from "@/features/diff/DiffTextSearch";
+import {
+  type DiffFindHandle,
+  DiffTextSearch,
+} from "@/features/diff/DiffTextSearch";
 import { AssigneesPopover } from "@/features/issues/IssueMetaPickers";
 import { JiraRefRow } from "@/features/issues/JiraRefRow";
 import { ReviewBranchCopy } from "@/features/pulls/ReviewBranchCopy";
@@ -329,7 +333,7 @@ import { PendingReviewStrip } from "./PendingReviewStrip";
 import { PrActivityFeed, usePrThreadClaims } from "./PrActivityFeed";
 import { PrCommitDetail } from "./PrCommitDetail";
 import { usePrFollowFileContent } from "./PrContinuousFiles";
-import { PrDiffSearch } from "./PrDiffSearch";
+import { PrDiffSearch, type PrDiffSearchHandle } from "./PrDiffSearch";
 import {
   blockedMergeLine,
   gitlabBlockedLine,
@@ -3460,6 +3464,9 @@ export function RemotePrView({
   // survives an arm swap and the hold dims whichever arm the held PR showed.
   const chatCodeHostRef = useRef<HTMLDivElement>(null);
   const reviewSearchRef = useRef<HTMLDivElement>(null);
+  const pageFind = useRef<DiffFindHandle>(null);
+  const allFind = useRef<PrDiffSearchHandle>(null);
+  const reviewFindTrigger = useRef<HTMLButtonElement>(null);
   const [chatExpandHost, setChatExpandHost] = useState<HTMLDivElement | null>(
     null,
   );
@@ -3485,19 +3492,26 @@ export function RemotePrView({
             className="relative flex min-h-0 min-w-0 flex-1 flex-col"
           >
             {chrome}
-            {reviewKeyboardActive &&
-              section !== "files" &&
-              (section !== "commits" || !selectedCommitOid) && (
-                <DiffTextSearch
-                  key={section}
-                  scope="review"
-                  contentRef={reviewSearchRef}
-                />
-              )}
+            {reviewKeyboardActive && (
+              <DiffTextSearch
+                key={section}
+                ref={pageFind}
+                scope={
+                  section === "files" ||
+                  (section === "commits" && selectedCommitOid)
+                    ? "diff"
+                    : "review"
+                }
+                contentRef={reviewSearchRef}
+                onGlobalSearch={(seed) => allFind.current?.show(seed) ?? false}
+              />
+            )}
             <div ref={reviewSearchRef} className="contents">
-              <ReviewMrLinkContext value={routeReviewLink}>
-                {content}
-              </ReviewMrLinkContext>
+              <SuppressNestedDiffSearch>
+                <ReviewMrLinkContext value={routeReviewLink}>
+                  {content}
+                </ReviewMrLinkContext>
+              </SuppressNestedDiffSearch>
             </div>
             <MrChatSelectionAction
               hostRef={chatCodeHostRef}
@@ -4488,25 +4502,26 @@ export function RemotePrView({
     );
   });
 
-  let sectionFind: ReactNode = null;
-  if (section !== "files") {
-    const findLabel = t("Find in review section");
-    const shortcut = Object.hasOwn(settings.data?.hotkeys ?? {}, "find-in-diff")
-      ? reviewBindings.get("find-in-diff")
-      : reviewBindings.get("focus-filter");
-    sectionFind = (
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label={findLabel}
-        aria-keyshortcuts={shortcutAria(shortcut)}
-        title={shortcutTitle(findLabel, shortcut)}
-        onClick={() => dispatchAction("find-in-diff")}
-      >
-        <MagnifyingGlassIcon aria-hidden />
-      </Button>
-    );
-  }
+  const findLabel = t("Find in review section");
+  const findShortcut = Object.hasOwn(
+    settings.data?.hotkeys ?? {},
+    "find-in-diff",
+  )
+    ? reviewBindings.get("find-in-diff")
+    : reviewBindings.get("focus-filter");
+  const sectionFind = (
+    <Button
+      ref={reviewFindTrigger}
+      variant="ghost"
+      size="icon-xs"
+      aria-label={findLabel}
+      aria-keyshortcuts={shortcutAria(findShortcut)}
+      title={shortcutTitle(findLabel, findShortcut)}
+      onClick={() => dispatchAction("find-in-diff")}
+    >
+      <MagnifyingGlassIcon aria-hidden />
+    </Button>
+  );
 
   const repositoryLabel =
     chatIdentity?.repoFullName.replaceAll("/", " / ") ?? null;
@@ -4541,6 +4556,10 @@ export function RemotePrView({
         {sectionFind}
         {/* MR-wide search is independent of the current Review section. */}
         <PrDiffSearch
+          ref={allFind}
+          showTrigger={false}
+          returnFocusRef={reviewFindTrigger}
+          onReturnToPage={(seed) => pageFind.current?.show(seed)}
           key={`${repoPath}:${lens}:${shownNumber}:${fileHeadSha ?? ""}`}
           sections={fileSections}
           enabled={
