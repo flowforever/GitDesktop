@@ -5,7 +5,9 @@ import {
 } from "@phosphor-icons/react";
 import { AnimatePresence, m } from "motion/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { CopyIconButton } from "@/components/CopyIconButton";
 import { Spinner } from "@/components/ui/spinner";
+import { useT } from "@/lib/i18n/runtime";
 import { quickTransition } from "@/lib/motion";
 import { useToastClearance } from "@/lib/use-toast-clearance";
 import { cn } from "@/lib/utils";
@@ -23,6 +25,7 @@ export function SessionConversationView({
   onEditResend,
   onOpenFile,
   readOnly = false,
+  copyMessages = false,
   terminalOpen = false,
   footer,
 }: {
@@ -34,6 +37,7 @@ export function SessionConversationView({
   onEditResend?: (prompt: string) => void;
   onOpenFile?: (reference: string) => void;
   readOnly?: boolean;
+  copyMessages?: boolean;
   terminalOpen?: boolean;
   footer: ReactNode;
 }) {
@@ -122,6 +126,7 @@ export function SessionConversationView({
                 onEditResend={() => onEditResend?.(turn.prompt)}
                 onOpenFile={onOpenFile}
                 readOnly={readOnly}
+                copyMessages={copyMessages}
               />
             ))}
           </div>
@@ -155,11 +160,28 @@ export function SessionConversationView({
   );
 }
 
-function RoleLabel({ children, agent }: { children: string; agent?: boolean }) {
+function RoleLabel({
+  children,
+  agent,
+  copy,
+}: {
+  children: string;
+  agent?: boolean;
+  copy?: string;
+}) {
+  const t = useT();
   return (
     <div className="flex items-center gap-1.5 text-[11px] font-medium text-foreground/70">
       {agent && <SparkleIcon className="size-3.5 text-primary" />}
       {children}
+      {copy !== undefined && copy.trim() !== "" && (
+        <CopyIconButton
+          className="ml-auto"
+          text={copy}
+          label={agent ? t("Copy response") : t("Copy message")}
+          toast={t("Copied to clipboard")}
+        />
+      )}
     </div>
   );
 }
@@ -173,6 +195,7 @@ function TurnView({
   onEditResend,
   onOpenFile,
   readOnly,
+  copyMessages,
 }: {
   turn: SessionTurn;
   baseDir: string;
@@ -185,6 +208,7 @@ function TurnView({
   onEditResend: () => void;
   onOpenFile?: (reference: string) => void;
   readOnly: boolean;
+  copyMessages: boolean;
 }) {
   const running = turn.status === "running" || turn.status === "committing";
   // A turn that finished with no narration and no commit (or errored) produced
@@ -197,21 +221,23 @@ function TurnView({
   return (
     <div className="flex flex-col gap-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1">
       <div className="flex flex-col gap-1.5">
-        <RoleLabel>You</RoleLabel>
+        <RoleLabel copy={copyMessages ? turn.prompt : undefined}>You</RoleLabel>
         <div className="bg-muted/50 px-3 py-2 text-xs leading-relaxed break-words whitespace-pre-wrap">
           {turn.prompt}
         </div>
       </div>
       {turn.followUps?.map(({ id, prompt }) => (
         <div key={id} className="flex flex-col gap-1.5">
-          <RoleLabel>You</RoleLabel>
+          <RoleLabel copy={copyMessages ? prompt : undefined}>You</RoleLabel>
           <div className="bg-muted/50 px-3 py-2 text-xs leading-relaxed break-words whitespace-pre-wrap">
             {prompt}
           </div>
         </div>
       ))}
       <div className="flex flex-col gap-1.5">
-        <RoleLabel agent>Agent</RoleLabel>
+        <RoleLabel agent copy={copyMessages ? turn.narration : undefined}>
+          Agent
+        </RoleLabel>
         {turn.segments?.length ? (
           <AgentTranscript
             segments={turn.segments}
