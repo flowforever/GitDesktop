@@ -52,7 +52,12 @@ export function advanceFileEdgeGesture(
   // A reverse tick ends the current cue before it can arm a new one.
   if (prior.direction !== undefined && !same)
     return { next: reset, cue: false, switchFile: false };
-  const weakening = !discrete && same && step < prior.lastStep * 0.91;
+  // A momentum tail can decay by only a few pixels per event. Compare by a
+  // small jitter allowance rather than waiting for a large percentage drop.
+  const weakening =
+    !discrete &&
+    same &&
+    step < prior.lastStep - Math.max(0.5, prior.lastStep * 0.01);
   if (weakening) return { next: reset, cue: false, switchFile: false };
   const continuing = same && prior.ticks > 0;
   const next = {

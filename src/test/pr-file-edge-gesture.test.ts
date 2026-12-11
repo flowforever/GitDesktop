@@ -55,3 +55,14 @@ it("cancels a cue on reversal or idle gap", () => {
   expect(result[4].cue).toBe(false);
   expect(result.some((x) => x.switchFile)).toBe(false);
 });
+it("does not cue or page during shallow momentum decay", () => {
+  const result = replay([
+    [0, 56, false],
+    [30, 53, true],
+    [60, 50, true],
+    [90, 47, true],
+    [120, 44, true],
+    [150, 41, true],
+  ]);
+  expect(result.some((event) => event.cue || event.switchFile)).toBe(false);
+});
