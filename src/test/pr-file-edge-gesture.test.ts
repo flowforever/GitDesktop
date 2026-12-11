@@ -66,3 +66,39 @@ it("does not cue or page during shallow momentum decay", () => {
   ]);
   expect(result.some((event) => event.cue || event.switchFile)).toBe(false);
 });
+
+it.each([1, -1])("pages with uneven small pixel deltas (%s)", (direction) => {
+  const result = replay(
+    [5, 8, 6, 9, 7, 8, 6, 9, 5, 4, 3].map((delta, tick) => [
+      tick * 16,
+      delta * direction,
+      true,
+    ]),
+  );
+  expect(result[0].switchFile).toBe(false);
+  expect(result.filter((event) => event.switchFile)).toHaveLength(1);
+});
+
+it("accepts a renewed small push after inertial decay without an idle gap", () => {
+  const result = replay([
+    [0, 36, false],
+    [16, 31, true],
+    [32, 26, true],
+    [48, 20, true],
+    [64, 12, true],
+    [80, 5, true],
+    [96, 9, true],
+    [112, 8, true],
+    [128, 9, true],
+    [144, 8, true],
+    [160, 10, true],
+    [176, 9, true],
+    [192, 8, true],
+    [208, 9, true],
+    [224, 8, true],
+  ]);
+  expect(
+    result.slice(0, 6).some((event) => event.cue || event.switchFile),
+  ).toBe(false);
+  expect(result.slice(6).filter((event) => event.switchFile)).toHaveLength(1);
+});
