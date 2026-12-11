@@ -770,8 +770,8 @@
 
 /* In full-height mode the scroll container has only one file. Keep the preview
    cue out of its layout and never let it capture the ongoing gesture. */
-.review-paged-frame {
-  position: relative;
+.review-paged-frame,
+.review-paged-viewport {
   display: flex;
   flex: 1 1 0%;
   flex-direction: column;
@@ -779,13 +779,30 @@
   min-inline-size: 0;
 }
 
+.review-paged-viewport {
+  position: relative;
+}
+.review-paged-frame > .review-continuous-file-header {
+  position: relative;
+  flex: none;
+}
+.review-paged-frame > .review-continuous-file-header::before {
+  display: none;
+}
 .review-paged-scroll {
-  --review-sticky-inset: 0px;
+  scroll-padding-block-start: 0;
   overscroll-behavior-y: none;
 }
 
 .review-paged-card {
   min-block-size: 100%;
+}
+/* Full file uses viewport-height wrappers in standalone panes. In paged
+   Changes they must grow with the comparison so its edge belongs to the
+   outer code scroller, just like the smaller Diff view. */
+.review-paged-content [data-review-full-file-slot],
+.review-paged-content [data-review-full-file-comparison] {
+  height: auto;
 }
 
 .review-file-edge-cue {
@@ -813,7 +830,7 @@
 }
 
 .review-file-edge-cue[data-direction="-1"] {
-  inset-block-start: 2.875rem;
+  inset-block-start: 0.75rem;
   inset-block-end: auto;
 }
 

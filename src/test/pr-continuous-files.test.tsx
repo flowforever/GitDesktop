@@ -306,7 +306,7 @@ it("only paints the active file and pages after continued wheel input, not on re
     expect(screen.queryByText("Next file")).toBeNull();
     expect(visit).not.toHaveBeenCalled();
     const gesture = (direction: number) => {
-      for (const delta of [5, 8, 6, 9, 7, 8, 6, 9]) {
+      for (const delta of [5, 8, 6, 9, 7, 8, 6, 9, 6, 8, 7, 8, 9, 6]) {
         wheel(direction * delta);
         wait(16);
       }

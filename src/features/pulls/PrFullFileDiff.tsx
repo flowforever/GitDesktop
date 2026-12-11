@@ -290,6 +290,7 @@ export function PrFullFileDiff({
       ref={hostRef}
       tabIndex={-1}
       aria-label={`Full comparison of ${path}`}
+      data-review-full-file-comparison
       className="ph-no-capture flex h-full min-h-0 flex-col outline-none"
     >
       {!ready && (

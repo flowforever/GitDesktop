@@ -711,64 +711,66 @@ function PrPagedFiles({
     return true;
   };
   return (
-    <div className="review-paged-frame">
-      <div
-        ref={scrollRef}
-        role="region"
-        aria-label={t("File changes")}
-        tabIndex={0}
-        className="review-continuous-flow review-paged-scroll ph-no-capture"
-        data-follow-content="false"
-        data-mr-review-scroller
-        data-mr-review-flow
-      >
-        <section
-          key={row.path}
-          ref={content}
-          data-review-flow-path={row.path}
-          data-review-flow-body="true"
-          data-flow-current="true"
-          className="review-continuous-card review-paged-card"
-        >
-          <ReviewFileHeader
-            row={row}
-            current
-            onClosePreview={onClosePreview}
-            attachHeader={setTarget}
-            actions={renderHeaderActions?.(row, scrollToChange)}
-          />
-          <div
-            className="review-paged-content"
-            data-file-enter-direction={direction}
-          >
-            <DiffPaneHold.Provider
-              value={{
-                phase: "shown",
-                interactive: enabled,
-                reportSettled: noGate,
-              }}
-            >
-              <DiffPathControlsHost.Provider value={target}>
-                {renderFile(row)}
-              </DiffPathControlsHost.Provider>
-            </DiffPaneHold.Provider>
-          </div>
-        </section>
-      </div>
-      {shownCue && (
+    <div className="review-paged-frame" data-review-paged-frame>
+      <ReviewFileHeader
+        row={row}
+        current
+        onClosePreview={onClosePreview}
+        attachHeader={setTarget}
+        actions={renderHeaderActions?.(row, scrollToChange)}
+      />
+      <div className="review-paged-viewport">
         <div
-          className="review-file-edge-cue"
-          data-direction={shownCue.direction}
+          ref={scrollRef}
+          role="region"
+          aria-label={t("File changes")}
+          tabIndex={0}
+          className="review-continuous-flow review-paged-scroll ph-no-capture"
+          data-follow-content="false"
+          data-mr-review-scroller
+          data-mr-review-flow
         >
-          <span>
-            {t(shownCue.direction === 1 ? "Next file" : "Previous file")}
-          </span>
-          <PathText
-            path={shownCue.neighbor}
-            className="min-w-0 truncate font-mono"
-          />
+          <section
+            key={row.path}
+            ref={content}
+            data-review-flow-path={row.path}
+            data-review-flow-body="true"
+            data-flow-current="true"
+            className="review-continuous-card review-paged-card"
+          >
+            <div
+              className="review-paged-content"
+              data-file-enter-direction={direction}
+            >
+              <DiffPaneHold.Provider
+                value={{
+                  phase: "shown",
+                  interactive: enabled,
+                  reportSettled: noGate,
+                }}
+              >
+                <DiffPathControlsHost.Provider value={target}>
+                  {renderFile(row)}
+                </DiffPathControlsHost.Provider>
+              </DiffPaneHold.Provider>
+            </div>
+          </section>
         </div>
-      )}
+        {shownCue && (
+          <div
+            className="review-file-edge-cue"
+            data-direction={shownCue.direction}
+          >
+            <span>
+              {t(shownCue.direction === 1 ? "Next file" : "Previous file")}
+            </span>
+            <PathText
+              path={shownCue.neighbor}
+              className="min-w-0 truncate font-mono"
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

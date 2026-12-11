@@ -589,7 +589,8 @@ export function PrFilesPane({
   useLayoutEffect(() => {
     if (restoreHeightFocus.current !== followsContent) return;
     restoreHeightFocus.current = null;
-    contentRef.current
+    const pane = contentRef.current;
+    (pane?.closest("[data-review-paged-frame]") ?? pane)
       ?.querySelector<HTMLButtonElement>("[data-review-height-switch]")
       ?.focus({ preventScroll: true });
   }, [followsContent]);
@@ -1415,6 +1416,7 @@ function PrFullFileSlot({
     <div
       ref={hostRef}
       tabIndex={-1}
+      data-review-full-file-slot
       className="flex h-full min-h-0 flex-col outline-none"
     >
       {!sourceReady && (
