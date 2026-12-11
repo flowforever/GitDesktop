@@ -370,8 +370,11 @@ import { ReviewThreadsBlock, type SuggestionApply } from "./ReviewThreads";
 import { repoReviewDocument } from "./repo-review-document";
 import { followReviewMrLink } from "./review-mr-links";
 import "./review-workbench.css";
+import { ReviewComparisonContext } from "./review-comparison-context";
 import {
   type ReviewRevision,
+  reviewComparison,
+  sameReviewComparison,
   updateReviewRevision,
   useQuietRefreshSpinner,
   useShownReviewDetails,
@@ -908,8 +911,8 @@ export function RemotePrView({
     ? undefined
     : targetDetails.data;
   const usesRevisionDiff = retainedDocument && shown === "gitlab";
-  const incomingHead = usesRevisionDiff
-    ? incomingDetails?.headSha || undefined
+  const incomingComparison = usesRevisionDiff
+    ? reviewComparison(incomingDetails)
     : undefined;
   const [acceptedRevision, setAcceptedRevision] =
     useState<ReviewRevision | null>(null);
@@ -919,24 +922,34 @@ export function RemotePrView({
     usesRevisionDiff ? incomingDetails : undefined,
   );
   if (revision !== acceptedRevision) setAcceptedRevision(revision);
-  const currentHead = usesRevisionDiff
-    ? revision?.details.headSha || undefined
+  const currentComparison = usesRevisionDiff
+    ? reviewComparison(revision?.details)
     : undefined;
+  const sameComparison = sameReviewComparison(
+    currentComparison,
+    incomingComparison,
+  );
   const newRevision =
-    !!incomingHead && !!currentHead && incomingHead !== currentHead;
+    !!currentComparison && !!incomingDetails && !sameComparison;
+  // If the server previously supplied a verified tuple, a partial refresh must
+  // not downgrade it to a head-only comparison.
+  const missingComparison =
+    newRevision &&
+    (!incomingComparison ||
+      (!!currentComparison?.refs && !incomingComparison.refs));
   const targetLegacyDiff = usePrDiff(
     repoPath,
-    incomingHead ? null : number,
+    incomingComparison ? null : number,
     lens,
   );
   const targetRevisionDiff = useRevisionPrDiff(
     repoPath,
     number,
     lens,
-    incomingHead,
-    panelActive,
+    incomingComparison,
+    panelActive && !missingComparison,
   );
-  const targetDiff = incomingHead ? targetRevisionDiff : targetLegacyDiff;
+  const targetDiff = incomingComparison ? targetRevisionDiff : targetLegacyDiff;
 
   const targetReactions = usePrReactions(
     repoPath,
@@ -987,7 +1000,11 @@ export function RemotePrView({
   // do nothing. Declared up here beside `details` because the gates that need it
   // (the update-branch derivation among them) run well before the strip does.
   const detailsStale = hold.holding || detailsPlaceholder || newRevision;
-  const visibleHead = shownNumber === number ? currentHead : undefined;
+  const visibleComparison =
+    shownNumber === number ? currentComparison : undefined;
+  const visibleComparisonKey = visibleComparison
+    ? JSON.stringify(visibleComparison)
+    : undefined;
   useEffect(() => {
     if (
       !panelActive ||
@@ -1013,14 +1030,14 @@ export function RemotePrView({
     repoPath,
     shownNumber,
     lens,
-    visibleHead,
-    panelActive && visibleHead === incomingHead,
+    visibleComparison,
+    panelActive && sameComparison,
   );
   const loadCurrentDiff = async () =>
     prDiff.data ??
-    (visibleHead
+    (visibleComparison
       ? await queryClient.ensureQueryData(
-          revisionPrDiffOptions(repoPath, shownNumber, lens, visibleHead),
+          revisionPrDiffOptions(repoPath, shownNumber, lens, visibleComparison),
         )
       : await queryClient.ensureQueryData(
           prDiffOptions(repoPath, shownNumber, lens),
@@ -1028,6 +1045,7 @@ export function RemotePrView({
   const acceptRevision = () => {
     if (
       !newRevision ||
+      missingComparison ||
       !incomingDetails ||
       targetRevisionDiff.data === undefined
     )
@@ -1470,7 +1488,9 @@ export function RemotePrView({
     lens,
     headSha: contextHead,
     path: contextPath,
-    enabled: provider === "gitlab" && contextDetails !== undefined,
+    comparison: visibleComparison,
+    enabled:
+      provider === "gitlab" && contextDetails !== undefined && !newRevision,
   });
 
   // Palette-only PR actions — mounted here so they live only while a remote PR is
@@ -3250,7 +3270,13 @@ export function RemotePrView({
     onNavigate: () => pickSection("files"),
   });
   const fileHistory = usePrFileHistory(
-    JSON.stringify([repoPath, lens, shownNumber, fileHeadSha ?? null]),
+    JSON.stringify([
+      repoPath,
+      lens,
+      shownNumber,
+      fileHeadSha ?? null,
+      visibleComparisonKey,
+    ]),
     selectedPath ?? effectivePath,
     isSelectedPr &&
       !detailsStale &&
@@ -3455,6 +3481,7 @@ export function RemotePrView({
   });
 
   const quietRefreshFailed =
+    (missingComparison && !details.isFetching) ||
     refreshFailed(details) ||
     (prDiff.data !== undefined && refreshFailed(prDiff)) ||
     (reviewThreads.data !== undefined && refreshFailed(reviewThreads)) ||
@@ -3622,9 +3649,13 @@ export function RemotePrView({
             )}
             <div ref={reviewSearchRef} className="contents">
               <SuppressNestedDiffSearch>
-                <ReviewMrLinkContext value={routeReviewLink}>
-                  {content}
-                </ReviewMrLinkContext>
+                <ReviewComparisonContext
+                  value={{ comparison: visibleComparison, held: newRevision }}
+                >
+                  <ReviewMrLinkContext value={routeReviewLink}>
+                    {content}
+                  </ReviewMrLinkContext>
+                </ReviewComparisonContext>
               </SuppressNestedDiffSearch>
             </div>
             <MrChatSelectionAction
@@ -3634,7 +3665,11 @@ export function RemotePrView({
               onRequest={chatSelection.enqueue}
             />
           </div>
-          {sidebar}
+          <ReviewComparisonContext
+            value={{ comparison: visibleComparison, held: newRevision }}
+          >
+            {sidebar}
+          </ReviewComparisonContext>
         </div>
       </HeldFrame>
     </div>
@@ -4063,6 +4098,8 @@ export function RemotePrView({
               fileSection={fileSections.get(path) ?? ""}
               draftCount={draftCount}
               canCreateThread={canCreateThread}
+              comparisonHeld={newRevision}
+              comparisonKey={visibleComparisonKey}
               lens={lens}
               onClose={onClose}
             />
@@ -4683,7 +4720,9 @@ export function RemotePrView({
                 />
               )}
             </span>
-            {newRevision && targetRevisionDiff.data !== undefined ? (
+            {newRevision &&
+            !missingComparison &&
+            targetRevisionDiff.data !== undefined ? (
               <Button variant="ghost" size="xs" onClick={acceptRevision}>
                 {t("Load new changes")}
               </Button>
@@ -4693,7 +4732,8 @@ export function RemotePrView({
                 size="xs"
                 onClick={() => {
                   void details.refetch();
-                  if (newRevision) void targetRevisionDiff.refetch();
+                  if (newRevision && !missingComparison)
+                    void targetRevisionDiff.refetch();
                   else if (refreshFailed(prDiff)) void prDiff.refetch();
                   if (refreshFailed(reviewThreads))
                     void reviewThreads.refetch();
@@ -4714,7 +4754,7 @@ export function RemotePrView({
           showTrigger={false}
           returnFocusRef={reviewFindTrigger}
           onReturnToPage={(seed) => pageFind.current?.show(seed)}
-          key={`${repoPath}:${lens}:${shownNumber}:${fileHeadSha ?? ""}`}
+          key={`${repoPath}:${lens}:${shownNumber}:${visibleComparisonKey ?? fileHeadSha ?? ""}`}
           sections={fileSections}
           enabled={
             isSelectedPr && !detailsStale && hold.interactive && !diffStale
@@ -6106,6 +6146,7 @@ export function RemotePrView({
           />
           {!filesMissing && (
             <PrFilesPane
+              key={visibleComparisonKey}
               files={pr.files}
               fileRailWidth={
                 aiEnabled && chatIdentity && !chatCollapsed ? 220 : 258

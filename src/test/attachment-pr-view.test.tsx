@@ -274,160 +274,210 @@ function mount(options: { windowTitleSuffix?: string } = {}) {
   return client;
 }
 
-it("keeps the real Review tab, draft and last revision mounted across quiet refreshes", async () => {
-  const storeBefore = useUiStore.getState();
-  const doc = {
-    host: "gitlab.com",
-    repoFullName: "owner/repo",
-    number: 7,
-    title: pr().title,
-    repoPath: REPO,
-    repoName: "repo",
-    url: pr().url,
-  };
-  const id = documentId(doc);
-  const headA = "a".repeat(40);
-  const headB = "b".repeat(40);
-  const path = "src/quiet-refresh.ts";
-  const files = [{ path, additions: 1, deletions: 0 }];
-  const nextPath = "src/quiet-refresh-next.ts";
-  const nextFiles = [{ ...files[0], path: nextPath }];
-  const patch = (name: string) =>
-    `diff --git a/${name} b/${name}\n--- a/${name}\n+++ b/${name}\n@@ -0,0 +1 @@\n+content\n`;
-  const nextDiff = deferred<string>();
-  const server = deferred<PrDetails>();
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: 0 } },
-  });
-  const renderTabs = (focused: string | null) => (
-    <QueryClientProvider client={client}>
-      <ReviewDocumentPanels focused={focused} moving={null} />
-    </QueryClientProvider>
-  );
-  const detailKey = prDetailsOptions(REPO, 7, "origin").queryKey;
-  vi.mocked(forgePrView).mockResolvedValue({
-    ...pr(),
-    body: "Original overview",
-    headSha: headA,
-    files,
-  });
-  vi.mocked(forgePrDiff).mockImplementation((_repo, _number, _lens, head) =>
-    head === headB ? nextDiff.promise : Promise.resolve(patch(path)),
-  );
-
-  try {
-    useUiStore.setState({
-      view: "repo",
+it.each([
+  { change: "new source head", retarget: false, sameHead: false },
+  { change: "same-head retarget", retarget: true, sameHead: true },
+  { change: "same-head updated base", retarget: false, sameHead: true },
+])(
+  "keeps the Review tab and draft through $change",
+  async ({ retarget, sameHead }) => {
+    const storeBefore = useUiStore.getState();
+    const doc = {
+      host: "gitlab.com",
+      repoFullName: "owner/repo",
+      number: 7,
+      title: pr().title,
       repoPath: REPO,
-      repoTab: "pulls",
-      selectedPr: { kind: "remote", id: "7" },
-      workDocuments: { documents: [doc], activeId: id },
+      repoName: "repo",
+      url: pr().url,
+    };
+    const id = documentId(doc);
+    const headA = "a".repeat(40);
+    const headB = sameHead ? headA : "b".repeat(40);
+    const refsA = {
+      baseSha: "1".repeat(40),
+      startSha: "2".repeat(40),
+      headSha: headA,
+    };
+    const refsB = {
+      baseSha: "3".repeat(40),
+      startSha: "4".repeat(40),
+      headSha: headB,
+    };
+    const targetB = retarget ? "release" : "main";
+    const path = "src/quiet-refresh.ts";
+    const files = [{ path, additions: 1, deletions: 0 }];
+    const nextPath = "src/quiet-refresh-next.ts";
+    const nextFiles = [{ ...files[0], path: nextPath }];
+    const patch = (name: string) =>
+      `diff --git a/${name} b/${name}\n--- a/${name}\n+++ b/${name}\n@@ -0,0 +1 @@\n+content\n`;
+    const nextDiff = deferred<string>();
+    const server = deferred<PrDetails>();
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
     });
-    const view = render(renderTabs(id));
-    await screen.findByText("Original overview");
-    await waitFor(() =>
-      expect(forgePrDiff).toHaveBeenCalledWith(REPO, 7, "origin", headA),
+    const renderTabs = (focused: string | null) => (
+      <QueryClientProvider client={client}>
+        <ReviewDocumentPanels focused={focused} moving={null} />
+      </QueryClientProvider>
     );
-    const originalPanel = screen.getByRole("tabpanel");
-    const originalComposer = box();
-    fireEvent.change(originalComposer, {
-      target: { value: "Unsent feedback" },
+    const detailKey = prDetailsOptions(REPO, 7, "origin").queryKey;
+    vi.mocked(forgePrView).mockResolvedValue({
+      ...pr(),
+      body: "Original overview",
+      headSha: headA,
+      gitlabDiffRefs: refsA,
+      files,
     });
+    vi.mocked(forgePrDiff).mockImplementation(
+      (_repo, _number, _lens, comparison) =>
+        comparison?.refs?.baseSha === refsB.baseSha
+          ? nextDiff.promise
+          : Promise.resolve(patch(path)),
+    );
 
-    // Hidden tabs keep their pane and data even after inactive caches expire.
-    view.rerender(renderTabs(null));
-    expect(originalComposer).not.toBeVisible();
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
-    vi.mocked(forgePrView).mockReturnValue(server.promise);
-    await act(async () => {
-      await client.invalidateQueries({
-        queryKey: detailKey,
-        exact: true,
-        refetchType: "none",
+    try {
+      useUiStore.setState({
+        view: "repo",
+        repoPath: REPO,
+        repoTab: "pulls",
+        selectedPr: { kind: "remote", id: "7" },
+        workDocuments: { documents: [doc], activeId: id },
       });
-    });
-    view.rerender(renderTabs(id));
-    expect(screen.getByRole("tabpanel")).toBe(originalPanel);
-    expect(box()).toBe(originalComposer);
-    expect(box()).toHaveValue("Unsent feedback");
-    expect(screen.getByText("Original overview")).toBeVisible();
-    const refreshing = await screen.findByRole("status", {
-      name: "Refreshing review",
-    });
-    expect(refreshing).toBeVisible();
+      const view = render(renderTabs(id));
+      await screen.findByText("Original overview");
+      await waitFor(() =>
+        expect(forgePrDiff).toHaveBeenCalledWith(REPO, 7, "origin", {
+          headSha: headA,
+          targetBranch: "main",
+          refs: refsA,
+        }),
+      );
+      const originalPanel = screen.getByRole("tabpanel");
+      const originalComposer = box();
+      fireEvent.change(originalComposer, {
+        target: { value: "Unsent feedback" },
+      });
 
-    await act(async () =>
-      server.resolve({
-        ...pr(),
-        body: "Updated same revision",
-        headSha: headA,
-        files,
-      }),
-    );
-    await screen.findByText("Updated same revision");
-    expect(
-      screen.queryByRole("status", { name: "Refreshing review" }),
-    ).toBeNull();
+      // Hidden tabs keep their pane and data even after inactive caches expire.
+      view.rerender(renderTabs(null));
+      expect(originalComposer).not.toBeVisible();
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      vi.mocked(forgePrView).mockReturnValue(server.promise);
+      await act(async () => {
+        await client.invalidateQueries({
+          queryKey: detailKey,
+          exact: true,
+          refetchType: "none",
+        });
+      });
+      view.rerender(renderTabs(id));
+      expect(screen.getByRole("tabpanel")).toBe(originalPanel);
+      expect(box()).toBe(originalComposer);
+      expect(box()).toHaveValue("Unsent feedback");
+      expect(screen.getByText("Original overview")).toBeVisible();
+      const refreshing = await screen.findByRole("status", {
+        name: "Refreshing review",
+      });
+      expect(refreshing).toBeVisible();
 
-    vi.mocked(forgePrView).mockRejectedValueOnce(
-      new Error("network unavailable"),
-    );
-    await act(async () => {
-      await client.refetchQueries({ queryKey: detailKey, exact: true });
-    });
-    expect(
-      await screen.findByRole("button", { name: "Retry refresh" }),
-    ).toBeVisible();
-    expect(box()).toBe(originalComposer);
-    expect(screen.getByText("Updated same revision")).toBeVisible();
+      await act(async () =>
+        server.resolve({
+          ...pr(),
+          body: "Updated same revision",
+          headSha: headA,
+          gitlabDiffRefs: refsA,
+          files,
+        }),
+      );
+      await screen.findByText("Updated same revision");
+      expect(
+        screen.queryByRole("status", { name: "Refreshing review" }),
+      ).toBeNull();
 
-    fireEvent.click(button("Changes (1)"));
-    const changedPane = await screen.findByRole("region", {
-      name: "Continuous file changes",
-    });
-    const fileCard = (name: string) =>
-      originalPanel.querySelector(`[data-review-flow-path="${name}"]`);
-    await waitFor(() => expect(fileCard(path)).toBeVisible());
-    changedPane.scrollTop = 42;
+      vi.mocked(forgePrView).mockRejectedValueOnce(
+        new Error("network unavailable"),
+      );
+      await act(async () => {
+        await client.refetchQueries({ queryKey: detailKey, exact: true });
+      });
+      expect(
+        await screen.findByRole("button", { name: "Retry refresh" }),
+      ).toBeVisible();
+      expect(box()).toBe(originalComposer);
+      expect(screen.getByText("Updated same revision")).toBeVisible();
 
-    act(() =>
-      client.setQueryData(detailKey, {
-        ...pr(),
-        body: "New revision overview",
-        headSha: headB,
-        files: nextFiles,
-      }),
-    );
-    await waitFor(() =>
-      expect(forgePrDiff).toHaveBeenCalledWith(REPO, 7, "origin", headB),
-    );
-    expect(screen.queryByText("New revision overview")).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "Load new changes" }),
-    ).toBeNull();
+      fireEvent.click(button("Changes (1)"));
+      const changedPane = await screen.findByRole("region", {
+        name: "Continuous file changes",
+      });
+      const fileCard = (name: string) =>
+        originalPanel.querySelector(`[data-review-flow-path="${name}"]`);
+      await waitFor(() => expect(fileCard(path)).toBeVisible());
+      changedPane.scrollTop = 42;
 
-    expect(fileCard(path)).toBeVisible();
-    expect(changedPane?.scrollTop).toBe(42);
-    await act(async () => nextDiff.resolve(patch(nextPath)));
-    expect(fileCard(path)).toBeVisible();
-    expect(fileCard(nextPath)).toBeNull();
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Load new changes" }),
-    );
-    await waitFor(() => expect(fileCard(nextPath)).toBeVisible());
-    fireEvent.click(button("Conversation (0)"));
-    await screen.findByText("New revision overview");
-    expect(screen.getByRole("tabpanel")).toBe(originalPanel);
-    expect(box()).toBe(originalComposer);
-    expect(box()).toHaveValue("Unsent feedback");
-  } finally {
-    cleanup();
-    useUiStore.setState(storeBefore);
-    client.clear();
-  }
-});
+      if (retarget) {
+        act(() =>
+          client.setQueryData(detailKey, {
+            ...pr(),
+            baseRefName: targetB,
+            headSha: headB,
+            files: nextFiles,
+          }),
+        );
+        expect(
+          await screen.findByRole("button", { name: "Retry refresh" }),
+        ).toBeVisible();
+        expect(
+          screen.queryByRole("button", { name: "Load new changes" }),
+        ).toBeNull();
+        expect(fileCard(path)).toBeVisible();
+      }
+      act(() =>
+        client.setQueryData(detailKey, {
+          ...pr(),
+          body: "New revision overview",
+          headSha: headB,
+          baseRefName: targetB,
+          gitlabDiffRefs: refsB,
+          files: nextFiles,
+        }),
+      );
+      await waitFor(() =>
+        expect(forgePrDiff).toHaveBeenCalledWith(REPO, 7, "origin", {
+          headSha: headB,
+          targetBranch: targetB,
+          refs: refsB,
+        }),
+      );
+      expect(screen.queryByText("New revision overview")).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "Load new changes" }),
+      ).toBeNull();
+
+      expect(fileCard(path)).toBeVisible();
+      expect(changedPane?.scrollTop).toBe(42);
+      await act(async () => nextDiff.resolve(patch(nextPath)));
+      expect(fileCard(path)).toBeVisible();
+      expect(fileCard(nextPath)).toBeNull();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Load new changes" }),
+      );
+      await waitFor(() => expect(fileCard(nextPath)).toBeVisible());
+      fireEvent.click(button("Conversation (0)"));
+      await screen.findByText("New revision overview");
+      expect(screen.getByRole("tabpanel")).toBe(originalPanel);
+      expect(box()).toBe(originalComposer);
+      expect(box()).toHaveValue("Unsent feedback");
+    } finally {
+      cleanup();
+      useUiStore.setState(storeBefore);
+      client.clear();
+    }
+  },
+);
 
 it("opens a link clicked in an actual MR description in its own Review tab", async () => {
   const before = useUiStore.getState();

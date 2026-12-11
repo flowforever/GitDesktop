@@ -1757,17 +1757,17 @@ pub async fn forge_pr_diff(
     repo_path: String,
     number: u64,
     lens: Option<String>,
-    expected_head_sha: Option<String>,
+    expected_comparison: Option<gitlab::ExpectedReviewComparison>,
 ) -> AppResult<String> {
     let provider = detect_non_github(&repo_path).await;
-    if expected_head_sha.is_some() && !matches!(&provider, Some((Provider::GitLab, _))) {
+    if expected_comparison.is_some() && !matches!(&provider, Some((Provider::GitLab, _))) {
         return Err(AppError::InvalidArgument(
             "a revision-checked merge request diff requires GitLab".into(),
         ));
     }
     match provider {
         Some((Provider::GitLab, _)) => {
-            gitlab::diff_pr(&repo_path, number, expected_head_sha.as_deref()).await
+            gitlab::diff_pr(&repo_path, number, expected_comparison.as_ref()).await
         }
         Some((Provider::Bitbucket, _)) => bitbucket::diff_pr(&repo_path, number).await,
         _ => github::diff_pr(&repo_path, number, lens).await,

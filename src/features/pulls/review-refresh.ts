@@ -1,6 +1,34 @@
 import { useEffect, useState } from "react";
 import { usePrDetails, usePrDiff, useRevisionPrDiff } from "@/lib/git/queries";
-import type { PrDetails, RemoteLens } from "@/lib/git/types";
+import type {
+  ExpectedGitLabComparison,
+  PrDetails,
+  RemoteLens,
+} from "@/lib/git/types";
+
+export function reviewComparison(
+  details: PrDetails | undefined,
+): ExpectedGitLabComparison | undefined {
+  if (!details?.headSha || !details.baseRefName) return undefined;
+  return {
+    headSha: details.headSha,
+    targetBranch: details.baseRefName,
+    refs: details.gitlabDiffRefs,
+  };
+}
+
+export function sameReviewComparison(
+  left: ExpectedGitLabComparison | undefined,
+  right: ExpectedGitLabComparison | undefined,
+): boolean {
+  return (
+    left?.headSha === right?.headSha &&
+    left?.targetBranch === right?.targetBranch &&
+    left?.refs?.baseSha === right?.refs?.baseSha &&
+    left?.refs?.startSha === right?.refs?.startSha &&
+    left?.refs?.headSha === right?.refs?.headSha
+  );
+}
 
 export interface ReviewRevision {
   key: string;
@@ -16,10 +44,13 @@ export function updateReviewRevision(
   incoming: PrDetails | undefined,
 ): ReviewRevision | null {
   const accepted = previous?.key === key ? previous : null;
-  if (!incoming?.headSha) return accepted;
+  if (!incoming || !reviewComparison(incoming)) return accepted;
   if (
     accepted &&
-    (accepted.details.headSha !== incoming.headSha ||
+    (!sameReviewComparison(
+      reviewComparison(accepted.details),
+      reviewComparison(incoming),
+    ) ||
       accepted.source === incoming)
   ) {
     return accepted;
@@ -80,35 +111,31 @@ export function useShownReviewDiff(
   repoPath: string,
   shownNumber: number,
   lens: RemoteLens,
-  visibleHead: string | undefined,
+  comparison: ExpectedGitLabComparison | undefined,
   enabled: boolean,
 ) {
-  const legacyDiff = usePrDiff(
-    repoPath,
-    visibleHead ? null : shownNumber,
-    lens,
-  );
+  const legacyDiff = usePrDiff(repoPath, comparison ? null : shownNumber, lens);
   const acceptedDiff = useRevisionPrDiff(
     repoPath,
     shownNumber,
     lens,
-    visibleHead,
+    comparison,
     enabled,
   );
   const [shownPatch, setShownPatch] = useState<{
     key: string;
     text: string;
   } | null>(null);
-  const patchKey = JSON.stringify([repoPath, lens, shownNumber, visibleHead]);
+  const patchKey = JSON.stringify([repoPath, lens, shownNumber, comparison]);
   const patch = shownPatch?.key === patchKey ? shownPatch.text : undefined;
   if (
-    visibleHead &&
+    comparison &&
     acceptedDiff.data !== undefined &&
     acceptedDiff.data !== patch
   ) {
     setShownPatch({ key: patchKey, text: acceptedDiff.data });
   }
-  return visibleHead
+  return comparison
     ? {
         data: acceptedDiff.data ?? patch,
         isError: acceptedDiff.isError,

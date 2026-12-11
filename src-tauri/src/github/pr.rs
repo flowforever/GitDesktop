@@ -6803,6 +6803,14 @@ pub struct CommitCommentOut {
     pub position: Option<u64>,
 }
 
+#[derive(Deserialize, Serialize, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GitLabReviewDiffRefs {
+    pub base_sha: String,
+    pub start_sha: String,
+    pub head_sha: String,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PrDetails {
@@ -6823,6 +6831,9 @@ pub struct PrDetails {
     /// Bitbucket's newest commit (its PR source hash is abbreviated);
     /// null when none could be read.
     pub head_sha: Option<String>,
+    /// Exact comparison served with the GitLab MR file list.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gitlab_diff_refs: Option<GitLabReviewDiffRefs>,
     pub additions: u32,
     pub deletions: u32,
     pub url: String,
@@ -7778,6 +7789,7 @@ pub async fn gh_pr_view(
         base_ref_name: raw.base_ref_name,
         head_ref_name: raw.head_ref_name,
         head_sha: (!raw.head_ref_oid.is_empty()).then_some(raw.head_ref_oid),
+        gitlab_diff_refs: None,
         additions: raw.additions,
         deletions: raw.deletions,
         url: raw.url,
@@ -11229,6 +11241,7 @@ mod tests {
             base_ref_name: String::new(),
             head_ref_name: String::new(),
             head_sha: None,
+            gitlab_diff_refs: None,
             additions: 0,
             deletions: 0,
             url: String::new(),

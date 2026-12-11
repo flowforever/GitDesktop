@@ -17,6 +17,7 @@ import type {
   CiStatus,
   CommitCommentOut,
   DraftCommentIn,
+  ExpectedGitLabComparison,
   ForgeStatus,
   IssueDetails,
   PrDetails,
@@ -613,7 +614,7 @@ export const revisionPrDiffOptions = (
   repo: string,
   number: number,
   lens: RemoteLens,
-  head: string | undefined,
+  comparison: ExpectedGitLabComparison | undefined,
 ) =>
   queryOptions({
     queryKey: [
@@ -623,25 +624,27 @@ export const revisionPrDiffOptions = (
       lens,
       number,
       "diff-revision",
-      head,
+      comparison,
     ] as const,
     queryFn: () => {
-      if (!head) throw new Error("Missing merge request revision");
-      return api.forgePrDiff(repo, number, lens, head);
+      if (!comparison) throw new Error("Missing merge request comparison");
+      return api.forgePrDiff(repo, number, lens, comparison);
     },
-    staleTime: Number.POSITIVE_INFINITY,
+    // Older GitLab instances can omit comparison refs. A head and target branch
+    // alone must not leave a moving target's patch immutable in the cache.
+    staleTime: comparison?.refs ? Number.POSITIVE_INFINITY : 0,
   });
 
 export function useRevisionPrDiff(
   repo: string,
   number: number,
   lens: RemoteLens,
-  head: string | undefined,
+  comparison: ExpectedGitLabComparison | undefined,
   enabled: boolean,
 ) {
   return useQuery({
-    ...revisionPrDiffOptions(repo, number, lens, head),
-    enabled: !!head && enabled,
+    ...revisionPrDiffOptions(repo, number, lens, comparison),
+    enabled: !!comparison && enabled,
   });
 }
 

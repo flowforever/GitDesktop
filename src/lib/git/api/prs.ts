@@ -1,5 +1,6 @@
 import { invoke } from "@/lib/tauri/invoke";
 import type {
+  ExpectedGitLabComparison,
   ForgeProvider,
   ForgeTimelineEvent,
   ForkPrMatch,
@@ -142,13 +143,13 @@ export const forgePrDiff = (
   repoPath: string,
   number: number,
   lens: RemoteLens,
-  expectedHeadSha?: string,
+  expectedComparison?: ExpectedGitLabComparison,
 ) =>
   invoke<string>("forge_pr_diff", {
     repoPath,
     number,
     lens,
-    ...(expectedHeadSha ? { expectedHeadSha } : {}),
+    ...(expectedComparison ? { expectedComparison } : {}),
   });
 
 /** The unified diff for a single commit of a PR/MR (per-commit review view). */
