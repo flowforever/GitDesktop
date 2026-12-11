@@ -8,8 +8,12 @@ type DiagnosticEvent =
   | "update_install_started"
   | "update_installer_ready"
   | "update_install_failed"
-  | "release_notes_loaded"
-  | "release_notes_failed"
+  | "release_notes_api_loaded"
+  | "release_notes_api_rate_limited"
+  | "release_notes_api_timeout"
+  | "release_notes_api_failed"
+  | "release_notes_feed_loaded"
+  | "release_notes_feed_failed"
   | "ui_error";
 
 export function recordDiagnostic(event: DiagnosticEvent) {

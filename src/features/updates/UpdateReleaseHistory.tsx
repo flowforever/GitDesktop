@@ -1,7 +1,6 @@
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useId, useState } from "react";
-import { recordDiagnostic } from "@/lib/diagnostics";
 import { useT } from "@/lib/i18n/runtime";
 import {
   loadReleaseHistory,
@@ -31,7 +30,13 @@ export function UpdateReleaseHistory({
   useEffect(() => {
     if (attempt === null || loaded) return;
     const lifetime = new AbortController();
-    const deadline = setTimeout(() => lifetime.abort(), 15_000);
+    const deadline = setTimeout(
+      () =>
+        lifetime.abort(
+          new DOMException("Release notes deadline", "TimeoutError"),
+        ),
+      15_000,
+    );
     let current = true;
     void loadReleaseHistory(installed, candidate, lifetime.signal)
       .then((history) => {
@@ -47,11 +52,6 @@ export function UpdateReleaseHistory({
       lifetime.abort();
     };
   }, [attempt, candidate, installed, loaded]);
-
-  useEffect(() => {
-    if (result.state === "ready") recordDiagnostic("release_notes_loaded");
-    if (result.state === "failed") recordDiagnostic("release_notes_failed");
-  }, [result.state]);
 
   return (
     <div className="min-h-0 min-w-0">

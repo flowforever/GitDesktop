@@ -30,8 +30,12 @@ pub enum DiagnosticEvent {
     UpdateInstallStarted,
     UpdateInstallerReady,
     UpdateInstallFailed,
-    ReleaseNotesLoaded,
-    ReleaseNotesFailed,
+    ReleaseNotesApiLoaded,
+    ReleaseNotesApiRateLimited,
+    ReleaseNotesApiTimeout,
+    ReleaseNotesApiFailed,
+    ReleaseNotesFeedLoaded,
+    ReleaseNotesFeedFailed,
     UiError,
 }
 
@@ -45,8 +49,12 @@ impl DiagnosticEvent {
             Self::UpdateInstallStarted => "updater.install_started",
             Self::UpdateInstallerReady => "updater.installer_ready",
             Self::UpdateInstallFailed => "updater.install_failed",
-            Self::ReleaseNotesLoaded => "updater.release_notes_loaded",
-            Self::ReleaseNotesFailed => "updater.release_notes_failed",
+            Self::ReleaseNotesApiLoaded => "updater.release_notes_api_loaded",
+            Self::ReleaseNotesApiRateLimited => "updater.release_notes_api_rate_limited",
+            Self::ReleaseNotesApiTimeout => "updater.release_notes_api_timeout",
+            Self::ReleaseNotesApiFailed => "updater.release_notes_api_failed",
+            Self::ReleaseNotesFeedLoaded => "updater.release_notes_feed_loaded",
+            Self::ReleaseNotesFeedFailed => "updater.release_notes_feed_failed",
             Self::UiError => "ui.error",
         }
     }
@@ -142,7 +150,7 @@ fn render_report(
     let mut text = String::from(REPORT_HEADER);
     let _ = writeln!(
         text,
-        "App version: {version}\nPlatform: {} ({})\nRange (UTC): {} to {}\n",
+        "App version at export: {version}\nPlatform: {} ({})\nRange (UTC): {} to {}\n",
         std::env::consts::OS,
         std::env::consts::ARCH,
         format_timestamp(start_ms),
