@@ -1770,8 +1770,9 @@ the displayed code on both sides, check the match count, and use {{key:enter}} /
 case; {{key:escape}} closes the find bar. Expand nearby context or switch to
 **Full file** to search code beyond the partial patch.
 
-**Search MR changes** uses {{kbd:show-in-explorer}} or the search button in the
-Review toolbar, from any Review section. It searches added, removed and context lines
+The Review toolbar search opens the current page find box. Choose **Search entire MR**
+to keep the query and search across changed files, or press {{kbd:show-in-explorer}}
+to open MR-wide search directly. It searches added, removed and context lines
 across the MR's loaded file diffs, grouping results by file. Choose a result to
 open that file, reveal it in the tree and scroll to its **Before** or **After**
 line. {{key:down}} / {{key:up}} select a result; {{key:enter}} opens it. An

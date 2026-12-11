@@ -46,6 +46,6 @@ Review Page 顶部的分组标签可直接切换。**Changes（更改）**原名
 
 Mac 上用 **Option+1/2/3/4**，Windows/Linux 上用 **Alt+1/2/3/4** 切换 **Conversation / Commits / Changes / Review**。Review 不可用时不会响应对应键位。悬停各 Tab 可查看当前快捷键。
 
-**⌘/Ctrl+F** 查找当前区域已加载的文字。在 Changes 中先查当前 diff；没有可搜索的文本 diff 时，打开 MR 改动搜索。**Option/Alt+↑ / ↓** 跳到当前文件上一处或下一处已加载的改动，**⌘/Ctrl+Shift+L** 折叠或展开文件列表。聚焦 AI Chat 和评论框可在命令面板找到，也可自行设键；不会提交评论或改变评审状态。
+点击 Review 工具栏的搜索图标，或按 **⌘/Ctrl+F**，默认查找当前区域已加载的文字；在 Changes 中搜索可见的 diff。点搜索框里的 **全局搜索** 链接，带着同一关键词打开原有弹窗，搜索整个 MR 已加载的改动；点 **返回当前页搜索** 可切回。默认 **⌘/Ctrl+Shift+F** 仍可直接打开全局搜索。**Option/Alt+↑ / ↓** 跳到当前文件上一处或下一处已加载的改动，**⌘/Ctrl+Shift+L** 折叠或展开文件列表。聚焦 AI Chat 和评论框可在命令面板找到，也可自行设键；不会提交评论或改变评审状态。
 
 ![在当前评审区查看搜索匹配](../assets/screenshots/review-keyboard-search.webp)

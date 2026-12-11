@@ -662,6 +662,8 @@ export const zhCN = {
   "Enter opens the selected checkout. Shift+Enter opens the main workspace.":
     "按回车打开选中的检出目录，按 Shift+回车打开主工作区。",
   "Use ↑/↓ to select and Enter to open.": "按 ↑/↓ 选择，按回车打开。",
+  "Search entire MR": "全局搜索",
+  "Back to current page search": "返回当前页搜索",
   "Find in review section": "在当前评审页面查找",
   "Close review search": "关闭评审搜索",
   "Quick navigation": "常用导航",
