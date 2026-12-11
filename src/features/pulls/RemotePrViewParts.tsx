@@ -8,6 +8,7 @@ import {
   type ComponentProps,
   lazy,
   Suspense,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -583,6 +584,15 @@ export function PrFilesPane({
     : placeholderPaneView(diffEntity);
   const diffSlots = useFileSlots(diffTarget);
   const contentRef = useRef<HTMLDivElement>(null);
+  const restoreHeightFocus = useRef<boolean | null>(null);
+  const followsContent = continuous?.follow;
+  useLayoutEffect(() => {
+    if (restoreHeightFocus.current !== followsContent) return;
+    restoreHeightFocus.current = null;
+    contentRef.current
+      ?.querySelector<HTMLButtonElement>("[data-review-height-switch]")
+      ?.focus({ preventScroll: true });
+  }, [followsContent]);
   const flowReady =
     !isPending &&
     !dataIsPlaceholder &&
@@ -793,11 +803,13 @@ export function PrFilesPane({
                         aria-checked={continuous.follow}
                         aria-label={t("Fit file height")}
                         aria-disabled={!interactionEnabled || undefined}
-                        onClick={
-                          interactionEnabled
-                            ? continuous.onToggleHeight
-                            : undefined
-                        }
+                        onClick={(event) => {
+                          if (!interactionEnabled) return;
+                          if (document.activeElement === event.currentTarget)
+                            restoreHeightFocus.current = !continuous.follow;
+                          continuous.onToggleHeight?.();
+                        }}
+                        data-review-height-switch
                         className="review-workbench-follow"
                       />
                     }
@@ -812,7 +824,7 @@ export function PrFilesPane({
                   </TooltipTrigger>
                   <TooltipContent side="bottom" align="end">
                     {t(
-                      "On: fit each file to its content. Off: each file takes up at least one screen.",
+                      "On: scroll all files continuously. Off: scroll one file at a time and keep scrolling past an edge to switch.",
                     )}
                   </TooltipContent>
                 </Tooltip>

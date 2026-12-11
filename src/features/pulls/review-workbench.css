@@ -756,3 +756,73 @@
     padding-inline: 1.5rem;
   }
 }
+
+/* In full-height mode the scroll container has only one file. Keep the preview
+   cue out of its layout and never let it capture the ongoing gesture. */
+.review-paged-frame {
+  position: relative;
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+.review-paged-scroll {
+  --review-sticky-inset: 0px;
+  overscroll-behavior-y: none;
+}
+
+.review-paged-card {
+  min-block-size: 100%;
+}
+
+.review-file-edge-cue {
+  position: absolute;
+  inset-inline-start: 50%;
+  inset-block-end: 0.75rem;
+  display: flex;
+  align-items: center;
+  column-gap: 0.5rem;
+  max-inline-size: min(90%, 31rem);
+  transform: translateX(-50%);
+  padding: 0.3125rem 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  z-index: 4;
+  background: var(--review-panel);
+  color: var(--foreground);
+  font-size: 0.6875rem;
+  pointer-events: none;
+}
+
+.review-file-edge-cue > :first-child {
+  flex: none;
+  color: var(--muted-foreground);
+}
+
+.review-file-edge-cue[data-direction="-1"] {
+  inset-block-start: 2.875rem;
+  inset-block-end: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .review-paged-content[data-file-enter-direction] {
+    animation: review-file-edge-enter 150ms ease-out both;
+  }
+  .review-paged-content[data-file-enter-direction="1"] {
+    --file-edge-entry: 14px;
+  }
+  .review-paged-content[data-file-enter-direction="-1"] {
+    --file-edge-entry: -14px;
+  }
+}
+
+@keyframes review-file-edge-enter {
+  from {
+    transform: translateY(var(--file-edge-entry));
+  }
+  to {
+    transform: translateY(0);
+  }
+}

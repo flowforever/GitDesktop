@@ -7,7 +7,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { PrChangesNav } from "@/features/pulls/PrChangesNav";
 import {
@@ -34,7 +34,7 @@ it("inserts non-changes without mutating the MR file list or duplicating a chang
   expect(changes).toHaveLength(2);
 });
 
-it("draws only the active file until a near-viewport card is observed", () => {
+it("in continuous mode draws only the active file until a near-viewport card is observed", () => {
   const files = Array.from({ length: 40 }, (_, i) => ({ path: String(i) }));
   function Fixture() {
     const scroll = useRef<HTMLDivElement>(null);
@@ -42,7 +42,7 @@ it("draws only the active file until a near-viewport card is observed", () => {
       <PrContinuousFiles
         rows={files}
         active="0"
-        follow={false}
+        follow
         enabled
         jump={null}
         scrollRef={scroll}
@@ -197,7 +197,7 @@ it.each([false, true])(
       </QueryClientProvider>,
     );
     const pane = screen.getByRole("region", {
-      name: "Continuous file changes",
+      name: follow ? "Continuous file changes" : "File changes",
     });
     const card = container.querySelector('[data-review-flow-path="b.ts"]');
     if (!card) throw new Error("Missing active file");
@@ -233,7 +233,7 @@ it.each([false, true])(
     fireEvent.click(next);
     // Centering the first change would put the previous file at the top.
     expect(scrollTo).toHaveBeenLastCalledWith({
-      top: 406,
+      top: follow ? 406 : 264,
       behavior: "instant",
     });
     fireEvent.click(next);
@@ -248,13 +248,88 @@ it.each([false, true])(
 
     fireEvent.click(previous);
     expect(scrollTo).toHaveBeenLastCalledWith({
-      top: 406,
+      top: follow ? 406 : 264,
       behavior: "instant",
     });
     expect(previous).toHaveAttribute("aria-disabled", "true");
     fireEvent.wheel(pane);
     pane.scrollTop = 500;
     fireEvent.scroll(pane);
-    await waitFor(() => expect(onVisible).toHaveBeenLastCalledWith("c.ts"));
+    if (follow)
+      await waitFor(() => expect(onVisible).toHaveBeenLastCalledWith("c.ts"));
+    else expect(onVisible).not.toHaveBeenCalled();
   },
 );
+
+it("only paints the active file and pages after continued wheel input, not on reaching the edge", () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  try {
+    const visit = vi.fn();
+    function Fixture() {
+      const scroll = useRef<HTMLDivElement>(null);
+      const [active, setActive] = useState("b.ts");
+      return (
+        <PrContinuousFiles
+          rows={[{ path: "a.ts" }, { path: "b.ts" }, { path: "c.ts" }]}
+          active={active}
+          follow={false}
+          enabled
+          jump={null}
+          scrollRef={scroll}
+          onVisible={(path) => {
+            visit(path);
+            setActive(path);
+          }}
+          onClosePreview={noOp}
+          renderFile={(row) => <p>Body {row.path}</p>}
+        />
+      );
+    }
+    const { unmount } = render(<Fixture />);
+    const pane = screen.getByRole("region", { name: "File changes" });
+    Object.defineProperties(pane, {
+      clientHeight: { value: 400 },
+      scrollHeight: { value: 900 },
+    });
+    expect(pane.querySelectorAll("[data-review-flow-path]")).toHaveLength(1);
+    const wheel = (deltaY: number) => fireEvent.wheel(pane, { deltaY });
+    const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+    pane.scrollTop = 500;
+    fireEvent.scroll(pane);
+    expect(visit).not.toHaveBeenCalled();
+    wheel(44);
+    expect(screen.queryByText("Next file")).toBeNull();
+    wait(40);
+    wheel(44);
+    expect(screen.getByText("Next file")).toBeVisible();
+    wait(88);
+    expect(screen.queryByText("Next file")).toBeNull();
+    expect(visit).not.toHaveBeenCalled();
+    wheel(44);
+    wait(40);
+    wheel(44);
+    wait(40);
+    wheel(44);
+    wait(40);
+    wheel(44);
+    expect(visit).toHaveBeenCalledExactlyOnceWith("c.ts");
+    expect(screen.getByText("Body c.ts")).toBeVisible();
+    expect(screen.queryByText("Body b.ts")).toBeNull();
+    expect(pane.scrollTop).toBe(0);
+    wait(88);
+    wheel(-44);
+    wait(40);
+    wheel(-44);
+    expect(screen.getByText("Previous file")).toBeVisible();
+    wait(40);
+    wheel(-44);
+    wait(40);
+    wheel(-44);
+    expect(visit.mock.calls).toEqual([["c.ts"], ["b.ts"]]);
+    expect(screen.getByText("Body b.ts")).toBeVisible();
+    expect(pane.scrollTop).toBe(500);
+    unmount();
+  } finally {
+    vi.useRealTimers();
+  }
+});
