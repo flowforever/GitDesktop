@@ -158,7 +158,7 @@ const WORK_ROW_COLUMNS =
   "grid grid-cols-[minmax(0,1fr)_minmax(3.5rem,13%)_minmax(4rem,14%)_1rem] @min-[40rem]/work-list:grid-cols-[minmax(0,1fr)_minmax(5rem,16%)_minmax(4.25rem,12%)_minmax(5rem,15%)_1rem]";
 
 const WORK_MR_ROW_COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_minmax(3.5rem,13%)_minmax(4rem,14%)_1rem] @min-[40rem]/work-list:grid-cols-[minmax(0,1fr)_minmax(5rem,16%)_minmax(4.25rem,12%)_minmax(5rem,15%)_1rem] @min-[50rem]/work-list:grid-cols-[minmax(0,1fr)_minmax(5rem,13%)_minmax(4.25rem,9%)_minmax(5rem,11%)_minmax(6rem,12%)_minmax(4rem,10%)_1rem]";
+  "grid grid-cols-[minmax(0,1fr)_minmax(3.5rem,13%)_minmax(4rem,14%)_1rem] @min-[40rem]/work-list:grid-cols-[minmax(0,1fr)_minmax(5rem,16%)_minmax(4.25rem,12%)_minmax(5rem,15%)_1rem] @min-[50rem]/work-list:grid-cols-[minmax(0,1fr)_minmax(5rem,13%)_minmax(4.25rem,9%)_5.5rem_6.5rem_minmax(4rem,10%)_1rem]";
 
 // Per-provider copy as Records rather than ternary chains, so adding a forge is
 // one entry per surface and no sentence can silently keep another's wording.
@@ -2137,7 +2137,7 @@ function MyWorkRow({
             />
           </span>
           {supportsMrStatuses && (
-            <span className="flex min-w-0 flex-wrap gap-1 @min-[50rem]/work-list:hidden">
+            <span className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 @min-[50rem]/work-list:hidden">
               <WorkMrStatus kind="pipeline" status={mrStatusInfo} />
               <WorkMrStatus kind="approval" status={mrStatusInfo} />
             </span>

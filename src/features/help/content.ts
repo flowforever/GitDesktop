@@ -395,7 +395,7 @@ use for that remote. **Review default** marks that row; without a choice, the
 first matching checkout in recent-open order is used.
 
 The GitLab MR list in **My Works** shows **Pipeline** and **Approval**. In a
-narrow window the status badges move under the title. A dash means the status
+narrow window the icon-and-text statuses move under the title. A dash means the status
 is unavailable, not failed or unapproved.
 
 On macOS, work tabs share the title bar with the window controls. My Works and

@@ -1,19 +1,32 @@
-import { Badge } from "@/components/ui/badge";
+import {
+  CalendarBlankIcon,
+  CheckCircleIcon,
+  CircleNotchIcon,
+  ClockIcon,
+  HandPalmIcon,
+  MinusCircleIcon,
+  ProhibitIcon,
+  ShieldCheckIcon,
+  ShieldWarningIcon,
+  XCircleIcon,
+} from "@phosphor-icons/react";
 import type { WorkMergeRequestStatus } from "@/lib/git/types/gitlab-work";
 import { useT } from "@/lib/i18n/runtime";
+import { cn } from "@/lib/utils";
 
-const PIPELINE_LABELS = {
-  success: "Passed",
-  failed: "Failed",
-  running: "Running",
-  pending: "Pending",
-  created: "Pending",
-  preparing: "Pending",
-  scheduled: "Scheduled",
-  waiting_for_resource: "Waiting",
-  manual: "Manual",
-  skipped: "Skipped",
-  canceled: "Canceled",
+const pending = ["Pending", ClockIcon, "text-warning", true] as const;
+const PIPELINE = {
+  success: ["Passed", CheckCircleIcon, "text-success", false],
+  failed: ["Failed", XCircleIcon, "text-destructive", true],
+  running: ["Running", CircleNotchIcon, "text-info", true],
+  pending,
+  created: pending,
+  preparing: pending,
+  scheduled: ["Scheduled", CalendarBlankIcon, "text-muted-foreground", false],
+  waiting_for_resource: ["Waiting", ClockIcon, "text-warning", true],
+  manual: ["Manual", HandPalmIcon, "text-warning", true],
+  skipped: ["Skipped", MinusCircleIcon, "text-muted-foreground", false],
+  canceled: ["Canceled", ProhibitIcon, "text-muted-foreground", false],
 } as const;
 
 export function WorkMrStatus({
@@ -25,43 +38,43 @@ export function WorkMrStatus({
 }) {
   const t = useT();
   const pipeline = status?.pipelineStatus;
-  const pipelineText =
-    pipeline && Object.hasOwn(PIPELINE_LABELS, pipeline)
-      ? PIPELINE_LABELS[pipeline as keyof typeof PIPELINE_LABELS]
-      : undefined;
   const name = kind === "pipeline" ? t("Pipeline") : t("Approval");
-  const label =
+  const presentation =
     kind === "pipeline"
-      ? pipelineText && t(pipelineText)
+      ? pipeline && Object.hasOwn(PIPELINE, pipeline)
+        ? PIPELINE[pipeline as keyof typeof PIPELINE]
+        : undefined
       : status?.approved === true
-        ? t("Approved")
+        ? (["Approved", ShieldCheckIcon, "text-success", false] as const)
         : status?.approved === false
-          ? t("Not approved")
+          ? (["Not approved", ShieldWarningIcon, "text-warning", true] as const)
           : undefined;
-  const color =
-    kind === "pipeline"
-      ? pipeline === "success"
-        ? "text-success"
-        : pipeline === "failed"
-          ? "text-destructive"
-          : "text-muted-foreground"
-      : status?.approved === true
-        ? "text-success"
-        : "text-muted-foreground";
+  const [key, Icon, tone, emphasize] = presentation ?? [];
+  const label = key ? t(key) : t("Not available");
+
+  // These are read-only metadata inside a listbox option. Keep the visible
+  // text (or its screen-reader equivalent) in the option's accessible name
+  // without adding tab stops to the keyboard-navigated list.
   return (
-    <Badge
-      variant="outline"
-      className={`h-5 min-w-0 max-w-full rounded-[4px] px-1.5 font-medium ${color}`}
+    <span
+      title={`${name}: ${label}`}
+      className={cn(
+        "inline-flex min-w-0 max-w-full items-center gap-1.5 align-middle text-xs",
+        emphasize ? tone : "text-muted-foreground",
+      )}
     >
       <span className="sr-only">{name}: </span>
-      {label ? (
-        <span className="truncate">{label}</span>
+      {Icon ? (
+        <>
+          <Icon aria-hidden className={cn("size-3.5 shrink-0", tone)} />
+          <span className="truncate">{label}</span>
+        </>
       ) : (
         <>
           <span aria-hidden>—</span>
-          <span className="sr-only">{t("Not available")}</span>
+          <span className="sr-only">{label}</span>
         </>
       )}
-    </Badge>
+    </span>
   );
 }

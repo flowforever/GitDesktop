@@ -1,0 +1,1 @@
+- Make Pipeline and Approval easier to scan in My Works with compact, borderless icons and short labels that highlight failures and pending states.
