@@ -110,12 +110,13 @@ type SideRead =
 function sideRead(read: {
   data: FileBytes | null | undefined;
   isPending: boolean;
+  errorUpdateCount: number;
   isError: boolean;
   error: unknown;
 }): SideRead {
   if (read.data !== undefined) return { bytes: read.data };
-  if (read.isPending) return { pending: true };
-  if (!read.isError) return { bytes: null };
+  if (read.isPending && !read.errorUpdateCount) return { pending: true };
+  if (!read.isError && !read.errorUpdateCount) return { bytes: null };
   return {
     error:
       isAppError(read.error) && read.error.kind === "invalidArgument"
@@ -295,6 +296,9 @@ export function ImagePanes({
 }) {
   const oldFile = useFileAtRev(repoPath, revs.old, oldPath, true);
   const newFile = useFileAtRev(repoPath, revs.new, filePath, true);
+  const pending =
+    (oldFile.isPending && oldFile.errorUpdateCount === 0) ||
+    (newFile.isPending && newFile.errorUpdateCount === 0);
   return (
     <ImageComparisonPanes
       id={JSON.stringify([repoPath, filePath, oldPath, revs])}
@@ -302,10 +306,7 @@ export function ImagePanes({
       oldPath={oldPath}
       oldRead={sideRead(oldFile)}
       newRead={sideRead(newFile)}
-      pending={
-        (oldFile.isPending && oldFile.errorUpdateCount === 0) ||
-        (newFile.isPending && newFile.errorUpdateCount === 0)
-      }
+      pending={pending}
       retryOld={() => void oldFile.refetch()}
       retryNew={() => void newFile.refetch()}
     />

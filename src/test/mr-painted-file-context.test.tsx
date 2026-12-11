@@ -300,9 +300,10 @@ describe("non-code MR Diff provenance", () => {
     const imageButton = await screen.findByRole("button", {
       name: "Image",
     });
-    expect(
-      screen.getByRole("button", { name: "Text" }),
-    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Text" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(gitPrSnapshotComparison).not.toHaveBeenCalled();
     fireEvent.click(imageButton);
     const img = await screen.findByAltText("Added");
@@ -313,9 +314,10 @@ describe("non-code MR Diff provenance", () => {
     fireEvent.load(img);
     fireEvent.click(screen.getByRole("button", { name: "Text" }));
     await waitFor(() => expect(screen.queryByAltText("Added")).toBeNull());
-    expect(
-      screen.getByRole("button", { name: "Text" }),
-    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Text" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it.each([
