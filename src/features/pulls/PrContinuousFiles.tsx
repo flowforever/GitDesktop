@@ -25,6 +25,7 @@ import {
   emptyFileEdgeGesture,
   FILE_EDGE_IDLE_MS,
   type FileScrollDirection,
+  fileEdgePullOffset,
 } from "./pr-file-edge-gesture";
 
 const HEIGHT_KEY = "gitdesktop.review.follow-file-content";
@@ -554,12 +555,15 @@ function PrPagedFiles({
   const index = rows.findIndex((row) => row.path === active);
   const row = rows[Math.max(0, index)];
   const path = row?.path;
+  const hasFile = path !== undefined;
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
   const [cue, setCue] = useState<{
     path: string;
     neighbor: string;
     direction: FileScrollDirection;
   } | null>(null);
+  const frame = useRef<HTMLDivElement | null>(null);
+  const sheet = useRef<HTMLDivElement | null>(null);
   const content = useRef<HTMLElement | null>(null);
   const landing = useRef<{
     path: string;
@@ -570,17 +574,28 @@ function PrPagedFiles({
   const quietTimer = useRef(0);
   const detachPin = useRef<(() => void) | null>(null);
 
+  const endPull = useCallback(() => {
+    const view = sheet.current;
+    if (!view) return;
+    view.removeAttribute("data-edge-pulling");
+    view.style.removeProperty("--review-edge-translation");
+  }, []);
+  const cancelGesture = useCallback(() => {
+    window.clearTimeout(quietTimer.current);
+    wheel.current = emptyFileEdgeGesture;
+    setCue(null);
+    endPull();
+  }, [endPull]);
+
   const handleWheel = useEffectEvent((event: WheelEvent) => {
     const host = scrollRef.current;
     if (!host || !path) return;
     if (!enabled || host.querySelector("[data-diff-line-widget]")) {
-      setCue(null);
-      wheel.current = emptyFileEdgeGesture;
+      cancelGesture();
       return;
     }
     if (isModWheel(event) || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) {
-      setCue(null);
-      wheel.current = emptyFileEdgeGesture;
+      cancelGesture();
       return;
     }
     if (
@@ -590,11 +605,18 @@ function PrPagedFiles({
           "textarea, input, select, [contenteditable=true], [role=menu], [role=dialog]",
         ))
     ) {
-      setCue(null);
-      wheel.current = emptyFileEdgeGesture;
+      cancelGesture();
       return;
     }
-    detachPin.current?.();
+    // The fixed frame still receives the gesture when the moving sheet puts
+    // the pointer above or below the code region.
+    if (
+      event.target instanceof Node &&
+      !host.contains(event.target) &&
+      wheel.current.cueSince === undefined &&
+      !wheel.current.switched
+    )
+      return;
     const direction: FileScrollDirection = event.deltaY > 0 ? 1 : -1;
     const neighbor = rows[Math.max(0, index) + direction];
     const limit = host.scrollHeight - host.clientHeight;
@@ -607,26 +629,40 @@ function PrPagedFiles({
         : event.deltaMode === 2
           ? host.clientHeight
           : 1);
+    const now = performance.now();
+    const carry =
+      wheel.current.switched &&
+      wheel.current.direction === direction &&
+      now - wheel.current.at < FILE_EDGE_IDLE_MS;
+    if (!carry) detachPin.current?.();
     const result = advanceFileEdgeGesture(wheel.current, {
-      now: performance.now(),
+      now,
       delta: pixels,
       atEdge: edge && Boolean(neighbor),
       discrete: event.deltaMode !== 0,
     });
     wheel.current = result.next;
-    if (edge) event.preventDefault();
+    if (edge || carry) event.preventDefault();
     if (result.cue && neighbor) {
+      const view = sheet.current;
+      if (view) {
+        view.setAttribute("data-edge-pulling", "");
+        view.style.setProperty(
+          "--review-edge-translation",
+          `0 ${fileEdgePullOffset(direction, result.next.distance)}px`,
+        );
+      }
       setCue((previous) =>
         previous?.neighbor === neighbor.path && previous.path === path
           ? previous
           : { path, neighbor: neighbor.path, direction },
       );
-    } else setCue(null);
-    window.clearTimeout(quietTimer.current);
-    quietTimer.current = window.setTimeout(() => {
-      wheel.current = emptyFileEdgeGesture;
+    } else {
       setCue(null);
-    }, FILE_EDGE_IDLE_MS);
+      endPull();
+    }
+    window.clearTimeout(quietTimer.current);
+    quietTimer.current = window.setTimeout(cancelGesture, FILE_EDGE_IDLE_MS);
     if (result.switchFile && neighbor) {
       landing.current = { path: neighbor.path, direction };
       onVisible(neighbor.path);
@@ -636,6 +672,7 @@ function PrPagedFiles({
   useLayoutEffect(() => {
     const host = scrollRef.current;
     if (!host) return;
+    endPull();
     setCue(null);
     const pending = landing.current;
     const explicitJump = lastJumpSequence.current !== jump?.sequence;
@@ -666,15 +703,15 @@ function PrPagedFiles({
     const until = window.setTimeout(dispose, 1200);
     detachPin.current = dispose;
     return dispose;
-  }, [path, jump?.sequence, scrollRef]);
+  }, [path, jump?.sequence, scrollRef, endPull]);
 
   useEffect(() => {
-    const host = scrollRef.current;
+    if (!hasFile) return;
+    const host = frame.current;
     if (!host) return;
     const cancel = () => {
       detachPin.current?.();
-      wheel.current = emptyFileEdgeGesture;
-      setCue(null);
+      cancelGesture();
     };
     const onWheel = (event: WheelEvent) => handleWheel(event);
     host.addEventListener("wheel", onWheel, { passive: false });
@@ -692,7 +729,11 @@ function PrPagedFiles({
       host.removeEventListener("pointerleave", cancel);
       window.removeEventListener("blur", cancel);
     };
-  }, [scrollRef]);
+  }, [cancelGesture, hasFile]);
+
+  useEffect(() => {
+    if (!enabled) cancelGesture();
+  }, [enabled, cancelGesture]);
 
   if (!row) return null;
   const direction =
@@ -711,65 +752,67 @@ function PrPagedFiles({
     return true;
   };
   return (
-    <div className="review-paged-frame" data-review-paged-frame>
-      <ReviewFileHeader
-        row={row}
-        current
-        onClosePreview={onClosePreview}
-        attachHeader={setTarget}
-        actions={renderHeaderActions?.(row, scrollToChange)}
-      />
-      <div className="review-paged-viewport">
-        <div
-          ref={scrollRef}
-          role="region"
-          aria-label={t("File changes")}
-          tabIndex={0}
-          className="review-continuous-flow review-paged-scroll ph-no-capture"
-          data-follow-content="false"
-          data-mr-review-scroller
-          data-mr-review-flow
-        >
-          <section
-            key={row.path}
-            ref={content}
-            data-review-flow-path={row.path}
-            data-review-flow-body="true"
-            data-flow-current="true"
-            className="review-continuous-card review-paged-card"
-          >
-            <div
-              className="review-paged-content"
-              data-file-enter-direction={direction}
-            >
-              <DiffPaneHold.Provider
-                value={{
-                  phase: "shown",
-                  interactive: enabled,
-                  reportSettled: noGate,
-                }}
-              >
-                <DiffPathControlsHost.Provider value={target}>
-                  {renderFile(row)}
-                </DiffPathControlsHost.Provider>
-              </DiffPaneHold.Provider>
-            </div>
-          </section>
-        </div>
-        {shownCue && (
+    <div ref={frame} className="review-paged-frame" data-review-paged-frame>
+      <div ref={sheet} className="review-paged-sheet">
+        <ReviewFileHeader
+          row={row}
+          current
+          onClosePreview={onClosePreview}
+          attachHeader={setTarget}
+          actions={renderHeaderActions?.(row, scrollToChange)}
+        />
+        <div className="review-paged-viewport">
           <div
-            className="review-file-edge-cue"
-            data-direction={shownCue.direction}
+            ref={scrollRef}
+            role="region"
+            aria-label={t("File changes")}
+            tabIndex={0}
+            className="review-continuous-flow review-paged-scroll ph-no-capture"
+            data-follow-content="false"
+            data-mr-review-scroller
+            data-mr-review-flow
           >
-            <span>
-              {t(shownCue.direction === 1 ? "Next file" : "Previous file")}
-            </span>
-            <PathText
-              path={shownCue.neighbor}
-              className="min-w-0 truncate font-mono"
-            />
+            <section
+              key={row.path}
+              ref={content}
+              data-review-flow-path={row.path}
+              data-review-flow-body="true"
+              data-flow-current="true"
+              className="review-continuous-card review-paged-card"
+            >
+              <div
+                className="review-paged-content"
+                data-file-enter-direction={direction}
+              >
+                <DiffPaneHold.Provider
+                  value={{
+                    phase: "shown",
+                    interactive: enabled,
+                    reportSettled: noGate,
+                  }}
+                >
+                  <DiffPathControlsHost.Provider value={target}>
+                    {renderFile(row)}
+                  </DiffPathControlsHost.Provider>
+                </DiffPaneHold.Provider>
+              </div>
+            </section>
           </div>
-        )}
+          {shownCue && (
+            <div
+              className="review-file-edge-cue"
+              data-direction={shownCue.direction}
+            >
+              <span>
+                {t(shownCue.direction === 1 ? "Next file" : "Previous file")}
+              </span>
+              <PathText
+                path={shownCue.neighbor}
+                className="min-w-0 truncate font-mono"
+              />
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

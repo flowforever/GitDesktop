@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import {
   advanceFileEdgeGesture,
   emptyFileEdgeGesture,
+  fileEdgePullOffset,
 } from "@/features/pulls/pr-file-edge-gesture";
 
 function replay(events: [number, number, boolean][]) {
@@ -119,4 +120,24 @@ it("keeps the cue readable through small fluctuations without paging early", () 
   expect(result.slice(1, 12).every((event) => event.cue)).toBe(true);
   expect(result.slice(0, 12).some((event) => event.switchFile)).toBe(false);
   expect(result[12].switchFile).toBe(true);
+});
+
+it("counts 80 pixels of fresh edge input, not progress toward the edge", () => {
+  const result = replay([
+    [0, 290, false],
+    ...Array.from({ length: 16 }, (_, i): [number, number, boolean] => [
+      (i + 1) * 16,
+      5,
+      true,
+    ]),
+  ]);
+  expect(result.slice(0, 16).every((event) => !event.switchFile)).toBe(true);
+  expect(result[16].switchFile).toBe(true);
+});
+it("dampens visual movement in either direction and caps it at 20 pixels", () => {
+  expect(fileEdgePullOffset(1, 0)).toBe(0);
+  expect(fileEdgePullOffset(1, 24)).toBeGreaterThan(0);
+  expect(fileEdgePullOffset(1, 24)).toBeLessThan(20);
+  expect(fileEdgePullOffset(1, 80)).toBe(20);
+  expect(fileEdgePullOffset(-1, 150)).toBe(-20);
 });

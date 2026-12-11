@@ -1,1 +1,1 @@
-- Scroll to the previous or next file from Full file with Fit file height off. The file toolbar stays above the code scrollbar. The adjacent-file hint stays readable while you keep scrolling.
+- Scroll to the previous or next file from Full file with Fit file height off. The file toolbar stays above the code scrollbar. Keep scrolling past the edge to see a light elastic pull and a readable adjacent-file hint. Stop or reverse before switching to spring back.

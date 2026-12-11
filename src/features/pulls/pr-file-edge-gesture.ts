@@ -2,7 +2,8 @@
 // input after reaching the edge, tolerating small changes in trackpad deltas.
 export const FILE_EDGE_IDLE_MS = 88;
 const MIN_CUE_MS = 170;
-const MIN_DISTANCE = 40;
+const SWITCH_DISTANCE = 80;
+const MAX_PULL = 20;
 const MIN_TICKS = 3;
 export type FileScrollDirection = -1 | 1;
 
@@ -27,6 +28,14 @@ export const emptyFileEdgeGesture: FileEdgeGesture = {
   momentum: false,
   switched: false,
 };
+
+export function fileEdgePullOffset(
+  direction: FileScrollDirection,
+  distance: number,
+) {
+  const progress = Math.max(0, Math.min(1, distance / SWITCH_DISTANCE));
+  return direction * MAX_PULL * (1 - (1 - progress) ** 1.45);
+}
 
 export function advanceFileEdgeGesture(
   previous: FileEdgeGesture,
@@ -80,7 +89,7 @@ export function advanceFileEdgeGesture(
     momentum: false,
     decliningTicks,
     cueSince,
-    distance: Math.min(step, 35) + (continuing ? prior.distance : 0),
+    distance: step + (continuing ? prior.distance : 0),
     ticks,
   };
   const switchFile =
@@ -88,7 +97,7 @@ export function advanceFileEdgeGesture(
     next.ticks >= MIN_TICKS &&
     cueSince !== undefined &&
     now - cueSince >= MIN_CUE_MS &&
-    next.distance >= MIN_DISTANCE;
+    next.distance >= SWITCH_DISTANCE;
   next.switched = switchFile;
   return { next, cue: !switchFile && cueSince !== undefined, switchFile };
 }
