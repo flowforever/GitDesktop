@@ -12,6 +12,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   type ClipboardEvent,
   type RefObject,
+  useContext,
   useEffect,
   useEffectEvent,
   useId,
@@ -42,6 +43,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { HighlightedCode } from "@/features/diff/HighlightedCode";
+import { ReviewComparisonContext } from "@/features/pulls/review-comparison-context";
 import {
   AGENT_LABELS,
   AgentPicker,
@@ -178,6 +180,10 @@ function ScopedMrChat({
 }: MrChatSidebarProps) {
   const t = useT();
   const panelActive = usePanelActive();
+  const review = useContext(ReviewComparisonContext);
+  const comparisonKey = review.comparison
+    ? JSON.stringify(review.comparison)
+    : undefined;
   const panelEnabled = interactive && panelActive;
   const queryClient = useQueryClient();
   const settings = useSettings();
@@ -424,7 +430,8 @@ function ScopedMrChat({
   const live = useRef(true);
   const currentEnabled = useLatestRef(enabled);
   const currentHead = useLatestRef(context.headSha);
-  const attachmentHead = useRef(context.headSha);
+  const attachmentIdentity = JSON.stringify([context.headSha, comparisonKey]);
+  const attachmentScope = useRef(attachmentIdentity);
   const fileRead = useRef(0);
   const handledSelection = useRef<string | null>(null);
   const headingId = useId();
@@ -435,9 +442,12 @@ function ScopedMrChat({
   );
   const permissionsHint = `${permissionOption?.label ?? "Permissions"}: ${permissionOption?.description ?? ""} Working checkout: ${context.repoPath}`;
   const code = useMrChatCodeContext(codeHostRef, context.headSha, enabled);
-  const activeAttachments = attachments.filter(
-    (attachment) => attachment.headSha === context.headSha,
-  );
+  const activeAttachments =
+    attachmentScope.current === attachmentIdentity
+      ? attachments.filter(
+          (attachment) => attachment.headSha === context.headSha,
+        )
+      : [];
   const currentForm = useLatestRef({
     text: draft.value,
     sessionId: session?.id ?? null,
@@ -477,14 +487,14 @@ function ScopedMrChat({
       });
   }, []);
   useEffect(() => {
-    if (attachmentHead.current === context.headSha) return;
-    attachmentHead.current = context.headSha;
+    if (attachmentScope.current === attachmentIdentity) return;
+    attachmentScope.current = attachmentIdentity;
     fileRead.current++;
     setLoadingFile(false);
     setPreparingContext(false);
     setAttachments([]);
     setAttachmentError(null);
-  }, [context.headSha]);
+  }, [attachmentIdentity]);
 
   const focusComposer = () => composerRef.current?.focus();
   const chooseConversation = (id: string | null) => {
@@ -548,6 +558,7 @@ function ScopedMrChat({
       file.headSha,
       file.lookupPath,
       lens,
+      review.comparison,
     );
     const comparison = queryClient.getQueryData(options.queryKey);
     if (
@@ -625,6 +636,7 @@ function ScopedMrChat({
             file.headSha,
             file.lookupPath,
             lens,
+            review.comparison,
           ),
         );
         attachment = fromComparison(file);
@@ -662,6 +674,7 @@ function ScopedMrChat({
         context.headSha,
         lookupPath,
         lens,
+        review.comparison,
       ).queryKey,
     );
     const source = queryClient.getQueryData(
@@ -763,6 +776,7 @@ function ScopedMrChat({
       file.headSha,
       file.lookupPath,
       lens,
+      review.comparison,
     );
     const cached = comparisonFileContext(
       file,
