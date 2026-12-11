@@ -1,8 +1,11 @@
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import {
   Fragment,
+  type Ref,
+  type RefObject,
   useDeferredValue,
   useEffect,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
@@ -18,6 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import type { DiffFindSeed } from "@/features/diff/DiffTextSearch";
 import { literalSearchPattern } from "@/features/diff/text-search";
 import {
   LAYOUT_COMPOSER_HELD,
@@ -26,6 +30,7 @@ import {
 import { useCloseSettled } from "@/features/repository/publish-confirm";
 import { formatBinding } from "@/lib/hotkeys/binding";
 import { useEffectiveBindings, useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { useT } from "@/lib/i18n/runtime";
 import { listKeyboardNav } from "@/lib/list-keyboard-nav";
 import { useUiStore } from "@/lib/stores/ui";
 import { useLatestRef } from "@/lib/use-latest-ref";
@@ -57,6 +62,10 @@ function SearchSnippet({
   return parts;
 }
 
+export interface PrDiffSearchHandle {
+  show: (seed?: DiffFindSeed) => boolean;
+}
+
 /** Search the MR patch already loaded by the view, independent of AI settings. */
 export function PrDiffSearch({
   sections,
@@ -67,6 +76,10 @@ export function PrDiffSearch({
   incomplete,
   onRetry,
   onSelect,
+  ref,
+  showTrigger = true,
+  onReturnToPage,
+  returnFocusRef,
 }: {
   sections: ReadonlyMap<string, string>;
   enabled: boolean;
@@ -76,7 +89,12 @@ export function PrDiffSearch({
   incomplete: boolean;
   onRetry: () => void;
   onSelect: (match: PrDiffSearchMatch) => void | boolean;
+  ref?: Ref<PrDiffSearchHandle>;
+  showTrigger?: boolean;
+  onReturnToPage?: (seed: DiffFindSeed) => void;
+  returnFocusRef?: RefObject<HTMLButtonElement | null>;
 }) {
+  const t = useT();
   const panelActive = usePanelActive();
   const available = enabled && panelActive;
   const [open, setOpen] = useState(false);
@@ -85,7 +103,7 @@ export function PrDiffSearch({
   const [active, setActive] = useState(-1);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const selectionVersion = useRef(0);
-  const live = useLatestRef({ available, onSelect });
+  const live = useLatestRef({ available, onSelect, onReturnToPage });
   const closing = useCloseSettled(open && available);
   useEffect(() => {
     if (!available) selectionVersion.current++;
@@ -109,18 +127,25 @@ export function PrDiffSearch({
   const binding =
     bindings.get("search-pr-changes") ?? bindings.get("show-in-explorer");
   const hint = binding ? formatBinding(binding) : null;
-  function show() {
+  function show(seed?: DiffFindSeed): boolean {
+    if (!available) return false;
     if (
       !open &&
       triggerRef.current?.closest('[inert],[hidden],[aria-hidden="true"]')
     )
-      return;
+      return false;
     if (lineComposerOpen()) {
       toast.info(LAYOUT_COMPOSER_HELD);
-      return;
+      return false;
+    }
+    if (seed) {
+      setQuery(seed.query);
+      setMatchCase(seed.matchCase);
+      setActive(-1);
     }
     selectionVersion.current++;
     setOpen(true);
+    return true;
   }
   async function choose(match: PrDiffSearchMatch) {
     if (!available || query !== deferredQuery) return;
@@ -137,7 +162,21 @@ export function PrDiffSearch({
       return;
     if (live.current.onSelect(match) === false) setOpen(true);
   }
-  useHotkeyAction("search-pr-changes", show, available);
+  async function returnToPage() {
+    const version = ++selectionVersion.current;
+    const epoch = useUiStore.getState().interactionEpoch;
+    setOpen(false);
+    await closing.waitClosed();
+    if (
+      selectionVersion.current === version &&
+      live.current.available &&
+      useUiStore.getState().interactionEpoch === epoch
+    )
+      live.current.onReturnToPage?.({ query, matchCase });
+  }
+
+  useImperativeHandle(ref, () => ({ show }));
+  useHotkeyAction("search-pr-changes", () => show(), available);
   const navigation = listKeyboardNav({
     items: results.matches,
     activeIndex: index,
@@ -147,17 +186,19 @@ export function PrDiffSearch({
   });
   return (
     <>
-      <Button
-        ref={triggerRef}
-        variant="ghost"
-        size="icon-xs"
-        aria-label="Search MR changes"
-        title={hint ? `Search MR changes (${hint})` : "Search MR changes"}
-        disabled={!available}
-        onClick={show}
-      >
-        <MagnifyingGlassIcon aria-hidden />
-      </Button>
+      {showTrigger && (
+        <Button
+          ref={triggerRef}
+          variant="ghost"
+          size="icon-xs"
+          aria-label="Search MR changes"
+          title={hint ? `Search MR changes (${hint})` : "Search MR changes"}
+          disabled={!available}
+          onClick={() => show()}
+        >
+          <MagnifyingGlassIcon aria-hidden />
+        </Button>
+      )}
       <Dialog
         open={open && available}
         onOpenChange={(next) => {
@@ -169,6 +210,7 @@ export function PrDiffSearch({
         <DialogContent
           className="ph-no-capture flex max-h-[80vh] min-h-0 flex-col gap-3 sm:max-w-2xl"
           onKeyDown={navigation}
+          finalFocus={returnFocusRef}
         >
           <DialogHeader>
             <DialogTitle>Search MR changes</DialogTitle>
@@ -209,6 +251,15 @@ export function PrDiffSearch({
             >
               Aa
             </Button>
+            {onReturnToPage && (
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={() => void returnToPage()}
+              >
+                {t("Back to current page search")}
+              </Button>
+            )}
           </div>
           {incomplete && (
             <p role="status" className="text-xs text-muted-foreground">

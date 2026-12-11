@@ -382,7 +382,7 @@ describe("RemotePrView LGTM comment shortcut", () => {
 });
 
 describe("RemotePrView MR-wide search", () => {
-  it("keeps the same search available on Changes and Commits", async () => {
+  it("starts with page search and switches scope without losing the query", async () => {
     const before = useUiStore.getState();
     const first = "src/first.ts";
     const second = "src/second.ts";
@@ -415,20 +415,43 @@ describe("RemotePrView MR-wide search", () => {
         screen.getByRole("navigation", { name: "Review sections" }),
       );
       await user.click(nav.getByRole("button", { name: /^Changes/ }));
-      const trigger = nav.getByRole("button", { name: "Search MR changes" });
+      const trigger = nav.getByRole("button", {
+        name: "Find in review section",
+      });
+      expect(
+        nav.queryByRole("button", { name: "Search MR changes" }),
+      ).toBeNull();
       await user.click(trigger);
+      const page = await screen.findByRole("search", {
+        name: "Diff text search",
+      });
+      await user.type(
+        within(page).getByRole("searchbox"),
+        "global-review-needle",
+      );
+      await user.click(
+        within(page).getByRole("button", { name: "Search entire MR" }),
+      );
       const modal = await screen.findByRole("dialog", {
         name: "Search MR changes",
       });
-      await user.type(
-        within(modal).getByRole("searchbox"),
+      expect(within(modal).getByRole("searchbox")).toHaveValue(
         "global-review-needle",
       );
       expect(
         await within(modal).findByText("2 matching lines in 2 files"),
       ).toBeVisible();
-      await user.keyboard("{Escape}");
-      await waitFor(() => expect(modal).not.toBeInTheDocument());
+      await user.click(
+        within(modal).getByRole("button", {
+          name: "Back to current page search",
+        }),
+      );
+      const returned = await screen.findByRole("search", {
+        name: "Diff text search",
+      });
+      expect(within(returned).getByRole("searchbox")).toHaveValue(
+        "global-review-needle",
+      );
       await user.click(nav.getByRole("button", { name: /^Commits/ }));
       expect(trigger).toBeVisible();
       act(() => {
@@ -647,10 +670,10 @@ describe("RemotePrView header disclosure", () => {
     }
     expect(header).toContainElement(button("GitLab"));
     expect(actions).toContainElement(button("GitLab"));
-    expect(actions).not.toContainElement(button("Search MR changes"));
+    expect(actions).not.toContainElement(button("Find in review section"));
     expect(
       screen.getByRole("navigation", { name: "Review sections" }),
-    ).toContainElement(button("Search MR changes"));
+    ).toContainElement(button("Find in review section"));
   });
 
   it("hides the clean banner and still warns when the next check finds conflicts", async () => {

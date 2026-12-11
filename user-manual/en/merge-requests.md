@@ -6,7 +6,7 @@ The repository tab opens directly to the search and filter toolbar.
 
 **My Works** is the cross-project GitLab inbox. It groups your MRs, team-label matches, mentions, To-dos, and issues. Use **Author** or **Label** on the loaded list. **Watch MR** explicitly adds an MR link from a configured host to your watch list.
 
-The GitLab MR list in **My Works** shows **Pipeline** and **Approval**. In a narrow window they appear as badges under the MR title. A dash means GitLab did not provide that status or the MR has no head pipeline; it does not mean failed or unapproved.
+The GitLab MR list in **My Works** shows **Pipeline** and **Approval**. Each status uses an icon and short text. In a narrow window both appear under the MR title. A dash means GitLab did not provide that status or the MR has no head pipeline; it does not mean failed or unapproved.
 
 Before the search box, choose **Open**, **Merged**, or **Closed** to filter an MR queue. **Closed** lists MRs closed without merging, including watched MRs in your personal queue. It does not change the Issues or To-dos queues.
 

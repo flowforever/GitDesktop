@@ -364,6 +364,8 @@ the discussion while the toolbar stays visible. When open, the AI chat stays
 docked at the right. Collapsing it frees the full width; use the chat icon at
 the right end of the toolbar to reopen it.
 
+Use the copy icon next to a sent chat message or an AI reply to copy its text.
+
 The AI chat picker shows saved chats for this merge request, even if you open
 it from a different checkout. Chats from another checkout show their original
 path and are read-only here. Reopen the MR from that checkout to continue, or
@@ -393,7 +395,7 @@ use for that remote. **Review default** marks that row; without a choice, the
 first matching checkout in recent-open order is used.
 
 The GitLab MR list in **My Works** shows **Pipeline** and **Approval**. In a
-narrow window the status badges move under the title. A dash means the status
+narrow window the icon-and-text statuses move under the title. A dash means the status
 is unavailable, not failed or unapproved.
 
 On macOS, work tabs share the title bar with the window controls. My Works and
@@ -1770,8 +1772,9 @@ the displayed code on both sides, check the match count, and use {{key:enter}} /
 case; {{key:escape}} closes the find bar. Expand nearby context or switch to
 **Full file** to search code beyond the partial patch.
 
-**Search MR changes** uses {{kbd:show-in-explorer}} or the search button in the
-Review toolbar, from any Review section. It searches added, removed and context lines
+The Review toolbar search opens the current page find box. Choose **Search entire MR**
+to keep the query and search across changed files, or press {{kbd:show-in-explorer}}
+to open MR-wide search directly. It searches added, removed and context lines
 across the MR's loaded file diffs, grouping results by file. Choose a result to
 open that file, reveal it in the tree and scroll to its **Before** or **After**
 line. {{key:down}} / {{key:up}} select a result; {{key:enter}} opens it. An

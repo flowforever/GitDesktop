@@ -21,6 +21,32 @@ it("shows pipeline and approval separately", () => {
   expect(screen.getByText("Not approved")).toBeVisible();
 });
 
+it("renders distinct, unboxed status icons without extra tab stops", () => {
+  render(
+    <>
+      <WorkMrStatus
+        kind="pipeline"
+        status={{ url, pipelineStatus: "failed", approved: true }}
+      />
+      <WorkMrStatus
+        kind="approval"
+        status={{ url, pipelineStatus: "failed", approved: true }}
+      />
+    </>,
+  );
+  const failed = screen.getByTitle("Pipeline: Failed");
+  const approved = screen.getByTitle("Approval: Approved");
+  expect(failed).toHaveClass("text-destructive");
+  expect(approved).toHaveClass("text-muted-foreground");
+  expect(approved.querySelector("svg")).toHaveClass("text-success");
+  expect(failed.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  expect(failed).not.toHaveAttribute("data-slot");
+  expect(approved).not.toHaveAttribute("tabindex");
+  expect(failed.querySelector("svg")?.innerHTML).not.toBe(
+    approved.querySelector("svg")?.innerHTML,
+  );
+});
+
 it("does not treat an absent status as failed or unapproved", () => {
   render(
     <>

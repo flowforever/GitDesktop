@@ -1812,6 +1812,7 @@ function ScopedMrChat({
         turns={selectedSession?.turns ?? []}
         baseDir={selectedSession?.repoPath ?? context.repoPath}
         resendable={!history}
+        copyMessages
         // MR chats have no checkpoint commits; finished turns say Completed
         // independently of the CLI's permission to edit the checkout.
         readOnly
