@@ -395,7 +395,7 @@ use for that remote. **Review default** marks that row; without a choice, the
 first matching checkout in recent-open order is used.
 
 The GitLab MR list in **My Works** shows **Pipeline** and **Approval**. In a
-narrow window the status badges move under the title. A dash means the status
+narrow window the icon-and-text statuses move under the title. A dash means the status
 is unavailable, not failed or unapproved.
 
 On macOS, work tabs share the title bar with the window controls. My Works and
@@ -1748,6 +1748,10 @@ Images have a preview, binary files have a notice, and large text uses a plain s
 Changes remembers each file’s **Diff / Full file** choice as you scroll in the same MR revision.
 
 If a changed GitLab file’s diff was not loaded with the merge request, choose **Expand file** to compare its verified base and head versions without switching branches. For files the app cannot compare safely, use **MR Link**.
+
+In **Conversation**, the merge blocker appears directly below the branches when
+merging is blocked, independently of Pipeline Status. Labels use the same
+rounded, color-coded style as in My Works.
 
 GitLab MR changes on origin can show supported images directly in Diff.
 SVG files switch between **Text** (source diff) and **Image** (rendered preview).

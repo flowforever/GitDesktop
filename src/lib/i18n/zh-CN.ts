@@ -598,6 +598,7 @@ export const zhCN = {
   Running: "运行中",
   Passed: "通过",
   "Not available": "不可用",
+  "Merge blocked": "合并受阻",
   "SVG view": "SVG 视图",
   Image: "图片",
   Text: "文本",

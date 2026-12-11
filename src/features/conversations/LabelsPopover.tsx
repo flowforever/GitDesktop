@@ -4,6 +4,7 @@ import { useState } from "react";
 import { DisabledReasonButton } from "@/components/disabled-reason-button";
 import { MetaValueCell } from "@/components/meta-field-cells";
 import { usePanelPortalContainer } from "@/components/panel-portal";
+import { RepositoryLabel } from "@/components/repository-label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -46,6 +47,7 @@ export function LabelsPopover({
   lens,
   disabledReason,
   cells = false,
+  compactChips = false,
 }: {
   repoPath: string;
   enabled: boolean;
@@ -65,6 +67,7 @@ export function LabelsPopover({
    *  inline row, so a caller's label/value grid can place each in its own
    *  column. Default renders the inline row. */
   cells?: boolean;
+  compactChips?: boolean;
 }) {
   const repoLabels = useRepoLabels(repoPath, enabled, lens);
   const editLabels = useEditPrLabels(repoPath, lens);
@@ -226,9 +229,13 @@ export function LabelsPopover({
       </Popover.Portal>
     </Popover.Root>
   );
-  const chips = labels.map((label) => (
-    <LabelChip key={label.name} label={label} />
-  ));
+  const chips = labels.map((label) =>
+    compactChips ? (
+      <RepositoryLabel key={label.name} name={label.name} color={label.color} />
+    ) : (
+      <LabelChip key={label.name} label={label} />
+    ),
+  );
 
   if (cells) {
     return (
