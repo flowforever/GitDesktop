@@ -489,6 +489,8 @@ export const zhCN = {
   Download: "下载",
   "Download update": "下载更新",
   "View release notes": "查看更新内容",
+  "Showing recent releases only.": "仅显示近期版本。",
+  "Open GitHub Releases": "在 GitHub 查看发布记录",
   "Loading release notes…": "正在加载更新内容…",
   "Could not load release notes.": "无法加载更新内容。",
   "Retry loading release notes": "重试加载更新内容",
