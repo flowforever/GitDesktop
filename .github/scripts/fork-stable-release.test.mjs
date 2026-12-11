@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  automaticNotes, scheduledReleaseNotes, compareVersions, configFor, endpoint, identifier, manifestFor, nextRelease,
+  automaticNotes, automaticReleaseNotes, compareVersions, configFor, endpoint, identifier, manifestFor, nextRelease,
   productName, releasePlan, shipsInApp, stableReleaseNotes,
 } from "./fork-stable-release.mjs";
 
@@ -247,13 +247,14 @@ test("release planner fails closed on an invalid stable base or malformed change
   assert.throws(() => releasePlan("fork-v0.15.21", base, cwd));
 });
 
-test("scheduled planner skips unchanged/docs-only ranges and pins the selected master commit", (t) => {
+test("automatic dispatch skips unchanged/docs-only ranges and pins the selected master commit", (t) => {
   if (process.platform === "win32") return t.skip("fixture uses a POSIX gh executable");
   const { cwd, tag, base, commit } = fixture(t);
   const helper = join(cwd, "gh");
   const output = join(cwd, "outputs");
   writeFileSync(helper, `#!/bin/sh
 case "$*" in
+  *actions/workflows/*) if [ -n "$MOCK_EARLIER_RUN" ]; then echo "$MOCK_EARLIER_RUN"; fi;;
   *releases/latest*) echo '{"draft":false,"prerelease":false,"tag_name":"${tag}"}';;
   *commits/${tag}*) echo '${base}';;
   *git/matching-refs/tags/fork-v*|*releases?per_page=100*) echo '${tag}';;
@@ -262,7 +263,9 @@ esac
 `, { mode: 0o700 });
   const env = { ...process.env, PATH: `${cwd}:${process.env.PATH}`,
     GITHUB_REPOSITORY: "flowforever/GitDesktop", GITHUB_REF: "refs/heads/master",
-    GITHUB_EVENT_NAME: "schedule", GITHUB_SHA: base, GITHUB_OUTPUT: output };
+    GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_SHA: base, GITHUB_OUTPUT: output,
+    GITHUB_ACTOR_ID: "1191872", GITHUB_RUN_ID: "300",
+    FORK_STABLE_AUTOMATIC: "true", FORK_STABLE_RELEASE_SLOT: "2026-12-11T12:11+08:00" };
   const entry = fileURLToPath(new URL("./fork-stable-release.mjs", import.meta.url));
   execFileSync(process.execPath, [entry, "plan"], { cwd, env });
   assert.equal(readFileSync(output, "utf8"), "release=false\n");
@@ -276,25 +279,40 @@ esac
   });
   execFileSync(process.execPath, [entry, "plan"], { cwd, env });
   assert.equal(readFileSync(output, "utf8"), `release=true\ncommit=${sha}\nversion=0.15.21\nbase_tag=${tag}\n`);
+  rmSync(output);
+  execFileSync(process.execPath, [entry, "plan"], { cwd, env: { ...env, MOCK_EARLIER_RUN: "299" } });
+  assert.equal(readFileSync(output, "utf8"), "release=false\n");
+  for (const override of [
+    { GITHUB_ACTOR_ID: "42" },
+    { FORK_STABLE_RELEASE_SLOT: "2026-02-30T12:11+08:00" },
+    { FORK_STABLE_RELEASE_SLOT: "2026-12-11T13:11+08:00" },
+    { GITHUB_EVENT_NAME: "schedule" },
+  ]) {
+    const failure = spawnSync(process.execPath, [entry, "plan"], { cwd, env: { ...env, ...override } });
+    assert.equal(failure.status, 1);
+  }
   const curated = commit("Leave a stale curated draft", {
     "release-notes/0.15.21.md": "# GitEverything 0.15.21\n\n- A change that is not in the build.",
   });
-  const notes = scheduledReleaseNotes(releasePlan(tag, curated, cwd), cwd);
+  const notes = automaticReleaseNotes(releasePlan(tag, curated, cwd), cwd);
   assert.match(notes, /Add a shipped feature/);
   assert.doesNotMatch(notes, /A change that is not in the build/);
 
 });
 
 
-test("release workflow starts on schedule or manual dispatch and requires exact-source CI for both", () => {
+test("release workflow is dispatch-only and requires exact-source CI for both modes", () => {
   const workflow = readFileSync(new URL("../workflows/fork-stable-release.yml", import.meta.url), "utf8")
     .replace(/\r\n/g, "\n");
-  assert.match(workflow, /^  schedule:\n    - cron: "11 \*\/4 \* \* \*"$/m);
+  assert.doesNotMatch(workflow, /^  schedule:/m);
+  assert.match(workflow, /automatic:\n        description:/);
+  assert.match(workflow, /release_slot:\n        description:/);
+  assert.match(workflow, /github\.actor_id == '1191872'/);
   assert.match(workflow, /^  workflow_dispatch:$/m);
   assert.doesNotMatch(workflow, /^  (push|pull_request|pull_request_target):$/m);
   assert.match(workflow, /verify-source:\n    needs: plan\n    if: needs\.plan\.outputs\.release == 'true'/);
   assert.match(workflow, /source_sha: \$\{\{ needs\.plan\.outputs\.commit \}\}/);
   assert.match(workflow, /if: >-\n\s+\$\{\{ !cancelled\(\) && needs\.plan\.result == 'success' && needs\.plan\.outputs\.release == 'true' &&\n\s+needs\.verify-source\.result == 'success' \}\}/);
   assert.doesNotMatch(workflow, /needs\.verify-source\.result == 'skipped'/);
-  assert.match(workflow, /github\.event_name == 'schedule' \|\| \(inputs\.publish && inputs\.accept_os_signing_status\)/);
+  assert.match(workflow, /inputs\.automatic \|\| \(inputs\.publish && inputs\.accept_os_signing_status\)/);
 });

@@ -39,8 +39,8 @@ requests; use the verified head SHA when merging.
 
 Merge eligible PRs once local self-tests and required GitHub checks pass;
 do not wait for an earlier release to finish. This fork checks `master` at
-00:11, 04:11, 08:11, 12:11, 16:11 and 20:11 Asia/Shanghai through GitHub
-Actions, not on each merge. The updater DMG fixture keeps its existing
+00:11, 04:11, 08:11, 12:11, 16:11 and 20:11 Asia/Shanghai via an independent
+timer that dispatches GitHub Actions, not a GitHub cron or merge trigger. The updater DMG fixture keeps its existing
 scope-based triggers and runs when the classifier is unsure.
 Only real functionality, UI, performance or bug fixes for the packaged app
 should ship: include a new `changelog.d/<added|changed|fixed>-<slug>.md` bullet
@@ -61,7 +61,7 @@ existing signing environments and protected publishing rules in place.
 Automatic releases use the user-facing fragments belonging to changes between
 the last public fork stable tag and the tested release commit. Descriptions in
 those fragments must explain what changed for users. Curated notes apply only
-to manual publication; they never override scheduled release notes.
+to manual publication; they never override automatic release notes.
 
 For manual dispatch (exceptional recovery or a different version bump), commit
 `release-notes/<version>.md` to the exact `master` commit first. Start it with
