@@ -57,6 +57,10 @@ export const capabilities: Capability[] = [
     group: "Repository & workspace",
     label: "Watch local Codex and Claude Code file activity per worktree",
   },
+  {
+    group: "Pull requests & review",
+    label: "Refresh open Review tabs without replacing the current GitLab diff",
+  },
   // — Diffs & staging —
   {
     group: "Diffs & staging",

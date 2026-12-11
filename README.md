@@ -16,6 +16,7 @@ activity from Codex and Claude Code.
 - **Review GitLab MRs across projects.** Open a review from My Works, a
   notification, or an MR link. See pipeline and approval status in My Works. Scroll through Changes with sticky file headers,
   search across the MR, and read inline discussions without leaving the diff.
+  Open Review tabs refresh in place; a new GitLab revision is loaded on request.
 - **Watch an AI coding session from the worktree.** See files Codex or Claude
   Code is editing. Follow latest opens each Git-confirmed file in turn and
   briefly highlights changed lines, so you can watch a multi-file edit without

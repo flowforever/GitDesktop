@@ -31,7 +31,7 @@ import { useRepoWindows } from "@/features/repo-windows/useRepoWindows";
 import { RepositoryView } from "@/features/repository/RepositoryView";
 import { TabPanel } from "@/features/repository/TabPanel";
 import { usePickAndOpenRepo } from "@/features/repository/useOpenRepoByPath";
-import { ReviewScrollScope } from "@/features/review-windows/ReviewScrollScope";
+import { ReviewDocumentPanels } from "@/features/review-windows/ReviewDocumentPanels";
 import { useReviewWindows } from "@/features/review-windows/useReviewWindows";
 import { SettingsScreen } from "@/features/settings/SettingsScreen";
 import { CommandPalette } from "@/features/shortcuts/CommandPalette";
@@ -67,7 +67,6 @@ import {
   useRepoNotificationsDialog,
 } from "@/lib/notifications/matrix";
 import { useQuitGuard } from "@/lib/parked-writes";
-import { MrDocumentDraftScope } from "@/lib/pulls/mr-document-drafts";
 import {
   useApplyTheme,
   useSaveSettings,
@@ -505,14 +504,18 @@ function App() {
                 <WelcomeScreen />
               </div>
             )}
-            {view === "repo" && (
+            {/* Repository-scoped commands are still available in a Review tab.
+                The independent Review panels own the visible UI. */}
+            {view === "repo" && focusedDocument !== null && (
+              <RepositoryView detailOnly actionsOnly />
+            )}
+            <ReviewDocumentPanels focused={focusedDocument} moving={moving} />
+            {view === "repo" && focusedDocument === null && (
               <div
                 id={
-                  focusedDocument
-                    ? "work-mr-panel"
-                    : focusedRepository
-                      ? "work-repository-panel"
-                      : "work-repositories-panel"
+                  focusedRepository
+                    ? "work-repository-panel"
+                    : "work-repositories-panel"
                 }
                 role="tabpanel"
                 aria-labelledby={
@@ -521,27 +524,12 @@ function App() {
                     : "work-tab-repositories"
                 }
                 className="flex min-h-0 flex-1 flex-col"
+                inert={
+                  repoWindows.moving !== null &&
+                  repoWindows.moving === focusedTab
+                }
               >
-                <ReviewScrollScope
-                  key={focusedDocument ?? "repository"}
-                  id={focusedDocument}
-                >
-                  <div
-                    className="flex min-h-0 flex-1 flex-col"
-                    inert={
-                      (moving !== null && moving === focusedDocument) ||
-                      (repoWindows.moving !== null &&
-                        repoWindows.moving === focusedTab)
-                    }
-                  >
-                    <MrDocumentDraftScope id={focusedDocument}>
-                      <RepositoryView
-                        key={focusedTab ?? "repository"}
-                        detailOnly={focusedDocument !== null}
-                      />
-                    </MrDocumentDraftScope>
-                  </div>
-                </ReviewScrollScope>
+                <RepositoryView key={focusedTab ?? "repository"} />
               </div>
             )}
             {view === "settings" && (

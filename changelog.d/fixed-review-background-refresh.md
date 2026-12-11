@@ -1,0 +1,1 @@
+- Keep open Review tabs in place during background refresh, with a small status spinner. For a new GitLab revision, keep the current changes visible until you choose to load the verified new diff.

@@ -179,8 +179,10 @@ function findingKey(f: SelectedFinding): string {
 
 export function RepositoryView({
   detailOnly = false,
+  actionsOnly = false,
 }: {
   detailOnly?: boolean;
+  actionsOnly?: boolean;
 }) {
   const t = useT();
   const repoPath = useUiStore((s) => s.repoPath);
@@ -608,13 +610,8 @@ export function RepositoryView({
   // the same flag that shows the panel, so the two can't drift apart.
   const changesActive = sidebarTabActive("changes");
 
-  return (
-    <div
-      className={cn(
-        "flex min-h-0 flex-1 flex-col",
-        !detailOnly && "repo-workbench",
-      )}
-    >
+  const workspace = () => (
+    <>
       {!detailOnly && (
         <RepositoryMenu repoPath={repoPath}>
           {(repositoryActions) => (
@@ -1020,7 +1017,18 @@ export function RepositoryView({
           )}
         </main>
       </div>
+    </>
+  );
 
+  return (
+    <div
+      className={
+        actionsOnly
+          ? "contents"
+          : cn("flex min-h-0 flex-1 flex-col", !detailOnly && "repo-workbench")
+      }
+    >
+      {!actionsOnly && workspace()}
       {/* Palette "Blame file…": pick a tracked file, then blame its worktree
           contents (no rev — "blame this file as it is now"). */}
       <BlameFilePickerDialog

@@ -2239,6 +2239,8 @@ struct GlabMrChanges {
     iid: u64,
     #[serde(default, deserialize_with = "null_to_default")]
     sha: String,
+    #[serde(default)]
+    diff_refs: Option<GlabChangesDiffRefs>,
     web_url: String,
     title: String,
     #[serde(default)]
@@ -3530,7 +3532,36 @@ fn gl_range_from_changes(
 
 /// The unified diff for one merge request, rebuilt from `/changes` into the same
 /// `git`-style format `gh pr diff` produces so the frontend diff viewer parses it.
-pub async fn diff_pr(repo_path: &str, number: u64) -> AppResult<String> {
+#[derive(Deserialize)]
+struct GlabChangesDiffRefs {
+    head_sha: Option<String>,
+}
+
+// A /changes payload can describe a source branch that moved while its diff
+// was still being prepared. When GitLab includes diff_refs, verify its actual
+// patch head as well as the current source SHA.
+fn mr_changes_match_revision(mr: &GlabMrChanges, number: u64, expected: &str) -> bool {
+    if mr.iid != number || expected.is_empty() {
+        return false;
+    }
+    let diff_head = mr
+        .diff_refs
+        .as_ref()
+        .and_then(|refs| refs.head_sha.as_deref());
+    if mr.diff_refs.is_some() && diff_head.is_none() {
+        return false;
+    }
+    let source_head = (!mr.sha.is_empty()).then_some(mr.sha.as_str());
+    let mut heads = [diff_head, source_head].into_iter().flatten();
+    heads.next().is_some_and(|head| head.eq_ignore_ascii_case(expected))
+        && heads.all(|head| head.eq_ignore_ascii_case(expected))
+}
+
+pub async fn diff_pr(
+    repo_path: &str,
+    number: u64,
+    expected_head_sha: Option<&str>,
+) -> AppResult<String> {
     let enc = encode_project(&project_path(repo_path).await?);
     let out = run_glab(
         Some(repo_path),
@@ -3547,6 +3578,12 @@ pub async fn diff_pr(repo_path: &str, number: u64) -> AppResult<String> {
             format!("could not parse GitLab merge request changes: {e}"),
         )
     })?;
+    if expected_head_sha.is_some_and(|head| !mr_changes_match_revision(&mr, number, head)) {
+        return Err(gl_unreadable(
+            "merge request changes",
+            "GitLab returned changes for a different revision".into(),
+        ));
+    }
     let mut diff = String::new();
     for c in &mr.changes {
         diff.push_str(&reconstruct_file_diff(c));
@@ -17782,6 +17819,25 @@ mod tests {
         );
         assert_eq!(m.state, "checking");
         assert_eq!(m.detail, None);
+    }
+
+    #[test]
+    fn mr_changes_revision_uses_the_patch_head_and_rejects_an_unready_revision() {
+        let json = |fields: &str| {
+            serde_json::from_str::<GlabMrChanges>(&format!(
+                r#"{{"iid":7,"web_url":"u","title":"t","target_branch":"main",
+                    "source_branch":"feat","state":"opened",{fields}}}"#
+            )).unwrap()
+        };
+        let synced = json(r#""sha":"aaa","diff_refs":{"head_sha":"aaa","base_sha":"ccc","start_sha":"ccc"}"#);
+        assert!(mr_changes_match_revision(&synced, 7, "aaa"));
+        assert!(!mr_changes_match_revision(&synced, 8, "aaa"));
+        assert!(!mr_changes_match_revision(&synced, 7, "bbb"));
+        let lagging = json(r#""sha":"bbb","diff_refs":{"head_sha":"aaa","base_sha":"ccc","start_sha":"ccc"}"#);
+        assert!(!mr_changes_match_revision(&lagging, 7, "aaa"));
+        assert!(!mr_changes_match_revision(&lagging, 7, "bbb"));
+        assert!(mr_changes_match_revision(&json(r#""sha":"aaa""#), 7, "aaa"));
+        assert!(!mr_changes_match_revision(&json(r#""sha":null"#), 7, "aaa"));
     }
 
     #[test]

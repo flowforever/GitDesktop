@@ -142,7 +142,14 @@ export const forgePrDiff = (
   repoPath: string,
   number: number,
   lens: RemoteLens,
-) => invoke<string>("forge_pr_diff", { repoPath, number, lens });
+  expectedHeadSha?: string,
+) =>
+  invoke<string>("forge_pr_diff", {
+    repoPath,
+    number,
+    lens,
+    ...(expectedHeadSha ? { expectedHeadSha } : {}),
+  });
 
 /** The unified diff for a single commit of a PR/MR (per-commit review view). */
 export const forgePrCommitDiff = (

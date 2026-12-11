@@ -607,6 +607,44 @@ export function usePrDiff(
   });
 }
 
+/** Keep an accepted GitLab patch under its own revision, without borrowing
+ * placeholder patches from a different revision or document. */
+export const revisionPrDiffOptions = (
+  repo: string,
+  number: number,
+  lens: RemoteLens,
+  head: string | undefined,
+) =>
+  queryOptions({
+    queryKey: [
+      "repo",
+      repo,
+      "pr",
+      lens,
+      number,
+      "diff-revision",
+      head,
+    ] as const,
+    queryFn: () => {
+      if (!head) throw new Error("Missing merge request revision");
+      return api.forgePrDiff(repo, number, lens, head);
+    },
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
+export function useRevisionPrDiff(
+  repo: string,
+  number: number,
+  lens: RemoteLens,
+  head: string | undefined,
+  enabled: boolean,
+) {
+  return useQuery({
+    ...revisionPrDiffOptions(repo, number, lens, head),
+    enabled: !!head && enabled,
+  });
+}
+
 // File:line-anchored review threads (Copilot/CodeRabbit/human line comments); the
 // data serves both the Conversation grouping and the Files diff anchors, so it
 // lives at the PR top level. The entry is the whole ReviewThreadsOut: optimistic
