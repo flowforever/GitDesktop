@@ -262,12 +262,12 @@ test("the plain checkout's offline guards and default-branch fact are pinned", (
   );
   assertCaught(
     "checkout disabled",
-    /detailsPlaceholder \|\|\s*!!offlineHold(?=\s*\}\s*reason=\{checkoutRunning)/,
+    /detailsPlaceholder \|\|\s*!!offlineHold(?=\s*\}\s*reason=\{\s*checkoutRunning)/,
     () => "detailsPlaceholder",
   );
   assertCaught(
     "checkout reason",
-    /reason=\{checkoutRunning \?\? staleReason \?\? offlineHold\}/,
+    /reason=\{\s*checkoutRunning\s*\?\?\s*staleReason\s*\?\?\s*offlineHold\s*\}/,
     () => "reason={checkoutRunning ?? staleReason}",
   );
   assertCaught(
