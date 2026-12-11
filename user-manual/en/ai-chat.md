@@ -16,12 +16,12 @@ A Codex App Server with incompatible settings may still use the legacy transport
 
 ## Codex action approval
 
-Open **Codex action approvals** beside the attachment button. It applies to this chat starting with the next reply:
+Open **Codex action approvals** beside the attachment button. New Codex chats default to **Approve for me** without changing the starting sandbox. Existing chats keep their approval settings. Changes apply to this chat starting with the next reply:
 
 - **Ask for approval** shows supported requests for commands, network access or external files when Codex needs approval. Read the displayed action before choosing **Allow once**, **Allow for this reply** (for a bounded permission grant), or **Deny**. Unsupported requests are denied.
 - **Approve for me** uses the installed Codex's automatic reviewer. This is not unrestricted access.
 - **Full access** requires explicit confirmation and removes Codex's filesystem and network sandbox for this chat.
-- **Checkout only** keeps the existing checkout sandbox and does not request escalation. **Read-only** in the chat header still sets the sandbox's starting permission.
+- **Checkout only** keeps the existing checkout sandbox and does not request escalation. **Read-only** in the same menu controls whether Codex can write to the checkout.
 
 Manual or automatic approval requires a compatible Codex App Server. If the approval mode cannot be enforced, the chat shows an error rather than silently running under different rules.
 

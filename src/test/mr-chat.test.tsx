@@ -370,6 +370,13 @@ describe("on-demand AI review chat", () => {
     expect(a?.created).toBe(true);
     expect(b?.id).not.toBe(a?.id);
     expect(c).toEqual({ id: a?.id, created: false });
+    expect(
+      useMrChatStore.getState().sessions.find(({ id }) => id === a?.id),
+    ).toMatchObject({
+      readOnly: true,
+      permissionMode: "read-only",
+      codexApproval: "auto-review",
+    });
   });
 });
 
@@ -772,15 +779,9 @@ describe("MR chat scope", () => {
     expect(external.run.mock.calls[0][0]).toMatchObject({ resume: false });
   });
 
-  it("sets native Codex auto-review without switching to full-access", async () => {
+  it("defaults new Codex chats to auto-review without switching to full-access", async () => {
     const user = userEvent.setup();
     mountSidebar();
-    await user.click(
-      screen.getByRole("button", { name: "Codex action approvals" }),
-    );
-    await user.click(
-      await screen.findByRole("menuitemradio", { name: "Approve for me" }),
-    );
     expect(
       screen.getByRole("button", { name: "Codex action approvals" }),
     ).toHaveTextContent("Approve for me");
@@ -794,6 +795,24 @@ describe("MR chat scope", () => {
       permissionMode: "auto",
       liveSteering: true,
     });
+  });
+
+  it("does not override a new chat's explicit Checkout only choice", async () => {
+    const user = userEvent.setup();
+    mountSidebar();
+    await user.click(
+      screen.getByRole("button", { name: "Codex action approvals" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitemradio", { name: "Checkout only" }),
+    );
+    await user.type(
+      screen.getByRole("textbox", { name: "Message about this MR" }),
+      "Stay in the checkout{Enter}",
+    );
+    await waitFor(() => expect(external.run).toHaveBeenCalledTimes(1));
+    expect(external.run.mock.calls[0][0].codexApproval).toBeUndefined();
+    expect(external.run.mock.calls[0][0].permissionMode).toBe("auto");
   });
 
   it("lets the user allow only the displayed request while keeping the session and sandbox", async () => {
@@ -1657,7 +1676,8 @@ describe("queued Add to chat selections", () => {
 
 describe("MR chat harness permissions", () => {
   const permissions = () =>
-    screen.getByRole("combobox", { name: "Permissions" });
+    screen.queryByRole("combobox", { name: "Permissions" }) ??
+    screen.getByRole("button", { name: "Codex action approvals" });
   const expectLocked = (locked: boolean) => {
     const picker = permissions();
     expect(
@@ -1671,7 +1691,9 @@ describe("MR chat harness permissions", () => {
     label: string,
   ) {
     await user.click(permissions());
-    await user.click(await screen.findByRole("option", { name: label }));
+    await user.click(
+      await screen.findByRole("menuitemcheckbox", { name: label }),
+    );
   }
 
   async function send(
@@ -1701,7 +1723,9 @@ describe("MR chat harness permissions", () => {
     expect(
       screen.queryByRole("button", { name: "New chat" }),
     ).not.toBeInTheDocument();
-    expect(permissions()).toHaveTextContent("Auto");
+    expect(screen.queryByRole("combobox", { name: "Permissions" })).toBeNull();
+    expect(header).not.toContainElement(permissions());
+    expect(permissions()).toHaveTextContent("Approve for me");
     expect(permissions()).toHaveAccessibleDescription(
       /Working checkout: \/repos\/project/,
     );
@@ -1715,13 +1739,6 @@ describe("MR chat harness permissions", () => {
   });
 
   it.each([
-    {
-      agent: "codex" as const,
-      value: "auto",
-      label: "Auto",
-      options: ["Read-only", "Auto"],
-      absent: "Plan",
-    },
     {
       agent: "claude" as const,
       value: "bypassPermissions",
@@ -1904,11 +1921,11 @@ describe("MR chat harness permissions", () => {
     expect(screen.queryByText("MR chat history")).not.toBeInTheDocument();
     await user.click(screen.getByRole("combobox", { name: "MR chat history" }));
     await user.click(await screen.findByRole("option", { name: "New chat" }));
-    expect(permissions()).toHaveTextContent("Auto");
+    expect(permissions()).toHaveTextContent("Approve for me");
     await chooseCodexFullAccess(user);
     await user.click(screen.getByRole("combobox", { name: "MR chat history" }));
     await user.click(await screen.findByRole("option", { name: "New chat" }));
-    expect(permissions()).toHaveTextContent("Auto");
+    expect(permissions()).toHaveTextContent("Approve for me");
     await waitFor(() =>
       expect(
         screen.getByRole("textbox", { name: "Message about this MR" }),
@@ -1947,7 +1964,7 @@ describe("MR chat harness permissions", () => {
     await user.click(
       await screen.findByRole("option", { name: /editable-chat/ }),
     );
-    expect(permissions()).toHaveTextContent("Auto");
+    expect(permissions()).toHaveTextContent("Checkout only");
     sidebar.rerenderContext({
       ...context,
       mr: { ...context.mr, number: 8 },
@@ -1955,7 +1972,7 @@ describe("MR chat harness permissions", () => {
     });
     expect(permissions()).toHaveTextContent("Plan");
     sidebar.rerenderContext(context);
-    expect(permissions()).toHaveTextContent("Auto");
+    expect(permissions()).toHaveTextContent("Checkout only");
     expect(
       useMrChatStore
         .getState()
@@ -1970,7 +1987,7 @@ describe("MR chat harness permissions", () => {
     await chooseCodexFullAccess(user);
     await user.click(screen.getByRole("button", { name: "Collapse MR chat" }));
     await user.click(screen.getByRole("button", { name: "Expand MR chat" }));
-    expect(permissions()).toHaveTextContent("Full Access");
+    expect(permissions()).toHaveTextContent("Full access");
   });
 });
 
