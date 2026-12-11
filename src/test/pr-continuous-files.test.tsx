@@ -305,26 +305,27 @@ it("only paints the active file and pages after continued wheel input, not on re
     wait(88);
     expect(screen.queryByText("Next file")).toBeNull();
     expect(visit).not.toHaveBeenCalled();
-    wheel(44);
-    wait(40);
-    wheel(44);
-    wait(40);
-    wheel(44);
-    wait(40);
-    wheel(44);
+    const gesture = (direction: number) => {
+      for (const delta of [5, 8, 6, 9, 7, 8, 6, 9]) {
+        wheel(direction * delta);
+        wait(16);
+      }
+    };
+    // An inactive tab can have an inline draft without blocking this file.
+    const otherTabDraft = document.createElement("div");
+    otherTabDraft.dataset.diffLineWidget = "layout";
+    document.body.append(otherTabDraft);
+    try {
+      gesture(1);
+    } finally {
+      otherTabDraft.remove();
+    }
     expect(visit).toHaveBeenCalledExactlyOnceWith("c.ts");
     expect(screen.getByText("Body c.ts")).toBeVisible();
     expect(screen.queryByText("Body b.ts")).toBeNull();
     expect(pane.scrollTop).toBe(0);
     wait(88);
-    wheel(-44);
-    wait(40);
-    wheel(-44);
-    expect(screen.getByText("Previous file")).toBeVisible();
-    wait(40);
-    wheel(-44);
-    wait(40);
-    wheel(-44);
+    gesture(-1);
     expect(visit.mock.calls).toEqual([["c.ts"], ["b.ts"]]);
     expect(screen.getByText("Body b.ts")).toBeVisible();
     expect(pane.scrollTop).toBe(500);

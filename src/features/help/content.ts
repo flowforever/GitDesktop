@@ -1799,6 +1799,7 @@ palette, and can have separate bindings under **Settings → Keyboard**.
 In **Changes**, turn **Fit file height** on for continuous scrolling with sticky
 headings and gaps between files. With it off, the scrollbar follows only the
 current file. Keep scrolling at its top or bottom to go to the adjacent file.
+A light, continued trackpad gesture works too; simply coasting to an edge does not turn the page.
 Stopping or reversing cancels the move. The next file opens at the top; the
 previous file opens at the bottom. Only the active
 file header shows all review controls; each file remembers Diff or Full file for

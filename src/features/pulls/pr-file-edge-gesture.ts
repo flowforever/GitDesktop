@@ -1,8 +1,8 @@
 // DOM WheelEvent does not expose the macOS momentum phase. Require sustained
-// input after reaching the edge and ignore a decelerating pixel-delta tail.
+// input after reaching the edge, tolerating small changes in trackpad deltas.
 export const FILE_EDGE_IDLE_MS = 88;
 const MIN_PUSH_MS = 105;
-const MIN_DISTANCE = 115;
+const MIN_DISTANCE = 40;
 const MIN_TICKS = 3;
 export type FileScrollDirection = -1 | 1;
 
@@ -13,6 +13,8 @@ export type FileEdgeGesture = {
   distance: number;
   ticks: number;
   lastStep: number;
+  decliningTicks: number;
+  momentum: boolean;
   switched: boolean;
 };
 
@@ -22,6 +24,8 @@ export const emptyFileEdgeGesture: FileEdgeGesture = {
   distance: 0,
   ticks: 0,
   lastStep: 0,
+  decliningTicks: 0,
+  momentum: false,
   switched: false,
 };
 
@@ -46,30 +50,40 @@ export function advanceFileEdgeGesture(
     since: now,
     lastStep: step,
     switched: prior.switched,
+    momentum: same && !discrete && prior.momentum,
   };
-  if (!atEdge || reset.switched || step < 3)
+  if (!atEdge || reset.switched || step < 1)
     return { next: reset, cue: false, switchFile: false };
   // A reverse tick ends the current cue before it can arm a new one.
   if (prior.direction !== undefined && !same)
     return { next: reset, cue: false, switchFile: false };
-  // A momentum tail can decay by only a few pixels per event. Compare by a
-  // small jitter allowance rather than waiting for a large percentage drop.
-  const weakening =
-    !discrete &&
-    same &&
-    step < prior.lastStep - Math.max(0.5, prior.lastStep * 0.01);
-  if (weakening) return { next: reset, cue: false, switchFile: false };
+  // A single smaller packet is normal during a deliberate two-finger push.
+  // Treat consecutive decreases as inertia, not every fluctuation. Once in
+  // the tail, require a clear renewed push or a gap before counting again.
+  const smaller = !discrete && same && step < prior.lastStep - 0.5;
+  const decliningTicks = smaller ? prior.decliningTicks + 1 : 0;
+  const renewed = step >= prior.lastStep + Math.max(2, prior.lastStep * 0.25);
+  if ((reset.momentum && !renewed) || decliningTicks >= 3) {
+    return {
+      next: { ...reset, momentum: true, decliningTicks },
+      cue: false,
+      switchFile: false,
+    };
+  }
   const continuing = same && prior.ticks > 0;
   const next = {
     ...reset,
+    momentum: false,
+    decliningTicks,
     since: continuing ? prior.since : now,
-    distance: Math.min(step, 55) + (continuing ? prior.distance : 0),
+    distance: Math.min(step, 35) + (continuing ? prior.distance : 0),
     ticks: continuing ? prior.ticks + 1 : 1,
   };
   const switchFile =
+    !smaller &&
     next.ticks >= MIN_TICKS &&
     now - next.since >= MIN_PUSH_MS &&
     next.distance >= MIN_DISTANCE;
   next.switched = switchFile;
-  return { next, cue: !switchFile && next.ticks >= 2, switchFile };
+  return { next, cue: !switchFile && !smaller && next.ticks >= 2, switchFile };
 }
