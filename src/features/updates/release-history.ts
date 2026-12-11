@@ -7,6 +7,7 @@ export const RELEASES_PAGE =
 const ATOM_NAMESPACE = "http://www.w3.org/2005/Atom";
 const PAGE_SIZE = 50;
 const MAX_PAGES = 12;
+const PRIMARY_TIMEOUT_MS = 6_000;
 
 type Version = [number, number, number];
 export interface ReleaseNote {
@@ -29,6 +30,25 @@ export function hasReleaseHistoryRange(installed: string, candidate: string) {
   const low = parseVersion(installed);
   const high = parseVersion(candidate);
   return low !== null && high !== null && compare(high, low) > 0;
+}
+
+async function loadBoundedApiHistory(
+  low: Version,
+  high: Version,
+  signal: AbortSignal,
+): Promise<ReleaseNote[]> {
+  // Reserve the rest of the disclosure's deadline for the fallback.
+  if (signal.aborted) throw signal.reason;
+  const primary = new AbortController();
+  const cancel = () => primary.abort();
+  signal.addEventListener("abort", cancel, { once: true });
+  const deadline = setTimeout(cancel, PRIMARY_TIMEOUT_MS);
+  try {
+    return await loadApiHistory(low, high, primary.signal);
+  } finally {
+    clearTimeout(deadline);
+    signal.removeEventListener("abort", cancel);
+  }
 }
 
 async function loadApiHistory(
@@ -186,7 +206,7 @@ export async function loadReleaseHistory(
     return { notes: [], recentOnly: false };
   try {
     return {
-      notes: await loadApiHistory(low, high, signal),
+      notes: await loadBoundedApiHistory(low, high, signal),
       recentOnly: false,
     };
   } catch (error) {
