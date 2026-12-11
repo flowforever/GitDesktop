@@ -87,7 +87,7 @@ test("publish CLI rejects any run without explicit publication and OS disclosure
   for (const [publish, ack] of [["false", "true"], ["true", "false"]]) {
     const result = spawnSync(process.execPath, [script, "publish", "/not-used"], {
       encoding: "utf8",
-      env: { ...process.env, FORK_STABLE_PUBLISH: publish, FORK_STABLE_ACCEPT_OS_SIGNING: ack },
+      env: { ...process.env, FORK_STABLE_AUTOMATIC: "false", FORK_STABLE_PUBLISH: publish, FORK_STABLE_ACCEPT_OS_SIGNING: ack },
     });
     assert.equal(result.status, 1);
     assert.match(result.stderr, /AssertionError/);
@@ -105,6 +105,7 @@ test("installer config fails closed before building when the protected key is mi
       GITHUB_REF: "refs/heads/master",
       GITHUB_EVENT_NAME: "workflow_dispatch",
       GITHUB_SHA: "a".repeat(40),
+      FORK_STABLE_AUTOMATIC: "false",
       FORK_STABLE_VERSION: "0.15.0",
       RUNNER_OS: "macOS",
       TAURI_SIGNING_PRIVATE_KEY: "",
@@ -131,16 +132,20 @@ test("stable release notes must be specific to the version", (t) => {
   assert.throws(() => stableReleaseNotes("0.15.19", dir), /Missing release-notes\/0\.15\.19\.md/);
 });
 
-test("publishing preflight refuses missing notes before querying GitHub", () => {
+test("manual publishing plan refuses missing notes before querying GitHub", (t) => {
+  const { cwd, base } = fixture(t);
   const script = fileURLToPath(new URL("./fork-stable-release.mjs", import.meta.url));
-  const result = spawnSync(process.execPath, [script, "preflight"], {
+  const result = spawnSync(process.execPath, [script, "plan"], {
+    cwd,
     encoding: "utf8",
     env: {
       ...process.env,
       GITHUB_REPOSITORY: "flowforever/GitDesktop",
       GITHUB_REF: "refs/heads/master",
       GITHUB_EVENT_NAME: "workflow_dispatch",
-      GITHUB_SHA: "a".repeat(40),
+      GITHUB_SHA: base,
+      FORK_STABLE_AUTOMATIC: "false",
+      FORK_STABLE_ACCEPT_OS_SIGNING: "true",
       FORK_STABLE_VERSION: "9999.0.0",
       PUBLISH: "true",
     },

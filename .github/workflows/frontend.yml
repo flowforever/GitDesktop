@@ -64,8 +64,10 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
 
-      - name: Test fork stable release rules
-        run: node --test .github/scripts/fork-stable-release.test.mjs
+      - name: Test fork stable release rules in both dispatch modes
+        run: |
+          FORK_STABLE_AUTOMATIC=false node --test .github/scripts/fork-stable-release.test.mjs
+          FORK_STABLE_AUTOMATIC=true node --test .github/scripts/fork-stable-release.test.mjs
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
