@@ -1,0 +1,1 @@
+- Copy the text of sent messages, follow-ups, and AI replies directly from MR AI Chat.
