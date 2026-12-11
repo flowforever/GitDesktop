@@ -38,7 +38,8 @@ from the [release assets](https://github.com/flowforever/GitDesktop/releases/lat
 See the [installation guide](https://flowforever.github.io/GitDesktop/en/quick-start/)
 for setup and platform-specific signing notes. AI features are optional. In the
 app, expand **View release notes** before updating to see what changed since
-your installed version.
+your installed version. To troubleshoot, generate a local text report from
+**Settings → About → Diagnostic logs** and share it only if you choose.
 
 ## Project
 

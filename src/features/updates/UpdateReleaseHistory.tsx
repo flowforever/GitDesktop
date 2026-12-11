@@ -1,5 +1,6 @@
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { useEffect, useId, useState } from "react";
+import { recordDiagnostic } from "@/lib/diagnostics";
 import { useT } from "@/lib/i18n/runtime";
 import { loadReleaseHistory, type ReleaseNote } from "./release-history";
 
@@ -41,6 +42,11 @@ export function UpdateReleaseHistory({
       lifetime.abort();
     };
   }, [attempt, candidate, installed, loaded]);
+
+  useEffect(() => {
+    if (result.state === "ready") recordDiagnostic("release_notes_loaded");
+    if (result.state === "failed") recordDiagnostic("release_notes_failed");
+  }, [result.state]);
 
   return (
     <div className="min-h-0 min-w-0">

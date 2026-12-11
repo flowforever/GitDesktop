@@ -38,6 +38,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { recordDiagnostic } from "@/lib/diagnostics";
 import { isMac } from "@/lib/hotkeys/binding";
 import { useT } from "@/lib/i18n/runtime";
 import { hasReleaseHistoryRange } from "./release-history";
@@ -372,6 +373,9 @@ export function PreviewUpdateNotice({
       setMessage("");
       try {
         const candidate = await check({ timeout: 10_000 });
+        recordDiagnostic(
+          candidate ? "update_available" : "update_not_available",
+        );
         if (!mounted.current || installing.current || installed.current) {
           if (candidate) closeUpdate(candidate);
           return;
@@ -411,6 +415,7 @@ export function PreviewUpdateNotice({
         }
         if (!forkStable || manual) setOpen(true);
       } catch {
+        recordDiagnostic("update_check_failed");
         // An offline or unavailable update feed never blocks startup.
         if (showCheckResult.current && mounted.current)
           setMessage("Could not check for updates. Try again.");
@@ -508,6 +513,7 @@ export function PreviewUpdateNotice({
     if (!update || installing.current) return;
     installing.current = true;
     setInstallState("installing");
+    recordDiagnostic("update_install_started");
     try {
       // Tauri verifies the signed bytes and the signed version. Do not bypass
       // the plugin to fetch a URL from the update feed manually.
@@ -515,6 +521,7 @@ export function PreviewUpdateNotice({
         const quitting = await invoke<boolean>("preview_open_signed_dmg", {
           expectedVersion: update.version,
         });
+        recordDiagnostic("update_installer_ready");
         if (!mounted.current) return;
         // The macOS quit guard may open its own confirmation for parked writes.
         // Close this dialog so it doesn't compete with that confirmation.
@@ -531,10 +538,12 @@ export function PreviewUpdateNotice({
           restartAfterInstall: false,
           timeout: 120_000,
         });
+        recordDiagnostic("update_installer_ready");
         installed.current = true;
         if (mounted.current) setInstallState("installed");
       }
     } catch {
+      recordDiagnostic("update_install_failed");
       if (mounted.current) setInstallState("failed");
     } finally {
       installing.current = false;

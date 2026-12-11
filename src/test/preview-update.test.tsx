@@ -45,6 +45,7 @@ vi.mock("@/lib/hotkeys/binding", async (importOriginal) => ({
   },
 }));
 vi.mock("@tauri-apps/plugin-updater", () => ({ check }));
+vi.mock("@/lib/diagnostics", () => ({ recordDiagnostic: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { info: showInfo } }));
 
 function AboutUpdateHarness({ about }: { about: boolean }) {
