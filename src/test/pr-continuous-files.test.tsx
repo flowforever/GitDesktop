@@ -289,14 +289,25 @@ it("only paints the active file and pages after continued wheel input, not on re
     const pane = screen.getByRole("region", { name: "File changes" });
     Object.defineProperties(pane, {
       clientHeight: { value: 400 },
-      scrollHeight: { value: 900 },
+      scrollHeight: { value: 900, configurable: true },
     });
     expect(pane.querySelectorAll("[data-review-flow-path]")).toHaveLength(1);
-    const wheel = (deltaY: number) => fireEvent.wheel(pane, { deltaY });
+    const wheel = (deltaY: number, target: Element = pane) =>
+      fireEvent.wheel(target, { deltaY });
     const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+    pane.scrollTop = 450;
+    wheel(22);
     pane.scrollTop = 500;
     fireEvent.scroll(pane);
+    for (const delta of [
+      12, 11, 12, 10, 11, 12, 11, 12, 10, 11, 12, 10, 11, 12,
+    ]) {
+      wheel(delta);
+      wait(16);
+    }
+    expect(screen.queryByText("Next file")).toBeNull();
     expect(visit).not.toHaveBeenCalled();
+    wait(88);
     wheel(44);
     expect(screen.queryByText("Next file")).toBeNull();
     wait(40);
@@ -315,6 +326,10 @@ it("only paints the active file and pages after continued wheel input, not on re
     );
     expect(sheet?.querySelector("[data-review-file-header]")).toBeVisible();
     expect(sheet).toHaveStyle("--review-edge-translation: 0 -20px");
+    wheel(-0.5);
+    fireEvent.wheel(pane, { deltaX: 6, deltaY: 1 });
+    expect(sheet).toHaveStyle("--review-edge-translation: 0 -20px");
+    expect(screen.getByText("Next file")).toBeVisible();
     wheel(-8);
     expect(sheet).not.toHaveAttribute("data-edge-pulling");
     expect(screen.queryByText("Next file")).toBeNull();
@@ -328,9 +343,9 @@ it("only paints the active file and pages after continued wheel input, not on re
     expect(sheet).not.toHaveAttribute("data-edge-pulling");
     expect(screen.queryByText("Next file")).toBeNull();
     expect(visit).not.toHaveBeenCalled();
-    const gesture = (direction: number) => {
+    const gesture = (direction: number, target: Element = pane) => {
       for (const delta of [5, 8, 6, 9, 7, 8, 6, 9, 6, 8, 7, 8, 9, 6]) {
-        wheel(direction * delta);
+        wheel(direction * delta, target);
         wait(16);
       }
     };
@@ -360,6 +375,49 @@ it("only paints the active file and pages after continued wheel input, not on re
       { translate: "none" },
     ]);
     expect(pane.scrollTop).toBe(500);
+
+    // Short files have no internal scroll area. Test their empty viewport,
+    // noisy input just after landing, and reversing at the end of the list.
+    const viewport = pane.parentElement;
+    if (!viewport) throw new Error("Missing code viewport");
+    Object.defineProperty(pane, "scrollHeight", { value: 400 });
+    pane.scrollTop = -4;
+    wait(88);
+    visit.mockClear();
+    gesture(1, viewport);
+    expect(visit).toHaveBeenCalledExactlyOnceWith("c.ts");
+    expect(pane.scrollTop).toBe(0);
+    wheel(-8, viewport);
+    expect(visit).toHaveBeenCalledTimes(1);
+    wait(88);
+    gesture(1, viewport);
+    expect(visit).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Next file")).toBeNull();
+    gesture(-1, viewport);
+    expect(visit.mock.calls).toEqual([["c.ts"], ["b.ts"]]);
+    expect(pane.scrollTop).toBe(0);
+
+    Object.defineProperty(pane, "scrollHeight", {
+      get: () =>
+        pane
+          .querySelector("[data-flow-current]")
+          ?.getAttribute("data-review-flow-path") === "b.ts"
+          ? 400
+          : 402,
+    });
+    wait(88);
+    gesture(1, viewport);
+    expect(visit).toHaveBeenLastCalledWith("c.ts");
+    wait(88);
+    gesture(-1);
+    expect(visit).toHaveBeenLastCalledWith("b.ts");
+    const visitsAfterLanding = visit.mock.calls.length;
+    gesture(-1, viewport);
+    expect(visit).toHaveBeenCalledTimes(visitsAfterLanding);
+    wait(88);
+    gesture(-1, viewport);
+    expect(visit).toHaveBeenLastCalledWith("a.ts");
+    expect(pane.scrollTop).toBe(2);
     unmount();
   } finally {
     vi.useRealTimers();

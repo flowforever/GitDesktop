@@ -5,6 +5,7 @@ const MIN_CUE_MS = 170;
 const SWITCH_DISTANCE = 80;
 const MAX_PULL = 20;
 const MIN_TICKS = 3;
+export const FILE_EDGE_MIN_PIXEL_STEP = 2;
 export type FileScrollDirection = -1 | 1;
 
 export type FileEdgeGesture = {
@@ -15,6 +16,7 @@ export type FileEdgeGesture = {
   ticks: number;
   lastStep: number;
   decliningTicks: number;
+  insideFile: boolean;
   momentum: boolean;
   switched: boolean;
 };
@@ -25,6 +27,7 @@ export const emptyFileEdgeGesture: FileEdgeGesture = {
   ticks: 0,
   lastStep: 0,
   decliningTicks: 0,
+  insideFile: false,
   momentum: false,
   switched: false,
 };
@@ -74,6 +77,14 @@ export function advanceFileEdgeGesture(
   const direction: FileScrollDirection = delta > 0 ? 1 : -1;
   const step = Math.abs(delta);
   const idle = now - previous.at >= FILE_EDGE_IDLE_MS;
+  // Trackpad axis/sign noise must not reset an active preview or extend it.
+  if (!discrete && step < FILE_EDGE_MIN_PIXEL_STEP) {
+    return {
+      next: idle ? emptyFileEdgeGesture : previous,
+      cue: !idle && previous.cueSince !== undefined,
+      switchFile: false,
+    };
+  }
   const prior = idle ? emptyFileEdgeGesture : previous;
   const same = prior.direction === direction;
   const reset = {
@@ -82,10 +93,19 @@ export function advanceFileEdgeGesture(
     at: now,
     lastStep: step,
     switched: prior.switched,
+    insideFile: !atEdge && !discrete,
     momentum: same && !discrete && prior.momentum,
   };
   if (!atEdge || reset.switched || step < 1)
     return { next: reset, cue: false, switchFile: false };
+  // The gesture that brought the code to the boundary can still be coasting,
+  // even if its deltas are flat or slightly noisy. Do not count it as a push.
+  if (!discrete && prior.insideFile)
+    return {
+      next: { ...reset, momentum: true },
+      cue: false,
+      switchFile: false,
+    };
   // A reverse tick ends the current cue before it can arm a new one.
   if (prior.direction !== undefined && !same)
     return { next: reset, cue: false, switchFile: false };
@@ -94,15 +114,26 @@ export function advanceFileEdgeGesture(
   // the tail, require a clear renewed push or a gap before counting again.
   const smaller = !discrete && same && step < prior.lastStep - 0.5;
   const decliningTicks = smaller ? prior.decliningTicks + 1 : 0;
-  const renewed = step >= prior.lastStep + Math.max(2, prior.lastStep * 0.25);
-  if ((reset.momentum && !renewed) || decliningTicks >= 3) {
+  const renewed = step >= prior.lastStep + Math.max(3, prior.lastStep * 0.4);
+  if (
+    (reset.momentum && (!renewed || prior.cueSince !== undefined)) ||
+    decliningTicks >= 3
+  ) {
+    // Freeze a visible pull for the remainder of the tail. Hiding and rearming
+    // it on each delta spike makes the toolbar shake under the pointer.
     return {
-      next: { ...reset, momentum: true, decliningTicks },
-      cue: false,
+      next: {
+        ...reset,
+        cueSince: prior.cueSince,
+        distance: prior.distance,
+        momentum: true,
+        decliningTicks,
+      },
+      cue: prior.cueSince !== undefined,
       switchFile: false,
     };
   }
-  const continuing = same && prior.ticks > 0;
+  const continuing = same && !prior.momentum && prior.ticks > 0;
   const ticks = continuing ? prior.ticks + 1 : 1;
   // One smaller packet is common on a trackpad. Keep an established cue
   // steady until the push decays, reverses, or goes idle.
