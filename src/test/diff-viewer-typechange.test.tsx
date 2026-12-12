@@ -1,16 +1,25 @@
-import { DiffFile } from "@git-diff-view/react";
+import { createDiffMultiSelectManager, DiffFile } from "@git-diff-view/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DiffViewer } from "@/features/diff/DiffViewer";
 import {
+  gitApplyPartial,
   gitBlobSizes,
   gitDiffFile,
   gitFileBase64,
   gitStatus,
 } from "@/lib/git/api";
 import type { FileDiff, RepoStatus } from "@/lib/git/types";
+import { dispatchAction } from "@/lib/hotkeys/handler-registry";
 import { loadSettings } from "@/lib/settings/api";
 import { DEFAULT_SETTINGS } from "@/lib/settings/heal";
 import { settingsKeys } from "@/lib/settings/queries";
@@ -20,6 +29,7 @@ import { stubCanvas } from "./canvas-stub";
 vi.mock("@/lib/git/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/git/api")>()),
   gitStatus: vi.fn(),
+  gitApplyPartial: vi.fn(),
   gitDiffFile: vi.fn(),
   gitBlobSizes: vi.fn(),
   gitFileBase64: vi.fn(),
@@ -29,6 +39,14 @@ vi.mock("@/lib/settings/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/settings/api")>()),
   loadSettings: vi.fn(),
 }));
+
+vi.mock("@git-diff-view/react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@git-diff-view/react")>();
+  return {
+    ...actual,
+    createDiffMultiSelectManager: vi.fn(actual.createDiffMultiSelectManager),
+  };
+});
 
 beforeAll(stubCanvas);
 
@@ -309,4 +327,100 @@ it("keeps a clean All files preview read-only through both viewport modes", asyn
   expect(
     await screen.findByRole("region", { name: "File changes" }),
   ).toBeVisible();
+});
+
+it("routes the line staging shortcut only to the active side with both same-path cards mounted", async () => {
+  const key = "gitdesktop.review.follow-file-content";
+  localStorage.setItem(key, "true");
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(private readonly callback: IntersectionObserverCallback) {}
+      observe(target: Element) {
+        this.callback(
+          [{ target, isIntersecting: true } as IntersectionObserverEntry],
+          this as unknown as IntersectionObserver,
+        );
+      }
+      disconnect() {
+        // The fixture has no browser observer to release.
+      }
+    },
+  );
+  const staged = { path: "x", staged: true, untracked: false };
+  const unstaged = { path: "x", staged: false, untracked: false };
+  useUiStore.setState({ selectedFile: staged });
+  vi.mocked(gitStatus).mockResolvedValue({
+    branch: { name: "main", detached: false, oid: null, upstream: null },
+    entries: [{ path: "x", staged: "modified", unstaged: "modified" }],
+  } as unknown as RepoStatus);
+  vi.mocked(gitApplyPartial).mockImplementation(
+    () =>
+      new Promise(() => {
+        // Hold status steady so the simulated first mutation cannot remove either card.
+      }),
+  );
+  const stagedDiff = {
+    filePath: "x",
+    text: TEXT,
+    isBinary: false,
+    isTruncated: false,
+  };
+  const unstagedDiff = {
+    ...stagedDiff,
+    text: TEXT.replace("+other", "+worktree-only"),
+  };
+  try {
+    const { unmount } = renderViewer(stagedDiff, "unified", [staged, unstaged]);
+    vi.mocked(gitDiffFile).mockImplementation(async (_repo, _path, cached) =>
+      cached ? stagedDiff : unstagedDiff,
+    );
+    const viewport = await screen.findByRole("region", {
+      name: "Continuous file changes",
+    });
+    await within(viewport).findByRole("button", { name: "Unstage hunk" });
+    await within(viewport).findByRole("button", { name: "Stage hunk" });
+    const selectAddition = (path: string) => {
+      const call = vi
+        .mocked(createDiffMultiSelectManager)
+        .mock.calls.findLast(
+          ([node]) =>
+            node
+              .closest("[data-review-flow-path]")
+              ?.getAttribute("data-review-flow-path") === path,
+        );
+      const cb = call?.[2]?.onSelectionComplete;
+      if (!cb) throw new Error(`No selection callback for ${path}`);
+      type Result = NonNullable<Parameters<typeof cb>[0]>;
+      act(() => cb({ lines: [{ isAdd: true, lineNumber: 1 }] } as Result));
+    };
+    // Prepare both local selections; only the current card may own the chord.
+    selectAddition("staged:x");
+    selectAddition("unstaged:x");
+    act(() => expect(dispatchAction("stage-selected-lines")).toBe(true));
+    await waitFor(() =>
+      expect(gitApplyPartial).toHaveBeenCalledExactlyOnceWith(
+        "/repo",
+        stagedDiff.text,
+        [{ side: "new", line: 1 }],
+        true,
+        true,
+      ),
+    );
+    act(() => useUiStore.getState().selectFile(unstaged));
+    selectAddition("unstaged:x");
+    act(() => expect(dispatchAction("stage-selected-lines")).toBe(true));
+    await waitFor(() => expect(gitApplyPartial).toHaveBeenCalledTimes(2));
+    expect(gitApplyPartial).toHaveBeenLastCalledWith(
+      "/repo",
+      unstagedDiff.text,
+      [{ side: "new", line: 1 }],
+      true,
+      false,
+    );
+    unmount();
+  } finally {
+    localStorage.removeItem(key);
+    vi.unstubAllGlobals();
+  }
 });

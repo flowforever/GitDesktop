@@ -1247,7 +1247,7 @@ function WorkingTreeDiff({
     kind: HunkActionKind,
     rescue: SelectionPress | null = null,
   ) {
-    if (writingRef.current) return;
+    if (!interactive || writingRef.current) return;
     // A diff gone from the cache refuses too, silently: it has no flag to name.
     const live = liveDiffRef.current;
     if (!hunkWritesAllowed(live)) {
@@ -1398,6 +1398,7 @@ function WorkingTreeDiff({
     forText: string,
     focus: HunkFocus,
   ) {
+    if (!interactive) return;
     // The staged side offers no Discard (it would revert the working tree,
     // not the staged hunk); a press that reaches here anyway is refused aloud.
     if (kind === "discard" && file.staged) {
