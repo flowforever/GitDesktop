@@ -15,6 +15,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   lazy,
   Suspense,
+  useCallback,
   useDeferredValue,
   useEffect,
   useId,
@@ -91,6 +92,7 @@ import {
 import { useTaskRunStore } from "@/lib/stores/taskRun";
 import {
   type RepoTab,
+  type SelectedFile,
   type SelectedFinding,
   useUiStore,
 } from "@/lib/stores/ui";
@@ -111,7 +113,6 @@ import { TabPanel } from "./TabPanel";
 import { useNavLensSync } from "./use-nav-lens-sync";
 import { usePrNotifications } from "./usePrNotifications";
 import { useRepoVisibilityProbe } from "./useRepoVisibilityProbe";
-import { WorktreeFilePreview } from "./WorktreeFilePreview";
 import { WorktreeRemovalBanner } from "./WorktreeRemovalBanner";
 
 import "./repo-workbench.css";
@@ -231,11 +232,17 @@ export function RepositoryView({
       : deferredRunRepo === repoPath
         ? deferredRunId
         : null;
-  const selectedFile = useUiStore((s) => s.selectedFile);
   const [filePreview, setFilePreview] = useState<{
     repo: string;
     path: string;
   } | null>(null);
+  const [browseRows, setBrowseRows] = useState<{
+    repoPath: string;
+    rows: SelectedFile[];
+  } | null>(null);
+  const updateBrowseRows = useCallback((repo: string, rows: SelectedFile[]) => {
+    setBrowseRows({ repoPath: repo, rows });
+  }, []);
   const [followHighlight, setFollowHighlight] =
     useState<AgentFollowHighlight | null>(null);
   const status = useRepoStatus(repoPath ?? "");
@@ -693,6 +700,7 @@ export function RepositoryView({
                 repoPath={repoPath}
                 active={changesActive}
                 onFollowHighlight={setFollowHighlight}
+                onBrowseRows={updateBrowseRows}
                 previewPath={
                   filePreview?.repo === repoPath ? filePreview.path : null
                 }
@@ -815,17 +823,17 @@ export function RepositoryView({
                 fallback throttle), so the fallback must equal DiffViewer's
                 settled empty state or first open lands in two steps. */}
             <Suspense fallback={<DiffRestingFallback repoPath={repoPath} />}>
-              {filePreview?.repo === repoPath && !selectedFile ? (
-                <WorktreeFilePreview
-                  repoPath={repoPath}
-                  path={filePreview.path}
-                />
-              ) : (
-                <DiffViewer
-                  repoPath={repoPath}
-                  followHighlight={followHighlight}
-                />
-              )}
+              <DiffViewer
+                repoPath={repoPath}
+                followHighlight={followHighlight}
+                browsingRows={
+                  browseRows?.repoPath === repoPath ? browseRows.rows : null
+                }
+                previewPath={
+                  filePreview?.repo === repoPath ? filePreview.path : null
+                }
+                onClosePreview={() => setFilePreview(null)}
+              />
             </Suspense>
           </TabPanel>
           <TabPanel active={repoTab === "history"}>

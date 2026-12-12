@@ -74,9 +74,11 @@ function FileSource({ path, text }: { path: string; text: string }) {
 export function WorktreeFilePreview({
   repoPath,
   path,
+  embedded = false,
 }: {
   repoPath: string;
   path: string;
+  embedded?: boolean;
 }) {
   const t = useT();
   const file = useFileAtRev(repoPath, null, path, true);
@@ -102,15 +104,21 @@ export function WorktreeFilePreview({
   return (
     <section
       aria-label={t("Read-only file preview")}
-      className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden"
+      className={
+        embedded
+          ? "min-w-0"
+          : "flex h-full min-h-0 min-w-0 flex-col overflow-hidden"
+      }
     >
-      <header className="shrink-0 border-b px-4 py-3">
-        <p className="break-all font-mono text-sm">{path}</p>
-        <p className="text-xs text-muted-foreground">
-          {t("Read-only file preview")}
-        </p>
-      </header>
-      <div className="min-h-0 flex-1 overflow-auto">
+      {!embedded && (
+        <header className="shrink-0 border-b px-4 py-3">
+          <p className="break-all font-mono text-sm">{path}</p>
+          <p className="text-xs text-muted-foreground">
+            {t("Read-only file preview")}
+          </p>
+        </header>
+      )}
+      <div className={embedded ? "min-w-0" : "min-h-0 flex-1 overflow-auto"}>
         {image ? (
           <div className="flex min-h-0 items-start justify-center p-4">
             <img

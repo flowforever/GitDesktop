@@ -35,11 +35,6 @@ import {
 } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
   DegradedListNotice,
   useRetryFocusRescue,
 } from "@/features/conversations/ConversationListPanel";
@@ -112,6 +107,7 @@ import { PrCodeImportLinks } from "./PrCodeImportLinks";
 import {
   type ContinuousFileJump,
   continuousFileRows,
+  FitFileHeightButton,
   PrContinuousFiles,
 } from "./PrContinuousFiles";
 import { PrFileContextMarker } from "./PrFileContextMarker";
@@ -793,42 +789,15 @@ export function PrFilesPane({
               )}
               {showFileViewToggle && fileActions(row.path, scrollToChange)}
               {continuous.onToggleHeight && (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="ghost"
-                        role="switch"
-                        aria-checked={continuous.follow}
-                        aria-label={t("Fit file height")}
-                        aria-disabled={!interactionEnabled || undefined}
-                        onClick={(event) => {
-                          if (!interactionEnabled) return;
-                          if (document.activeElement === event.currentTarget)
-                            restoreHeightFocus.current = !continuous.follow;
-                          continuous.onToggleHeight?.();
-                        }}
-                        data-review-height-switch
-                        className="review-workbench-follow"
-                      />
-                    }
-                  >
-                    <span
-                      aria-hidden
-                      className="review-workbench-follow-track"
-                    />
-                    <span className="review-workbench-follow-label">
-                      {t("Fit file height")}
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom" align="end">
-                    {t(
-                      "On: scroll all files continuously. Off: scroll one file at a time and keep scrolling past an edge to switch.",
-                    )}
-                  </TooltipContent>
-                </Tooltip>
+                <FitFileHeightButton
+                  follow={continuous.follow}
+                  enabled={interactionEnabled}
+                  onToggle={(hadFocus) => {
+                    if (hadFocus)
+                      restoreHeightFocus.current = !continuous.follow;
+                    continuous.onToggleHeight?.();
+                  }}
+                />
               )}
             </>
           )}

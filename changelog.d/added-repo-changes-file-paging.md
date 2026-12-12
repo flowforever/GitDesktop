@@ -1,0 +1,1 @@
+- Repo Changes shares MR Changes’ continuous scrolling and elastic file paging, with per-side Full file settings and local staging controls unchanged.

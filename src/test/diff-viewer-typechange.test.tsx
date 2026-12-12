@@ -1,6 +1,6 @@
 import { DiffFile } from "@git-diff-view/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DiffViewer } from "@/features/diff/DiffViewer";
@@ -14,7 +14,7 @@ import type { FileDiff, RepoStatus } from "@/lib/git/types";
 import { loadSettings } from "@/lib/settings/api";
 import { DEFAULT_SETTINGS } from "@/lib/settings/heal";
 import { settingsKeys } from "@/lib/settings/queries";
-import { useUiStore } from "@/lib/stores/ui";
+import { type SelectedFile, useUiStore } from "@/lib/stores/ui";
 import { stubCanvas } from "./canvas-stub";
 
 vi.mock("@/lib/git/api", async (importOriginal) => ({
@@ -48,7 +48,12 @@ const STAGING = /Stage|Unstage|Discard/;
  *  the diff renderer's rows, which jsdom never lays out. */
 const LINE_STAGING_HINT = /Drag across the line numbers to/;
 
-function renderViewer(diff: FileDiff, mode: "unified" | "split" = "unified") {
+function renderViewer(
+  diff: FileDiff,
+  mode: "unified" | "split" = "unified",
+  browsingRows?: SelectedFile[],
+  previewPath?: string,
+) {
   vi.mocked(gitDiffFile).mockResolvedValue(diff);
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -59,7 +64,11 @@ function renderViewer(diff: FileDiff, mode: "unified" | "split" = "unified") {
   });
   return render(
     <QueryClientProvider client={client}>
-      <DiffViewer repoPath="/repo" />
+      <DiffViewer
+        repoPath="/repo"
+        browsingRows={browsingRows}
+        previewPath={previewPath}
+      />
     </QueryClientProvider>,
   );
 }
@@ -201,4 +210,103 @@ describe("full file inside local changes", () => {
       build.mockRestore();
     },
   );
+});
+
+it("uses shared file paging and retains Full file independently for index and worktree", async () => {
+  vi.mocked(gitStatus).mockResolvedValue({
+    branch: { name: "main", detached: false, oid: null, upstream: null },
+    entries: [{ path: "x", staged: "modified", unstaged: "modified" }],
+  } as unknown as RepoStatus);
+  const staged = { path: "x", staged: true, untracked: false };
+  const unstaged = { path: "x", staged: false, untracked: false };
+  useUiStore.setState({ selectedFile: staged });
+  const before =
+    Array.from({ length: 24 }, (_, i) =>
+      i === 9 ? "old-value" : `context-${i + 1}`,
+    ).join("\n") + "\n";
+  const after = before.replace("old-value", "new-value");
+  vi.mocked(gitFileBase64).mockImplementation(async (_repo, rev) => ({
+    base64: btoa(rev === "HEAD" || rev === ":0" ? before : after),
+    tooLarge: false,
+    mime: null,
+    size: before.length,
+  }));
+  renderViewer(
+    {
+      filePath: "x",
+      text: "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -7,7 +7,7 @@\n context-7\n context-8\n context-9\n-old-value\n+new-value\n context-11\n context-12\n context-13\n",
+      isBinary: false,
+      isTruncated: false,
+    },
+    "unified",
+    [staged, unstaged],
+  );
+  const viewer = await screen.findByRole("region", { name: "File changes" });
+  const header = viewer
+    .closest("[data-review-paged-frame]")
+    ?.querySelector("header");
+  if (!(header instanceof HTMLElement))
+    throw new Error("Missing shared header");
+  const fullButton = await within(header).findByRole("button", {
+    name: "Full file",
+  });
+  expect(viewer.contains(header)).toBe(false);
+  await userEvent.click(fullButton);
+  expect(fullButton).toHaveAttribute("aria-pressed", "true");
+  expect(within(header).getByText("Staged")).toBeVisible();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  try {
+    for (const delta of [5, 8, 6, 9, 7, 8, 6, 9, 6, 8, 7, 8, 9, 6]) {
+      fireEvent.wheel(viewer, { deltaY: delta });
+      act(() => vi.advanceTimersByTime(16));
+    }
+    expect(useUiStore.getState().selectedFile).toEqual(unstaged);
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(within(header).getByText("Unstaged")).toBeVisible();
+  expect(
+    await within(header).findByRole("button", { name: "Full file" }),
+  ).toHaveAttribute("aria-pressed", "false");
+  act(() => useUiStore.getState().selectFile(staged));
+  expect(
+    await within(header).findByRole("button", { name: "Full file" }),
+  ).toHaveAttribute("aria-pressed", "true");
+});
+it("keeps a clean All files preview read-only through both viewport modes", async () => {
+  useUiStore.setState({ selectedFile: null });
+  vi.mocked(gitStatus).mockResolvedValue({
+    branch: { name: "main", detached: false, oid: null, upstream: null },
+    entries: [],
+  } as unknown as RepoStatus);
+  vi.mocked(gitFileBase64).mockResolvedValue({
+    base64: btoa("read-only text"),
+    tooLarge: false,
+    mime: null,
+    size: 14,
+  });
+  renderViewer(
+    { filePath: "x", text: "", isBinary: false, isTruncated: false },
+    "unified",
+    [],
+    "docs.txt",
+  );
+  const outer = await screen.findByRole("region", { name: "File changes" });
+  expect(await within(outer).findByText("read-only text")).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Close preview: docs.txt" }),
+  ).toBeEnabled();
+  expect(gitDiffFile).not.toHaveBeenCalled();
+  await userEvent.click(
+    screen.getByRole("switch", { name: "Fit file height" }),
+  );
+  expect(
+    await screen.findByRole("region", { name: "Continuous file changes" }),
+  ).toBeVisible();
+  await userEvent.click(
+    screen.getByRole("switch", { name: "Fit file height" }),
+  );
+  expect(
+    await screen.findByRole("region", { name: "File changes" }),
+  ).toBeVisible();
 });

@@ -24,7 +24,7 @@ activity from Codex and Claude Code.
 - **Keep your workbench organized.** Pin frequently used clones, find recent
   agent edits in Repositories, and bulk-add main worktrees with Auto Scan.
   Customize the top-row Tools menu, and use Full file to see context around
-  supported local text diffs.
+  supported local text diffs. Repo Changes and MR Changes share continuous and single-file scrolling, with elastic paging between files.
 - **Keep feedback with the review.** MR AI Chat keeps its conversation with the
   MR. Compatible Codex sessions also accept follow-ups during the active turn.
 

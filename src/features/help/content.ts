@@ -704,6 +704,12 @@ the last list up, with a line above it saying it couldn't refresh.
 
 ## The diff viewer
 
+**Fit file height** is shared with MR Changes. On gives continuous scrolling
+with sticky file headers; off gives the current file its own code scroll area.
+Keep scrolling at an edge to change files. Stop or reverse before switching
+to spring back. **Diff** / **Full file** is remembered per staged or unstaged
+file while browsing; staging controls still apply to their original side.
+
 - **Syntax highlighting** for most languages, with a per-file **language override** if a
   file is detected wrong (or turn highlighting off). A narrow pane drops the override's
   button from the toolbar; *Change diff language…* in the command palette (palette-only
