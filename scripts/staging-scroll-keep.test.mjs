@@ -405,7 +405,7 @@ export function scrollKeepViolations(raw, rowsRaw) {
         "const inScrollPane = (target: EventTarget | null) => target instanceof Node && (scrollPaneRef.current?.contains(target) ?? false);",
       ) &&
         viewCode.includes("scrollPaneRef: RefObject<HTMLDivElement | null>;") &&
-        squash(raw).includes("scrollPaneRef={scrollPaneRef}"),
+        squash(raw).includes("scrollPaneRef={sharedScroll ?? scrollPaneRef}"),
       "the reveal judges containment against the scrolling pane",
     );
   }
@@ -619,6 +619,8 @@ test("staging scroll keep: prebuilt rows, a rowless hold, and a latched landing 
     // The reveal scrolls ungated, loses a latch or its removal, or judges
     // containment by the rows container. Indentation keeps each anchor unique.
     ["if (!reveal.tookOver) target.scrollIntoView", "target.scrollIntoView"],
+    ["scrollPaneRef={sharedScroll ?? scrollPaneRef}", "scrollPaneRef={scrollPaneRef}"],
+    ["scrollPaneRef={sharedScroll ?? scrollPaneRef}", "scrollPaneRef={sharedScroll}"],
     ['      document.addEventListener("wheel", latch, latchOptions);', ""],
     ['        document.removeEventListener("keydown", latchKey, true);', ""],
     ["        if (PANE_SCROLL_KEYS.has(e.key)) latch(e);", "        latch(e);"],

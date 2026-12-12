@@ -1247,7 +1247,8 @@ function WorkingTreeDiff({
     kind: HunkActionKind,
     rescue: SelectionPress | null = null,
   ) {
-    if (!interactive || writingRef.current) return;
+    if (!interactive) return;
+    if (writingRef.current) return;
     // A diff gone from the cache refuses too, silently: it has no flag to name.
     const live = liveDiffRef.current;
     if (!hunkWritesAllowed(live)) {

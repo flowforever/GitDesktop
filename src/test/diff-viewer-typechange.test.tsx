@@ -335,7 +335,10 @@ it("routes the line staging shortcut only to the active side with both same-path
   vi.stubGlobal(
     "IntersectionObserver",
     class {
-      constructor(private readonly callback: IntersectionObserverCallback) {}
+      private readonly callback: IntersectionObserverCallback;
+      constructor(callback: IntersectionObserverCallback) {
+        this.callback = callback;
+      }
       observe(target: Element) {
         this.callback(
           [{ target, isIntersecting: true } as IntersectionObserverEntry],

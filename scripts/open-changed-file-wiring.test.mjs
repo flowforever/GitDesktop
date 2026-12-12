@@ -384,8 +384,12 @@ test("negative controls: DiffViewer drift fails", () => {
 });
 
 test("negative controls: a DiffViewer moved into the sidebar fails", () => {
-  const host = VIEW.match(/<DiffViewer\b[^>]*\/>/)?.[0];
-  assert.ok(host, "DiffViewer host present");
+  const masked = maskNonCode(VIEW, true);
+  const start = masked.search(/<DiffViewer\b/);
+  assert.ok(start >= 0, "DiffViewer host present");
+  const end = tagEnd(masked, start);
+  assert.ok(end > start && masked[end - 1] === "/", "DiffViewer closes");
+  const host = VIEW.slice(start, end + 1);
   const sidebarPanel = "<TabPanel active={changesActive}>";
   const moved = mutate(
     mutate(VIEW, host, "null"),
