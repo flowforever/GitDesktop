@@ -680,20 +680,23 @@ function PrPagedFiles({
       cancelGesture();
       return;
     }
-    // The fixed frame still receives the gesture when the moving sheet puts
-    // the pointer above or below the code region.
+    const limit = Math.max(0, host.scrollHeight - host.clientHeight);
+    const shortFile = limit <= 1;
+    // Safari may report an offset outside the scroll range during bounce.
+    const top = Math.max(0, Math.min(limit, host.scrollTop));
+    // Empty space in a short file's viewport is also an input surface; the
+    // toolbar is not. Keep receiving input on the fixed frame during a pull.
     if (
       event.target instanceof Node &&
       !host.contains(event.target) &&
+      !(shortFile && host.parentElement?.contains(event.target)) &&
       wheel.current.cueSince === undefined &&
       !wheel.current.switched
     )
       return;
     const direction: FileScrollDirection = event.deltaY > 0 ? 1 : -1;
     const neighbor = rows[Math.max(0, index) + direction];
-    const limit = host.scrollHeight - host.clientHeight;
-    const edge =
-      direction === 1 ? limit - host.scrollTop <= 1 : host.scrollTop <= 1;
+    const edge = shortFile || (direction === 1 ? limit - top <= 1 : top <= 1);
     const pixels =
       event.deltaY *
       (event.deltaMode === 1
@@ -704,13 +707,20 @@ function PrPagedFiles({
     const now = performance.now();
     const carry =
       wheel.current.switched &&
-      wheel.current.direction === direction &&
+      (shortFile || wheel.current.direction === direction) &&
       now - wheel.current.at < FILE_EDGE_IDLE_MS;
     if (!carry) detachPin.current?.();
+    // At the first/last file, outward wheel input isn't a scroll within this
+    // file. Don't leave a phantom inside-file gesture for the other edge.
+    if (edge && !neighbor && !carry) {
+      event.preventDefault();
+      cancelGesture();
+      return;
+    }
     const result = advanceFileEdgeGesture(wheel.current, {
       now,
       delta: pixels,
-      atEdge: edge && Boolean(neighbor),
+      atEdge: edge,
       discrete: event.deltaMode !== 0,
     });
     wheel.current = result.next;
