@@ -393,6 +393,10 @@ describe("changed-file full source", () => {
       expect(current()).toBe(PATH);
       pane.scrollTop = 500;
       gesture(1);
+      // Reaching the edge mid-gesture must not page, even with noisy deltas.
+      expect(current()).toBe(PATH);
+      act(() => vi.advanceTimersByTime(88));
+      gesture(1);
       expect(current()).toBe("other.txt");
       expect(full()).toHaveAttribute("aria-pressed", "false");
       expect(pane.scrollTop).toBe(0);
