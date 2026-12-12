@@ -29,11 +29,37 @@ export const emptyFileEdgeGesture: FileEdgeGesture = {
   switched: false,
 };
 
-/** Keep the approved top pull. At the bottom, lift the current viewer so
- *  its lower edge makes room for the next file to enter from underneath. */
-export function fileEdgePullOffset(distance: number) {
+export function fileEdgePullOffset(
+  direction: FileScrollDirection,
+  distance: number,
+) {
   const progress = Math.max(0, Math.min(1, distance / SWITCH_DISTANCE));
-  return -MAX_PULL * (1 - (1 - progress) ** 1.45);
+  return -direction * MAX_PULL * (1 - (1 - progress) ** 1.45);
+}
+
+export function animateFileEdgeArrival(
+  viewer: HTMLElement | null,
+  direction: FileScrollDirection,
+): (() => void) | undefined {
+  if (
+    !viewer?.animate ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+    return;
+  // Replace the departing sheet's rebound with a fresh entrance. Applying
+  // this to the common viewer keeps the new toolbar aligned with its code.
+  viewer.setAttribute("data-edge-entering", "");
+  const arrival = viewer.animate(
+    [{ translate: `0 ${direction * MAX_PULL}px` }, { translate: "none" }],
+    { duration: 165, easing: "cubic-bezier(0.22, 0.7, 0.25, 1)" },
+  );
+  const clear = () => viewer.removeAttribute("data-edge-entering");
+  arrival.onfinish = clear;
+  return () => {
+    arrival.onfinish = null;
+    arrival.cancel();
+    clear();
+  };
 }
 
 export function advanceFileEdgeGesture(

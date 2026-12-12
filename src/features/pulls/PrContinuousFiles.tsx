@@ -22,6 +22,7 @@ import { isModWheel } from "@/lib/hotkeys/binding";
 import { useT } from "@/lib/i18n/runtime";
 import {
   advanceFileEdgeGesture,
+  animateFileEdgeArrival,
   emptyFileEdgeGesture,
   FILE_EDGE_IDLE_MS,
   type FileScrollDirection,
@@ -649,7 +650,7 @@ function PrPagedFiles({
         view.setAttribute("data-edge-pulling", "");
         view.style.setProperty(
           "--review-edge-translation",
-          `0 ${fileEdgePullOffset(result.next.distance)}px`,
+          `0 ${fileEdgePullOffset(direction, result.next.distance)}px`,
         );
       }
       setCue((previous) =>
@@ -683,9 +684,13 @@ function PrPagedFiles({
       host.scrollTop = 0;
       return;
     }
+    const stopArrival = animateFileEdgeArrival(
+      sheet.current,
+      pending.direction,
+    );
     if (pending.direction > 0) {
       host.scrollTop = 0;
-      return;
+      return stopArrival;
     }
     // A lazy-rendered previous file can grow after selection. Pin its bottom
     // only while it lands, and release immediately on any user input.
@@ -702,7 +707,10 @@ function PrPagedFiles({
     };
     const until = window.setTimeout(dispose, 1200);
     detachPin.current = dispose;
-    return dispose;
+    return () => {
+      dispose();
+      stopArrival?.();
+    };
   }, [path, jump?.sequence, scrollRef, endPull]);
 
   useEffect(() => {
@@ -736,8 +744,6 @@ function PrPagedFiles({
   }, [enabled, cancelGesture]);
 
   if (!row) return null;
-  const direction =
-    landing.current?.path === path ? landing.current.direction : undefined;
   const shownCue = enabled && cue?.path === path ? cue : null;
   const scrollToChange = (element: HTMLElement) => {
     const host = scrollRef.current;
@@ -780,10 +786,7 @@ function PrPagedFiles({
               data-flow-current="true"
               className="review-continuous-card review-paged-card"
             >
-              <div
-                className="review-paged-content"
-                data-file-enter-direction={direction}
-              >
+              <div className="review-paged-content">
                 <DiffPaneHold.Provider
                   value={{
                     phase: "shown",

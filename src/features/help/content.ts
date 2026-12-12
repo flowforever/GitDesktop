@@ -1801,7 +1801,9 @@ headings and gaps between files. With it off, the file toolbar stays fixed
 above the code scrollbar. In both **Diff** and **Full file**, keep scrolling
 at the top or bottom of the code to go to the adjacent file.
 A continued push at the edge shifts the code and file toolbar slightly before
-switching. At the bottom, this lifts the viewer to make room for the next file. Coasting to the edge does not turn the page. Stopping or reversing
+switching. At the top, the viewer and its toolbar move down and the previous file enters
+from above. At the bottom, the viewer lifts and the next file enters from
+below. Coasting to the edge does not turn the page. Stopping or reversing
 before the switch makes the viewer spring back. The next file opens at the top; the
 previous file opens at the bottom. Only the active
 file header shows all review controls; each file remembers Diff or Full file for

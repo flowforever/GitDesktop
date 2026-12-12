@@ -792,7 +792,8 @@
     translate: var(--review-edge-translation, none);
     transition: translate 165ms cubic-bezier(0.22, 0.7, 0.25, 1);
   }
-  .review-paged-sheet[data-edge-pulling] {
+  .review-paged-sheet[data-edge-pulling],
+  .review-paged-sheet[data-edge-entering] {
     transition: none;
   }
 }
@@ -846,25 +847,4 @@
 .review-file-edge-cue[data-direction="-1"] {
   inset-block-start: 0.75rem;
   inset-block-end: auto;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .review-paged-content[data-file-enter-direction] {
-    animation: review-file-edge-enter 150ms ease-out both;
-  }
-  .review-paged-content[data-file-enter-direction="1"] {
-    --file-edge-entry: 14px;
-  }
-  .review-paged-content[data-file-enter-direction="-1"] {
-    --file-edge-entry: -14px;
-  }
-}
-
-@keyframes review-file-edge-enter {
-  from {
-    transform: translateY(var(--file-edge-entry));
-  }
-  to {
-    transform: translateY(0);
-  }
 }
