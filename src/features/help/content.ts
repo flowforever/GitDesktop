@@ -1797,10 +1797,14 @@ more. **Find in diff** and **Search MR changes** also appear in the command
 palette, and can have separate bindings under **Settings → Keyboard**.
 
 In **Changes**, turn **Fit file height** on for continuous scrolling with sticky
-headings and gaps between files. With it off, the scrollbar follows only the
-current file. Keep scrolling at its top or bottom to go to the adjacent file.
-A light, continued trackpad gesture works too; simply coasting to an edge does not turn the page.
-Stopping or reversing cancels the move. The next file opens at the top; the
+headings and gaps between files. With it off, the file toolbar stays fixed
+above the code scrollbar. In both **Diff** and **Full file**, keep scrolling
+at the top or bottom of the code to go to the adjacent file.
+A continued push at the edge shifts the code and file toolbar slightly before
+switching. At the top, the viewer and its toolbar move down and the previous file enters
+from above. At the bottom, the viewer lifts and the next file enters from
+below. Coasting to the edge does not turn the page. Stopping or reversing
+before the switch makes the viewer spring back. The next file opens at the top; the
 previous file opens at the bottom. Only the active
 file header shows all review controls; each file remembers Diff or Full file for
 the same MR revision. In **All files**, opening an unchanged file inserts a

@@ -302,11 +302,34 @@ it("only paints the active file and pages after continued wheel input, not on re
     wait(40);
     wheel(44);
     expect(screen.getByText("Next file")).toBeVisible();
+    const sheet = pane.closest<HTMLElement>(".review-paged-sheet");
+    const animate = vi.fn((_frames: Keyframe[]) => ({
+      cancel: vi.fn(),
+      onfinish: null,
+    }));
+    if (!sheet) throw new Error("Missing file viewer");
+    Object.defineProperty(sheet, "animate", { value: animate });
+    expect(sheet).toHaveAttribute("data-edge-pulling");
+    expect(sheet).toContainElement(
+      screen.getByText("Next file").closest(".review-file-edge-cue"),
+    );
+    expect(sheet?.querySelector("[data-review-file-header]")).toBeVisible();
+    expect(sheet).toHaveStyle("--review-edge-translation: 0 -20px");
+    wheel(-8);
+    expect(sheet).not.toHaveAttribute("data-edge-pulling");
+    expect(screen.queryByText("Next file")).toBeNull();
+    expect(visit).not.toHaveBeenCalled();
     wait(88);
+    wheel(8);
+    wait(16);
+    wheel(8);
+    expect(sheet).toHaveAttribute("data-edge-pulling");
+    wait(88);
+    expect(sheet).not.toHaveAttribute("data-edge-pulling");
     expect(screen.queryByText("Next file")).toBeNull();
     expect(visit).not.toHaveBeenCalled();
     const gesture = (direction: number) => {
-      for (const delta of [5, 8, 6, 9, 7, 8, 6, 9]) {
+      for (const delta of [5, 8, 6, 9, 7, 8, 6, 9, 6, 8, 7, 8, 9, 6]) {
         wheel(direction * delta);
         wait(16);
       }
@@ -322,12 +345,20 @@ it("only paints the active file and pages after continued wheel input, not on re
     }
     expect(visit).toHaveBeenCalledExactlyOnceWith("c.ts");
     expect(screen.getByText("Body c.ts")).toBeVisible();
+    expect(animate.mock.calls[0]?.[0]).toEqual([
+      { translate: "0 20px" },
+      { translate: "none" },
+    ]);
     expect(screen.queryByText("Body b.ts")).toBeNull();
     expect(pane.scrollTop).toBe(0);
     wait(88);
     gesture(-1);
     expect(visit.mock.calls).toEqual([["c.ts"], ["b.ts"]]);
     expect(screen.getByText("Body b.ts")).toBeVisible();
+    expect(animate.mock.calls[1]?.[0]).toEqual([
+      { translate: "0 -20px" },
+      { translate: "none" },
+    ]);
     expect(pane.scrollTop).toBe(500);
     unmount();
   } finally {

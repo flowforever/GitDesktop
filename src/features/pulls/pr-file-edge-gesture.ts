@@ -1,15 +1,16 @@
 // DOM WheelEvent does not expose the macOS momentum phase. Require sustained
 // input after reaching the edge, tolerating small changes in trackpad deltas.
 export const FILE_EDGE_IDLE_MS = 88;
-const MIN_PUSH_MS = 105;
-const MIN_DISTANCE = 40;
+const MIN_CUE_MS = 170;
+const SWITCH_DISTANCE = 80;
+const MAX_PULL = 20;
 const MIN_TICKS = 3;
 export type FileScrollDirection = -1 | 1;
 
 export type FileEdgeGesture = {
   direction?: FileScrollDirection;
   at: number;
-  since: number;
+  cueSince?: number;
   distance: number;
   ticks: number;
   lastStep: number;
@@ -20,7 +21,6 @@ export type FileEdgeGesture = {
 
 export const emptyFileEdgeGesture: FileEdgeGesture = {
   at: -Infinity,
-  since: 0,
   distance: 0,
   ticks: 0,
   lastStep: 0,
@@ -28,6 +28,39 @@ export const emptyFileEdgeGesture: FileEdgeGesture = {
   momentum: false,
   switched: false,
 };
+
+export function fileEdgePullOffset(
+  direction: FileScrollDirection,
+  distance: number,
+) {
+  const progress = Math.max(0, Math.min(1, distance / SWITCH_DISTANCE));
+  return -direction * MAX_PULL * (1 - (1 - progress) ** 1.45);
+}
+
+export function animateFileEdgeArrival(
+  viewer: HTMLElement | null,
+  direction: FileScrollDirection,
+): (() => void) | undefined {
+  if (
+    !viewer?.animate ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+    return;
+  // Replace the departing sheet's rebound with a fresh entrance. Applying
+  // this to the common viewer keeps the new toolbar aligned with its code.
+  viewer.setAttribute("data-edge-entering", "");
+  const arrival = viewer.animate(
+    [{ translate: `0 ${direction * MAX_PULL}px` }, { translate: "none" }],
+    { duration: 165, easing: "cubic-bezier(0.22, 0.7, 0.25, 1)" },
+  );
+  const clear = () => viewer.removeAttribute("data-edge-entering");
+  arrival.onfinish = clear;
+  return () => {
+    arrival.onfinish = null;
+    arrival.cancel();
+    clear();
+  };
+}
 
 export function advanceFileEdgeGesture(
   previous: FileEdgeGesture,
@@ -47,7 +80,6 @@ export function advanceFileEdgeGesture(
     ...emptyFileEdgeGesture,
     direction,
     at: now,
-    since: now,
     lastStep: step,
     switched: prior.switched,
     momentum: same && !discrete && prior.momentum,
@@ -71,19 +103,26 @@ export function advanceFileEdgeGesture(
     };
   }
   const continuing = same && prior.ticks > 0;
+  const ticks = continuing ? prior.ticks + 1 : 1;
+  // One smaller packet is common on a trackpad. Keep an established cue
+  // steady until the push decays, reverses, or goes idle.
+  const cueSince =
+    (continuing ? prior.cueSince : undefined) ??
+    (!smaller && ticks >= 2 ? now : undefined);
   const next = {
     ...reset,
     momentum: false,
     decliningTicks,
-    since: continuing ? prior.since : now,
-    distance: Math.min(step, 35) + (continuing ? prior.distance : 0),
-    ticks: continuing ? prior.ticks + 1 : 1,
+    cueSince,
+    distance: step + (continuing ? prior.distance : 0),
+    ticks,
   };
   const switchFile =
     !smaller &&
     next.ticks >= MIN_TICKS &&
-    now - next.since >= MIN_PUSH_MS &&
-    next.distance >= MIN_DISTANCE;
+    cueSince !== undefined &&
+    now - cueSince >= MIN_CUE_MS &&
+    next.distance >= SWITCH_DISTANCE;
   next.switched = switchFile;
-  return { next, cue: !switchFile && !smaller && next.ticks >= 2, switchFile };
+  return { next, cue: !switchFile && cueSince !== undefined, switchFile };
 }

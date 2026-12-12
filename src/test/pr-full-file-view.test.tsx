@@ -354,6 +354,63 @@ describe("changed-file full source", () => {
     },
   );
 
+  it("pages from Full file in both directions with only code inside the scroll region", async () => {
+    const files = [
+      { path: "a.txt", additions: 1, deletions: 1 },
+      ...FILES.slice(0, 2),
+    ];
+    mountPane({
+      files,
+      continuous: { follow: false, lineWidgetFor: () => undefined },
+      fileDiffLookup: (path) => patch(path).text,
+    });
+    const full = () => screen.getByRole("button", { name: "Full file" });
+    await userEvent.click(full());
+    await fullSource();
+
+    const pane = screen.getByRole("region", { name: "File changes" });
+    expect(full().closest("[data-review-file-header]")).toBeVisible();
+    expect(pane).not.toContainElement(full());
+    Object.defineProperties(pane, {
+      clientHeight: { value: 400 },
+      scrollHeight: { value: 900 },
+    });
+    const current = () =>
+      pane
+        .querySelector('[data-flow-current="true"]')
+        ?.getAttribute("data-review-flow-path");
+    const code = () => pane.querySelector("[data-diff-file-path]") ?? pane;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    try {
+      const gesture = (direction: 1 | -1) => {
+        for (const delta of [5, 8, 6, 9, 7, 8, 6, 9, 6, 8, 7, 8, 9, 6]) {
+          fireEvent.wheel(code(), { deltaY: direction * delta });
+          act(() => vi.advanceTimersByTime(16));
+        }
+      };
+      pane.scrollTop = 230;
+      gesture(1);
+      expect(current()).toBe(PATH);
+      pane.scrollTop = 500;
+      gesture(1);
+      expect(current()).toBe("other.txt");
+      expect(full()).toHaveAttribute("aria-pressed", "false");
+      expect(pane.scrollTop).toBe(0);
+      act(() => vi.advanceTimersByTime(88));
+      gesture(-1);
+      expect(current()).toBe(PATH);
+      expect(full()).toHaveAttribute("aria-pressed", "true");
+      expect(pane.scrollTop).toBe(500);
+      act(() => vi.advanceTimersByTime(88));
+      pane.scrollTop = 0;
+      gesture(-1);
+      expect(current()).toBe("a.txt");
+      expect(full()).toHaveAttribute("aria-pressed", "false");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps each file's mode through continuous scroll and lazy remount", async () => {
     const user = userEvent.setup();
     const missing = "deleted.txt";

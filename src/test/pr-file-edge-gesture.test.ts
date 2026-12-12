@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import {
   advanceFileEdgeGesture,
   emptyFileEdgeGesture,
+  fileEdgePullOffset,
 } from "@/features/pulls/pr-file-edge-gesture";
 
 function replay(events: [number, number, boolean][]) {
@@ -69,7 +70,7 @@ it("does not cue or page during shallow momentum decay", () => {
 
 it.each([1, -1])("pages with uneven small pixel deltas (%s)", (direction) => {
   const result = replay(
-    [5, 8, 6, 9, 7, 8, 6, 9, 5, 4, 3].map((delta, tick) => [
+    [5, 8, 6, 9, 7, 8, 6, 9, 6, 8, 7, 8, 9, 6, 5, 4, 3].map((delta, tick) => [
       tick * 16,
       delta * direction,
       true,
@@ -96,9 +97,48 @@ it("accepts a renewed small push after inertial decay without an idle gap", () =
     [192, 8, true],
     [208, 9, true],
     [224, 8, true],
+    [240, 9, true],
+    [256, 8, true],
+    [272, 9, true],
+    [288, 8, true],
+    [304, 9, true],
   ]);
   expect(
     result.slice(0, 6).some((event) => event.cue || event.switchFile),
   ).toBe(false);
   expect(result.slice(6).filter((event) => event.switchFile)).toHaveLength(1);
+});
+
+it("keeps the cue readable through small fluctuations without paging early", () => {
+  const result = replay(
+    [5, 8, 6, 9, 7, 8, 6, 9, 6, 8, 7, 8, 9, 6].map((delta, tick) => [
+      tick * 16,
+      delta,
+      true,
+    ]),
+  );
+  expect(result.slice(1, 12).every((event) => event.cue)).toBe(true);
+  expect(result.slice(0, 12).some((event) => event.switchFile)).toBe(false);
+  expect(result[12].switchFile).toBe(true);
+});
+
+it("counts 80 pixels of fresh edge input, not progress toward the edge", () => {
+  const result = replay([
+    [0, 290, false],
+    ...Array.from({ length: 16 }, (_, i): [number, number, boolean] => [
+      (i + 1) * 16,
+      5,
+      true,
+    ]),
+  ]);
+  expect(result.slice(0, 16).every((event) => !event.switchFile)).toBe(true);
+  expect(result[16].switchFile).toBe(true);
+});
+it("pulls down at the top, lifts the bottom, and caps movement at 20 pixels", () => {
+  expect(fileEdgePullOffset(-1, 0)).toBe(0);
+  expect(fileEdgePullOffset(1, 24)).toBeLessThan(0);
+  expect(fileEdgePullOffset(1, 24)).toBeGreaterThan(-20);
+  expect(fileEdgePullOffset(1, 80)).toBe(-20);
+  expect(fileEdgePullOffset(-1, 80)).toBe(20);
+  expect(fileEdgePullOffset(-1, 150)).toBe(20);
 });
