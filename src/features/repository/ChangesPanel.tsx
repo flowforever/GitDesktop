@@ -561,10 +561,12 @@ export function ChangesPanel({
   onPreview,
   previewPath,
   onFollowHighlight,
+  onBrowseRows,
 }: {
   repoPath: string;
   previewPath?: string | null;
   onFollowHighlight?: (highlight: AgentFollowHighlight | null) => void;
+  onBrowseRows?: (repoPath: string, rows: SelectedFile[]) => void;
   onPreview?: (path: string | null) => void;
   /** The Changes tab is the visible one. The line-count poll gates on this, not
    *  on mounting, as a backstop: a `<TabPanel>`-hidden panel holds no observers. */
@@ -877,6 +879,23 @@ export function ChangesPanel({
   // submodules with nothing to stage) stay listed, each wearing its own
   // explanation. A submodule row's words read like changes still to stage, so
   // a stage that skipped one says so (`stageSkippingSubmodules`).
+  useEffect(() => {
+    if (!onBrowseRows || !status.data || status.isPlaceholderData) return;
+    onBrowseRows(
+      repoPath,
+      navRows.flatMap((row) =>
+        row.type === "file"
+          ? [
+              {
+                path: row.entry.path,
+                staged: row.staged,
+                untracked: row.entry.unstaged === "untracked" && !row.staged,
+              },
+            ]
+          : [],
+      ),
+    );
+  }, [navRows, onBrowseRows, repoPath, status.data, status.isPlaceholderData]);
   const stageableUnstaged = unstagedEntries.filter(canStage);
   const nothingMatches =
     entries.length > 0 &&

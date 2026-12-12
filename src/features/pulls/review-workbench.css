@@ -650,6 +650,9 @@
 .review-continuous-card [data-mr-review-scroller] {
   overflow: visible;
 }
+.review-continuous-card [data-local-diff-shell] {
+  height: auto;
+}
 /* The active card portals its controls into the sticky filename row. */
 .review-continuous-card [data-diff-path-row] {
   display: none;

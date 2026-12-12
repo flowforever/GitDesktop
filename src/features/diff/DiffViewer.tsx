@@ -1,4 +1,6 @@
 import "./agent-follow-lines.css";
+import { DiffPathControlsHost } from "./DiffPathRow";
+import "@/features/pulls/review-workbench.css";
 import {
   createDiffMultiSelectManager,
   type DiffFile,
@@ -12,6 +14,7 @@ import {
   type ReactNode,
   type RefObject,
   useCallback,
+  useContext,
   useDeferredValue,
   useEffect,
   useId,
@@ -20,7 +23,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { toast } from "sonner";
 import { DiffColumns } from "@/components/diff-columns";
 import { DisabledReasonButton } from "@/components/disabled-reason-button";
@@ -36,6 +39,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { AgentFollowHighlight } from "@/features/agent-progress/use-follow-latest";
+import { PrChangesNav } from "@/features/pulls/PrChangesNav";
+import {
+  type ContinuousFileJump,
+  FitFileHeightButton,
+  PrContinuousFiles,
+  usePrFollowFileContent,
+} from "@/features/pulls/PrContinuousFiles";
 import {
   isConflictedEntry,
   rowEntry,
@@ -55,6 +65,7 @@ import {
 } from "@/features/repository/submodule-row";
 import { useWalkSelfHeal } from "@/features/repository/use-walk-self-heal";
 import { useOpenSubmoduleAsRepo } from "@/features/repository/useOpenSubmoduleAsRepo";
+import { WorktreeFilePreview } from "@/features/repository/WorktreeFilePreview";
 import { clipTitleFromText } from "@/lib/clip-title";
 import type { DiscardLine, SelectedLine } from "@/lib/git/api";
 import {
@@ -80,6 +91,7 @@ import {
   isWindows,
 } from "@/lib/hotkeys/binding";
 import { useEffectiveBindings, useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { useT } from "@/lib/i18n/runtime";
 import {
   useHideWhitespace,
   useSetHideWhitespace,
@@ -187,9 +199,15 @@ import {
 export function DiffViewer({
   repoPath,
   followHighlight,
+  browsingRows,
+  previewPath,
+  onClosePreview,
 }: {
   repoPath: string;
   followHighlight?: AgentFollowHighlight | null;
+  browsingRows?: readonly SelectedFile[] | null;
+  previewPath?: string | null;
+  onClosePreview?: () => void;
 }) {
   const selectedFile = useUiStore((s) => s.selectedFile);
   // Shared cache with the changes list — used only to tell "clean tree" apart
@@ -299,6 +317,46 @@ export function DiffViewer({
     selectedEntry !== null,
   );
 
+  if (
+    browsingRows !== undefined &&
+    deferredRepo === repoPath &&
+    !status.isPlaceholderData &&
+    ((selectedFile !== null &&
+      selectedEntry !== null &&
+      !isConflictedEntry(selectedEntry) &&
+      !selectedEntry.submodule &&
+      !submodule) ||
+      (selectedFile === null && previewPath))
+  ) {
+    const allRows =
+      browsingRows ??
+      [true, false].flatMap((staged) =>
+        entries.flatMap((entry) =>
+          (staged ? entry.staged : entry.unstaged)
+            ? [
+                {
+                  path: entry.path,
+                  staged,
+                  untracked: !staged && entry.unstaged === "untracked",
+                },
+              ]
+            : [],
+        ),
+      );
+    return (
+      <RepoChangesViewport
+        key={repoPath}
+        repoPath={repoPath}
+        entries={entries}
+        rows={allRows}
+        selected={selectedFile}
+        previewPath={previewPath}
+        onClosePreview={onClosePreview}
+        followHighlight={followHighlight}
+      />
+    );
+  }
+
   return (
     <FileSlots slots={slots} target={target} busy={slots.holding}>
       {(view) => {
@@ -361,6 +419,219 @@ export function DiffViewer({
         );
       }}
     </FileSlots>
+  );
+}
+
+const repoFileId = (file: SelectedFile) =>
+  `${file.staged ? "staged" : "unstaged"}:${file.path}`;
+
+function RepoChangesViewport({
+  repoPath,
+  entries,
+  rows,
+  selected,
+  previewPath,
+  onClosePreview,
+  followHighlight,
+}: {
+  repoPath: string;
+  entries: FileEntry[];
+  rows: readonly SelectedFile[];
+  selected: SelectedFile | null;
+  previewPath?: string | null;
+  onClosePreview?: () => void;
+  followHighlight?: AgentFollowHighlight | null;
+}) {
+  const t = useT();
+  const [follow, toggle] = usePrFollowFileContent();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [fullFiles, setFullFiles] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const focusHeight = useRef<boolean | null>(null);
+  const previewId = previewPath ? `preview:${previewPath}` : null;
+  const active = selected ? repoFileId(selected) : previewId;
+  const [position, setPosition] = useState<{
+    active: string | null;
+    sequence: number;
+    jump: ContinuousFileJump | null;
+  }>({
+    active,
+    sequence: 1,
+    jump: active ? { path: active, sequence: 1, instant: true } : null,
+  });
+  if (position.active !== active) {
+    const sequence = position.sequence + 1;
+    setPosition({
+      active,
+      sequence,
+      jump: active ? { path: active, sequence } : null,
+    });
+  }
+  useLayoutEffect(() => {
+    if (focusHeight.current !== follow) return;
+    focusHeight.current = null;
+    const pane = scrollRef.current;
+    (pane?.closest("[data-review-paged-frame]") ?? pane)
+      ?.querySelector<HTMLButtonElement>("[data-review-height-switch]")
+      ?.focus({ preventScroll: true });
+  }, [follow]);
+  const files = useMemo(() => {
+    const allowed = new Map(entries.map((entry) => [entry.path, entry]));
+    const byId = new Map<string, SelectedFile>();
+    for (const file of rows) {
+      const entry = allowed.get(file.path);
+      if (
+        !entry ||
+        !(file.staged ? entry.staged : entry.unstaged) ||
+        entry.submodule ||
+        isConflictedEntry(entry)
+      )
+        continue;
+      byId.set(repoFileId(file), file);
+    }
+    if (selected && !byId.has(repoFileId(selected)))
+      byId.set(repoFileId(selected), selected);
+    return byId;
+  }, [rows, entries, selected]);
+  const flowRows = Array.from(files, ([path, file]) => ({
+    path,
+    displayPath: file.path,
+    sideLabel: t(file.staged ? "Staged" : "Unstaged"),
+    temporary: false,
+  }));
+  if (previewPath && previewId)
+    flowRows.push({
+      path: previewId,
+      displayPath: previewPath,
+      sideLabel: "",
+      temporary: true,
+    });
+
+  return (
+    <div className="flex h-full min-h-0 min-w-0 flex-col">
+      <PrContinuousFiles
+        rows={flowRows}
+        active={active}
+        follow={follow}
+        enabled
+        jump={position.jump}
+        scrollRef={scrollRef}
+        onVisible={(id) => {
+          if (id === active) return;
+          const file = files.get(id);
+          if (!file && id !== previewId) return;
+          // Keep scroll-driven selection from being misread as a sidebar jump.
+          flushSync(() => {
+            setPosition((previous) => ({ ...previous, active: id }));
+            useUiStore.getState().selectFile(file ?? null);
+          });
+        }}
+        onClosePreview={() => {
+          onClosePreview?.();
+          if (!selected) {
+            const first = files.values().next().value;
+            if (first) useUiStore.getState().selectFile(first);
+          }
+        }}
+        renderHeaderActions={(row, scrollToChange) => (
+          <>
+            {!row.temporary && (
+              <PrChangesNav
+                key={row.path}
+                contentRef={scrollRef}
+                path={row.path}
+                disabled={false}
+                scrollToChange={scrollToChange}
+              />
+            )}
+            <FitFileHeightButton
+              follow={follow}
+              enabled
+              onToggle={(hadFocus) => {
+                if (hadFocus) focusHeight.current = !follow;
+                if (active)
+                  setPosition((previous) => {
+                    const sequence = previous.sequence + 1;
+                    return {
+                      active,
+                      sequence,
+                      jump: { path: active, sequence, instant: true },
+                    };
+                  });
+                toggle();
+              }}
+            />
+          </>
+        )}
+        renderFile={(row) => {
+          if (row.temporary && previewPath)
+            return (
+              <WorktreeFilePreview
+                repoPath={repoPath}
+                path={previewPath}
+                embedded
+              />
+            );
+          const file = files.get(row.path);
+          if (!file) return null;
+          return (
+            <WorkingTreeDiff
+              repoPath={repoPath}
+              file={file}
+              focusSink={scrollRef}
+              sharedScroll={row.path === active ? scrollRef : undefined}
+              embedded
+              showFullFile={fullFiles.has(row.path)}
+              onFullFile={(full) =>
+                setFullFiles((previous) => {
+                  const next = new Set(previous);
+                  if (full) next.add(row.path);
+                  else next.delete(row.path);
+                  return next;
+                })
+              }
+              followAt={
+                followHighlight?.repoPath === repoPath &&
+                followHighlight.path === file.path &&
+                followHighlight.staged === file.staged
+                  ? followHighlight.timestamp
+                  : undefined
+              }
+            />
+          );
+        }}
+      />
+    </div>
+  );
+}
+
+function LocalDiffToolbar({
+  path,
+  selection,
+  children,
+}: {
+  path: string;
+  selection: boolean;
+  children: ReactNode;
+}) {
+  const host = useContext(DiffPathControlsHost);
+  return host ? (
+    createPortal(children, host)
+  ) : (
+    <div
+      data-diff-path-row
+      className={cn(
+        "flex items-center justify-between gap-2 border-b px-3 py-1.5",
+        selection && "bg-primary/10",
+      )}
+    >
+      <PathText
+        path={path}
+        className="flex-1 font-mono text-xs text-muted-foreground"
+      />
+      {children}
+    </div>
   );
 }
 
@@ -560,10 +831,18 @@ function WorkingTreeDiff({
   file,
   focusSink,
   followAt,
+  embedded = false,
+  sharedScroll,
+  showFullFile,
+  onFullFile,
 }: {
   repoPath: string;
   file: SelectedFile;
   followAt?: number;
+  embedded?: boolean;
+  sharedScroll?: RefObject<HTMLDivElement | null>;
+  showFullFile?: boolean;
+  onFullFile?: (full: boolean) => void;
   /** Where focus lands when a hunk action leaves no hunks to move it to. */
   focusSink: RefObject<HTMLElement | null>;
 }) {
@@ -968,6 +1247,7 @@ function WorkingTreeDiff({
     kind: HunkActionKind,
     rescue: SelectionPress | null = null,
   ) {
+    if (!interactive) return;
     if (writingRef.current) return;
     // A diff gone from the cache refuses too, silently: it has no flag to name.
     const live = liveDiffRef.current;
@@ -1119,6 +1399,7 @@ function WorkingTreeDiff({
     forText: string,
     focus: HunkFocus,
   ) {
+    if (!interactive) return;
     // The staged side offers no Discard (it would revert the working tree,
     // not the staged hunk); a press that reaches here anyway is refused aloud.
     if (kind === "discard" && file.staged) {
@@ -1365,22 +1646,15 @@ function WorkingTreeDiff({
   }
 
   return (
-    <div ref={paneRef} className="@container/staging-pane flex h-full flex-col">
+    <div
+      ref={paneRef}
+      className="@container/staging-pane flex h-full flex-col"
+      data-local-diff-shell={embedded || undefined}
+    >
       {/* The selection actions take over this row rather than opening one of
           their own: a row that mounts below the toolbar pushes the whole diff
           down on mouseup, moving the lines the user just dragged across. */}
-      <div
-        className={cn(
-          "flex items-center justify-between gap-2 border-b px-3 py-1.5",
-          // Full-width tint marks selection mode; the count text carries the
-          // same state in words, so the cue is never colour alone.
-          selection && "bg-primary/10",
-        )}
-      >
-        <PathText
-          path={file.path}
-          className="flex-1 font-mono text-xs text-muted-foreground"
-        />
+      <LocalDiffToolbar path={file.path} selection={selection !== null}>
         {/* min-h-7 pins the cluster to the language picker's h-7 trigger: the
             xs (h-6) selection buttons — and an extensionless file, where the
             picker renders nothing — would otherwise shrink the row by 4px.
@@ -1554,7 +1828,7 @@ function WorkingTreeDiff({
             </>
           )}
         </span>
-      </div>
+      </LocalDiffToolbar>
       {/* Mounted unconditionally so the count announces as a live update; the
           visible count above is deliberately not the live region, which would
           announce the same text twice. */}
@@ -1666,7 +1940,9 @@ function WorkingTreeDiff({
               hunkFocusRef={hunkFocusRef}
               focusHeld={confirmClosing}
               focusSink={focusSink}
-              scrollPaneRef={scrollPaneRef}
+              scrollPaneRef={sharedScroll ?? scrollPaneRef}
+              showFullFile={showFullFile}
+              onFullFile={onFullFile}
               showFull={showFull}
               onShowFull={() => setShowFull(true)}
             />
@@ -2204,6 +2480,8 @@ function StagingDiffView({
   scrollPaneRef,
   showFull,
   onShowFull,
+  showFullFile,
+  onFullFile,
 }: {
   repoPath: string;
   filePath: string;
@@ -2244,7 +2522,10 @@ function StagingDiffView({
   /** Render past the staging cap (Show full diff was pressed for this file). */
   showFull: boolean;
   onShowFull: () => void;
+  showFullFile?: boolean;
+  onFullFile?: (full: boolean) => void;
 }) {
+  const toolbar = useContext(DiffPathControlsHost);
   const containerRef = useRef<HTMLDivElement>(null);
   const showFullRef = useRef<HTMLButtonElement>(null);
   const { interactive, phase } = useDiffPaneHold();
@@ -2538,6 +2819,24 @@ function StagingDiffView({
   const [fullContextBuild, setFullContextBuild] =
     useState<typeof diffFile>(null);
   const fullContext = diffFile !== null && fullContextBuild === diffFile;
+  const canShowFullFile = !!diffFile?.getExpandEnabled() && hidden === 0;
+  useLayoutEffect(() => {
+    if (
+      !diffFile ||
+      !canShowFullFile ||
+      showFullFile === undefined ||
+      showFullFile === fullContext
+    )
+      return;
+    if (showFullFile) {
+      diffFile.onAllExpand("split");
+      diffFile.onAllExpand("unified");
+      setFullContextBuild(diffFile);
+    } else {
+      collapseAllContext(diffFile);
+      setFullContextBuild(null);
+    }
+  }, [diffFile, canShowFullFile, fullContext, showFullFile]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a fresh diff starts collapsed
   useEffect(() => setExpanded(false), [diffFile]);
 
@@ -3132,7 +3431,37 @@ function StagingDiffView({
         }
       }}
     >
-      {(diffFile.getExpandEnabled() || expanded) && (
+      {toolbar && canShowFullFile && onFullFile
+        ? createPortal(
+            <div role="group" aria-label="File view" className="flex gap-0.5">
+              <Button
+                type="button"
+                size="xs"
+                variant={!fullContext ? "secondary" : "ghost"}
+                disabled={!interactive || readsBusy}
+                aria-pressed={!fullContext}
+                onClick={() => {
+                  setExpanded(false);
+                  onFullFile(false);
+                }}
+              >
+                Diff
+              </Button>
+              <Button
+                type="button"
+                size="xs"
+                variant={fullContext ? "secondary" : "ghost"}
+                disabled={!interactive || readsBusy}
+                aria-pressed={fullContext}
+                onClick={() => onFullFile(true)}
+              >
+                Full file
+              </Button>
+            </div>,
+            toolbar,
+          )
+        : null}
+      {(expanded || (diffFile.getExpandEnabled() && !toolbar)) && (
         <div className="sticky top-0 z-20 flex justify-end gap-1 border-b bg-muted/70 px-2 py-1 backdrop-blur-sm">
           {expanded && !fullContext && (
             <Button
@@ -3147,7 +3476,7 @@ function StagingDiffView({
               Collapse expanded context
             </Button>
           )}
-          {diffFile.getExpandEnabled() && (
+          {!toolbar && diffFile.getExpandEnabled() && (
             <Button
               variant={fullContext ? "secondary" : "ghost"}
               size="xs"

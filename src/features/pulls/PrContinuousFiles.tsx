@@ -15,6 +15,11 @@ import {
 import { DiffStatSlot } from "@/components/diff-stat";
 import { PathText } from "@/components/path-text";
 import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { DiffPathControlsHost } from "@/features/diff/DiffPathRow";
 import { DiffPaneHold } from "@/features/diff/diff-pane-hold";
 import { lineComposerOpen } from "@/features/diff/whitespace-mode";
@@ -69,6 +74,8 @@ export function usePrFollowFileContent() {
 
 type FileRow = {
   path: string;
+  displayPath?: string;
+  sideLabel?: string;
   temporary?: boolean;
   additions?: number;
   deletions?: number;
@@ -118,6 +125,51 @@ type FilesProps = {
     scrollToChange: (target: HTMLElement) => boolean,
   ) => ReactNode;
 };
+
+export function FitFileHeightButton({
+  follow,
+  enabled,
+  onToggle,
+}: {
+  follow: boolean;
+  enabled: boolean;
+  onToggle: (hadFocus: boolean) => void;
+}) {
+  const t = useT();
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            role="switch"
+            aria-checked={follow}
+            aria-label={t("Fit file height")}
+            aria-disabled={!enabled || undefined}
+            onClick={(event) => {
+              if (enabled)
+                onToggle(document.activeElement === event.currentTarget);
+            }}
+            data-review-height-switch
+            className="review-workbench-follow"
+          />
+        }
+      >
+        <span aria-hidden className="review-workbench-follow-track" />
+        <span className="review-workbench-follow-label">
+          {t("Fit file height")}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" align="end">
+        {t(
+          "On: scroll all files continuously. Off: scroll one file at a time and keep scrolling past an edge to switch.",
+        )}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
 
 export function PrContinuousFiles(props: FilesProps) {
   return props.follow ? <PrFileFlow {...props} /> : <PrPagedFiles {...props} />;
@@ -508,7 +560,15 @@ function ReviewFileHeader({
   const t = useT();
   return (
     <header className="review-continuous-file-header" data-review-file-header>
-      <PathText path={row.path} className="min-w-0 flex-1 font-mono text-xs" />
+      <PathText
+        path={row.displayPath ?? row.path}
+        className="min-w-0 flex-1 font-mono text-xs"
+      />
+      {row.sideLabel && (
+        <span className="shrink-0 text-xs text-muted-foreground">
+          {row.sideLabel}
+        </span>
+      )}
       {row.temporary ? (
         <>
           <span className="text-xs text-muted-foreground">
@@ -518,13 +578,15 @@ function ReviewFileHeader({
             type="button"
             variant="ghost"
             size="icon-xs"
-            aria-label={`${t("Close preview")}: ${row.path}`}
+            aria-label={`${t("Close preview")}: ${row.displayPath ?? row.path}`}
             onClick={() => onClosePreview(row.path)}
           >
             <XIcon aria-hidden />
           </Button>
         </>
-      ) : (
+      ) : !row.sideLabel ||
+        row.additions !== undefined ||
+        row.deletions !== undefined ? (
         <DiffStatSlot
           stat={{
             added: row.additions ?? 0,
@@ -532,7 +594,7 @@ function ReviewFileHeader({
           }}
           className="shrink-0 whitespace-nowrap font-mono text-xs"
         />
-      )}
+      ) : null}
       {actions}
       {current && !row.temporary && (
         <div ref={attachHeader} className="review-continuous-header-controls" />
@@ -810,7 +872,10 @@ function PrPagedFiles({
                 {t(shownCue.direction === 1 ? "Next file" : "Previous file")}
               </span>
               <PathText
-                path={shownCue.neighbor}
+                path={
+                  rows.find((row) => row.path === shownCue.neighbor)
+                    ?.displayPath ?? shownCue.neighbor
+                }
                 className="min-w-0 truncate font-mono"
               />
             </div>
