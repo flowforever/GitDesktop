@@ -122,17 +122,50 @@ it("keeps the cue readable through small fluctuations without paging early", () 
   expect(result[12].switchFile).toBe(true);
 });
 
-it("counts 80 pixels of fresh edge input, not progress toward the edge", () => {
+it.each([1, -1])(
+  "ignores a long noisy coast after reaching either edge (%s)",
+  (direction) => {
+    const result = replay([
+      [0, direction * 22, false],
+      ...Array.from({ length: 30 }, (_, i): [number, number, boolean] => [
+        (i + 1) * 16,
+        direction * [12, 11, 12, 10, 11][i % 5],
+        true,
+      ]),
+    ]);
+    expect(result.some((event) => event.cue || event.switchFile)).toBe(false);
+  },
+);
+
+it.each([1, -1])(
+  "keeps the pull stable through small sign noise and decay (%s)",
+  (direction) => {
+    const result = replay(
+      [20, 21, -0.5, 19, 16, 13, 11, 16, 11, 2, 10].map((delta, tick) => [
+        tick * 16,
+        delta * direction,
+        true,
+      ]),
+    );
+    expect(result.slice(1).every((event) => event.cue)).toBe(true);
+    expect(result[2].next.distance).toBe(result[1].next.distance);
+    expect(result[8].next.distance).toBe(result[6].next.distance);
+    expect(result.some((event) => event.switchFile)).toBe(false);
+  },
+);
+
+it("counts 80 fresh pixels after the user pauses and pushes again", () => {
   const result = replay([
     [0, 290, false],
+    [24, 11, true],
     ...Array.from({ length: 16 }, (_, i): [number, number, boolean] => [
-      (i + 1) * 16,
+      160 + i * 16,
       5,
       true,
     ]),
   ]);
-  expect(result.slice(0, 16).every((event) => !event.switchFile)).toBe(true);
-  expect(result[16].switchFile).toBe(true);
+  expect(result.slice(0, -1).every((event) => !event.switchFile)).toBe(true);
+  expect(result.at(-1)?.switchFile).toBe(true);
 });
 it("pulls down at the top, lifts the bottom, and caps movement at 20 pixels", () => {
   expect(fileEdgePullOffset(-1, 0)).toBe(0);

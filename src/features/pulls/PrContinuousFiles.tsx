@@ -30,6 +30,7 @@ import {
   animateFileEdgeArrival,
   emptyFileEdgeGesture,
   FILE_EDGE_IDLE_MS,
+  FILE_EDGE_MIN_PIXEL_STEP,
   type FileScrollDirection,
   fileEdgePullOffset,
 } from "./pr-file-edge-gesture";
@@ -657,10 +658,18 @@ function PrPagedFiles({
       cancelGesture();
       return;
     }
-    if (isModWheel(event) || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) {
+    if (isModWheel(event)) {
       cancelGesture();
       return;
     }
+    // A horizontal packet or tiny reverse delta between vertical samples
+    // is normal on a trackpad. Ignore it without flickering the edge cue.
+    if (
+      Math.abs(event.deltaX) >= Math.abs(event.deltaY) ||
+      (event.deltaMode === 0 &&
+        Math.abs(event.deltaY) < FILE_EDGE_MIN_PIXEL_STEP)
+    )
+      return;
     if (
       event.defaultPrevented ||
       (event.target instanceof Element &&

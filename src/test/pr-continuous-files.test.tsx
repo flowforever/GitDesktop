@@ -294,9 +294,19 @@ it("only paints the active file and pages after continued wheel input, not on re
     expect(pane.querySelectorAll("[data-review-flow-path]")).toHaveLength(1);
     const wheel = (deltaY: number) => fireEvent.wheel(pane, { deltaY });
     const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+    pane.scrollTop = 450;
+    wheel(22);
     pane.scrollTop = 500;
     fireEvent.scroll(pane);
+    for (const delta of [
+      12, 11, 12, 10, 11, 12, 11, 12, 10, 11, 12, 10, 11, 12,
+    ]) {
+      wheel(delta);
+      wait(16);
+    }
+    expect(screen.queryByText("Next file")).toBeNull();
     expect(visit).not.toHaveBeenCalled();
+    wait(88);
     wheel(44);
     expect(screen.queryByText("Next file")).toBeNull();
     wait(40);
@@ -315,6 +325,10 @@ it("only paints the active file and pages after continued wheel input, not on re
     );
     expect(sheet?.querySelector("[data-review-file-header]")).toBeVisible();
     expect(sheet).toHaveStyle("--review-edge-translation: 0 -20px");
+    wheel(-0.5);
+    fireEvent.wheel(pane, { deltaX: 6, deltaY: 1 });
+    expect(sheet).toHaveStyle("--review-edge-translation: 0 -20px");
+    expect(screen.getByText("Next file")).toBeVisible();
     wheel(-8);
     expect(sheet).not.toHaveAttribute("data-edge-pulling");
     expect(screen.queryByText("Next file")).toBeNull();

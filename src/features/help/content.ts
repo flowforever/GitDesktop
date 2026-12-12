@@ -706,8 +706,8 @@ the last list up, with a line above it saying it couldn't refresh.
 
 **Fit file height** is shared with MR Changes. On gives continuous scrolling
 with sticky file headers; off gives the current file its own code scroll area.
-Keep scrolling at an edge to change files. Stop or reverse before switching
-to spring back. **Diff** / **Full file** is remembered per staged or unstaged
+Keep scrolling at an edge to change files. If trackpad momentum takes you to
+the edge, pause and swipe again. Stop or reverse before switching to spring back. **Diff** / **Full file** is remembered per staged or unstaged
 file while browsing; staging controls still apply to their original side.
 
 - **Syntax highlighting** for most languages, with a per-file **language override** if a
@@ -1809,7 +1809,8 @@ at the top or bottom of the code to go to the adjacent file.
 A continued push at the edge shifts the code and file toolbar slightly before
 switching. At the top, the viewer and its toolbar move down and the previous file enters
 from above. At the bottom, the viewer lifts and the next file enters from
-below. Coasting to the edge does not turn the page. Stopping or reversing
+below. If trackpad momentum takes you to the edge, pause and swipe again.
+Stopping or reversing
 before the switch makes the viewer spring back. The next file opens at the top; the
 previous file opens at the bottom. Only the active
 file header shows all review controls; each file remembers Diff or Full file for

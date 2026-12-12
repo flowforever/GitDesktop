@@ -15,7 +15,7 @@ For supported text diffs, click **Full file** to reveal all unchanged lines arou
 
 A file can have both staged and unstaged changes. Select the right side. With **All files** on, select an unchanged file to open a read-only worktree preview. Code and Markdown source have syntax highlighting; PNG, JPEG, GIF, WebP, and SVG display as images. Unknown text formats are still readable; unsupported binary files and oversized files show a message. Changed files still open their diff. To inspect a past commit without switching branches, use [History](history.md).
 
-**Fit file height** uses the same setting as MR Changes. Turn it on for continuous scrolling past sticky file headers. Turn it off to scroll within one file and keep the file toolbar above the scrollbar. Continue at the top or bottom to pull toward the neighboring file. Stop or reverse before switching to spring back without leaving the file. The viewer remembers **Diff** / **Full file** separately for the staged and unstaged copies while you browse. Conflict editors and submodule panes keep their own controls.
+**Fit file height** uses the same setting as MR Changes. Turn it on for continuous scrolling past sticky file headers. Turn it off to scroll within one file and keep the file toolbar above the scrollbar. Continue at the top or bottom to pull toward the neighboring file. If trackpad momentum carries you to the edge, pause and swipe again in the same direction. Stop or reverse before switching to spring back without leaving the file. The viewer remembers **Diff** / **Full file** separately for the staged and unstaged copies while you browse. Conflict editors and submodule panes keep their own controls.
 
 ## Local agent activity
 

@@ -1,0 +1,1 @@
+- Stabilized the Diff Viewer at file boundaries so light trackpad motion and momentum do not accidentally switch files in Repo or MR Changes.
