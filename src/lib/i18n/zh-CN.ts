@@ -15,6 +15,9 @@ export const zhCN = {
   "File changes": "文件更改",
   "Next file": "下一个文件",
   "Previous file": "上一个文件",
+  "Press Space again for the next file": "再按一次空格键查看下一个文件",
+  "Press Shift+Space again for the previous file":
+    "再按一次 Shift + 空格键查看上一个文件",
   "Continuous file changes": "连续文件改动",
   "Fit file height": "按内容调整高度",
   "On: scroll all files continuously. Off: scroll one file at a time and keep scrolling past an edge to switch.":
