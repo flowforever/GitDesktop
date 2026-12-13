@@ -1,7 +1,7 @@
 import { ArrowDownIcon, ArrowUpIcon } from "@phosphor-icons/react";
 import { type RefObject, useEffect, useEffectEvent, useState } from "react";
 import { DisabledReasonButton } from "@/components/disabled-reason-button";
-import { eventToBinding } from "@/lib/hotkeys/binding";
+import { hasChordModifier } from "@/lib/hotkeys/binding";
 import { shortcutAria, shortcutTitle } from "@/lib/hotkeys/hint";
 import { useEffectiveBindings, useHotkeyAction } from "@/lib/hotkeys/hotkeys";
 import { useT } from "@/lib/i18n/runtime";
@@ -226,19 +226,20 @@ export function PrChangesNav({
     const host = contentRef.current;
     if (!host || disabled || !keyboard || event.defaultPrevented) return;
     if (
+      event.isComposing ||
+      event.getModifierState("AltGraph") ||
+      hasChordModifier(event) ||
       !(event.target instanceof Element) ||
       event.target.closest(KEYBOARD_CONTROLS) ||
       host.querySelector("[data-diff-line-widget]")
     )
       return;
 
-    const binding = eventToBinding(event);
     if (event.key !== " ") {
-      if (binding) setEdgeHint(null);
+      if (event.key !== "Shift") setEdgeHint(null);
       return;
     }
-    if (binding !== "space" && binding !== "shift+space") return;
-    const forward = binding === "space";
+    const forward = !event.shiftKey;
     const neighbor = forward ? keyboard.next : keyboard.previous;
     // Holding Space must neither scroll the host nor confirm a file switch.
     if (event.repeat) {
