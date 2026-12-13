@@ -194,22 +194,28 @@ it("leaves controls alone and disarms the pending switch on another action", () 
 });
 
 it("keeps a keyboard arrival queued while its file has no loaded changes", async () => {
-  const { onFile, press, previous, next, finishLoading } = mount(false, true);
+  const { onFile, pane, press, previous, next, finishLoading } = mount(
+    false,
+    true,
+  );
   for (let i = 0; i < 4; i++) press();
   expect(onFile).toHaveBeenCalledExactlyOnceWith("last.ts");
   press({ shiftKey: true });
   press({ shiftKey: true });
   expect(screen.getByRole("status")).toBeEmptyDOMElement();
   expect(onFile).toHaveBeenCalledTimes(1);
+  const scroll = vi.mocked(pane.scrollTo);
+  scroll.mockClear();
   finishLoading();
   await waitFor(() => {
+    // The arrows can show these states before the queued landing effect.
+    expect(scroll).toHaveBeenCalledWith({
+      top: 0,
+      behavior: "instant",
+    });
     expect(previous()).toHaveAttribute("aria-disabled", "true");
     expect(next()).not.toHaveAttribute("aria-disabled", "true");
   });
-  // Once the queued first-hunk landing happens, one reverse press hints.
-  await waitFor(() =>
-    expect(next()).not.toHaveAttribute("aria-disabled", "true"),
-  );
   press({ shiftKey: true });
   expect(screen.getByRole("status")).toHaveTextContent("first.ts");
 });
