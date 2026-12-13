@@ -415,6 +415,60 @@ describe("changed-file full source", () => {
     }
   });
 
+  it.each([
+    { position: "first", direction: 1 as const },
+    { position: "last", direction: -1 as const },
+  ])(
+    "pages inward from the $position Full file after a gradual renewed push",
+    async ({ direction }) => {
+      const files = FILES.slice(0, 2);
+      if (direction < 0) files.reverse();
+      mountPane({
+        files,
+        continuous: { follow: false, lineWidgetFor: () => undefined },
+        fileDiffLookup: (path) => patch(path).text,
+      });
+      const full = () => screen.getByRole("button", { name: "Full file" });
+      await userEvent.click(full());
+      await fullSource();
+
+      const pane = screen.getByRole("region", { name: "File changes" });
+      Object.defineProperties(pane, {
+        clientHeight: { value: 400 },
+        scrollHeight: { value: 900 },
+      });
+      const current = () =>
+        pane
+          .querySelector('[data-flow-current="true"]')
+          ?.getAttribute("data-review-flow-path");
+      const code = () => pane.querySelector("[data-diff-file-path]") ?? pane;
+      vi.useFakeTimers({
+        toFake: ["setTimeout", "clearTimeout", "performance"],
+      });
+      try {
+        const send = (delta: number) => {
+          fireEvent.wheel(code(), { deltaY: direction * delta });
+          act(() => vi.advanceTimersByTime(16));
+        };
+        pane.scrollTop = direction > 0 ? 480 : 20;
+        send(30);
+        pane.scrollTop = direction > 0 ? 500 : 0;
+        for (const delta of [21, 13, 7, 4]) send(delta);
+        expect(current()).toBe(PATH);
+        expect(
+          screen.queryByText(direction > 0 ? "Next file" : "Previous file"),
+        ).toBeNull();
+        for (const delta of [5, 6, 7, 8, ...Array<number>(18).fill(8)])
+          send(delta);
+        expect(current()).toBe("other.txt");
+        expect(full()).toHaveAttribute("aria-pressed", "false");
+        expect(pane.scrollTop).toBe(direction > 0 ? 0 : 500);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it("keeps each file's mode through continuous scroll and lazy remount", async () => {
     const user = userEvent.setup();
     const missing = "deleted.txt";
