@@ -176,7 +176,7 @@ it("leaves controls alone and disarms the pending switch on another action", () 
     expect(fireEvent.keyDown(control, { key: " ", shiftKey: true })).toBe(true);
   }
   act(() => pane.focus());
-  expect(press({ ctrlKey: true })).toBe(true);
+  expect(press({ altKey: true })).toBe(true);
   expect(press({ isComposing: true })).toBe(true);
   for (let i = 0; i < 3; i++) press();
   expect(screen.getByRole("status")).toHaveTextContent("last.ts");
