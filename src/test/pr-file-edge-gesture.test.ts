@@ -109,6 +109,23 @@ it("accepts a renewed small push after inertial decay without an idle gap", () =
   expect(result.slice(6).filter((event) => event.switchFile)).toHaveLength(1);
 });
 
+it.each([1, -1])(
+  "accepts a gradual renewed push before the old tail goes idle (%s)",
+  (direction) => {
+    const tail = [30, 21, 13, 7, 4];
+    const nextPush = [5, 6, 7, 8, ...Array<number>(18).fill(8)];
+    const result = replay(
+      [...tail, ...nextPush].map((delta, tick) => [
+        tick * 16,
+        direction * delta,
+        tick > 0,
+      ]),
+    );
+    expect(result.slice(0, tail.length).some((event) => event.cue)).toBe(false);
+    expect(result.filter((event) => event.switchFile)).toHaveLength(1);
+  },
+);
+
 it("keeps the cue readable through small fluctuations without paging early", () => {
   const result = replay(
     [5, 8, 6, 9, 7, 8, 6, 9, 6, 8, 7, 8, 9, 6].map((delta, tick) => [

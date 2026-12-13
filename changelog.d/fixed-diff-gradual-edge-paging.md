@@ -1,0 +1,1 @@
+- Fix file-edge scrolling in Review and Repo Changes: a renewed trackpad push can switch to the adjacent file from the first or last Full file even if the preceding scroll has not fully settled. Coasting alone still does not switch files.

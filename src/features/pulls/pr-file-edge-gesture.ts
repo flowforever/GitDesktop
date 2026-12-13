@@ -18,6 +18,8 @@ export type FileEdgeGesture = {
   decliningTicks: number;
   insideFile: boolean;
   momentum: boolean;
+  momentumFloor?: number;
+  risingTicks?: number;
   switched: boolean;
 };
 
@@ -102,7 +104,7 @@ export function advanceFileEdgeGesture(
   // even if its deltas are flat or slightly noisy. Do not count it as a push.
   if (!discrete && prior.insideFile)
     return {
-      next: { ...reset, momentum: true },
+      next: { ...reset, momentum: true, momentumFloor: step },
       cue: false,
       switchFile: false,
     };
@@ -114,7 +116,17 @@ export function advanceFileEdgeGesture(
   // the tail, require a clear renewed push or a gap before counting again.
   const smaller = !discrete && same && step < prior.lastStep - 0.5;
   const decliningTicks = smaller ? prior.decliningTicks + 1 : 0;
-  const renewed = step >= prior.lastStep + Math.max(3, prior.lastStep * 0.4);
+  const floor = Math.min(step, prior.momentumFloor ?? prior.lastStep);
+  const risingTicks =
+    reset.momentum && step > prior.lastStep + 0.5
+      ? (prior.risingTicks ?? 0) + 1
+      : 0;
+  // WebKit may deliver the new push without a silence or a large single
+  // jump in delta. Recognize a sustained rise from the coast's low point
+  // without turning isolated fluctuations into a new gesture.
+  const renewed =
+    step >= prior.lastStep + Math.max(3, prior.lastStep * 0.4) ||
+    (risingTicks >= 2 && step >= floor + Math.max(3, floor * 0.4));
   if (
     (reset.momentum && (!renewed || prior.cueSince !== undefined)) ||
     decliningTicks >= 3
@@ -127,6 +139,8 @@ export function advanceFileEdgeGesture(
         cueSince: prior.cueSince,
         distance: prior.distance,
         momentum: true,
+        momentumFloor: floor,
+        risingTicks,
         decliningTicks,
       },
       cue: prior.cueSince !== undefined,
