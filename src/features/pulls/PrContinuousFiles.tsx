@@ -25,6 +25,7 @@ import { DiffPaneHold } from "@/features/diff/diff-pane-hold";
 import { lineComposerOpen } from "@/features/diff/whitespace-mode";
 import { isModWheel } from "@/lib/hotkeys/binding";
 import { useT } from "@/lib/i18n/runtime";
+import type { ChangeFileNavigation } from "./PrChangesNav";
 import {
   advanceFileEdgeGesture,
   animateFileEdgeArrival,
@@ -83,7 +84,6 @@ type FileRow = {
 };
 
 const STICKY_INSET = 4;
-const noGate = () => () => undefined;
 
 /** Keep the existing changed-file order. A preview goes by path immediately
  * before the first greater changed path; it never changes the MR file list. */
@@ -124,6 +124,7 @@ type FilesProps = {
   renderHeaderActions?: (
     row: FileRow,
     scrollToChange: (target: HTMLElement) => boolean,
+    keyboard: ChangeFileNavigation,
   ) => ReactNode;
 };
 
@@ -172,6 +173,33 @@ export function FitFileHeightButton({
   );
 }
 
+function ReviewFileBody({
+  interactive,
+  header,
+  children,
+}: {
+  interactive: boolean;
+  header: HTMLElement | null;
+  children: ReactNode;
+}) {
+  const [pending, setPending] = useState(0);
+  const reportSettled = useCallback((settled: boolean) => {
+    if (settled) return () => undefined;
+    setPending((count) => count + 1);
+    return () => setPending((count) => count - 1);
+  }, []);
+  return (
+    <DiffPaneHold.Provider
+      value={{ phase: "shown", interactive, reportSettled }}
+    >
+      {pending > 0 && <span hidden data-review-file-loading />}
+      <DiffPathControlsHost.Provider value={header}>
+        {children}
+      </DiffPathControlsHost.Provider>
+    </DiffPaneHold.Provider>
+  );
+}
+
 export function PrContinuousFiles(props: FilesProps) {
   return props.follow ? <PrFileFlow {...props} /> : <PrPagedFiles {...props} />;
 }
@@ -212,6 +240,29 @@ function PrFileFlow({
   const previousFollow = useRef(follow);
   const lock = useRef<{ path: string; until: number } | null>(null);
   const measured = useRef(new Map<string, number>());
+  const keyboard = useChangeFileNavigation(rows, active, onVisible);
+  const keyboardArrival = keyboard.arrival;
+
+  // A keyboard switch isn't a scroll-driven selection. Put its file on the
+  // sticky line now; the hunk navigator will land on a line once it renders.
+  useLayoutEffect(() => {
+    const host = scrollRef.current;
+    const target =
+      keyboardArrival && elements.current.get(keyboardArrival.path);
+    if (!host || !target || !keyboardArrival) return;
+    lock.current = {
+      path: keyboardArrival.path,
+      until: performance.now() + 850,
+    };
+    host.scrollTo?.({
+      top:
+        host.scrollTop +
+        target.getBoundingClientRect().top -
+        host.getBoundingClientRect().top -
+        STICKY_INSET,
+      behavior: "instant",
+    });
+  }, [keyboardArrival, scrollRef]);
   const visible = useEffectEvent((path: string) => {
     if (enabled && path !== active) onVisible(path);
   });
@@ -514,29 +565,24 @@ function PrFileFlow({
               attachHeader={attachHeader}
               actions={
                 current &&
-                renderHeaderActions?.(row, (target) =>
-                  scrollToChange(row.path, target),
+                renderHeaderActions?.(
+                  row,
+                  (target) => scrollToChange(row.path, target),
+                  keyboard,
                 )
               }
             />
             {draw && (
-              <DiffPaneHold.Provider
-                value={{
-                  phase: "shown",
-                  interactive: enabled && current,
-                  reportSettled: noGate,
-                }}
+              <ReviewFileBody
+                interactive={enabled && current}
+                header={
+                  current && headerTarget?.path === row.path
+                    ? headerTarget.node
+                    : null
+                }
               >
-                <DiffPathControlsHost.Provider
-                  value={
-                    current && headerTarget?.path === row.path
-                      ? headerTarget.node
-                      : null
-                  }
-                >
-                  {renderFile(row)}
-                </DiffPathControlsHost.Provider>
-              </DiffPaneHold.Provider>
+                {renderFile(row)}
+              </ReviewFileBody>
             )}
           </section>
         );
@@ -604,6 +650,43 @@ function ReviewFileHeader({
   );
 }
 
+/** Both layouts use the same changed-file order for keyboard navigation. */
+function useChangeFileNavigation(
+  rows: readonly FileRow[],
+  active: string | null,
+  onVisible: FilesProps["onVisible"],
+) {
+  const [requested, setRequested] = useState<{
+    path: string;
+    forward: boolean;
+  } | null>(null);
+  const index = rows.findIndex((row) => row.path === active);
+  const previous =
+    index < 0
+      ? undefined
+      : rows.slice(0, index).findLast((row) => !row.temporary);
+  const next =
+    index < 0 ? undefined : rows.slice(index + 1).find((row) => !row.temporary);
+  const arrival = requested?.path === active ? requested : null;
+
+  const keyboard: ChangeFileNavigation = {
+    previous,
+    next,
+    arrival,
+    open(forward) {
+      const neighbor = forward ? next : previous;
+      if (!neighbor) return false;
+      setRequested({ path: neighbor.path, forward });
+      onVisible(neighbor.path);
+      return true;
+    },
+    clearArrival() {
+      setRequested(null);
+    },
+  };
+  return keyboard;
+}
+
 function PrPagedFiles({
   rows,
   active,
@@ -619,6 +702,7 @@ function PrPagedFiles({
   const index = rows.findIndex((row) => row.path === active);
   const row = rows[Math.max(0, index)];
   const path = row?.path;
+  const keyboard = useChangeFileNavigation(rows, path ?? null, onVisible);
   const hasFile = path !== undefined;
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
   const [cue, setCue] = useState<{
@@ -846,7 +930,7 @@ function PrPagedFiles({
           current
           onClosePreview={onClosePreview}
           attachHeader={setTarget}
-          actions={renderHeaderActions?.(row, scrollToChange)}
+          actions={renderHeaderActions?.(row, scrollToChange, keyboard)}
         />
         <div className="review-paged-viewport">
           <div
@@ -868,17 +952,9 @@ function PrPagedFiles({
               className="review-continuous-card review-paged-card"
             >
               <div className="review-paged-content">
-                <DiffPaneHold.Provider
-                  value={{
-                    phase: "shown",
-                    interactive: enabled,
-                    reportSettled: noGate,
-                  }}
-                >
-                  <DiffPathControlsHost.Provider value={target}>
-                    {renderFile(row)}
-                  </DiffPathControlsHost.Provider>
-                </DiffPaneHold.Provider>
+                <ReviewFileBody interactive={enabled} header={target}>
+                  {renderFile(row)}
+                </ReviewFileBody>
               </div>
             </section>
           </div>

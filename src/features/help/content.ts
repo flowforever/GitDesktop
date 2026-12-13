@@ -710,6 +710,10 @@ Keep scrolling at an edge to change files. If trackpad momentum takes you to
 the edge, pause and swipe again. Stop or reverse before switching to spring back. **Diff** / **Full file** is remembered per staged or unstaged
 file while browsing; staging controls still apply to their original side.
 
+Focus the code area and use {{key:space}} for the next change or
+{{key:shift+space}} for the previous one. At the last or first change, the next
+press shows the neighboring file; press again to open it.
+
 - **Syntax highlighting** for most languages, with a per-file **language override** if a
   file is detected wrong (or turn highlighting off). A narrow pane drops the override's
   button from the toolbar; *Change diff language…* in the command palette (palette-only
@@ -1817,6 +1821,10 @@ file header shows all review controls; each file remembers Diff or Full file for
 the same MR revision. In **All files**, opening an unchanged file inserts a
 read-only preview; close it from its header. It isn't part of the MR patch or
 MR-wide search.
+
+Focus the code area and use {{key:space}} for the next change or
+{{key:shift+space}} for the previous one. At the last or first change, the next
+press shows the neighboring file; press again to open it.
 
 {{ai}}The right-hand chat sidebar stays available across Conversation, Changes and
 Review. Choose the **Harness CLI** in its header, then choose a model and thinking

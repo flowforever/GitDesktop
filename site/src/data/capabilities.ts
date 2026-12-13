@@ -114,6 +114,11 @@ export const capabilities: Capability[] = [
   {
     group: "Diffs & staging",
     label:
+      "Space and Shift+Space walk changes in the focused diff; a second press after the boundary hint opens the neighboring file",
+  },
+  {
+    group: "Diffs & staging",
+    label:
       "Binary files show their size change — old and new size, and how much larger or smaller, on GitHub and Bitbucket pull requests too",
   },
   {

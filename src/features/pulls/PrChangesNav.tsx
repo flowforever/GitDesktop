@@ -1,13 +1,14 @@
 import { ArrowDownIcon, ArrowUpIcon } from "@phosphor-icons/react";
-import { type RefObject, useEffect, useState } from "react";
+import { type RefObject, useEffect, useEffectEvent, useState } from "react";
 import { DisabledReasonButton } from "@/components/disabled-reason-button";
 import { shortcutAria, shortcutTitle } from "@/lib/hotkeys/hint";
 import { useEffectiveBindings, useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { useT } from "@/lib/i18n/runtime";
 import { useUiStore } from "@/lib/stores/ui";
 
 type SourceAnchor = { side: "old" | "new"; line: number };
 type Change = { line: number; anchor: SourceAnchor; row: HTMLElement };
-type Changes = { runs: Change[]; capped: boolean };
+type Changes = { runs: Change[]; capped: boolean; loading: boolean };
 
 function sourceAnchor(row: HTMLElement): SourceAnchor | null {
   for (const side of ["old", "new"] as const) {
@@ -40,7 +41,8 @@ function readChanges(scope: HTMLElement, path?: string | null): Changes {
           (node) =>
             node instanceof HTMLElement && node.dataset.reviewFlowPath === path,
         );
-  if (!(host instanceof HTMLElement)) return { runs: [], capped: false };
+  if (!(host instanceof HTMLElement))
+    return { runs: [], capped: false, loading: true };
   const lines = new Map<
     number,
     { line: number; anchor: SourceAnchor | null; row: HTMLElement }
@@ -89,7 +91,8 @@ function readChanges(scope: HTMLElement, path?: string | null): Changes {
       !button.closest("[inert]") &&
       button.textContent?.trim() === "Show full diff",
   );
-  return { runs, capped };
+  const loading = host.querySelector("[data-review-file-loading]") !== null;
+  return { runs, capped, loading };
 }
 
 function targetChange(
@@ -107,21 +110,45 @@ function targetChange(
   return runs[index + (next ? 1 : -1)];
 }
 
+type ChangeFile = { path: string; displayPath?: string; sideLabel?: string };
+
+export type ChangeFileNavigation = {
+  previous?: ChangeFile;
+  next?: ChangeFile;
+  arrival: { path: string; forward: boolean } | null;
+  open: (forward: boolean) => boolean;
+  clearArrival: () => void;
+};
+
+const KEYBOARD_CONTROLS =
+  "button, a[href], input, textarea, select, [contenteditable]:not([contenteditable=false]), [role=alertdialog], [role=button], [role=checkbox], [role=combobox], [role=dialog], [role=menu], [role=link], [role=listbox], [role=radio], [role=slider], [role=switch], [role=tab], [role=textbox], [inert]";
+
+type EdgeHint = { forward: boolean; neighbor: ChangeFile };
+
 /** Scrolls only the shown file slot; comment editors stay mounted. */
 export function PrChangesNav({
   contentRef,
   disabled,
   path,
   scrollToChange,
+  keyboard,
 }: {
   contentRef: RefObject<HTMLDivElement | null>;
   disabled: boolean;
   path?: string | null;
   scrollToChange?: (target: HTMLElement) => boolean;
+  keyboard?: ChangeFileNavigation;
 }) {
+  const t = useT();
   const bindings = useEffectiveBindings();
-  const [changes, setChanges] = useState<Changes>({ runs: [], capped: false });
+  const [changes, setChanges] = useState<Changes>({
+    runs: [],
+    capped: false,
+    loading: true,
+  });
   const [cursor, setCursor] = useState<SourceAnchor | null>(null);
+  const [edgeHint, setEdgeHint] = useState<EdgeHint | null>(null);
+  const keyboardEnabled = keyboard !== undefined;
   useEffect(() => {
     const host = contentRef.current;
     if (!host) return;
@@ -129,6 +156,7 @@ export function PrChangesNav({
       const next = readChanges(host, path);
       setChanges((previous) =>
         previous.capped === next.capped &&
+        previous.loading === next.loading &&
         previous.runs.length === next.runs.length &&
         previous.runs.every(
           (run, index) =>
@@ -162,16 +190,127 @@ export function PrChangesNav({
 
   const previous = targetChange(changes.runs, cursor, false);
   const next = targetChange(changes.runs, cursor, true);
-  function navigate(forward: boolean) {
-    const host = contentRef.current;
-    if (disabled || !host || host.closest("[inert]")) return;
-    const target = targetChange(readChanges(host, path).runs, cursor, forward);
-    if (!target || (scrollToChange && !scrollToChange(target.row))) return;
+  function reveal(target: Change) {
+    if (scrollToChange && !scrollToChange(target.row)) return false;
     useUiStore.getState().noteUserInteraction();
     setCursor(target.anchor);
     if (!scrollToChange)
       target.row.scrollIntoView({ block: "center", inline: "nearest" });
+    return true;
   }
+
+  function navigate(forward: boolean) {
+    const host = contentRef.current;
+    if (disabled || !host || host.closest("[inert]")) return;
+    setEdgeHint(null);
+    if (keyboard?.arrival) keyboard.clearArrival();
+    const target = targetChange(readChanges(host, path).runs, cursor, forward);
+    if (target) reveal(target);
+  }
+
+  const landKeyboardArrival = useEffectEvent((rendered: Changes) => {
+    // Rows can mount a paint after their loading marker has gone away.
+    if (disabled || !keyboard?.arrival || !rendered.runs.length) return;
+    const target = keyboard.arrival.forward
+      ? rendered.runs[0]
+      : rendered.runs.at(-1);
+    if (target && reveal(target)) keyboard.clearArrival();
+  });
+  const arrival = keyboard?.arrival;
+  useEffect(() => {
+    if (arrival && !disabled) landKeyboardArrival(changes);
+  }, [arrival, changes, disabled]);
+
+  const onViewerKey = useEffectEvent((event: KeyboardEvent) => {
+    const host = contentRef.current;
+    if (!host || disabled || !keyboard || event.defaultPrevented) return;
+    if (
+      event.isComposing ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      !(event.target instanceof Element) ||
+      event.target.closest(KEYBOARD_CONTROLS) ||
+      host.querySelector("[data-diff-line-widget]")
+    )
+      return;
+
+    if (event.key !== " ") {
+      if (event.key !== "Shift") setEdgeHint(null);
+      return;
+    }
+    const forward = !event.shiftKey;
+    const neighbor = forward ? keyboard.next : keyboard.previous;
+    // Holding Space must neither scroll the host nor confirm a file switch.
+    if (event.repeat) {
+      if (changes.loading || changes.runs.length || neighbor)
+        event.preventDefault();
+      return;
+    }
+    const { runs, capped, loading } = readChanges(host, path);
+    if (loading && !runs.length) {
+      // A pending render isn't the end of the file; retain its arrival.
+      event.preventDefault();
+      setEdgeHint(null);
+      return;
+    }
+    if (!runs.length && !neighbor) return;
+    event.preventDefault();
+    if (keyboard.arrival) keyboard.clearArrival();
+
+    const target =
+      cursor === null && !forward
+        ? runs.at(-1)
+        : targetChange(runs, cursor, forward);
+    if (target) {
+      setEdgeHint(null);
+      reveal(target);
+      return;
+    }
+    if (!neighbor || (forward && capped && runs.length)) {
+      setEdgeHint(null);
+      return;
+    }
+    if (
+      edgeHint?.forward === forward &&
+      edgeHint.neighbor.path === neighbor.path
+    ) {
+      setEdgeHint(null);
+      host.focus({ preventScroll: true });
+      keyboard.open(forward);
+    } else {
+      setEdgeHint({ forward, neighbor });
+    }
+  });
+
+  const cancelViewerKey = useEffectEvent(() => {
+    setEdgeHint(null);
+    if (keyboard?.arrival) keyboard.clearArrival();
+  });
+  useEffect(() => {
+    const host = contentRef.current;
+    if (!host || !keyboardEnabled) return;
+    const keydown = (event: KeyboardEvent) => onViewerKey(event);
+    const cancel = () => cancelViewerKey();
+    const blur = (event: FocusEvent) => {
+      if (
+        !(event.relatedTarget instanceof Node) ||
+        !host.contains(event.relatedTarget)
+      )
+        cancel();
+    };
+    host.addEventListener("keydown", keydown);
+    host.addEventListener("wheel", cancel, { passive: true });
+    host.addEventListener("pointerdown", cancel);
+    host.addEventListener("focusout", blur);
+    return () => {
+      host.removeEventListener("keydown", keydown);
+      host.removeEventListener("wheel", cancel);
+      host.removeEventListener("pointerdown", cancel);
+      host.removeEventListener("focusout", blur);
+    };
+  }, [contentRef, keyboardEnabled]);
+
   useHotkeyAction(
     "diff-previous-change",
     () => navigate(false),
@@ -222,6 +361,29 @@ export function PrChangesNav({
       >
         <ArrowDownIcon aria-hidden />
       </DisabledReasonButton>
+      <span
+        role="status"
+        className={
+          edgeHint && !disabled
+            ? "pointer-events-none absolute end-2 top-full z-10 grid w-max max-w-[min(20rem,calc(100%_-_1rem))] gap-0.5 rounded-md border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-sm"
+            : "sr-only"
+        }
+      >
+        {edgeHint && !disabled && (
+          <>
+            {t(
+              edgeHint.forward
+                ? "Press Space again for the next file"
+                : "Press Shift+Space again for the previous file",
+            )}
+            <span className="truncate font-mono text-muted-foreground">
+              {edgeHint.neighbor.sideLabel &&
+                `${edgeHint.neighbor.sideLabel} · `}
+              {edgeHint.neighbor.displayPath ?? edgeHint.neighbor.path}
+            </span>
+          </>
+        )}
+      </span>
     </span>
   );
 }

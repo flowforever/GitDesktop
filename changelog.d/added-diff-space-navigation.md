@@ -1,0 +1,1 @@
+- In Repo and MR Changes, use Space or Shift+Space in the focused diff to visit the next or previous change. At the file boundary, a hint lets you confirm before opening the neighboring file.

@@ -1704,6 +1704,10 @@ export const BUILT_IN_KEYS: {
   { keys: "Shift+↑ / Shift+↓", what: "Extend the selection in History" },
   { keys: "Enter", what: "Open or select the highlighted item" },
   { keys: "Space", what: "Stage or unstage the focused file in Changes" },
+  {
+    keys: "Space / Shift+Space",
+    what: "Next / previous change in the focused diff; press twice at a boundary to change files",
+  },
   { keys: "Esc", what: "Close dialogs, menus, and settings" },
   {
     keys: "Mouse back / forward",

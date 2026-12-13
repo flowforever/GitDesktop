@@ -101,7 +101,7 @@ import {
 import type { MrChatFileNavigationRequest } from "./mr-chat/useMrChatFileNavigation";
 import { DraftCommentCard } from "./PendingReviewBar";
 import { PrChangedFilesNav } from "./PrChangedFilesNav";
-import { PrChangesNav } from "./PrChangesNav";
+import { type ChangeFileNavigation, PrChangesNav } from "./PrChangesNav";
 import { PrChatFileNavigation } from "./PrChatFileNavigation";
 import { PrCodeImportLinks } from "./PrCodeImportLinks";
 import {
@@ -697,6 +697,7 @@ export function PrFilesPane({
   const fileActions = (
     path?: string,
     scrollToChange?: (target: HTMLElement) => boolean,
+    keyboard?: ChangeFileNavigation,
   ) => (
     <div className="flex shrink-0 items-center gap-1">
       <PrChangesNav
@@ -710,6 +711,7 @@ export function PrFilesPane({
         contentRef={contentRef}
         path={path}
         scrollToChange={scrollToChange}
+        keyboard={keyboard}
         disabled={!interactionEnabled || !fileReadReady}
       />
       <ButtonGroup
@@ -780,14 +782,15 @@ export function PrFilesPane({
             }))
           }
           onClosePreview={closePreview}
-          renderHeaderActions={(row, scrollToChange) => (
+          renderHeaderActions={(row, scrollToChange, keyboard) => (
             <>
               {fullFile && (
                 <span className="sr-only">
                   Before: MR base · After: MR head
                 </span>
               )}
-              {showFileViewToggle && fileActions(row.path, scrollToChange)}
+              {showFileViewToggle &&
+                fileActions(row.path, scrollToChange, keyboard)}
               {continuous.onToggleHeight && (
                 <FitFileHeightButton
                   follow={continuous.follow}

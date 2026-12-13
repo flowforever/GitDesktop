@@ -291,6 +291,42 @@ it("uses shared file paging and retains Full file independently for index and wo
     await within(header).findByRole("button", { name: "Full file" }),
   ).toHaveAttribute("aria-pressed", "true");
 });
+it("confirms keyboard paging between staged and unstaged copies without staging", async () => {
+  const staged = { path: "x", staged: true, untracked: false };
+  const unstaged = { path: "x", staged: false, untracked: false };
+  useUiStore.setState({ selectedFile: staged });
+  vi.mocked(gitStatus).mockResolvedValue({
+    branch: { name: "main", detached: false, oid: null, upstream: null },
+    entries: [{ path: "x", staged: "modified", unstaged: "modified" }],
+  } as unknown as RepoStatus);
+  renderViewer(
+    { filePath: "x", text: TEXT, isBinary: false, isTruncated: false },
+    "unified",
+    [staged, unstaged],
+  );
+  const viewport = await screen.findByRole("region", { name: "File changes" });
+  await within(viewport).findByRole("button", { name: "Unstage hunk" });
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Next change" }),
+    ).not.toHaveAttribute("aria-disabled", "true"),
+  );
+  viewport.focus();
+  await userEvent.keyboard("[Space][Space]");
+  expect(
+    within(screen.getByRole("group", { name: "Change navigation" })).getByRole(
+      "status",
+    ),
+  ).toHaveTextContent("Unstaged · x");
+  expect(useUiStore.getState().selectedFile).toEqual(staged);
+  await userEvent.keyboard("[Space]");
+  expect(useUiStore.getState().selectedFile).toEqual(unstaged);
+  expect(gitApplyPartial).not.toHaveBeenCalled();
+  expect(
+    await within(viewport).findByRole("button", { name: "Stage hunk" }),
+  ).toBeVisible();
+});
+
 it("keeps a clean All files preview read-only through both viewport modes", async () => {
   useUiStore.setState({ selectedFile: null });
   vi.mocked(gitStatus).mockResolvedValue({

@@ -534,7 +534,7 @@ function RepoChangesViewport({
             if (first) useUiStore.getState().selectFile(first);
           }
         }}
-        renderHeaderActions={(row, scrollToChange) => (
+        renderHeaderActions={(row, scrollToChange, keyboard) => (
           <>
             {!row.temporary && (
               <PrChangesNav
@@ -543,6 +543,7 @@ function RepoChangesViewport({
                 path={row.path}
                 disabled={false}
                 scrollToChange={scrollToChange}
+                keyboard={keyboard}
               />
             )}
             <FitFileHeightButton
