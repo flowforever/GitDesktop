@@ -1,0 +1,1 @@
+- On macOS and Windows, either mouse button now opens the GitEverything tray menu, even when no merge requests or worktree activity match. The MR time filter and Open GitEverything stay available.
