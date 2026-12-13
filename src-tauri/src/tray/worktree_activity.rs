@@ -1,11 +1,10 @@
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tauri::image::Image;
 use serde::Deserialize;
 use tauri::menu::{CheckMenuItem, Menu, MenuBuilder, SubmenuBuilder};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::agent_progress::{active_tray_worktrees, TrayWorktree};
@@ -83,10 +82,6 @@ struct MenuRows {
 impl MenuRows {
     fn active(&self) -> bool {
         !self.worktrees.is_empty()
-    }
-
-    fn has_items(&self) -> bool {
-        self.active() || !self.mrs.mine.is_empty() || !self.mrs.team.is_empty()
     }
 }
 
@@ -214,12 +209,11 @@ pub(super) fn setup(app: &AppHandle) -> tauri::Result<()> {
     app.manage(TrayMergeRequests::default());
     let current = Arc::new(Mutex::new((0u64, MenuRows::default())));
     let menu_targets = Arc::clone(&current);
-    let show_activity_menu = Arc::new(AtomicBool::new(false));
-    let click_has_menu = Arc::clone(&show_activity_menu);
     let mut builder = TrayIconBuilder::new()
         .tooltip(app_display_name())
         .menu(&menu(app, &MenuRows::default(), 0)?)
-        .show_menu_on_left_click(false)
+        // Open the same native menu on either click, even with no activity.
+        .show_menu_on_left_click(true)
         .on_menu_event(move |app, event| match event.id.as_ref() {
             "open" => show_main_window(app),
             "quit" => {
@@ -256,19 +250,6 @@ pub(super) fn setup(app: &AppHandle) -> tauri::Result<()> {
                     show_main_window(app);
                     let _ = app.emit_to("main", event, destination);
                 }
-            }
-        })
-        .on_tray_icon_event(move |tray, event| {
-            if matches!(
-                event,
-                TrayIconEvent::Click {
-                    button: MouseButton::Left,
-                    button_state: MouseButtonState::Up,
-                    ..
-                }
-            ) && !click_has_menu.load(Ordering::Acquire)
-            {
-                show_main_window(tray.app_handle());
             }
         });
     #[cfg(windows)]
@@ -315,16 +296,9 @@ pub(super) fn setup(app: &AppHandle) -> tauri::Result<()> {
                     }
                 }
             }
-            // Only switch after the new menu lands. Retry if the OS refused
-            // the mode change, without repeatedly updating an unchanged icon.
-            let (has_items, editing) = current.lock().ok()
-                .map(|state| (state.1.has_items(), state.1.active()))
+            let editing = current.lock().ok()
+                .map(|state| state.1.active())
                 .unwrap_or_default();
-            if show_activity_menu.load(Ordering::Acquire) != has_items
-                && tray.set_show_menu_on_left_click(has_items).is_ok()
-            {
-                show_activity_menu.store(has_items, Ordering::Release);
-            }
             if activity_badge != editing {
                 if let Some(icon) = if editing { &active } else { &original } {
                     #[cfg(target_os = "macos")]
@@ -349,7 +323,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn badge_and_menu_are_independent() {
+    fn only_worktree_edits_activate_badge() {
         let mrs = MergeRequestGroups {
             mine: vec![MergeRequestRow {
                 url: "https://git.example/team/repo/-/merge_requests/10".into(),
@@ -378,7 +352,6 @@ mod tests {
                     },
                 };
                 assert_eq!(rows.active(), editing);
-                assert_eq!(rows.has_items(), editing || new_mrs);
             }
         }
     }
