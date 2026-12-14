@@ -1737,11 +1737,12 @@ host use their default Review clone; without a matching clone, the link opens
 in your browser. The selected Review tab widens and scrolls into the visible rail.
 The **MR Link** toolbar button opens the current MR in your browser. Use its adjacent copy icon for the MR URL. To share a specific posted comment, choose **Copy link** from its **⋯** menu in Conversation or an expanded inline discussion.
 
-In **Changes**, files are grouped into a **folder tree**. Expand or collapse folders,
-use the arrow keys to navigate, and scroll horizontally to read complete file names.
-The leftmost icon above the file tree switches between the request's changed
-files and **All files**; hover it to see the current scope. The adjacent up/down
-arrows move between changed files, skipping unchanged source files. The tree
+In **Changes**, choose the **Flat** or **Tree** icon to list paths or group
+them by folder. The leftmost icon switches between changed files and **All
+files** without changing the layout; hover it to see the current scope.
+Right-click a file to copy its repository-relative path. Up/down arrows move
+between changed files, skipping unchanged source files.
+In Tree view, the list
 expands the selected file's parents and scrolls it into view. Left/right arrows
 beside those controls move back and forward through visited files, restoring the
 file-list scope and revealing the selected file. Each MR tab keeps its own

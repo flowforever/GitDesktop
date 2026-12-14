@@ -374,6 +374,16 @@
   }
 }
 
+@container review-files (width < 11rem) {
+  .review-workbench-files-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .review-workbench-file-navigation {
+    margin-inline-start: 0;
+  }
+}
+
 /* One rail connects comments and provider events; this list never owns scroll. */
 .discussion-timeline {
   --timeline-indent: 2.75rem;

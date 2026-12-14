@@ -115,6 +115,76 @@ describe("MR file scope", () => {
     ).toBeVisible();
   });
 
+  it("uses icon controls to switch layout independently of file scope", async () => {
+    const user = userEvent.setup();
+    await mount();
+    const flat = screen.getByRole("button", { name: "Flat" });
+    const tree = screen.getByRole("button", { name: "Tree" });
+    const scope = screen.getByRole("button", {
+      name: "File scope: MR changes",
+    });
+    expect(flat.textContent).toBe("");
+    expect(tree.textContent).toBe("");
+    expect(tree).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(flat);
+    expect(flat).toHaveAttribute("aria-pressed", "true");
+    expect(scope).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("treeitem", { name: "src" })).toBeNull();
+    expect(
+      screen.getByRole("treeitem", { name: /src\/changed.ts/ }),
+    ).toHaveAttribute("aria-selected", "true");
+    expect(snapshot).not.toHaveBeenCalled();
+
+    await user.click(scope);
+    expect(flat).toHaveAttribute("aria-pressed", "true");
+    const unchanged = await screen.findByRole("treeitem", {
+      name: /src\/context.ts/,
+    });
+    await user.click(unchanged);
+    expect(
+      await screen.findByRole("region", { name: "Source of src/context.ts" }),
+    ).toBeVisible();
+
+    await user.click(tree);
+    expect(tree).toHaveAttribute("aria-pressed", "true");
+    expect(scope).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("treeitem", { name: "src" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(
+      screen.getByRole("treeitem", { name: /src\/context.ts/ }),
+    ).toHaveAttribute("aria-selected", "true");
+    expect(
+      screen.queryByRole("switch", { name: "Show hidden files" }),
+    ).toBeNull();
+  });
+
+  it("copies an MR snapshot file’s repository-relative path from its row", async () => {
+    const user = userEvent.setup();
+    await mount();
+    const changed = screen.getByRole("treeitem", { name: /changed.ts/ });
+    fireEvent.contextMenu(changed);
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Copy file path" }),
+    );
+    expect(await navigator.clipboard.readText()).toBe("src/changed.ts");
+    await user.click(screen.getByRole("button", { name: "Flat" }));
+    await user.click(
+      screen.getByRole("button", { name: "File scope: MR changes" }),
+    );
+    const unchanged = await screen.findByRole("treeitem", {
+      name: /context.ts/,
+    });
+    fireEvent.contextMenu(unchanged);
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Copy file path" }),
+    );
+    expect(await navigator.clipboard.readText()).toBe("src/context.ts");
+    expect(bytes).not.toHaveBeenCalled();
+  });
+
   it("keeps unreadable names distinct and never opens their display spelling", async () => {
     snapshot.mockResolvedValue([
       { path: "src/\uFFFD.ts", undecodable: false },

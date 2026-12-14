@@ -1,0 +1,1 @@
+- Use Flat, Tree, and All files icon controls in the Review Changes file list. Change the layout and file scope independently, and right-click any readable file to copy its repository-relative path.
