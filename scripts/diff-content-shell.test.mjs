@@ -558,7 +558,7 @@ export function diffShellViolations(surfaceRaw, imageRaw, rowRaw) {
     ],
     [
       captureAt(
-        String.raw`<div\s+(?<ref>ref=\{scrollerCaptureRef\})\s+data-mr-review-scroller\s+className="min-h-0 flex-1 overflow-auto"\s*>\s*(?<child>\{previewOn\b)`,
+        String.raw`<div\s+(?<ref>ref=\{scrollerCaptureRef\})\s+tabIndex=\{externalChangeNavigation \? undefined : 0\}\s+data-mr-review-scroller\s+className="min-h-0 flex-1 overflow-auto"\s*>\s*(?<child>\{previewOn\b)`,
         "{previewOn",
         "ref={scrollerCaptureRef}",
       ),
@@ -1036,7 +1036,7 @@ test("diff shell: negative controls trip the pin named beside them", () => {
     swap(
       swap(
         surface,
-        '<div\n        ref={scrollerCaptureRef}\n        data-mr-review-scroller\n        className="min-h-0 flex-1 overflow-auto"\n      >\n        {previewOn',
+        '<div\n        ref={scrollerCaptureRef}\n        tabIndex={externalChangeNavigation ? undefined : 0}\n        data-mr-review-scroller\n        className="min-h-0 flex-1 overflow-auto"\n      >\n        {previewOn',
         '<div className="min-h-0 flex-1 overflow-auto">\n        {previewOn',
       ),
       '<InfoNote className="shrink-0">',
@@ -1494,9 +1494,13 @@ function prAnchorViolations(files) {
   // The continuous pane is scoped by the displayed MR head (blameRev);
   // the legacy two-slot pane must keep its own captured head when held.
   if (slots.filter((value) => value === "view.file.headSha").length !== 1)
-    problems.push("The legacy PR file diff must anchor the slot's captured headSha");
+    problems.push(
+      "The legacy PR file diff must anchor the slot's captured headSha",
+    );
   if (slots.filter((value) => value === "blameRev").length !== 1)
-    problems.push("The continuous PR file diff must anchor its displayed MR head");
+    problems.push(
+      "The continuous PR file diff must anchor its displayed MR head",
+    );
   for (const [name, count] of Object.entries(PR_ANCHOR_HOPS))
     if (seen[name] !== count)
       problems.push(`${PULLS} renders <${name}> ${seen[name]}x, not ${count}x`);

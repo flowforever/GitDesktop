@@ -858,11 +858,14 @@ describe("changed-file full source", () => {
         expect(next).not.toHaveAttribute("aria-disabled", "true"),
       );
 
+      const initial = full.querySelector("[data-gd-focus-kind]")?.closest("tr");
+      expect(initial).toHaveTextContent("first-old");
+      expect(previous).toHaveAttribute("aria-disabled", "true");
       await userEvent.click(next);
-
-      expect(scroll.mock.contexts.at(-1)).toHaveTextContent("first-old");
-      act(() => dispatchAction("diff-next-change"));
       expect(scroll.mock.contexts.at(-1)).toHaveTextContent("second-old");
+      scroll.mockClear();
+      act(() => dispatchAction("diff-next-change"));
+      expect(scroll).not.toHaveBeenCalled();
       expect(next).toHaveAttribute("aria-disabled", "true");
       await userEvent.click(previous);
       expect(scroll.mock.contexts.at(-1)).toHaveTextContent("first-old");
@@ -889,16 +892,15 @@ describe("changed-file full source", () => {
     });
     const next = screen.getByRole("button", { name: "Next change" });
     await waitFor(() =>
-      expect(next).not.toHaveAttribute("aria-disabled", "true"),
+      expect(next).toHaveAccessibleDescription(/Show full diff/),
     );
+    expect(
+      document.querySelector("[data-gd-focus-kind]")?.closest("tr"),
+    ).toHaveTextContent("first-old");
     const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
-    await userEvent.click(next);
-
-    expect(scroll.mock.contexts.at(-1)).toHaveTextContent("first-old");
     expect(next).toHaveAttribute("aria-disabled", "true");
-    expect(next).toHaveAccessibleDescription(/Show full diff/);
     act(() => dispatchAction("diff-next-change"));
-    expect(scroll.mock.contexts.at(-1)).toHaveTextContent("first-old");
+    expect(scroll).not.toHaveBeenCalled();
 
     await userEvent.click(expand);
     await waitFor(() =>
@@ -1009,11 +1011,17 @@ describe("changed-file full source", () => {
     expect(scroll).not.toHaveBeenCalled();
     await act(async () => resolveHead([{ path: PATH, undecodable: false }]));
     await fullSource();
-    await waitFor(() =>
-      expect(fullNext).not.toHaveAttribute("aria-disabled", "true"),
-    );
+    const full = screen.getByRole("region", {
+      name: `Full comparison of ${PATH}`,
+    });
+    await waitFor(() => {
+      expect(
+        full.querySelector("[data-gd-focus-kind]")?.closest("tr"),
+      ).toHaveTextContent("before");
+      expect(fullNext).toHaveAttribute("aria-disabled", "true");
+    });
     await userEvent.click(fullNext);
-    expect(scroll.mock.contexts.at(-1)).toHaveTextContent("before");
+    expect(scroll).not.toHaveBeenCalled();
     scroll.mockRestore();
   });
 

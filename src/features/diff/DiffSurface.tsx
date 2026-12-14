@@ -2828,7 +2828,7 @@ export function DiffContent({
       );
       const textHalf = (
         <GitDiffView
-          externalChangeNavigation={externalChangeNavigation}
+          externalChangeNavigation
           key="text"
           filePath={filePath}
           oldPath={filePath}

@@ -306,13 +306,15 @@ it("confirms keyboard paging between staged and unstaged copies without staging"
   );
   const viewport = await screen.findByRole("region", { name: "File changes" });
   await within(viewport).findByRole("button", { name: "Unstage hunk" });
-  await waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: "Next change" }),
-    ).not.toHaveAttribute("aria-disabled", "true"),
-  );
+  await waitFor(() => {
+    expect(viewport.querySelector("[data-gd-focus-kind]")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Next change" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
   viewport.focus();
-  await userEvent.keyboard("[Space][Space]");
+  await userEvent.keyboard("[Space]");
   expect(
     within(screen.getByRole("group", { name: "Change navigation" })).getByRole(
       "status",
