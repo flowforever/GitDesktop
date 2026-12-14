@@ -234,6 +234,11 @@ export function isModWheel(e: WheelEvent): boolean {
   return e.ctrlKey || e.metaKey;
 }
 
+/** Chromium-style trackpad pinch can present as Ctrl+wheel without a keypress. */
+export function isPinchWheel(e: WheelEvent, controlDown: boolean): boolean {
+  return e.ctrlKey && !controlDown;
+}
+
 /** Bindings that only preventDefault when a dispatch actually RAN. Space is the
  *  one bindable key whose native job is pressing the focused control, so
  *  consuming it for a registered-but-disabled handler would eat button presses,

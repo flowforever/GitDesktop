@@ -127,7 +127,16 @@ const settings = (patch: Partial<AppSettings> = {}): AppSettings => ({
 const cachedZoom = () =>
   queryClient.getQueryData<AppSettings>(settingsKeys.settings)?.zoom;
 
-function wheel(deltaY: number, init: WheelEventInit = {}) {
+function controlDown() {
+  key({ key: "Control", ctrlKey: true });
+}
+
+function wheel(
+  deltaY: number,
+  init: WheelEventInit = {},
+  physicalControl = true,
+) {
+  if (physicalControl && init.ctrlKey !== false) controlDown();
   const e = new WheelEvent("wheel", {
     deltaY,
     deltaMode: 0,
@@ -308,6 +317,54 @@ describe("zoom actions", () => {
 });
 
 describe("wheel", () => {
+  it("cancels a pinch presented as Control+wheel without a Control key press", async () => {
+    await start();
+    tauri.setZoom.mockClear();
+    for (let i = 0; i < 3; i++) {
+      expect(wheel(-100, {}, false).defaultPrevented).toBe(true);
+    }
+    expect(level()).toBe(1);
+    expect(tauri.setZoom).not.toHaveBeenCalled();
+    expect(saveSettingsPatch).not.toHaveBeenCalled();
+    expect(wheel(80, { ctrlKey: false }, false).defaultPrevented).toBe(false);
+  });
+
+  it("does not keep physical Control armed after keyup or window blur", async () => {
+    await start();
+    wheel(-100);
+    expect(level()).toBe(1.1);
+    document.body.dispatchEvent(
+      new KeyboardEvent("keyup", {
+        key: "Control",
+        bubbles: true,
+      }),
+    );
+    wheel(-100, {}, false);
+    expect(level()).toBe(1.1);
+    wheel(-100);
+    expect(level()).toBe(1.25);
+    window.dispatchEvent(new Event("blur"));
+    wheel(-100, {}, false);
+    expect(level()).toBe(1.25);
+  });
+
+  it("cancels WebKit gesture events without consuming keyboard zoom", async () => {
+    await start();
+    for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      document.body.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    }
+    expect(level()).toBe(1);
+    dispatchAction("app-zoom-in");
+    expect(level()).toBe(1.1);
+    dispatchAction("app-zoom-out");
+    expect(level()).toBe(1);
+    dispatchAction("app-zoom-in");
+    dispatchAction("app-zoom-reset");
+    expect(level()).toBe(1);
+  });
+
   it("steps on ctrl+wheel and leaves a plain wheel alone", async () => {
     await start();
     const plain = wheel(-100, { ctrlKey: false });
@@ -397,6 +454,7 @@ describe("wheel", () => {
       bubbles: true,
       cancelable: true,
     });
+    controlDown();
     box.dispatchEvent(e);
     box.remove();
     expect(e.defaultPrevented).toBe(true);
@@ -489,7 +547,12 @@ describe("wheel over a multi-select list", () => {
     return { list, row };
   }
 
-  function wheelAt(target: EventTarget, deltaY: number, init = {}) {
+  function wheelAt(
+    target: EventTarget,
+    deltaY: number,
+    init: WheelEventInit = {},
+  ) {
+    if (init.ctrlKey !== false) controlDown();
     const e = new WheelEvent("wheel", {
       deltaY,
       deltaMode: 0,

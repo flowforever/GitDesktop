@@ -4679,6 +4679,7 @@ loaded changes in the selected file.
 - **Zoom:** {{kbd:app-zoom-in}} zoom in · {{kbd:app-zoom-out}} zoom out ·
   {{kbd:app-zoom-reset}} reset · {{key:mod}}+scroll zooms too, except over the
   changed-files, project and (outside a search) history lists, where it scrolls.
+  Trackpad pinch does not zoom the page; ordinary two-finger scrolling still works.
 {{ai}}- **Agent:** {{kbd:agent-toggle-terminal}} toggle the session terminal.
 {{/ai}}
 Every shortcut is **rebindable** in **Settings → Keyboard**: click a binding, press a new
