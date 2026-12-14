@@ -1,5 +1,10 @@
-import { useMemo, useState } from "react";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  type DiffFindHandle,
+  DiffTextSearch,
+} from "@/features/diff/DiffTextSearch";
 import { diffLang } from "@/features/diff/diff-lang";
 import { HighlightedCode } from "@/features/diff/HighlightedCode";
 import { MarkdownSourcePreview } from "@/features/diff/MarkdownSourcePreview";
@@ -65,6 +70,7 @@ function FileSource({ path, text }: { path: string; text: string }) {
       path={path}
       content={text}
       language={sourceLanguage(path, text)}
+      findSource
     />
   ) : (
     <p role="status" className="p-4 text-xs text-muted-foreground">
@@ -90,6 +96,9 @@ export function WorktreeFilePreview({
   const image =
     preview?.kind === "image" && failedImage !== preview.src ? preview : null;
   const source = preview?.kind === "text" ? preview.text : preview?.source;
+  const contentRef = useRef<HTMLDivElement>(null);
+  const find = useRef<DiffFindHandle>(null);
+  const searchable = !image && Boolean(source?.length);
   const firstRead = file.isPending && file.errorUpdateCount === 0;
   const readFailed = file.errorUpdateCount > 0 || file.isError;
   const refused =
@@ -112,15 +121,48 @@ export function WorktreeFilePreview({
           : "flex h-full min-h-0 min-w-0 flex-col overflow-hidden"
       }
     >
-      {!embedded && (
-        <header className="shrink-0 border-b px-4 py-3">
-          <p className="break-all font-mono text-sm">{path}</p>
-          <p className="text-xs text-muted-foreground">
-            {t("Read-only file preview")}
-          </p>
+      {(!embedded || searchable) && (
+        <header
+          className={
+            embedded
+              ? "flex shrink-0 justify-end border-b px-3 py-1"
+              : "flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3"
+          }
+        >
+          {!embedded && (
+            <div className="min-w-0">
+              <p className="break-all font-mono text-sm">{path}</p>
+              <p className="text-xs text-muted-foreground">
+                {t("Read-only file preview")}
+              </p>
+            </div>
+          )}
+          {searchable && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label={t("Find in file")}
+              title={t("Find in file")}
+              onClick={() => find.current?.show()}
+            >
+              <MagnifyingGlassIcon aria-hidden />
+            </Button>
+          )}
         </header>
       )}
-      <div className={embedded ? "min-w-0" : "min-h-0 flex-1 overflow-auto"}>
+      {searchable && (
+        <DiffTextSearch
+          key={JSON.stringify([repoPath, path])}
+          ref={find}
+          scope="source"
+          contentRef={contentRef}
+        />
+      )}
+      <div
+        ref={contentRef}
+        className={embedded ? "min-w-0" : "min-h-0 flex-1 overflow-auto"}
+      >
         {image ? (
           <div className="flex min-h-0 items-start justify-center p-4">
             <img

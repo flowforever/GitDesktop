@@ -15,6 +15,7 @@ export function HighlightedCode({
   content,
   className,
   htmlFallback = false,
+  findSource = false,
   language = diffLang(path),
 }: {
   path: string;
@@ -23,6 +24,7 @@ export function HighlightedCode({
   language?: string | null;
   /** Keep escaped plain text in an HTML island for read-only link decoration. */
   htmlFallback?: boolean;
+  findSource?: boolean;
 }) {
   const lang = language;
   // Memoized so re-renders don't re-run hljs.highlight over the whole file;
@@ -49,12 +51,20 @@ export function HighlightedCode({
   const base =
     "p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap wrap-break-word";
   if (markup === null) {
-    return <pre className={cn(base, className)}>{content || " "}</pre>;
+    return (
+      <pre
+        className={cn(base, className)}
+        data-find-source={findSource ? "" : undefined}
+      >
+        {content || " "}
+      </pre>
+    );
   }
   return (
     // highlight.js output of a local file's text, themed + scoped to .gd-code.
     <pre
       className={cn("gd-code", base, className)}
+      data-find-source={findSource ? "" : undefined}
       dangerouslySetInnerHTML={markup}
     />
   );

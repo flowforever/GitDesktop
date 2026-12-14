@@ -25,9 +25,11 @@ import { useSettings } from "@/lib/settings/queries";
 import { useSeedOnOpen } from "@/lib/use-seed-on-open";
 import { useDiffPaneHold } from "./diff-pane-hold";
 import {
+  type DiffFindScope,
   type DiffTextMatch,
   findDiffText,
   highlightDiffMatches,
+  revealDiffMatch,
 } from "./text-search";
 import "./text-search.css";
 
@@ -48,15 +50,23 @@ export function DiffTextSearch({
   onGlobalSearch,
 }: {
   contentRef: RefObject<HTMLDivElement | null>;
-  scope?: "diff" | "review";
+  scope?: DiffFindScope;
   ref?: Ref<DiffFindHandle>;
   onGlobalSearch?: (seed: DiffFindSeed) => boolean;
 }) {
   const t = useT();
   const searchLabel =
-    scope === "review" ? t("Find in review section") : "Find in diff";
+    scope === "review"
+      ? t("Find in review section")
+      : scope === "source"
+        ? t("Find in file")
+        : "Find in diff";
   const closeLabel =
-    scope === "review" ? t("Close review search") : "Close diff search";
+    scope === "review"
+      ? t("Close review search")
+      : scope === "source"
+        ? t("Close file search")
+        : "Close diff search";
   const { interactive } = useDiffPaneHold();
   const panelActive = usePanelActive();
   const enabled = interactive && panelActive;
@@ -123,13 +133,31 @@ export function DiffTextSearch({
         ...findDiffText(host, deferredQuery, matchCase, scope),
       });
     read();
-    const observer = new MutationObserver(read);
+    const observer = new MutationObserver((mutations) => {
+      // Scrolling or decorating a virtual source changes its DOM, not its text.
+      if (
+        mutations.some(
+          ({ target, attributeName }) =>
+            attributeName === "data-find-source-editor" ||
+            !(
+              target instanceof Element ? target : target.parentElement
+            )?.closest("[data-find-source-editor]"),
+        )
+      )
+        read();
+    });
     observer.observe(host, {
       childList: true,
       subtree: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ["hidden", "inert", "aria-hidden"],
+      attributeFilter: [
+        "hidden",
+        "inert",
+        "aria-hidden",
+        "data-find-source-editor",
+        "data-flow-current",
+      ],
     });
     return () => observer.disconnect();
   }, [contentRef, open, enabled, deferredQuery, matchCase, scope]);
@@ -140,11 +168,11 @@ export function DiffTextSearch({
   useEffect(() => {
     if (!highlighting) return;
     const clear = highlightDiffMatches(owner, matches, active);
-    matches[active]?.cell.scrollIntoView({
-      block: "center",
-      inline: "nearest",
-    });
-    return clear;
+    const clearReveal = revealDiffMatch(matches[active]);
+    return () => {
+      clearReveal?.();
+      clear();
+    };
   }, [highlighting, owner, matches, active]);
   function step(direction: number) {
     if (matches.length)
@@ -156,7 +184,7 @@ export function DiffTextSearch({
     <div className="pointer-events-none sticky top-0 z-30 flex h-0 items-start justify-end">
       <div
         role="search"
-        aria-label={scope === "review" ? searchLabel : "Diff text search"}
+        aria-label={scope === "diff" ? "Diff text search" : searchLabel}
         className="ph-no-capture pointer-events-auto mr-2 mt-1 flex w-full max-w-[min(100%,30rem)] min-w-0 items-center gap-1 border bg-popover p-1 text-popover-foreground shadow-md"
         data-mr-scoped-find={onGlobalSearch ? "" : undefined}
         onKeyDown={(event) => {

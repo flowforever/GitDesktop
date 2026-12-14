@@ -707,6 +707,8 @@ export const zhCN = {
   "Use ↑/↓ to select and Enter to open.": "按 ↑/↓ 选择，按回车打开。",
   "Search entire MR": "全局搜索",
   "Back to current page search": "返回当前页搜索",
+  "Find in file": "在当前文件查找",
+  "Close file search": "关闭文件查找",
   "Find in review section": "在当前评审页面查找",
   "Close review search": "关闭评审搜索",
   "Quick navigation": "常用导航",

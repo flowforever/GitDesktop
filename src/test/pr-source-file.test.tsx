@@ -12,8 +12,12 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EditorState, EditorView } from "@uiw/react-codemirror";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  type DiffFindHandle,
+  DiffTextSearch,
+} from "@/features/diff/DiffTextSearch";
 import { DiffPaneHold } from "@/features/diff/diff-pane-hold";
 import { PrSourceFile } from "@/features/pulls/PrSourceFile";
 import type { FileBytes } from "@/lib/git/api";
@@ -44,6 +48,10 @@ function fileBytes(content: string | Uint8Array, mime: string | null = null) {
   } satisfies FileBytes;
 }
 
+// jsdom has no Range layout; let the virtual editor schedule its normal reveal.
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+
 let client: QueryClient;
 beforeEach(() => {
   vi.clearAllMocks();
@@ -66,7 +74,27 @@ async function expectSource(content: string) {
   await waitFor(() => expect(sourceRegion()).toHaveTextContent(content));
 }
 
-function mountSource(overrides: Partial<Props> = {}) {
+function ReviewChangesSearch({ children }: { children: ReactNode }) {
+  const content = useRef<HTMLDivElement>(null);
+  const find = useRef<DiffFindHandle>(null);
+  return (
+    <>
+      <button type="button" onClick={() => find.current?.show()}>
+        Find in review section
+      </button>
+      <DiffTextSearch ref={find} contentRef={content} />
+      <div ref={content}>
+        <span className="diff-line-content-raw">needle in a changed file</span>
+        <div data-flow-current="false">
+          <pre data-find-source>needle in another preview</pre>
+        </div>
+        {children}
+      </div>
+    </>
+  );
+}
+
+function mountSource(overrides: Partial<Props> = {}, searchable = false) {
   const reportRead = vi.fn();
   const props: Props = {
     repoPath: REPO,
@@ -90,7 +118,13 @@ function mountSource(overrides: Partial<Props> = {}) {
   const view = render(<PrSourceFile {...props} />, {
     wrapper: ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>
-        <DiffPaneHold value={hold}>{children}</DiffPaneHold>
+        <DiffPaneHold value={hold}>
+          {searchable ? (
+            <ReviewChangesSearch>{children}</ReviewChangesSearch>
+          ) : (
+            children
+          )}
+        </DiffPaneHold>
       </QueryClientProvider>
     ),
   });
@@ -103,6 +137,54 @@ function mountSource(overrides: Partial<Props> = {}) {
 }
 
 describe("read-only MR source", () => {
+  it("uses the existing Review find bar for an unchanged source file only", async () => {
+    const user = userEvent.setup();
+    readFile.mockResolvedValueOnce(fileBytes("const needle = 'needle';"));
+    mountSource({}, true);
+    await expectSource("const needle = 'needle';");
+    await user.click(
+      screen.getByRole("button", { name: "Find in review section" }),
+    );
+    await user.type(screen.getByRole("searchbox"), "needle");
+    expect(await screen.findByText("1 of 2")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Next match" }));
+    expect(await screen.findByText("2 of 2")).toBeVisible();
+  });
+
+  it("does not return changed-file matches while an image preview is active", async () => {
+    const user = userEvent.setup();
+    readFile.mockResolvedValueOnce(fileBytes("image bytes", "image/png"));
+    mountSource({ path: "diagram.png" }, true);
+    await screen.findByRole("img", { name: "diagram.png at MR head" });
+    await user.click(
+      screen.getByRole("button", { name: "Find in review section" }),
+    );
+    await user.type(screen.getByRole("searchbox"), "needle");
+    expect(await screen.findByText("No matches")).toBeVisible();
+  });
+
+  it("finds a match beyond the virtualized source viewport", async () => {
+    const user = userEvent.setup();
+    const text = "empty line\n".repeat(2300) + "needle at end";
+    readFile.mockResolvedValueOnce(fileBytes(text));
+    mountSource({}, true);
+    await waitFor(() => {
+      expect(
+        sourceRegion().querySelector("[data-find-source-editor]"),
+      ).not.toBeNull();
+    });
+    expect(sourceRegion()).not.toHaveTextContent("needle at end");
+    await user.click(
+      screen.getByRole("button", { name: "Find in review section" }),
+    );
+    await user.type(screen.getByRole("searchbox"), "needle");
+    expect(await screen.findByText("1 of 1")).toBeVisible();
+    const editor = sourceRegion().querySelector<HTMLElement>(".cm-editor");
+    expect(editor && EditorView.findFromDOM(editor)?.state.doc.toString()).toBe(
+      text,
+    );
+  });
+
   it.each([false, true])(
     "toggles unchanged Markdown using the same MR snapshot (embedded: %s)",
     async (hideHeading) => {

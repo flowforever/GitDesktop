@@ -86,16 +86,18 @@ export function MarkdownSourcePreview({
                 )}
               </InfoNote>
             )}
-            <Markdown
-              repoImages={{
-                repoPath,
-                rev,
-                baseDir: repoDocBaseDir(path),
-                refreshKey,
-              }}
-            >
-              {cleaned}
-            </Markdown>
+            <div data-find-source="rendered">
+              <Markdown
+                repoImages={{
+                  repoPath,
+                  rev,
+                  baseDir: repoDocBaseDir(path),
+                  refreshKey,
+                }}
+              >
+                {cleaned}
+              </Markdown>
+            </div>
           </div>
         )}
       </div>
