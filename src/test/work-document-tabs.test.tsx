@@ -849,6 +849,59 @@ it("keeps one remote project color across clones, MR numbers, and layouts", asyn
 });
 
 describe("vertical work tabs", () => {
+  it("does not open the compact queue menu from pointer focus or a click", async () => {
+    const user = userEvent.setup({ skipHover: true });
+    openDocuments();
+    render(<WorkDocumentBar vertical collapsed onQueueFlyoutHost={vi.fn()} />);
+    const home = tab("My works");
+    const matches = vi.spyOn(home, "matches").mockReturnValue(false);
+    try {
+      fireEvent.focusIn(home);
+      expect(home).toHaveAttribute("aria-expanded", "false");
+      await user.click(home);
+      expect(home).toHaveAttribute("aria-selected", "true");
+      expect(home).toHaveAttribute("aria-expanded", "false");
+    } finally {
+      matches.mockRestore();
+    }
+  });
+
+  it("keeps a hovered menu usable without letting icon focus pin it", async () => {
+    const user = userEvent.setup({ skipHover: true });
+    const onQueueFlyoutHost = vi.fn();
+    openDocuments();
+    render(
+      <WorkDocumentBar
+        vertical
+        collapsed
+        onQueueFlyoutHost={onQueueFlyoutHost}
+      />,
+    );
+    const home = tab("My works");
+    act(() => home.focus());
+    await user.hover(home);
+    expect(home).toHaveAttribute("aria-expanded", "true");
+    const menu = onQueueFlyoutHost.mock.lastCall?.[0]?.node;
+    expect(menu).toBeInstanceOf(HTMLElement);
+    await user.hover(menu);
+    expect(home).toHaveAttribute("aria-expanded", "true");
+    await user.unhover(menu);
+    await waitFor(() => expect(home).toHaveAttribute("aria-expanded", "false"));
+    expect(home).toHaveFocus();
+  });
+
+  it("still opens the compact queue menu with the keyboard", async () => {
+    const user = userEvent.setup();
+    openDocuments();
+    render(<WorkDocumentBar vertical collapsed onQueueFlyoutHost={vi.fn()} />);
+    const home = tab("My works");
+    act(() => home.focus());
+    await user.keyboard("{ArrowRight}");
+    expect(home).toHaveAttribute("aria-expanded", "true");
+    await user.keyboard("{Escape}");
+    expect(home).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("dismisses the compact queue menu on an active or different MR and outside press", async () => {
     const user = userEvent.setup();
     openDocuments();
