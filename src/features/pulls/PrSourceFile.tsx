@@ -24,6 +24,8 @@ import { DiffPlaceholder } from "@/features/diff/DiffPlaceholder";
 import { useReportPaneSettled } from "@/features/diff/diff-pane-hold";
 import { type SlotRead, useSlotRead } from "@/features/diff/file-slot";
 import { HighlightedCode } from "@/features/diff/HighlightedCode";
+import { MarkdownSourcePreview } from "@/features/diff/MarkdownSourcePreview";
+import { isMarkdownPath } from "@/features/diff/markdown-preview";
 import { presentError } from "@/lib/error-summary";
 import type { FileBytes } from "@/lib/git/api";
 import { FULL_OID_RE } from "@/lib/git/oid";
@@ -185,7 +187,24 @@ export function PrSourceFile({
         importLinks={onOpenImport !== undefined}
       />
     );
-    if (onOpenImport && content.kind === "text")
+    if (
+      isMarkdownPath(path) &&
+      (content.kind === "text" || content.kind === "empty")
+    ) {
+      body = (
+        <MarkdownSourcePreview
+          key={JSON.stringify([repoPath, lens, headSha, path])}
+          path={path}
+          text={content.kind === "text" ? content.text : ""}
+          repoPath={repoPath}
+          rev={headSha}
+          refreshKey={read.dataUpdatedAt}
+          fill
+        >
+          {body}
+        </MarkdownSourcePreview>
+      );
+    } else if (onOpenImport && content.kind === "text")
       body = (
         <PrCodeImportLinks
           path={path}

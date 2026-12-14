@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { diffLang } from "@/features/diff/diff-lang";
 import { HighlightedCode } from "@/features/diff/HighlightedCode";
+import { MarkdownSourcePreview } from "@/features/diff/MarkdownSourcePreview";
+import { isMarkdownPath } from "@/features/diff/markdown-preview";
 import type { FileBytes } from "@/lib/git/api";
 import { useFileAtRev } from "@/lib/git/queries/workingtree";
 import { useT } from "@/lib/i18n/runtime";
@@ -128,6 +130,17 @@ export function WorktreeFilePreview({
               src={image.src}
             />
           </div>
+        ) : preview?.kind === "text" && isMarkdownPath(path) ? (
+          <MarkdownSourcePreview
+            key={JSON.stringify([repoPath, path])}
+            path={path}
+            text={preview.text}
+            repoPath={repoPath}
+            rev={null}
+            refreshKey={file.dataUpdatedAt}
+          >
+            <FileSource path={path} text={preview.text} />
+          </MarkdownSourcePreview>
         ) : source !== undefined ? (
           <FileSource path={path} text={source} />
         ) : (

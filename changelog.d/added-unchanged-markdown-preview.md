@@ -1,0 +1,1 @@
+- Switch between Source and rendered Preview when opening unchanged Markdown files from All files in Repo or MR Changes.

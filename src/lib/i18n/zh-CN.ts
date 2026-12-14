@@ -414,6 +414,12 @@ export const zhCN = {
   "Read-only file preview": "文件只读预览",
   "Couldn’t read this file.": "无法读取此文件。",
   "This file is too large to preview.": "文件太大，无法预览。",
+  Source: "原文",
+  Preview: "预览",
+  "Markdown view": "Markdown 视图",
+  "Nothing to preview": "没有可预览的内容",
+  "Approximate preview: MDX components and expressions render as plain text.":
+    "近似预览：MDX 组件和表达式以纯文本显示。",
   "Preview unavailable for this file type.": "此文件类型暂不支持预览。",
   "This file is empty.": "此文件为空。",
   "This file is no longer in this worktree.": "此文件已不在当前工作树中。",

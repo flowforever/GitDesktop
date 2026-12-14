@@ -96,6 +96,8 @@ at the end of the toolbar or {{kbd:toggle-sidebar}}. The tabs stay visible.
 Drag the divider to adjust the sidebar width, or focus it and use the Left
 and Right arrow keys. Full-width views have no divider.
 In **Changes**, use **Flat** or **Tree** independently of **All files**.
+Use **Source / Preview** to switch between source and rendered Markdown when
+you open an unchanged Markdown file in Repo or MR Changes.
 Turn All files on to browse tracked and unignored untracked files alongside
 the current Git status. Select unchanged files for read-only syntax-highlighted
 code and Markdown source, plain text, or a PNG, JPEG, GIF, WebP, or SVG

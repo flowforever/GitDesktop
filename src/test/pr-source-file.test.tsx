@@ -103,6 +103,46 @@ function mountSource(overrides: Partial<Props> = {}) {
 }
 
 describe("read-only MR source", () => {
+  it.each([false, true])(
+    "toggles unchanged Markdown using the same MR snapshot (embedded: %s)",
+    async (hideHeading) => {
+      const user = userEvent.setup();
+      const path = "docs/README.md";
+      readFile.mockResolvedValueOnce(
+        fileBytes("# Review notes\n\n**Read this**"),
+      );
+      mountSource({ path, hideHeading, lens: "upstream" });
+      const source = await screen.findByRole("button", { name: "Source" });
+      expect(source).toHaveAttribute("aria-pressed", "true");
+      expect(
+        screen.queryByRole("heading", { name: "Review notes" }),
+      ).toBeNull();
+      expect(sourceRegion().querySelector("pre")).toHaveTextContent(
+        "# Review notes",
+      );
+
+      await user.click(screen.getByRole("button", { name: "Preview" }));
+      expect(
+        await screen.findByRole("heading", { name: "Review notes" }),
+      ).toBeVisible();
+      expect(sourceRegion().querySelector("strong")).toHaveTextContent(
+        "Read this",
+      );
+      expect(sourceRegion().querySelector("pre")).toBeNull();
+
+      await user.click(source);
+      expect(sourceRegion().querySelector("pre")).toHaveTextContent(
+        "# Review notes",
+      );
+      expect(readFile).toHaveBeenCalledExactlyOnceWith(
+        REPO,
+        HEAD,
+        path,
+        "upstream",
+      );
+    },
+  );
+
   it("reads the exact MR head snapshot and settles after source arrives", async () => {
     let resolveRead!: (value: FileBytes) => void;
     readFile.mockImplementationOnce(

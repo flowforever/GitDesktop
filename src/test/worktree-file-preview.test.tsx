@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorktreeFilePreview } from "@/features/repository/WorktreeFilePreview";
 import { type FileBytes, gitFileBase64 } from "@/lib/git/api/workingtree";
@@ -17,14 +18,18 @@ const bytes = (text: string, mime: string | null = null): FileBytes => ({
   size: text.length,
 });
 
-function show(path: string) {
+function show(path: string, embedded = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   function view(repoPath: string, file: string) {
     return (
       <QueryClientProvider client={client}>
-        <WorktreeFilePreview repoPath={repoPath} path={file} />
+        <WorktreeFilePreview
+          repoPath={repoPath}
+          path={file}
+          embedded={embedded}
+        />
       </QueryClientProvider>
     );
   }
@@ -39,6 +44,39 @@ function show(path: string) {
 afterEach(() => vi.mocked(gitFileBase64).mockReset());
 
 describe("Changes All files worktree preview", () => {
+  it("switches embedded Markdown from source to preview without another worktree read", async () => {
+    const user = userEvent.setup();
+    vi.mocked(gitFileBase64).mockResolvedValueOnce(
+      bytes("# Project notes\n\n**Example**\n\n<script>doNotRun()</script>"),
+    );
+    const path = "docs/README.md";
+    const view = show(path, true);
+    const source = await screen.findByRole("button", { name: "Source" });
+    const pane = screen.getByRole("region", { name: "Read-only file preview" });
+    expect(source).toHaveAttribute("aria-pressed", "true");
+    expect(pane.querySelector("pre")).toHaveTextContent("# Project notes");
+
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    expect(
+      await screen.findByRole("heading", { name: "Project notes" }),
+    ).toBeVisible();
+    expect(pane.querySelector("strong")).toHaveTextContent("Example");
+    expect(pane.querySelector("script")).toBeNull();
+    await user.click(source);
+    expect(pane.querySelector("pre")).toHaveTextContent("# Project notes");
+    expect(gitFileBase64).toHaveBeenCalledExactlyOnceWith(
+      repo,
+      null,
+      path,
+      false,
+    );
+
+    vi.mocked(gitFileBase64).mockResolvedValueOnce(bytes("const a = 1;"));
+    view.open("plain.ts");
+    expect(await screen.findByText("const")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Preview" })).toBeNull();
+  });
+
   it("keys each read to the selected worktree and paints code, Markdown and unknown source", async () => {
     vi.mocked(gitFileBase64).mockImplementation(
       async (worktree, _rev, path) => {

@@ -153,6 +153,11 @@ const EXCLUDED = [
     reason: "a repository document (repoImages arm)",
   },
   {
+    file: "src/features/diff/MarkdownSourcePreview.tsx",
+    snippet: "repoImages=",
+    reason: "unchanged repository source (repoImages arm)",
+  },
+  {
     file: "src/features/help/HelpScreen.tsx",
     snippet: "{body}",
     reason: "app text",
