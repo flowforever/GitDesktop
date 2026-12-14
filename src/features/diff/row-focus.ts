@@ -197,7 +197,7 @@ function installFocus(
     const firstTarget =
       first && split
         ? (all.find(
-            (r) => r.row === first.row && r.side === "new" && r.changed,
+            (r) => r.index === first.index && r.side === "new" && r.changed,
           ) ?? first)
         : first;
     if (next && current) paint(next, current.kind, all);
@@ -252,12 +252,25 @@ function installFocus(
     )
       return;
     const all = rows();
-    const found = all.filter((r) => r.row === event.target && r.changed);
+    const targetIndex = Number(event.target.dataset.line);
+    const found = all.filter(
+      (r) =>
+        r.changed && (split ? r.index === targetIndex : r.row === event.target),
+    );
+
     const target = found.find((r) => r.side === "new") ?? found[0];
     if (target) paint(target, "change", all, event.detail === -1 ? -1 : 1);
   };
-  const observer = new MutationObserver(() => {
-    if (frame === undefined) frame = requestAnimationFrame(refresh);
+  const observer = new MutationObserver((records) => {
+    const hasRendererChanges = records.some(
+      (record) =>
+        record.type === "attributes" ||
+        [...record.addedNodes, ...record.removedNodes].some(
+          (node) => node !== glyph,
+        ),
+    );
+    if (hasRendererChanges && frame === undefined)
+      frame = requestAnimationFrame(refresh);
   });
   observer.observe(host, {
     subtree: true,

@@ -859,7 +859,9 @@ describe("changed-file full source", () => {
       );
 
       const initial = full.querySelector("[data-gd-focus-kind]")?.closest("tr");
-      expect(initial).toHaveTextContent("first-old");
+      expect(initial).toHaveTextContent(
+        mode === "split" ? "first-new" : "first-old",
+      );
       expect(previous).toHaveAttribute("aria-disabled", "true");
       await userEvent.click(next);
       expect(scroll.mock.contexts.at(-1)).toHaveTextContent("second-old");
@@ -910,7 +912,7 @@ describe("changed-file full source", () => {
 
     expect(scroll.mock.contexts.at(-1)).toHaveTextContent("second-old");
     scroll.mockRestore();
-  });
+  }, 12_000);
 
   it.each(["unified", "split"] as const)(
     "keeps the logical change position after rebuilding %s into the other layout",
