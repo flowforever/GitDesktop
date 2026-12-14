@@ -116,6 +116,7 @@ import {
 } from "@/features/diff/DiffTextSearch";
 import { AssigneesPopover } from "@/features/issues/IssueMetaPickers";
 import { JiraRefRow } from "@/features/issues/JiraRefRow";
+import { ReviewJiraProvider, ReviewJiraText } from "@/features/issues/ReviewJiraLinks";
 import { ReviewBranchCopy } from "@/features/pulls/ReviewBranchCopy";
 import { PROMOTION_BLOCKS_CHECKOUT } from "@/features/repository/checkout-copy";
 import { TabPanel } from "@/features/repository/TabPanel";
@@ -3617,7 +3618,8 @@ export function RemotePrView({
     content: ReactNode,
     sidebar?: ReactNode,
     chrome?: ReactNode,
-  ) => (
+  ) => {
+    const pane = (
     <div
       ref={setHostNode}
       tabIndex={-1}
@@ -3675,7 +3677,13 @@ export function RemotePrView({
         </div>
       </HeldFrame>
     </div>
-  );
+    );
+    return (
+      <ReviewJiraProvider repoPath={repoPath} requestIdentity={entityKey}>
+        {pane}
+      </ReviewJiraProvider>
+    );
+  };
   // Action availability is shared by the title row and close/reopen focus handoff.
   // Only the loaded, visible view can accept the resulting focus claim.
   const openActionsShown =
@@ -5205,7 +5213,7 @@ export function RemotePrView({
                 </div>
               </div>
               <DetailTitleRow
-                heading={pr.title}
+                heading={<ReviewJiraText text={pr.title} />}
                 headingClassName="review-workbench-title min-w-0 text-xl font-bold tracking-tight sm:text-[28px]/9"
               />
               <div className="review-workbench-meta flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
@@ -6114,6 +6122,7 @@ export function RemotePrView({
                 commits={pr.commits.map((c) => ({
                   id: c.oid,
                   subject: c.headline,
+                  linkedSubject: <ReviewJiraText text={c.headline} />,
                   shortSha: c.oid.slice(0, 7),
                   author: c.author,
                   date: c.date,

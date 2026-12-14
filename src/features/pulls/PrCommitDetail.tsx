@@ -1,3 +1,4 @@
+import { ReviewJiraText } from "@/features/issues/ReviewJiraLinks";
 import { CopyIcon } from "@phosphor-icons/react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DetailRail, DetailRailRow } from "@/components/detail-rail";
@@ -201,10 +202,10 @@ export function PrCommitDetail({
         >
           ‹ Commits
         </Button>
-        <h2 className="text-sm font-medium">{commit.headline}</h2>
+        <h2 className="text-sm font-medium"><ReviewJiraText text={commit.headline} /></h2>
         {commit.messageBody && (
           <pre className="max-h-24 overflow-y-auto font-mono text-xs whitespace-pre-wrap text-muted-foreground">
-            {commit.messageBody}
+            <ReviewJiraText text={commit.messageBody} />
           </pre>
         )}
         <div className="flex items-center gap-2 text-xs text-muted-foreground">

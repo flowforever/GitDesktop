@@ -59,3 +59,7 @@ CLI 未登录会影响对应远端操作，但 GitEverything 正式版检查更�
 在 **Settings → Agent 集成** 为 Codex 或 Claude Code 选择 **连接**。确认前可查看配置文件路径和新增 Hook，已有 Hook 不会被覆盖。Codex 需要在桌面的 **Settings → Hooks** 或 CLI 的 `/hooks` 审核并信任；如果使用自定义 Codex Home，可指定对应目录。设置下方的跟踪方式后再运行一次编辑；只有收到真实事件才显示上次事件。**断开**只移除 GitEverything 添加的条目。Codex 自动安装支持 macOS、Windows 和 Linux；Claude Code 自动安装支持 macOS 和 Linux。Agent 和 GitEverything 需在同一台机器上运行。
 
 在 **跟踪的仓库** 打开 **自动跟踪已添加的仓库** 后，GitEverything 会显示已添加仓库及其关联 worktree 的编辑活动；之后新加入的仓库也会自动纳入。移除仓库后不再跟踪，除非同一 Git worktree 组的另一个 checkout 仍在列表中。开关默认关闭，关闭后恢复原有手动选择。编辑事件不会自动加入仓库。
+
+## Jira 连接
+
+在 **设置 → Jira 连接** 选择 **添加 Jira 连接**。Jira Cloud 使用站点、邮箱和 API Token；Jira Data Center 使用 HTTPS 基础网址（例如 `https://jira.example.com/jira`）和个人访问令牌。**测试并保存** 会验证账号，并将凭据存入操作系统钥匙串。可选择 **设为默认**；**从列表移除** 不会删除明确使用该连接的仓库配置或凭据。自托管实例需要可通过本机网络或 VPN 直达，且 TLS 证书受到信任；应用不会跟随重定向。

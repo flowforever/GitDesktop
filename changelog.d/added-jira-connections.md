@@ -1,0 +1,1 @@
+- Configure reusable Jira Cloud and self-hosted Jira Data Center connections in Settings, and open Jira tickets directly from review text. Data Center project and issue views are read-only.
