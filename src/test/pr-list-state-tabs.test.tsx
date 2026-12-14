@@ -284,6 +284,8 @@ describe("issue list state tabs (no stateOptions)", () => {
     expect(tabs.map((b) => b.textContent)).toEqual(["Open", "Closed"]);
     expect(screen.getByText("No open issues.")).toBeInTheDocument();
     expect(screen.getByText("No open local issues.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Local" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "GitHub" })).toBeVisible();
   });
 
   it("renders New unchanged, with no compact markup", async () => {
@@ -365,6 +367,55 @@ describe("PullRequestsPanel (real panel)", () => {
     vi.mocked(forgeStatus).mockImplementation(
       () => new Promise(() => undefined),
     );
+  });
+
+  it("keeps the sole provider list open despite a saved fold, with New Local still available", async () => {
+    vi.mocked(loadSettings).mockResolvedValue({
+      ...DEFAULT_SETTINGS,
+      collapsedConversationSections: ["pulls:remote"],
+    });
+    vi.mocked(forgeStatus).mockResolvedValue(READY_GITHUB);
+    vi.mocked(forgePrListPage).mockResolvedValue({ rows: [], capped: false });
+    vi.mocked(listLocalPrs).mockResolvedValue([]);
+    const user = userEvent.setup();
+    renderPanel();
+
+    expect(await screen.findByText("No open pull requests.")).toBeVisible();
+    expect(screen.getByText("GitHub")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^GitHub/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Local/ })).toBeNull();
+    expect(screen.queryByText("No open local pull requests.")).toBeNull();
+    screen.getByRole("button", { name: "New" }).focus();
+    await user.keyboard("{ArrowDown}");
+    expect(
+      await screen.findByRole("menuitem", { name: "Local pull request…" }),
+    ).toBeEnabled();
+  });
+
+  it("keeps both disclosures when a local pull request is on another status tab", async () => {
+    vi.mocked(loadSettings).mockResolvedValue({
+      ...DEFAULT_SETTINGS,
+      collapsedConversationSections: ["pulls:remote"],
+    });
+    vi.mocked(forgeStatus).mockResolvedValue(READY_GITHUB);
+    vi.mocked(forgePrListPage).mockResolvedValue({ rows: [], capped: false });
+    vi.mocked(listLocalPrs).mockResolvedValue([
+      localPr("archived", "Archived merged draft", "merged"),
+    ]);
+    renderPanel();
+
+    expect(
+      await screen.findByText("No open local pull requests."),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Local" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: /^GitHub/ })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(screen.queryByText("No open pull requests.")).toBeNull();
   });
 
   it("files local rows per tab and sends unmerged for Closed", async () => {
