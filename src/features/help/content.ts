@@ -323,7 +323,8 @@ Use **Repositories** to open the repository list, clone a project or create a re
 Choose a category in the left sidebar. Request rows are grouped by repository.
 The title is the primary line; labels, author, state and time help scan each row.
 With the vertical sidebar collapsed, hover over My Works to see its queues.
-Move away to close the menu; clicking the icon switches to My Works without
+Move straight or diagonally into the menu to select a queue. Moving away from
+both the icon and menu closes it. Clicking the icon switches to My Works without
 keeping the menu open. Keyboard users can open the queues with Right Arrow.
 
 - **My Merge Requests** is the default: MRs assigned to you, listing you as a

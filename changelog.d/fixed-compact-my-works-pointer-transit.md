@@ -1,0 +1,1 @@
+- Keep the compact My Works menu open while the pointer moves from its icon to a queue, including diagonally, without pinning it on click.

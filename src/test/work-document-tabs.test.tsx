@@ -7,6 +7,8 @@ import {
   waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { createPortal } from "react-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MR_WINDOW_DRAG_TYPE,
@@ -14,6 +16,7 @@ import {
   useWorkTabNavigation,
   VerticalWorkTitleBar,
   WorkDocumentBar,
+  type WorkQueueFlyoutHost,
 } from "@/features/mywork/WorkDocumentBar";
 import { workTabColor } from "@/features/mywork/work-tab-color";
 import { useWorkTabLayout } from "@/features/mywork/work-tab-layout";
@@ -888,6 +891,67 @@ describe("vertical work tabs", () => {
     await user.unhover(menu);
     await waitFor(() => expect(home).toHaveAttribute("aria-expanded", "false"));
     expect(home).toHaveFocus();
+  });
+
+  it("keeps the portalled queue reachable during a slow diagonal move", () => {
+    const select = vi.fn();
+    function QueueFixture() {
+      const [host, setHost] = useState<WorkQueueFlyoutHost | null>(null);
+      return (
+        <>
+          <WorkDocumentBar vertical collapsed onQueueFlyoutHost={setHost} />
+          <div data-testid="adjacent-tab-area" />
+          {host &&
+            createPortal(
+              <button type="button" onClick={select}>
+                Bottom queue
+              </button>,
+              host.node,
+            )}
+        </>
+      );
+    }
+
+    vi.useFakeTimers();
+    try {
+      openDocuments();
+      render(<QueueFixture />);
+      const home = tab("My works");
+      const rail = home.closest(".work-queue-flyout-anchor")!;
+      vi.spyOn(rail, "getBoundingClientRect").mockReturnValue(
+        new DOMRect(0, 0, 40, 32),
+      );
+      const mouse = (clientX: number, clientY: number) => ({
+        pointerType: "mouse",
+        clientX,
+        clientY,
+      });
+      fireEvent.pointerOver(home, mouse(26, 22));
+      const item = screen.getByRole("button", { name: "Bottom queue" });
+      const panel = item.parentElement!;
+      vi.spyOn(panel, "getBoundingClientRect").mockReturnValue(
+        new DOMRect(48, 0, 240, 240),
+      );
+      const gap = screen.getByTestId("adjacent-tab-area");
+      fireEvent.pointerOut(home, { ...mouse(37, 70), relatedTarget: gap });
+      fireEvent.pointerMove(gap, mouse(37, 70));
+      act(() => vi.advanceTimersByTime(220));
+      fireEvent.pointerMove(gap, mouse(43, 118));
+      act(() => vi.advanceTimersByTime(220));
+      expect(home).toHaveAttribute("aria-expanded", "true");
+      fireEvent.pointerOver(item, { ...mouse(70, 155), relatedTarget: gap });
+      fireEvent.pointerMove(item, mouse(70, 155));
+      act(() => vi.advanceTimersByTime(550));
+      expect(home).toHaveAttribute("aria-expanded", "true");
+      fireEvent.click(item);
+      expect(select).toHaveBeenCalledOnce();
+      fireEvent.pointerOut(item, { ...mouse(310, 160), relatedTarget: gap });
+      fireEvent.pointerMove(gap, mouse(310, 160));
+      act(() => vi.advanceTimersByTime(550));
+      expect(home).toHaveAttribute("aria-expanded", "false");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("still opens the compact queue menu with the keyboard", async () => {
