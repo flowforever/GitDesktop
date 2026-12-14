@@ -240,5 +240,5 @@ it("searches visible review prose once per leaf without matching hidden or edita
   );
   const { matches } = findDiffText(container, "needle", false, "review");
   expect(matches).toHaveLength(1);
-  expect(matches[0]?.range.toString()).toBe("Needle");
+  expect(matches[0]?.range?.toString()).toBe("Needle");
 });
