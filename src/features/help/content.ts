@@ -1730,7 +1730,7 @@ In a GitLab review, direct MR links and same-project \`!42\` references open
 separate Review tabs, or focus the existing view. Other projects on the same
 host use their default Review clone; without a matching clone, the link opens
 in your browser. The selected Review tab widens and scrolls into the visible rail.
-The **MR Link** toolbar button still opens the current MR in your browser.
+The **MR Link** toolbar button opens the current MR in your browser. Use its adjacent copy icon for the MR URL. To share a specific posted comment, choose **Copy link** from its **⋯** menu in Conversation or an expanded inline discussion.
 
 In **Changes**, files are grouped into a **folder tree**. Expand or collapse folders,
 use the arrow keys to navigate, and scroll horizontally to read complete file names.

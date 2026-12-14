@@ -1,0 +1,1 @@
+- Copy the MR URL from the Review toolbar, or copy a direct link to a posted GitLab comment from Conversation or an inline discussion.

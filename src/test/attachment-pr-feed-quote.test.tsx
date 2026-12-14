@@ -6,13 +6,23 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import {
   PrActivityFeed,
   usePrThreadClaims,
 } from "@/features/pulls/PrActivityFeed";
 import { ReviewThreadCard } from "@/features/pulls/ReviewThreads";
-import type { PrDetails, PrThreadOut, ReviewThreadOut } from "@/lib/git/types";
+import {
+  GitLabReviewUrl,
+  gitLabReviewCommentLink,
+} from "@/features/pulls/review-comment-link";
+import type {
+  ForgeProvider,
+  PrDetails,
+  PrThreadOut,
+  ReviewThreadOut,
+} from "@/lib/git/types";
 import { MrDocumentDraftScope } from "@/lib/pulls/mr-document-drafts";
 import { unmockedCommands } from "./setup";
 
@@ -58,11 +68,13 @@ const PR = {
 function Feed({
   onQuote,
   pr = PR,
+  provider = "github",
   threads = [],
   fileDiffLookup = () => undefined,
 }: {
   onQuote: (body: string) => void;
   pr?: PrDetails;
+  provider?: ForgeProvider;
   threads?: ReviewThreadOut[];
   fileDiffLookup?: (path: string) => string | undefined;
 }) {
@@ -80,7 +92,7 @@ function Feed({
       stale={false}
       reactions={undefined}
       claims={claims}
-      providerKey="github"
+      providerKey={provider}
       suggestionApply={{} as never}
       fileDiffLookup={fileDiffLookup}
       disabledReason={undefined}
@@ -210,6 +222,83 @@ describe("Discussion timeline", () => {
     expect(
       screen.getByRole("button", { name: "pushed 1 commit" }),
     ).toBeVisible();
+  });
+
+  it("copies the specific posted GitLab Conversation comment, not the MR", async () => {
+    const user = userEvent.setup();
+    const url =
+      "https://gitlab.example.test/group/subgroup/project/-/merge_requests/7";
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Feed
+          provider="gitlab"
+          pr={{
+            ...PR,
+            url,
+            comments: [row({ id: "12345", body: "Hosted comment" })],
+          }}
+          onQuote={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Comment actions" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Copy link" }),
+    );
+    await waitFor(async () =>
+      expect(await navigator.clipboard.readText()).toBe(`${url}#note_12345`),
+    );
+  });
+
+  it("copies the reply's own GitLab anchor in a diff discussion", async () => {
+    const user = userEvent.setup();
+    const url = "https://gitlab.example.test/group/project/-/merge_requests/7";
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <GitLabReviewUrl value={url}>
+          <ReviewThreadCard
+            thread={{
+              ...inline,
+              comments: [
+                row({ id: "992", body: "Root comment" }),
+                row({ id: "993", body: "Reply comment" }),
+              ],
+            }}
+            provider="gitlab"
+            compact
+            expanded
+            onToggleExpand={vi.fn()}
+          />
+        </GitLabReviewUrl>
+      </QueryClientProvider>,
+    );
+    await user.click(
+      screen.getAllByRole("button", { name: "Comment actions" })[1],
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Copy link" }),
+    );
+    await waitFor(async () =>
+      expect(await navigator.clipboard.readText()).toBe(`${url}#note_993`),
+    );
+  });
+
+  it("declines to invent a link for an unposted comment or unverified MR URL", () => {
+    const url =
+      "https://gitlab.example.test/group/project/-/merge_requests/7?tab=changes#old";
+    expect(gitLabReviewCommentLink(url, { id: "5" })).toBe(
+      "https://gitlab.example.test/group/project/-/merge_requests/7#note_5",
+    );
+    expect(
+      gitLabReviewCommentLink(url, { id: "optimistic:1" }),
+    ).toBeUndefined();
+    expect(gitLabReviewCommentLink(url, { id: "0" })).toBeUndefined();
+    expect(
+      gitLabReviewCommentLink(url, { id: "5", postToken: "pending" }),
+    ).toBeUndefined();
+    expect(
+      gitLabReviewCommentLink("https://example.test/pull/1", { id: "5" }),
+    ).toBeUndefined();
   });
 
   it("shows deduplicated participants for a collapsed Conversation discussion", () => {

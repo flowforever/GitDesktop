@@ -2,6 +2,7 @@ import { CaretRightIcon } from "@phosphor-icons/react";
 import {
   type KeyboardEvent,
   type ReactNode,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -40,6 +41,10 @@ import {
   ReviewDiscussionAvatars,
   reviewDiscussionParticipants,
 } from "./ReviewDiscussionAvatars";
+import {
+  GitLabReviewUrl,
+  gitLabReviewCommentLink,
+} from "./review-comment-link";
 import { synthesizeThreadHunk } from "./suggestion-utils";
 
 /**
@@ -623,6 +628,7 @@ export function ReviewThreadCard({
    *  only surfaces whose forge autolinks the completed reference pass one. */
   mentions?: MentionSource;
 } & ThreadCallbacks) {
+  const gitLabMrUrl = useContext(GitLabReviewUrl);
   const [replying, setReplying] = useState(false);
   const [replyBody, setReplyBody] = useMrScopedDraft(`reply|${thread.id}`);
   const [replyPending, setReplyPending] = useState(false);
@@ -832,6 +838,11 @@ export function ReviewThreadCard({
               <Thread
                 key={commentKey}
                 thread={c}
+                copyLink={
+                  provider === "gitlab"
+                    ? gitLabReviewCommentLink(gitLabMrUrl, c)
+                    : undefined
+                }
                 onQuote={onQuote ? () => onQuote(c.body) : undefined}
                 // Edit/delete only for a comment the viewer authored (the temp id
                 // would 404 otherwise); the block passes the handlers only when the
