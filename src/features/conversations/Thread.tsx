@@ -22,6 +22,7 @@ import type { MinimizeReason } from "@/lib/git/api";
 import { displayLogin } from "@/lib/git/bot-login";
 import { useActiveForgeGhHost, useActiveGhHost } from "@/lib/git/host";
 import type { PrThreadOut, Reaction, RepoLabel } from "@/lib/git/types";
+import { useT } from "@/lib/i18n/runtime";
 import { useMrScopedDraft } from "@/lib/pulls/mr-document-drafts";
 import { CommentEditor } from "./CommentEditor";
 import { ReactionBar } from "./ReactionBar";
@@ -105,6 +106,7 @@ export function Thread({
   reactionPickerHeld = false,
   renderBody,
   copyMarkdown,
+  copyLink,
   disabledReason,
   mentions,
   timeline = false,
@@ -121,6 +123,8 @@ export function Thread({
    *  file-anchored threads. Absent = copies `thread.body`, byte-identical to
    *  before. */
   copyMarkdown?: string;
+  /** Provider-derived permalink when the comment API omits its web URL. */
+  copyLink?: string;
   /** Present when the viewer may edit this comment; saves the new body. */
   onSaveEdit?: (body: string) => void;
   /** Holds an ALREADY-OPEN editor's Save without claiming a write is running —
@@ -157,6 +161,8 @@ export function Thread({
    *  surfaces whose forge autolinks the completed reference pass one. */
   mentions?: MentionSource;
 }) {
+  const t = useT();
+  const permalink = thread.url || copyLink;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft, scopedDraft] = useMrScopedDraft(`edit|${thread.id}`);
   const [expanded, setExpanded] = useState(false);
@@ -219,11 +225,11 @@ export function Thread({
                 <DotsThreeIcon className="size-4" weight="bold" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-44">
-                {thread.url && (
+                {permalink && (
                   <DropdownMenuItem
-                    onClick={() => copyText(thread.url, "Link copied")}
+                    onClick={() => copyText(permalink, t("Link copied"))}
                   >
-                    Copy link
+                    {t("Copy link")}
                   </DropdownMenuItem>
                 )}
                 {onQuote && (

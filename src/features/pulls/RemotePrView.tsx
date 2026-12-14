@@ -42,6 +42,7 @@ import {
   useState,
 } from "react";
 import { toast } from "sonner";
+import { CopyIconButton } from "@/components/CopyIconButton";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DetailTitleRow } from "@/components/detail-title-row";
 import { SuppressNestedDiffSearch } from "@/components/diff-columns";
@@ -368,6 +369,7 @@ import { ReviewComposer } from "./ReviewComposer";
 import { ReviewersPopover, userRefHint } from "./ReviewersPopover";
 import { ReviewThreadsBlock, type SuggestionApply } from "./ReviewThreads";
 import { repoReviewDocument } from "./repo-review-document";
+import { GitLabReviewUrl } from "./review-comment-link";
 import { followReviewMrLink } from "./review-mr-links";
 import "./review-workbench.css";
 import { ReviewComparisonContext } from "./review-comparison-context";
@@ -4823,6 +4825,14 @@ export function RemotePrView({
             <ArrowSquareOutIcon data-icon="inline-start" />
             <span>{provider === "gitlab" ? "MR Link" : "PR Link"}</span>
           </Button>
+          {pr.url && (
+            <CopyIconButton
+              text={pr.url}
+              label={t(provider === "gitlab" ? "Copy MR Link" : "Copy PR Link")}
+              toast={t("Link copied")}
+              className="shrink-0"
+            />
+          )}
         </div>
         <div ref={setChatExpandHost} className="review-workbench-chat-toggle" />
       </nav>
@@ -5537,7 +5547,7 @@ export function RemotePrView({
   );
 
   return framed(
-    <>
+    <GitLabReviewUrl value={provider === "gitlab" ? pr.url : undefined}>
       {aiEnabled && canComment && section === "review" && (
         <PrReviewPanel
           prKind="remote"
@@ -6389,7 +6399,7 @@ export function RemotePrView({
         pending={clearingDrafts}
         onConfirm={() => void discardPendingReview()}
       />
-    </>,
+    </GitLabReviewUrl>,
     aiEnabled &&
       (retainedDocument || isSelectedPr) &&
       !hold.holding &&

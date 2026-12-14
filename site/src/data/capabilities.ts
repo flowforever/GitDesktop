@@ -354,6 +354,10 @@ export const capabilities: Capability[] = [
   },
   {
     group: "Pull requests & review",
+    label: "Copy the MR URL or a permalink to an individual discussion comment",
+  },
+  {
+    group: "Pull requests & review",
     label:
       "Compose a review from the diff — batch drafts, submit with a verdict",
   },

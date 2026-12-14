@@ -693,6 +693,19 @@ describe("RemotePrView header disclosure", () => {
     expect(openUrl).toHaveBeenCalledExactlyOnceWith(pr().url);
   });
 
+  it("copies the full MR URL without opening the browser", async () => {
+    const user = userEvent.setup();
+    vi.mocked(openUrl).mockClear();
+    mount();
+    await user.click(
+      await screen.findByRole("button", { name: "Copy MR Link" }),
+    );
+    await waitFor(async () => {
+      expect(await navigator.clipboard.readText()).toBe(pr().url);
+    });
+    expect(openUrl).not.toHaveBeenCalled();
+  });
+
   it("does not label a partial file list as the total number of changes", async () => {
     vi.mocked(forgePrView).mockResolvedValue({
       ...pr(),

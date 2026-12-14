@@ -46,6 +46,7 @@ import {
   type SuggestionApply,
   threadToMarkdown,
 } from "./ReviewThreads";
+import { gitLabReviewCommentLink } from "./review-comment-link";
 
 /** Which reviews render, and which line-comment threads each of them claims. */
 export interface PrThreadClaims {
@@ -537,6 +538,11 @@ export function PrActivityFeed({
         <div key={`comment-${c.id}`} data-comment-id={c.id}>
           <Thread
             thread={c}
+            copyLink={
+              providerKey === "gitlab"
+                ? gitLabReviewCommentLink(pr.url, c)
+                : undefined
+            }
             timeline
             // A just-posted row is not quoted: its staged names are re-issued
             // to this same draft, so a quote could bind to a later paste.
