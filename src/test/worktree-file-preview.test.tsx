@@ -44,6 +44,51 @@ function show(path: string, embedded = false) {
 afterEach(() => vi.mocked(gitFileBase64).mockReset());
 
 describe("Changes All files worktree preview", () => {
+  it("finds and advances through matches only in the selected unchanged file", async () => {
+    const user = userEvent.setup();
+    vi.mocked(gitFileBase64)
+      .mockResolvedValueOnce(bytes("const needle = 'NEEDLE';"))
+      .mockResolvedValueOnce(bytes("const different = 1;"));
+    const view = show("src/old.ts", true);
+    await user.click(
+      await screen.findByRole("button", { name: "Find in file" }),
+    );
+    const input = screen.getByRole("searchbox", { name: "Find in file" });
+    expect(input).toHaveFocus();
+    await user.type(input, "needle");
+    expect(await screen.findByText("1 of 2")).toBeVisible();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByText("2 of 2")).toBeVisible();
+    await user.keyboard("{Shift>}{Enter}{/Shift}");
+    expect(await screen.findByText("1 of 2")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Match case" }));
+    expect(await screen.findByText("1 of 1")).toBeVisible();
+    view.open("src/next.ts");
+    await screen.findByRole("button", { name: "Find in file" });
+    expect(
+      screen.getByRole("region", { name: "Read-only file preview" }),
+    ).toHaveTextContent("const different = 1;");
+    expect(screen.queryByRole("searchbox")).toBeNull();
+  });
+
+  it("searches the visible Markdown view, not the hidden source", async () => {
+    const user = userEvent.setup();
+    vi.mocked(gitFileBase64).mockResolvedValueOnce(
+      bytes("# Topic\n\n**needle**"),
+    );
+    show("docs/README.md", true);
+    await user.click(
+      await screen.findByRole("button", { name: "Find in file" }),
+    );
+    await user.type(screen.getByRole("searchbox"), "**needle**");
+    expect(await screen.findByText("1 of 1")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    expect(await screen.findByText("No matches")).toBeVisible();
+    await user.clear(screen.getByRole("searchbox"));
+    await user.type(screen.getByRole("searchbox"), "needle");
+    expect(await screen.findByText("1 of 1")).toBeVisible();
+  });
+
   it("switches embedded Markdown from source to preview without another worktree read", async () => {
     const user = userEvent.setup();
     vi.mocked(gitFileBase64).mockResolvedValueOnce(

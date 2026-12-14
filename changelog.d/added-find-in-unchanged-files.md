@@ -1,0 +1,1 @@
+- Find text in unchanged files opened from All files in repository or merge request Changes, including Markdown source and preview.

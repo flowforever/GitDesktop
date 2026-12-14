@@ -219,6 +219,7 @@ export function PrSourceFile({
   return (
     <section
       ref={hostRef}
+      data-find-file-preview
       tabIndex={-1}
       aria-label={`Source of ${path}`}
       className="ph-no-capture flex h-full min-h-0 flex-col outline-none"
@@ -313,6 +314,7 @@ function SourceBody({
                 path={path}
                 content={content.text}
                 htmlFallback={importLinks}
+                findSource
               />
             </div>
           )}

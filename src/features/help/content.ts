@@ -2570,6 +2570,8 @@ in a terminal) and the app recognizes repositories on that host
 automatically. Its issues, CI pipelines, and
 releases work too (see their sections below).
 
+In **All files**, open an unchanged text file to search its current contents with **Cmd/Ctrl+F**. Markdown search follows the selected **Source** or **Preview** view. MR-wide search still covers changes only.
+
 The repository’s **Merge Requests** list highlights the current status filter
 (**Open**, **Merged**, or **Closed**) and marks it with a check.
 
