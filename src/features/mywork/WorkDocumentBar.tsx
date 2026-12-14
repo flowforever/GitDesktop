@@ -77,6 +77,24 @@ import {
 } from "./work-tab-layout";
 import "./work-document-bar.css";
 
+type PointerPoint = { x: number; y: number };
+const QUEUE_LEAVE_MS = 160;
+const QUEUE_TRANSIT_IDLE_MS = 480;
+
+/** The menu sits to the right of the anchor. Accept movement through the
+ *  cone between the last point over the icon and the menu's near edge. */
+function isHeadingIntoQueue(
+  origin: PointerPoint,
+  point: PointerPoint,
+  menu: DOMRect,
+): boolean {
+  if (point.x <= origin.x || point.x > menu.left) return false;
+  const progress = (point.x - origin.x) / (menu.left - origin.x);
+  const top = origin.y + (menu.top - origin.y) * progress;
+  const bottom = origin.y + (menu.bottom - origin.y) * progress;
+  return point.y >= top - 8 && point.y <= bottom + 8;
+}
+
 export type WorkQueueFlyoutHost = {
   node: HTMLDivElement;
   dismiss: (restoreFocus?: boolean) => void;
@@ -393,12 +411,16 @@ export function WorkDocumentBar({
   const queuesOpen = queueTrigger !== null;
   const homeButton = useRef<HTMLButtonElement>(null);
   const flyoutRow = useRef<HTMLDivElement>(null);
+  const flyoutMenu = useRef<HTMLDivElement>(null);
   const closeTimer = useRef<number | undefined>(undefined);
+  const queueTransit = useRef(false);
+  const lastQueueAnchorPoint = useRef<PointerPoint | null>(null);
   const suppressFlyoutFocus = useRef(false);
-  const cancelClose = useCallback(
-    () => window.clearTimeout(closeTimer.current),
-    [],
-  );
+  const cancelClose = useCallback(() => {
+    window.clearTimeout(closeTimer.current);
+    closeTimer.current = undefined;
+    queueTransit.current = false;
+  }, []);
   const dismissFlyout = useCallback(
     (restoreFocus = false) => {
       cancelClose();
@@ -413,6 +435,7 @@ export function WorkDocumentBar({
   );
   const mountFlyout = useCallback(
     (node: HTMLDivElement | null) => {
+      flyoutMenu.current = node;
       onQueueFlyoutHost?.(node ? { node, dismiss: dismissFlyout } : null);
     },
     [onQueueFlyoutHost, dismissFlyout],
@@ -455,6 +478,65 @@ export function WorkDocumentBar({
     return () =>
       document.removeEventListener("pointerdown", onOutsidePointer, true);
   }, [flyoutAvailable, queuesOpen, dismissFlyout]);
+
+  useEffect(() => {
+    if (!flyoutAvailable || queueTrigger !== "pointer") return;
+
+    // Queue items render through a React portal. Use DOM containment, not
+    // synthetic enter/leave ancestry, so entering a queue item never counts
+    // as leaving the flyout. This observes movement without blocking clicks.
+    const onQueuePointer = (event: globalThis.PointerEvent) => {
+      if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
+      const row = flyoutRow.current;
+      const menu = flyoutMenu.current;
+      if (!row || !menu) return;
+      const point = { x: event.clientX, y: event.clientY };
+      const target =
+        event.type === "pointerout" ? event.relatedTarget : event.target;
+      if (target instanceof Node && row.contains(target)) {
+        if (event.type === "pointermove") {
+          if (menu.contains(target)) lastQueueAnchorPoint.current = null;
+          else if (!menu.parentElement?.contains(target))
+            lastQueueAnchorPoint.current = point;
+        }
+        cancelClose();
+        return;
+      }
+      // Make short pauses along a diagonal safe, but do not leave a menu
+      // permanently open if the pointer stops outside it.
+      const origin = lastQueueAnchorPoint.current;
+      const inTransit =
+        target instanceof Node &&
+        origin !== null &&
+        isHeadingIntoQueue(origin, point, menu.getBoundingClientRect());
+      if (
+        closeTimer.current !== undefined &&
+        !inTransit &&
+        !queueTransit.current
+      )
+        return;
+      cancelClose();
+      queueTransit.current = inTransit;
+      closeTimer.current = window.setTimeout(
+        () => {
+          closeTimer.current = undefined;
+          queueTransit.current = false;
+          setQueueTrigger((trigger) =>
+            trigger === "pointer" ? null : trigger,
+          );
+        },
+        inTransit ? QUEUE_TRANSIT_IDLE_MS : QUEUE_LEAVE_MS,
+      );
+    };
+
+    document.addEventListener("pointermove", onQueuePointer, true);
+    document.addEventListener("pointerout", onQueuePointer, true);
+    return () => {
+      document.removeEventListener("pointermove", onQueuePointer, true);
+      document.removeEventListener("pointerout", onQueuePointer, true);
+      cancelClose();
+    };
+  }, [flyoutAvailable, queueTrigger, cancelClose]);
 
   function resizeFromPointer(event: PointerEvent<HTMLElement>) {
     const state = resize.current;
@@ -620,22 +702,11 @@ export function WorkDocumentBar({
               if (event.pointerType !== "mouse" && event.pointerType !== "pen")
                 return;
               cancelClose();
+              lastQueueAnchorPoint.current = {
+                x: event.clientX,
+                y: event.clientY,
+              };
               setQueueTrigger("pointer");
-            }
-          : undefined
-      }
-      onPointerLeave={
-        id === "home" && flyoutAvailable
-          ? (event) => {
-              if (event.pointerType !== "mouse" && event.pointerType !== "pen")
-                return;
-              cancelClose();
-              closeTimer.current = window.setTimeout(() => {
-                // Pointer-opened menus follow hover even if the tab kept focus.
-                setQueueTrigger((trigger) =>
-                  trigger === "pointer" ? null : trigger,
-                );
-              }, 160);
             }
           : undefined
       }

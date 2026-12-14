@@ -35,8 +35,8 @@ Each click of the layout button cycles horizontal → expanded vertical → coll
 The layout button stays next to the window controls in both layouts. Its icon
 shows the current layout. Drag the right edge of an expanded vertical
 sidebar to resize it. The app remembers the width. With the sidebar collapsed,
-hover over **My Works** to reveal its queues. Move the pointer off the icon
-and menu to dismiss it. Clicking the icon only switches to My Works.
+hover over **My Works** to reveal its queues. Move straight or diagonally into
+the menu to select a queue. Moving away from both dismisses it. Clicking the icon only switches to My Works.
 Keyboard focus or Right Arrow opens the menu; use the arrow keys and Enter
 to select a queue. Escape, an outside click, or opening an MR closes it.
 
