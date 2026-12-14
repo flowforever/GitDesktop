@@ -317,9 +317,9 @@ function panelProblems(text) {
   const masked = maskNonCode(text, true);
   const problems = [];
   // (p1) one derivation from the selected row keys.
-  if (!/\bbulkRowTargets\(selectedKeys, entries\)/.test(masked))
+  if (!/\bbulkRowTargets\(selectedKeys, visibleEntries\)/.test(masked))
     problems.push(
-      "the panel does not derive bulkRowTargets(selectedKeys, entries)",
+      "the panel does not derive bulkRowTargets(selectedKeys, visibleEntries)",
     );
   for (const gone of [
     "selectedEntries",
@@ -677,7 +677,7 @@ test("panel pin mutation controls go red", () => {
   const mutants = [
     mutate(
       text,
-      "bulkRowTargets(selectedKeys, entries)",
+      "bulkRowTargets(selectedKeys, visibleEntries)",
       "bulkRowTargets(new Set(), entries)",
     ),
     // Swapped back to the raw rows, Discard sends conflicted paths again.

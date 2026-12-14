@@ -531,7 +531,7 @@ function wiringProblems(panel, menu) {
   const blocks = [...p.matchAll(/\bstageBlocks\(([^()]*)\)/g)].map((x) => x[1]);
   if (
     JSON.stringify(blocks.toSorted()) !==
-    JSON.stringify(["bulk.unstagedRows", "shown", "unstagedEntries"])
+    JSON.stringify(["bulk.unstagedRows", "bulkStageEntries", "shown"])
   )
     problems.push(`stageBlocks is called over ${JSON.stringify(blocks)}`);
   for (const [name, text] of [
@@ -584,6 +584,8 @@ function wiringProblems(panel, menu) {
     problems.push("openRow doesn't pass the opener to runOpenChangedFile");
   if (!/\n\s*openSubmodule,\n\s*stashFile:/.test(p))
     problems.push("the menu's actions don't carry the opener");
+  if (!/const bulkStageEntries\s*=\s*withoutHiddenWorkingPaths\(\s*unstagedEntries,\s*visibility\.ruleFor,?\s*\)/.test(p))
+    problems.push("Stage all must exclude hidden rules even when revealed");
   // (6) every stage route that skips rows names the submodules it left, read
   // before the stage and said only once it went ahead.
   const skip = functionBody(p, "stageSkippingSubmodules");
@@ -597,7 +599,7 @@ function wiringProblems(panel, menu) {
   for (const [route, re] of [
     [
       "Stage all",
-      /\bstageSkippingSubmodules\(stageableUnstaged, unstagedEntries\)/,
+      /\bstageSkippingSubmodules\(stageableUnstaged, bulkStageEntries\)/,
     ],
     [
       "selection",
@@ -653,7 +655,7 @@ test("negative controls: each wiring pin goes red", () => {
   const panelMutants = [
     ["    !submoduleStageBlocked(entry, false)\n", "    true\n"],
     [
-      "noneStageableCopy(stageBlocks(unstagedEntries)).reason",
+      "noneStageableCopy(stageBlocks(bulkStageEntries)).reason",
       "noneStageableCopy([]).reason",
     ],
     [
@@ -686,7 +688,7 @@ test("negative controls: each wiring pin goes red", () => {
       "const left = submodulesLeftUnstagedCopy(targets);",
     ],
     [
-      "stageSkippingSubmodules(stageableUnstaged, unstagedEntries)",
+      "stageSkippingSubmodules(stageableUnstaged, bulkStageEntries)",
       "stageGuarded(stageableUnstaged)",
     ],
     [

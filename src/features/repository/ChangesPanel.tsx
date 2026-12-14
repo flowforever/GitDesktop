@@ -786,16 +786,6 @@ export function ChangesPanel({
     onPreview,
   ]);
 
-  useEffect(() => {
-    setSelectedKeys((prev) => {
-      const next = new Set(
-        [...prev].filter(
-          (key) => !visibility.obscured(key.slice(key.indexOf(":") + 1)),
-        ),
-      );
-      return next.size === prev.size ? prev : next;
-    });
-  }, [visibility.obscured]);
   const checkoutEvents = useMemo(
     () =>
       activity.filter((event) => sameCheckout(event.worktreePath, repoPath)),
@@ -1730,6 +1720,7 @@ export function ChangesPanel({
     if (!status.data) return;
     const live = new Set<string>();
     for (const e of status.data.entries) {
+      if (visibility.obscured(e.path)) continue;
       if (e.staged !== null) live.add(keyOf(e.path, true));
       if (e.unstaged !== null) live.add(keyOf(e.path, false));
     }
@@ -1737,7 +1728,7 @@ export function ChangesPanel({
       const next = new Set([...prev].filter((k) => live.has(k)));
       return next.size === prev.size ? prev : next;
     });
-  }, [status.data]);
+  }, [status.data, visibility.obscured]);
   // A shown file the panel didn't write (the conflict walk's starts and moves)
   // takes the multi-selection with it, so the highlight marks the file on
   // screen. Keyed on the shown file alone: a selection-only change, a section
