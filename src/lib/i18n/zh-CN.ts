@@ -39,6 +39,8 @@ export const zhCN = {
   "File changes": "文件更改",
   "Next file": "下一个文件",
   "Previous file": "上一个文件",
+  "Next change": "下一处改动",
+  "Previous change": "上一处改动",
   "Press Space again for the next file": "再按一次空格键查看下一个文件",
   "Press Shift+Space again for the previous file":
     "再按一次 Shift + 空格键查看上一个文件",

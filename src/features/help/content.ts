@@ -4645,7 +4645,11 @@ refreshes the current queue unless Refresh My Works overrides it. In a remote
 review, {{kbd:review-section-conversation}}, {{kbd:review-section-commits}},
 {{kbd:review-section-files}}, and {{kbd:review-section-review}} select available
 sections. {{kbd:diff-previous-change}} and {{kbd:diff-next-change}} move between
-loaded changes in the selected file.
+loaded changes in the selected file. The first change is marked when a diff opens.
+The gutter icon identifies the current row, and a thin stripe marks a multi-line
+change. Clicking code marks just that row. Hover over the icon for the next and
+previous change keyboard shortcuts. The icon moves vertically when you change
+rows; Reduce Motion switches it immediately.
 
 ## Moving around
 

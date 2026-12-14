@@ -233,6 +233,7 @@ export function PrFullFileDiff({
   else if (result?.kind === "ready") {
     body = (
       <DiffContent
+        externalChangeNavigation
         key={`${read.data?.baseSha}:${headSha}`}
         filePath={path}
         data={result.data}

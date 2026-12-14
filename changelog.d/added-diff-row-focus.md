@@ -1,0 +1,1 @@
+- See the focused change in the gutter across text diff views. The marker starts at the first change, moves vertically with change navigation, and marks the range of multi-line changes.

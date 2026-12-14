@@ -42,6 +42,9 @@ If a changed GitLab file’s diff was not loaded with the merge request, select 
 
 Focus the code area (click it or use Tab), then press **Space** for the next change or **Shift+Space** for the previous change. After the last or first change, the first extra press shows the neighboring file; release and press again in the same direction to open it. The shortcut does not wrap around or take over text inputs and buttons.
 
+Opening a changed file marks its first change. The icon beside the line number follows the change arrows and Space / Shift+Space; a thin stripe indicates a multi-line change. In Split it marks the target side only. Click a code line to focus just that row. Reduce Motion removes the icon’s vertical movement. Hover the icon for the Space and Shift+Space shortcuts.
+
+
 **Option+1/2/3/4** on Mac or **Alt+1/2/3/4** on Windows/Linux selects **Conversation / Commits / Changes / Review**. The Review key is inactive when the tab is unavailable. Hover a section button to see its current binding.
 
 The Review toolbar search icon and **Cmd+F / Ctrl+F** find loaded text in the current section; in Changes they search the visible diff. **Option/Alt+↑ / ↓** moves to the previous/next loaded change in the selected file. **Cmd/Ctrl+Shift+L** toggles the file list. Focus **MR chat** and **Comment box** actions can be found in the command palette and assigned keys. These commands do not submit comments or change review state.

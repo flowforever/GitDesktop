@@ -30,3 +30,96 @@
   width: auto;
   min-width: 0;
 }
+
+/* The marker overlays the existing number gutter, without shifting the code. */
+.gd-diff-columns [data-gd-focus-kind] {
+  --gd-row-marker: var(--primary);
+  --gd-row-tint: color-mix(in srgb, var(--foreground) 7%, var(--background));
+  font-weight: 650;
+  z-index: 2;
+}
+
+.gd-diff-columns [data-gd-focus-kind="click"] {
+  --gd-row-marker: var(--muted-foreground);
+}
+
+.gd-diff-columns [data-gd-focus-kind="click"][data-gd-focus-plain],
+.gd-diff-columns [data-gd-focus-kind="click"][data-gd-focus-plain] + td {
+  background-color: var(--gd-row-tint, var(--muted)) !important;
+}
+
+.gd-diff-columns [data-gd-focus-glyph] {
+  position: absolute;
+  z-index: 2;
+  top: 4px;
+  left: 4px;
+  width: 11px;
+  height: 13px;
+  cursor: default;
+}
+
+.gd-diff-columns [data-gd-focus-glyph]::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background-color: var(--gd-row-marker);
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 4 3 3-3 3M7.5 3h5M7.5 7h5M7.5 11h5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.gd-diff-columns [data-gd-focus-tooltip] {
+  display: none;
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 4px);
+  left: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  color: var(--popover-foreground);
+  background: var(--popover);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 4px 6px;
+  font:
+    11px / 1.4 system-ui,
+    sans-serif;
+  text-align: left;
+  gap: 2px;
+}
+
+.gd-diff-columns [data-gd-focus-glyph]:hover > [data-gd-focus-tooltip] {
+  display: grid;
+}
+
+.gd-diff-columns [data-gd-focus-tooltip] kbd {
+  margin-inline-end: 0.5em;
+  font-family: inherit;
+  font-weight: 600;
+}
+
+.gd-diff-columns [data-gd-focus-range]:not(.diff-multi-select-active)::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 0 auto 0 1px;
+  width: 2px;
+  background-color: var(--primary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gd-diff-columns [data-gd-focus-motion] > [data-gd-focus-glyph] {
+    animation: gd-diff-marker-vertical 160ms cubic-bezier(0.2, 0.75, 0.25, 1)
+      both;
+  }
+}
+
+@keyframes gd-diff-marker-vertical {
+  from {
+    transform: translateY(var(--gd-row-marker-start));
+  }
+  to {
+    transform: translateY(0);
+  }
+}
