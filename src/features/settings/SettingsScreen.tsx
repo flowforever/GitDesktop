@@ -93,6 +93,7 @@ import {
   stagedSetFlushPlan,
   stageMcpSecretSets,
 } from "./mcp/secret-ops";
+import { JiraConnectionsSection } from "./JiraConnectionsSection";
 import { NotificationsSection } from "./NotificationsSection";
 import {
   discardActs,
@@ -128,6 +129,7 @@ const PANEL_GROUPS = [
     label: "Git & tools",
     items: [
       { id: "accounts", label: "Accounts", icon: UserCircleIcon },
+      { id: "jira", label: "Jira connections", icon: PlugsIcon },
       { id: "git", label: "Git", icon: GitBranchIcon },
       { id: "syntax", label: "Syntax", icon: BracketsAngleIcon },
       { id: "editor", label: "External editor", icon: PencilSimpleIcon },
@@ -847,6 +849,7 @@ export function SettingsScreen() {
                 <NotificationsSection form={form} />
               )}
               {activePanel === "keyboard" && <KeyboardSection form={form} />}
+              {activePanel === "jira" && <JiraConnectionsSection />}
               {activePanel === "accounts" && <AccountsSection />}
               {activePanel === "git" && (
                 <>

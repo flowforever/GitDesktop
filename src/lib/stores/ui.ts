@@ -133,6 +133,7 @@ export type SettingsPanel =
   | "notifications"
   | "keyboard"
   | "accounts"
+  | "jira"
   | "git"
   | "editor"
   | "terminal"

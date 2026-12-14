@@ -68,6 +68,7 @@ import { ISSUE_SWITCH_LOADING_REASON } from "@/features/issues/RemoteIssueViewPa
 import { clipTitleFromText } from "@/lib/clip-title";
 import { presentError } from "@/lib/error-summary";
 import { type PendingRepoWrite, pendingWriteMatching } from "@/lib/git/queries";
+import { jiraBrowserUrl } from "@/lib/jira/connection";
 import type { ForgeUserRef } from "@/lib/git/types";
 import { hasChordModifier } from "@/lib/hotkeys/binding";
 import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
@@ -1838,7 +1839,7 @@ export function JiraIssueView({
   // Rebuild Jira's canonical browse path from the current `issueKey`: `issue.url`
   // belongs to the LOADED issue, which is the previous one during a placeholder.
   const browseUrl = link.data
-    ? `https://${link.data.siteHost}/browse/${issueKey}`
+    ? jiraBrowserUrl(link.data.siteHost, issueKey)
     : issue.url;
   const detailsStale = details.isPlaceholderData;
   const staleDim = detailsStale && "opacity-80";

@@ -32,6 +32,7 @@ import {
 import { useScopeProbeReason } from "@/features/conversations/useScopeProbeReason";
 import { presentError } from "@/lib/error-summary";
 import type { IssueStateFilter } from "@/lib/git/api";
+import { jiraBrowserUrl } from "@/lib/jira/connection";
 import {
   forgeFeatureReady,
   forgeProbeReason,
@@ -709,7 +710,7 @@ export function IssuesPanel({ repoPath }: { repoPath: string }) {
                     className="cursor-pointer text-muted-foreground"
                     onClick={() =>
                       openUrl(
-                        `https://${link.siteHost}/browse/${link.projectKey}`,
+                        jiraBrowserUrl(link.siteHost, link.projectKey),
                       ).catch(toastError)
                     }
                     title={`Open ${link.projectKey} in Jira`}

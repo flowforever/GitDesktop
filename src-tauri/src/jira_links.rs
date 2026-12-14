@@ -130,22 +130,28 @@ fn link_from_value(value: &Value) -> Option<JiraLinkEntry> {
 /// fallback (a link created under a checkout-path key before the GUI folds it onto the
 /// identity). Pure so the lookup order is unit-testable against a plain map.
 fn lookup(store: &Map<String, Value>, identity: &str, legacy: &str) -> Option<JiraLinkEntry> {
-    // Identity key (exact) first — the canonical, worktree-stable key.
-    if let Some(link) = store.get(identity).and_then(link_from_value) {
-        return Some(link);
+    // Pick the first valid identity/path record before applying policy so
+    // explicit opt-out never revives a stale legacy link.
+    let entry = store.get(identity).filter(|v| link_from_value(v).is_some())
+        .or_else(|| {
+            if identity == legacy { return None; }
+            store.get(legacy).filter(|v| link_from_value(v).is_some()).or_else(|| {
+                store.iter().find(|(k, _)| same_repo(k, legacy)).map(|(_, v)| v)
+            })
+        })?;
+    let link = link_from_value(entry)?;
+    match entry.get("connectionMode").and_then(Value::as_str) {
+        Some("disabled") => None,
+        Some("default") => {
+            let catalog = store.get("__jira_connections_v1__")?;
+            let default = catalog.get("defaultSite")?.as_str()?;
+            let connections = catalog.get("connections")?.as_array()?;
+            if default == link.site_host && connections.iter().any(|row| {
+                row.get("site").and_then(Value::as_str) == Some(default)
+            }) { Some(link) } else { None }
+        }
+        _ => Some(link),
     }
-    // When the resolved identity IS the raw path, there's no separate legacy entry to
-    // check. Otherwise fall back to the checkout path — exact, then slash/drive-tolerant.
-    if identity == legacy {
-        return None;
-    }
-    if let Some(link) = store.get(legacy).and_then(link_from_value) {
-        return Some(link);
-    }
-    store
-        .iter()
-        .find(|(k, _)| same_repo(k, legacy))
-        .and_then(|(_, v)| link_from_value(v))
 }
 
 /// This repo's Jira link, or `None` when it's unlinked (no store file, no entry, or a

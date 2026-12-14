@@ -43,7 +43,9 @@ import {
 } from "./api";
 import {
   clearJiraLink,
+  getJiraCatalog,
   getJiraLink,
+  getJiraLinkPreference,
   type JiraLink,
   setJiraLink,
 } from "./store";
@@ -55,6 +57,21 @@ import type {
   JiraStatusCategory,
   JiraTransitionDirection,
 } from "./types";
+
+export const JIRA_CATALOG_KEY = ["jira-connections"] as const;
+
+export function useJiraCatalog() {
+  return useQuery({ queryKey: JIRA_CATALOG_KEY, queryFn: getJiraCatalog, networkMode: "always" });
+}
+
+export function useJiraLinkPreference(repo: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["jira-link", repo, "preference"],
+    queryFn: () => getJiraLinkPreference(repo),
+    enabled,
+    networkMode: "always",
+  });
+}
 
 const jiraLinkKey = (repo: string) => ["jira-link", repo] as const;
 
@@ -266,7 +283,10 @@ export function useJiraIssue(
     enabled: !!link && key !== null,
     // Repo-scoped: panels persist across repo switches, so don't flash the previous repo's
     // issue. The site/query-keyed hooks below keep plain keepPreviousData.
-    placeholderData: keepPreviousDataForRepo(repo),
+    placeholderData: (previous, query) =>
+      query?.queryKey[3] === link?.siteHost
+        ? keepPreviousDataForRepo(repo)(previous, query)
+        : undefined,
   });
 }
 
@@ -278,7 +298,7 @@ export function useJiraProjectSearch(site: string, query: string) {
     queryKey: ["jira-project-search", site, query] as const,
     queryFn: () => jiraProjectSearch(site, query),
     enabled: site.length > 0,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, query) => query?.queryKey[1] === site ? previous : undefined,
     staleTime: 30_000,
   });
 }
