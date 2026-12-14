@@ -1,4 +1,4 @@
-import { MinusIcon, PlusIcon } from "@phosphor-icons/react";
+import { EyeSlashIcon, MinusIcon, PlusIcon } from "@phosphor-icons/react";
 import { memo, useRef } from "react";
 import { toast } from "sonner";
 import { DiffStatSlot } from "@/components/diff-stat";
@@ -12,6 +12,7 @@ import { KIND_BADGE } from "@/lib/git/change-kind-badge";
 import { reservedDeviceName } from "@/lib/git/reserved-device-name";
 import type { ChangeKind, DiffStatEntry, FileEntry } from "@/lib/git/types";
 import { hasChordModifier } from "@/lib/hotkeys/binding";
+import { useT } from "@/lib/i18n/runtime";
 import { pathBasename } from "@/lib/path-tree";
 import { cn } from "@/lib/utils";
 import {
@@ -54,6 +55,7 @@ export const FileRow = memo(function FileRow({
   stat,
   agentMark,
   agentFollowed = false,
+  visibilityHidden = false,
   treeDisplay,
   indentPx,
   onSelect,
@@ -79,6 +81,7 @@ export const FileRow = memo(function FileRow({
   stat?: DiffStatEntry;
   agentMark?: FileActivityMark;
   agentFollowed?: boolean;
+  visibilityHidden?: boolean;
   /** Tree mode: render only the basename(s); the row carries a static full-path title. */
   treeDisplay?: boolean;
   /** Tree mode: depth indent in px, applied as style paddingLeft on top of the row's base. */
@@ -93,6 +96,7 @@ export const FileRow = memo(function FileRow({
    *  `checking` don't gate it). */
   onOpen: (entry: FileEntry, staged: boolean) => void;
 }) {
+  const t = useT();
   const badge = KIND_BADGE[kind];
   const lastToggleClick = useRef(Number.NEGATIVE_INFINITY);
   const label = entry.origPath
@@ -250,6 +254,13 @@ export const FileRow = memo(function FileRow({
           {nameCell}
           <DiffStatSlot stat={stat} className="text-[11px]" />
         </>
+      )}
+      {visibilityHidden && (
+        <EyeSlashIcon
+          className="size-3 shrink-0 text-muted-foreground"
+          role="img"
+          aria-label={t("Hidden in Changes")}
+        />
       )}
       <AgentFileMark mark={agentMark} />
       <DisabledReasonButton
