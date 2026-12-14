@@ -1787,6 +1787,7 @@ function PrFileDiffSlot({
       <NearbyCodeNotice resource={nearbyCode} />
       <div className="min-h-0 flex-1">
         <DiffContent
+          externalChangeNavigation
           filePath={path}
           data={renderData}
           isPending={isPending}

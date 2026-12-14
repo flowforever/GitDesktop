@@ -8,6 +8,7 @@ import {
 } from "react";
 import { ResizeSeparator } from "@/components/resize-separator";
 import { DiffTextSearch } from "@/features/diff/DiffTextSearch";
+import { useDiffRowFocus } from "@/features/diff/row-focus";
 import { useDiffLayoutStore } from "@/lib/stores/diff-layout";
 import { useContainerWidth } from "@/lib/use-container-width";
 import "./diff-columns.css";
@@ -28,13 +29,16 @@ export function DiffColumns({
   mode,
   children,
   searchable = false,
+  focusIdentity,
 }: {
   mode: "split" | "unified";
   children: ReactNode;
   searchable?: boolean;
+  focusIdentity?: string;
 }) {
   const [measureRef, width] = useContainerWidth<HTMLDivElement>();
   const contentRef = useRef<HTMLDivElement>(null);
+  useDiffRowFocus(contentRef, mode, focusIdentity);
   const parentSearch = useContext(DiffSearchScope);
   const id = useId();
   const preferred = useDiffLayoutStore((s) => s.oldPanePercent);
@@ -69,7 +73,7 @@ export function DiffColumns({
       {searchable && !parentSearch && (
         <DiffTextSearch contentRef={contentRef} />
       )}
-      <div ref={contentRef} className="min-w-0">
+      <div ref={contentRef} data-gd-diff-row-focus className="min-w-0">
         <DiffSearchScope value={searchable || parentSearch}>
           {children}
         </DiffSearchScope>

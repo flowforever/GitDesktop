@@ -53,6 +53,7 @@ import {
   offlinePendingMessage,
   refreshFailed,
 } from "@/features/conversations/remote-section-state";
+import { PrChangesNav } from "@/features/pulls/PrChangesNav";
 import { decodeBase64Utf8 } from "@/lib/git/api";
 import {
   classifyHeaderOnlyDiff,
@@ -386,6 +387,7 @@ export function GitDiffView({
   revealLanding,
   scrollerRef,
   rebuildsOnWhitespace,
+  externalChangeNavigation = false,
 }: {
   filePath: string;
   /** The path the old side's whole-file read uses (a rename's source).
@@ -420,6 +422,7 @@ export function GitDiffView({
    *  `whitespaceControl`), so an open composer holds that flip as well as a
    *  layout one. Omitted = a fixed patch only a layout flip rebuilds. */
   rebuildsOnWhitespace?: boolean;
+  externalChangeNavigation?: boolean;
 }) {
   const sinkRef = useRef<HTMLSpanElement>(null);
   return (
@@ -445,6 +448,7 @@ export function GitDiffView({
           revealLanding={revealLanding ?? sinkRef}
           scrollerRef={scrollerRef}
           rebuildsOnWhitespace={rebuildsOnWhitespace}
+          externalChangeNavigation={externalChangeNavigation}
         />
       </DiffErrorBoundary>
     </>
@@ -1195,6 +1199,7 @@ function RenderedDiff({
   revealLanding,
   scrollerRef,
   rebuildsOnWhitespace = false,
+  externalChangeNavigation,
 }: {
   filePath: string;
   oldPath?: string;
@@ -1211,6 +1216,7 @@ function RenderedDiff({
   revealLanding?: { readonly current: HTMLElement | null };
   scrollerRef?: { readonly current: HTMLElement | null };
   rebuildsOnWhitespace?: boolean;
+  externalChangeNavigation: boolean;
 }) {
   const settings = useSettings();
   const isDark = useIsDark();
@@ -1839,11 +1845,29 @@ function RenderedDiff({
           : undefined
       }
       data-diff-after-revision={paintedModel.versions?.after?.revision}
-      tabIndex={-1}
+      tabIndex={externalChangeNavigation ? -1 : 0}
       className="outline-none"
     >
+      {!externalChangeNavigation && (
+        <div className="flex justify-end border-b bg-muted/30 px-1">
+          <PrChangesNav
+            contentRef={diffLandingRef}
+            disabled={!interactive}
+            standalone
+          />
+        </div>
+      )}
       {inSlot && <span ref={rowsProbeRef} hidden />}
-      <DiffColumns mode={viewMode} searchable>
+      <DiffColumns
+        mode={viewMode}
+        focusIdentity={JSON.stringify([
+          paintedModel.path,
+          paintedModel.headSha,
+          paintedModel.versions?.before?.revision,
+          paintedModel.versions?.after?.revision,
+        ])}
+        searchable
+      >
         {lineWidget?.enabled ? (
           // Line-comment mode: the multi-select variant adds clickable line numbers
           // and drag-to-select, opening the composer below the line. Opt-in only.
@@ -2235,9 +2259,11 @@ export function DiffSurface({
   lineAnchors,
   lineWidget,
   stagingSide,
+  externalChangeNavigation,
 }: {
   filePath: string;
   diff: UseQueryResult<FileDiff>;
+  externalChangeNavigation?: boolean;
   repoPath?: string;
   imageRevs?: ImageRevs;
   contentRevs?: DiffContentRevs;
@@ -2265,6 +2291,7 @@ export function DiffSurface({
       lineAnchors={lineAnchors}
       lineWidget={lineWidget}
       stagingSide={stagingSide}
+      externalChangeNavigation={externalChangeNavigation}
       whitespaceControl
     />
   );
@@ -2293,10 +2320,12 @@ export function DiffContent({
   stagingSide,
   anchorCommit,
   whitespaceControl = false,
+  externalChangeNavigation = false,
   fullContext = false,
   fileContent,
 }: {
   filePath: string;
+  externalChangeNavigation?: boolean;
   /** Absent only when the source query has nothing to show; never an empty
    *  stand-in, which would read as "No changes to show". */
   data: FileDiff | undefined;
@@ -2601,6 +2630,14 @@ export function DiffContent({
         meta={truncatedMeta}
         controlsRef={controlsRef}
       >
+        {!externalChangeNavigation && showsToolbar && !previewOn && (
+          <PrChangesNav
+            key={filePath}
+            contentRef={scrollerRef}
+            disabled={!interactive}
+            standalone
+          />
+        )}
         {canPreview && (
           <span className="contents" ref={captureHeldRef}>
             <MarkdownViewToggle view={mdView} onChange={setMdView} />
@@ -2791,6 +2828,7 @@ export function DiffContent({
       );
       const textHalf = (
         <GitDiffView
+          externalChangeNavigation
           key="text"
           filePath={filePath}
           oldPath={filePath}
@@ -2906,6 +2944,7 @@ export function DiffContent({
       )}
       <div
         ref={scrollerCaptureRef}
+        tabIndex={externalChangeNavigation ? undefined : 0}
         data-mr-review-scroller
         className="min-h-0 flex-1 overflow-auto"
       >
@@ -2925,6 +2964,7 @@ export function DiffContent({
         ) : (
           <>
             <GitDiffView
+              externalChangeNavigation
               filePath={filePath}
               oldPath={oldSidePath}
               text={data.text}

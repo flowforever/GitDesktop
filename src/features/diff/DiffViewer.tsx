@@ -1633,6 +1633,7 @@ function WorkingTreeDiff({
   if (shownView === null) {
     return (
       <DiffSurface
+        externalChangeNavigation={embedded}
         filePath={file.path}
         diff={diff}
         repoPath={repoPath}
@@ -3516,7 +3517,11 @@ function StagingDiffView({
           )}
         </HunkHeaderBar>
       )}
-      <DiffColumns mode={viewMode === "split" ? "split" : "unified"} searchable>
+      <DiffColumns
+        mode={viewMode === "split" ? "split" : "unified"}
+        focusIdentity={`${filePath}:${staged}`}
+        searchable
+      >
         <DiffView<HunkHeaderData>
           diffFile={diffFile}
           // Worker ASTs land as a highlighter PROP, not a rebuild: the view's

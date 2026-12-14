@@ -1,6 +1,7 @@
 import { ArrowDownIcon, ArrowUpIcon } from "@phosphor-icons/react";
 import { type RefObject, useEffect, useEffectEvent, useState } from "react";
 import { DisabledReasonButton } from "@/components/disabled-reason-button";
+import { focusDiffChange, markedDiffRow } from "@/features/diff/row-focus";
 import { hasChordModifier } from "@/lib/hotkeys/binding";
 import { shortcutAria, shortcutTitle } from "@/lib/hotkeys/hint";
 import { useEffectiveBindings, useHotkeyAction } from "@/lib/hotkeys/hotkeys";
@@ -9,7 +10,13 @@ import { useUiStore } from "@/lib/stores/ui";
 
 type SourceAnchor = { side: "old" | "new"; line: number };
 type Change = { line: number; anchor: SourceAnchor; row: HTMLElement };
-type Changes = { runs: Change[]; capped: boolean; loading: boolean };
+type Changes = {
+  runs: Change[];
+  capped: boolean;
+  loading: boolean;
+  marked: number | null;
+  markedContext?: boolean;
+};
 
 function sourceAnchor(row: HTMLElement): SourceAnchor | null {
   for (const side of ["old", "new"] as const) {
@@ -43,7 +50,7 @@ function readChanges(scope: HTMLElement, path?: string | null): Changes {
             node instanceof HTMLElement && node.dataset.reviewFlowPath === path,
         );
   if (!(host instanceof HTMLElement))
-    return { runs: [], capped: false, loading: true };
+    return { runs: [], capped: false, loading: true, marked: null };
   const lines = new Map<
     number,
     { line: number; anchor: SourceAnchor | null; row: HTMLElement }
@@ -93,14 +100,28 @@ function readChanges(scope: HTMLElement, path?: string | null): Changes {
       button.textContent?.trim() === "Show full diff",
   );
   const loading = host.querySelector("[data-review-file-loading]") !== null;
-  return { runs, capped, loading };
+  const focused = markedDiffRow(host);
+  const marked = focused?.dataset.line;
+  return {
+    runs,
+    capped,
+    loading,
+    marked: marked === undefined ? null : Number(marked),
+    markedContext: focused?.querySelector("[data-gd-focus-plain]") != null,
+  };
 }
 
 function targetChange(
   runs: Change[],
   cursor: SourceAnchor | null,
   next: boolean,
+  marked: number | null,
+  markedContext = false,
 ) {
+  if (marked !== null) {
+    const run = runs.findLastIndex((candidate) => candidate.line <= marked);
+    return runs[run + (next ? 1 : markedContext ? 0 : -1)];
+  }
   const index =
     cursor === null
       ? -1
@@ -133,12 +154,14 @@ export function PrChangesNav({
   path,
   scrollToChange,
   keyboard,
+  standalone = false,
 }: {
   contentRef: RefObject<HTMLDivElement | null>;
   disabled: boolean;
   path?: string | null;
   scrollToChange?: (target: HTMLElement) => boolean;
   keyboard?: ChangeFileNavigation;
+  standalone?: boolean;
 }) {
   const t = useT();
   const bindings = useEffectiveBindings();
@@ -146,10 +169,11 @@ export function PrChangesNav({
     runs: [],
     capped: false,
     loading: true,
+    marked: null,
   });
   const [cursor, setCursor] = useState<SourceAnchor | null>(null);
   const [edgeHint, setEdgeHint] = useState<EdgeHint | null>(null);
-  const keyboardEnabled = keyboard !== undefined;
+  const keyboardEnabled = standalone || keyboard !== undefined;
   useEffect(() => {
     const host = contentRef.current;
     if (!host) return;
@@ -158,6 +182,8 @@ export function PrChangesNav({
       setChanges((previous) =>
         previous.capped === next.capped &&
         previous.loading === next.loading &&
+        previous.marked === next.marked &&
+        previous.markedContext === next.markedContext &&
         previous.runs.length === next.runs.length &&
         previous.runs.every(
           (run, index) =>
@@ -184,19 +210,33 @@ export function PrChangesNav({
         "data-line-num",
         "data-line-old-num",
         "data-line-new-num",
+        "data-gd-focus-kind",
       ],
     });
     return () => observer.disconnect();
   }, [contentRef, path]);
 
-  const previous = targetChange(changes.runs, cursor, false);
-  const next = targetChange(changes.runs, cursor, true);
-  function reveal(target: Change) {
+  const previous = targetChange(
+    changes.runs,
+    cursor,
+    false,
+    changes.marked,
+    changes.markedContext,
+  );
+  const next = targetChange(
+    changes.runs,
+    cursor,
+    true,
+    changes.marked,
+    changes.markedContext,
+  );
+  function reveal(target: Change, forward: boolean) {
     if (scrollToChange && !scrollToChange(target.row)) return false;
     useUiStore.getState().noteUserInteraction();
     setCursor(target.anchor);
     if (!scrollToChange)
       target.row.scrollIntoView({ block: "center", inline: "nearest" });
+    focusDiffChange(target.row, forward);
     return true;
   }
 
@@ -205,8 +245,9 @@ export function PrChangesNav({
     if (disabled || !host || host.closest("[inert]")) return;
     setEdgeHint(null);
     if (keyboard?.arrival) keyboard.clearArrival();
-    const target = targetChange(readChanges(host, path).runs, cursor, forward);
-    if (target) reveal(target);
+    const { runs, marked, markedContext } = readChanges(host, path);
+    const target = targetChange(runs, cursor, forward, marked, markedContext);
+    if (target) reveal(target, forward);
   }
 
   const landKeyboardArrival = useEffectEvent((rendered: Changes) => {
@@ -215,7 +256,8 @@ export function PrChangesNav({
     const target = keyboard.arrival.forward
       ? rendered.runs[0]
       : rendered.runs.at(-1);
-    if (target && reveal(target)) keyboard.clearArrival();
+    if (target && reveal(target, keyboard.arrival.forward))
+      keyboard.clearArrival();
   });
   const arrival = keyboard?.arrival;
   useEffect(() => {
@@ -224,7 +266,7 @@ export function PrChangesNav({
 
   const onViewerKey = useEffectEvent((event: KeyboardEvent) => {
     const host = contentRef.current;
-    if (!host || disabled || !keyboard || event.defaultPrevented) return;
+    if (!host || disabled || !keyboardEnabled || event.defaultPrevented) return;
     if (
       event.isComposing ||
       event.getModifierState("AltGraph") ||
@@ -240,14 +282,17 @@ export function PrChangesNav({
       return;
     }
     const forward = !event.shiftKey;
-    const neighbor = forward ? keyboard.next : keyboard.previous;
+    const neighbor = forward ? keyboard?.next : keyboard?.previous;
     // Holding Space must neither scroll the host nor confirm a file switch.
     if (event.repeat) {
       if (changes.loading || changes.runs.length || neighbor)
         event.preventDefault();
       return;
     }
-    const { runs, capped, loading } = readChanges(host, path);
+    const { runs, capped, loading, marked, markedContext } = readChanges(
+      host,
+      path,
+    );
     if (loading && !runs.length) {
       // A pending render isn't the end of the file; retain its arrival.
       event.preventDefault();
@@ -256,15 +301,15 @@ export function PrChangesNav({
     }
     if (!runs.length && !neighbor) return;
     event.preventDefault();
-    if (keyboard.arrival) keyboard.clearArrival();
+    if (keyboard?.arrival) keyboard.clearArrival();
 
     const target =
-      cursor === null && !forward
+      cursor === null && marked === null && !forward
         ? runs.at(-1)
-        : targetChange(runs, cursor, forward);
+        : targetChange(runs, cursor, forward, marked, markedContext);
     if (target) {
       setEdgeHint(null);
-      reveal(target);
+      reveal(target, forward);
       return;
     }
     if (!neighbor || (forward && capped && runs.length)) {
@@ -277,7 +322,7 @@ export function PrChangesNav({
     ) {
       setEdgeHint(null);
       host.focus({ preventScroll: true });
-      keyboard.open(forward);
+      keyboard?.open(forward);
     } else {
       setEdgeHint({ forward, neighbor });
     }
@@ -314,12 +359,12 @@ export function PrChangesNav({
   useHotkeyAction(
     "diff-previous-change",
     () => navigate(false),
-    !disabled && previous !== undefined,
+    !standalone && !disabled && previous !== undefined,
   );
   useHotkeyAction(
     "diff-next-change",
     () => navigate(true),
-    !disabled && next !== undefined,
+    !standalone && !disabled && next !== undefined,
   );
   const wait = "Wait for the file to finish opening.";
   const nextReason = disabled
@@ -340,9 +385,11 @@ export function PrChangesNav({
         aria-label="Previous change"
         title={shortcutTitle(
           "Previous change",
-          bindings.get("diff-previous-change"),
+          standalone ? undefined : bindings.get("diff-previous-change"),
         )}
-        aria-keyshortcuts={shortcutAria(bindings.get("diff-previous-change"))}
+        aria-keyshortcuts={shortcutAria(
+          standalone ? undefined : bindings.get("diff-previous-change"),
+        )}
         disabled={disabled || previous === undefined}
         reason={disabled ? wait : "No previous change."}
         onClick={() => navigate(false)}
@@ -353,8 +400,13 @@ export function PrChangesNav({
         variant="ghost"
         size="icon-xs"
         aria-label="Next change"
-        title={shortcutTitle("Next change", bindings.get("diff-next-change"))}
-        aria-keyshortcuts={shortcutAria(bindings.get("diff-next-change"))}
+        title={shortcutTitle(
+          "Next change",
+          standalone ? undefined : bindings.get("diff-next-change"),
+        )}
+        aria-keyshortcuts={shortcutAria(
+          standalone ? undefined : bindings.get("diff-next-change"),
+        )}
         disabled={disabled || next === undefined}
         reason={nextReason}
         onClick={() => navigate(true)}

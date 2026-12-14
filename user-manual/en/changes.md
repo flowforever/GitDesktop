@@ -19,6 +19,9 @@ A file can have both staged and unstaged changes. Select the right side. With **
 
 **Fit file height** uses the same setting as MR Changes. Turn it on for continuous scrolling past sticky file headers. Turn it off to scroll within one file and keep the file toolbar above the scrollbar. Continue at the top or bottom to pull toward the neighboring file. If trackpad momentum carries you to the edge, pause and swipe again in the same direction. If a short file has no scrollbar, swipe over the code area or the blank space below it, not over the toolbar. Stop or reverse before switching to spring back without leaving the file. The viewer remembers **Diff** / **Full file** separately for the staged and unstaged copies while you browse. Conflict editors and submodule panes keep their own controls.
 
+The diff opens with a marker on the first change. Use the change arrows or Space / Shift+Space from the code area to move the marker, or click a code row to mark just that row. A stripe beside the icon spans a multi-line change.
+
+
 For an unchanged text file opened from **All files**, use the preview’s **Find in file** button or **Cmd/Ctrl+F**. Enter moves to the next match and Shift+Enter moves to the previous one. In Markdown, search looks at the selected **Source** or **Preview** view.
 
 ## Hide files from the list
