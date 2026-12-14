@@ -16,6 +16,7 @@ import {
   hasModifier,
   isEditableTarget,
   isModWheel,
+  isPinchWheel,
   isTypeaheadKey,
   isTypeaheadTarget,
 } from "@/lib/hotkeys/binding";
@@ -134,6 +135,8 @@ let toastAt = Number.NEGATIVE_INFINITY;
 // Whether the visible toast names the maximum, which a max-only change can
 // make stale.
 let toastNamesMax = false;
+const PINCH_EVENTS = ["gesturestart", "gesturechange", "gestureend"] as const;
+let controlDown = false;
 let wheelRemainder = 0;
 let wheelIdleTimer: ReturnType<typeof setTimeout> | undefined;
 let wheelPersistTimer: ReturnType<typeof setTimeout> | undefined;
@@ -688,10 +691,27 @@ export function initZoom(): void {
   // CAPTURE so a target that stops propagation (a terminal) can't swallow
   // Ctrl+wheel; non-passive because root wheel listeners default passive.
   window.addEventListener("wheel", onWheel, { passive: false, capture: true });
+  // Observe Control without consuming shortcuts, even when an editor handles
+  // the key itself. WebKit exposes pinch separately from normal scrolling.
+  window.addEventListener("keydown", trackControl, true);
+  window.addEventListener("keyup", trackControl, true);
+  window.addEventListener("blur", resetControl);
+  for (const type of PINCH_EVENTS) {
+    window.addEventListener(type, preventPinch, {
+      passive: false,
+      capture: true,
+    });
+  }
   // BUBBLE on purpose: the shortcut recorder swallows keys in capture.
   window.addEventListener("keydown", onAliasKeyDown);
   teardown.push(() => {
     window.removeEventListener("wheel", onWheel, { capture: true });
+    window.removeEventListener("keydown", trackControl, true);
+    window.removeEventListener("keyup", trackControl, true);
+    window.removeEventListener("blur", resetControl);
+    for (const type of PINCH_EVENTS) {
+      window.removeEventListener(type, preventPinch, true);
+    }
     window.removeEventListener("keydown", onAliasKeyDown);
   });
 
@@ -836,10 +856,23 @@ function scrollList(e: WheelEvent, target: Element, list: Element): void {
   scrollAxis(e.deltaX, e.deltaMode, target, list, "x");
 }
 
+function trackControl(e: KeyboardEvent): void {
+  if (e.key === "Control") controlDown = e.getModifierState("Control");
+}
+
+function resetControl(): void {
+  controlDown = false;
+}
+
+function preventPinch(e: Event): void {
+  e.preventDefault();
+}
+
 function onWheel(e: WheelEvent): void {
   // First, before any work: every wheel event waits on this listener.
   if (!isModWheel(e)) return;
   e.preventDefault();
+  if (isPinchWheel(e, controlDown)) return;
   // Over a multi-select list the gesture scrolls, leaving the zoom
   // accumulation alone.
   const list =
@@ -931,6 +964,7 @@ export function __resetZoomForTests(): void {
   toastAt = Number.NEGATIVE_INFINITY;
   toastNamesMax = false;
   wheelRemainder = 0;
+  resetControl();
   listeners.clear();
   document.documentElement.style.removeProperty("--gd-chrome-zoom");
 }
