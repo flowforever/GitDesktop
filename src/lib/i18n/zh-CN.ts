@@ -4,7 +4,8 @@ export const zhCN = {
   "Add Jira connection": "添加 Jira 连接",
   "This Jira site is already in the list.": "此 Jira 站点已在列表中。",
   "Enter the Jira Cloud account email.": "输入 Jira Cloud 账号邮箱。",
-  "Enter a Jira API token or Data Center personal access token.": "输入 Jira API Token 或 Data Center 个人访问令牌。",
+  "Enter a Jira API token or Data Center personal access token.":
+    "输入 Jira API Token 或 Data Center 个人访问令牌。",
   "Jira connection saved.": "Jira 连接已保存。",
   "Jira connection verified.": "Jira 连接验证通过。",
   "Set as default": "设为默认",
@@ -18,7 +19,8 @@ export const zhCN = {
   "Personal access token": "个人访问令牌",
   "Leave blank to reuse the saved credential": "留空以复用已有凭据",
   "Test and save": "测试并保存",
-  "Removing a connection from this list leaves existing explicit repository links and their saved credentials in place.": "从列表移除连接不会影响已明确选定它的仓库，以及其已保存的凭据。",
+  "Removing a connection from this list leaves existing explicit repository links and their saved credentials in place.":
+    "从列表移除连接不会影响已明确选定它的仓库，以及其已保存的凭据。",
   "Jira issue": "Jira 工单",
   "Loading Jira issue…": "正在加载 Jira 工单…",
   "Open in Jira": "在 Jira 中打开",

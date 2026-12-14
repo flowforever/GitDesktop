@@ -77,6 +77,7 @@ import {
   RepoIdentitySection,
 } from "./GitSection";
 import { InstructionsSection } from "./InstructionsSection";
+import { JiraConnectionsSection } from "./JiraConnectionsSection";
 import { KeyboardSection } from "./KeyboardSection";
 import { McpServersSection } from "./McpServersSection";
 import {
@@ -93,7 +94,6 @@ import {
   stagedSetFlushPlan,
   stageMcpSecretSets,
 } from "./mcp/secret-ops";
-import { JiraConnectionsSection } from "./JiraConnectionsSection";
 import { NotificationsSection } from "./NotificationsSection";
 import {
   discardActs,

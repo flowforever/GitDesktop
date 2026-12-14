@@ -96,9 +96,14 @@ export function RepoJiraDialog({
 
   // ── Connect step ──────────────────────────────────────────────────────────
   const [siteInput, setSiteInput] = useState("");
-  const siteHost = siteMode === "default"
-    ? selectableDefault
-    : disabled ? "" : managed ? siteMode.slice("site:".length) : normalizeSiteHost(siteInput);
+  const siteHost =
+    siteMode === "default"
+      ? selectableDefault
+      : disabled
+        ? ""
+        : managed
+          ? siteMode.slice("site:".length)
+          : normalizeSiteHost(siteInput);
   const [email, setEmail] = useState("");
   const [token, setToken] = useState("");
   // The account resolved this session (via Validate / Use-BB-credentials).
@@ -131,15 +136,26 @@ export function RepoJiraDialog({
   // a reopen reflects persisted state, not stale in-flight edits.
   useSeedOnOpen(open && !preference.isPending && !catalog.isPending, () => {
     const saved = preference.data ?? existingLink;
-    const selected = saved?.connectionMode === "disabled" ? "disabled"
-      : saved?.connectionMode === "default" ? "default"
-      : saved && (saved.siteHost.startsWith("https://") ||
-          catalog.data?.connections.some((c) => c.site === saved.siteHost))
-        ? `site:${saved.siteHost}`
-        : !saved && selectableDefault ? "default" : "legacy";
+    const selected =
+      saved?.connectionMode === "disabled"
+        ? "disabled"
+        : saved?.connectionMode === "default"
+          ? "default"
+          : saved &&
+              (saved.siteHost.startsWith("https://") ||
+                catalog.data?.connections.some(
+                  (c) => c.site === saved.siteHost,
+                ))
+            ? `site:${saved.siteHost}`
+            : !saved && selectableDefault
+              ? "default"
+              : "legacy";
     setSiteMode(selected);
-    if (saved && saved.connectionMode !== "disabled" &&
-        (selected !== "default" || saved.siteHost === selectableDefault)) {
+    if (
+      saved &&
+      saved.connectionMode !== "disabled" &&
+      (selected !== "default" || saved.siteHost === selectableDefault)
+    ) {
       setSiteInput(saved.siteHost);
       setProject({
         id: "",
@@ -236,18 +252,27 @@ export function RepoJiraDialog({
           ? "Paste an Atlassian API token"
           : null;
 
-  const canSave = disabled || (connected && !!project && project.key.length > 0);
-  const saveReason = disabled ? null : !connected
-    ? "Connect to your Jira site first"
-    : !project
-      ? "Pick a project to link"
-      : null;
+  const canSave =
+    disabled || (connected && !!project && project.key.length > 0);
+  const saveReason = disabled
+    ? null
+    : !connected
+      ? "Connect to your Jira site first"
+      : !project
+        ? "Pick a project to link"
+        : null;
 
-  const mode = disabled ? "disabled" : siteMode === "default" ? "default" : "explicit";
-  const dirty = !preference.data ||
+  const mode = disabled
+    ? "disabled"
+    : siteMode === "default"
+      ? "default"
+      : "explicit";
+  const dirty =
+    !preference.data ||
     (preference.data.connectionMode ?? "explicit") !== mode ||
-    (!disabled && (preference.data.siteHost !== siteHost ||
-      preference.data.projectKey !== project?.key));
+    (!disabled &&
+      (preference.data.siteHost !== siteHost ||
+        preference.data.projectKey !== project?.key));
 
   async function doSave() {
     if (!disabled && !project) return;
@@ -262,7 +287,9 @@ export function RepoJiraDialog({
       toastError(e);
       return;
     }
-    toast.success(disabled ? "Jira disabled for this repository" : `Linked ${project?.key}`);
+    toast.success(
+      disabled ? "Jira disabled for this repository" : `Linked ${project?.key}`,
+    );
     onOpenChange(false);
   }
 
@@ -290,16 +317,17 @@ export function RepoJiraDialog({
             {existingLink ? "Jira project" : "Link Jira project"}
           </DialogTitle>
           <DialogDescription>
-            Browse a Jira project's issues alongside this repository. The
-            link is stored on this device — it changes nothing on your Jira
-            site.
+            Browse a Jira project's issues alongside this repository. The link
+            is stored on this device — it changes nothing on your Jira site.
           </DialogDescription>
         </DialogHeader>
 
         <div className={cn(DIALOG_SCROLL_X_HIDDEN, "min-h-0 flex-1 space-y-4")}>
           <div className="space-y-2">
             <Label htmlFor="repo-jira-connection">Jira connection</Label>
-            <select id="repo-jira-connection" value={siteMode}
+            <select
+              id="repo-jira-connection"
+              value={siteMode}
               className="h-8 w-full rounded-md border bg-background px-2"
               onChange={(event) => {
                 setSiteMode(event.target.value);
@@ -308,34 +336,45 @@ export function RepoJiraDialog({
                 setProjectQuery("");
                 setDebouncedQuery("");
                 setConnectError(null);
-              }}>
+              }}
+            >
               <option value="legacy">Use a Jira Cloud site directly</option>
-              <option value="default">Use default connection{selectableDefault ? ` (${selectableDefault})` : " (not set)"}</option>
-              {catalog.data?.connections.map((connection) =>
-                <option key={connection.site} value={`site:${connection.site}`}>{connection.name}</option>
-              )}
+              <option value="default">
+                Use default connection
+                {selectableDefault ? ` (${selectableDefault})` : " (not set)"}
+              </option>
+              {catalog.data?.connections.map((connection) => (
+                <option key={connection.site} value={`site:${connection.site}`}>
+                  {connection.name}
+                </option>
+              ))}
               {siteMode.startsWith("site:") &&
-                !catalog.data?.connections.some((connection) => connection.site === siteHost) &&
-                <option value={siteMode}>{siteHost}</option>
-              }
+                !catalog.data?.connections.some(
+                  (connection) => connection.site === siteHost,
+                ) && <option value={siteMode}>{siteHost}</option>}
               <option value="disabled">Disable Jira for this repository</option>
             </select>
           </div>
           {managed && !disabled && !hasStored && (
-            <p className="text-xs text-muted-foreground">Connect this site in Settings → Jira connections before linking a project.</p>
+            <p className="text-xs text-muted-foreground">
+              Connect this site in Settings → Jira connections before linking a
+              project.
+            </p>
           )}
           {/* ── Connect ─────────────────────────────────────────────────── */}
-          {!managed && <div className="space-y-2">
-            <Label htmlFor="jira-site">Jira site</Label>
-            <Input
-              id="jira-site"
-              value={siteInput}
-              onChange={(e) => setSiteInput(e.target.value)}
-              placeholder="yourteam.atlassian.net"
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </div>}
+          {!managed && (
+            <div className="space-y-2">
+              <Label htmlFor="jira-site">Jira site</Label>
+              <Input
+                id="jira-site"
+                value={siteInput}
+                onChange={(e) => setSiteInput(e.target.value)}
+                placeholder="yourteam.atlassian.net"
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </div>
+          )}
 
           {summaryAccount && !managed ? (
             <div className="flex items-center gap-2 border px-3 py-2 text-xs">

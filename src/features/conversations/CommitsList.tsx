@@ -58,18 +58,37 @@ export function CommitsList({
       <div onKeyDown={onKeyDown}>
         {commits.map((c) =>
           onSelect && c.linkedSubject ? (
-            <div key={c.id} className={cn(
-              "relative border-b px-4 py-2",
-              selectedId === c.id ? "bg-accent text-accent-foreground" : "hover:bg-muted/60",
-            )}>
-              <button type="button" data-row={c.id} aria-label={c.subject}
+            <div
+              key={c.id}
+              className={cn(
+                "relative border-b px-4 py-2",
+                selectedId === c.id
+                  ? "bg-accent text-accent-foreground"
+                  : "hover:bg-muted/60",
+              )}
+            >
+              <button
+                type="button"
+                data-row={c.id}
+                aria-label={c.subject}
                 className="absolute inset-0 w-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                onClick={() => onSelect(c.id)} />
+                onClick={() => onSelect(c.id)}
+              />
               <div className="pointer-events-none relative">
-                <p className="truncate text-xs font-medium" onMouseEnter={clipTitle(c.subject)}>{c.linkedSubject}</p>
+                <p
+                  className="truncate text-xs font-medium"
+                  onMouseEnter={clipTitle(c.subject)}
+                >
+                  {c.linkedSubject}
+                </p>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
                   <span className="font-mono">{c.shortSha}</span> · {c.author}
-                  {c.date && parseableDate(c.date) && <> · <RelativeTime date={c.date} /></>}
+                  {c.date && parseableDate(c.date) && (
+                    <>
+                      {" "}
+                      · <RelativeTime date={c.date} />
+                    </>
+                  )}
                 </p>
               </div>
             </div>

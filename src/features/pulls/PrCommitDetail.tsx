@@ -1,4 +1,3 @@
-import { ReviewJiraText } from "@/features/issues/ReviewJiraLinks";
 import { CopyIcon } from "@phosphor-icons/react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DetailRail, DetailRailRow } from "@/components/detail-rail";
@@ -30,6 +29,7 @@ import {
   useSlotWidget,
 } from "@/features/diff/file-slot";
 import { FileRowActions } from "@/features/history/FileRowActions";
+import { ReviewJiraText } from "@/features/issues/ReviewJiraLinks";
 import { copyText } from "@/lib/clipboard";
 import { presentError } from "@/lib/error-summary";
 import { sectionIsBinary, splitUnifiedDiff } from "@/lib/git/diff-split";
@@ -202,7 +202,9 @@ export function PrCommitDetail({
         >
           ‹ Commits
         </Button>
-        <h2 className="text-sm font-medium"><ReviewJiraText text={commit.headline} /></h2>
+        <h2 className="text-sm font-medium">
+          <ReviewJiraText text={commit.headline} />
+        </h2>
         {commit.messageBody && (
           <pre className="max-h-24 overflow-y-auto font-mono text-xs whitespace-pre-wrap text-muted-foreground">
             <ReviewJiraText text={commit.messageBody} />

@@ -40,8 +40,13 @@ function readCatalog(raw: unknown): JiraCatalog {
   const connections: JiraConnection[] = [];
   if (Array.isArray(catalog?.connections)) {
     for (const row of catalog.connections) {
-      if (!row || (row.kind !== "cloud" && row.kind !== "data-center") ||
-          typeof row.site !== "string" || typeof row.name !== "string") continue;
+      if (
+        !row ||
+        (row.kind !== "cloud" && row.kind !== "data-center") ||
+        typeof row.site !== "string" ||
+        typeof row.name !== "string"
+      )
+        continue;
       try {
         const site = normalizeJiraConnection(row.kind, row.site);
         if (!connections.some((existing) => existing.site === site))
@@ -54,7 +59,7 @@ function readCatalog(raw: unknown): JiraCatalog {
   return {
     connections,
     defaultSite: connections.some((c) => c.site === catalog?.defaultSite)
-      ? catalog?.defaultSite ?? null
+      ? (catalog?.defaultSite ?? null)
       : null,
   };
 }
@@ -63,15 +68,22 @@ export async function getJiraCatalog(): Promise<JiraCatalog> {
   return readCatalog(await (await getStore()).get(CATALOG_KEY));
 }
 
-export async function updateJiraCatalog(update: (previous: JiraCatalog) => JiraCatalog): Promise<void> {
-  await serialize(() => withAppStoreLock(STORE_FILE, async () => {
-    await reloadRaw();
-    const store = await getStore();
-    return writeWithRollback(store, async () => {
-      await store.set(CATALOG_KEY, readCatalog(update(await getJiraCatalog())));
-      await store.save();
-    });
-  }));
+export async function updateJiraCatalog(
+  update: (previous: JiraCatalog) => JiraCatalog,
+): Promise<void> {
+  await serialize(() =>
+    withAppStoreLock(STORE_FILE, async () => {
+      await reloadRaw();
+      const store = await getStore();
+      return writeWithRollback(store, async () => {
+        await store.set(
+          CATALOG_KEY,
+          readCatalog(update(await getJiraCatalog())),
+        );
+        await store.save();
+      });
+    }),
+  );
 }
 
 const getStore = memoizedStoreLoader(STORE_FILE);
@@ -110,7 +122,11 @@ function asLink(v: unknown): JiraLink | null {
     siteHost: o.siteHost,
     projectKey: o.projectKey,
     projectName: o.projectName,
-    ...(o.connectionMode === "default" || o.connectionMode === "explicit" || o.connectionMode === "disabled" ? { connectionMode: o.connectionMode } : {}),
+    ...(o.connectionMode === "default" ||
+    o.connectionMode === "explicit" ||
+    o.connectionMode === "disabled"
+      ? { connectionMode: o.connectionMode }
+      : {}),
   };
 }
 
@@ -122,7 +138,9 @@ const preferIdentity = (id: JiraLink | undefined, legacy: JiraLink): JiraLink =>
 /** This repo's Jira link (or `null` when unlinked). Read-only path: merges in a
  *  record still under a legacy checkout-path key (folded on the next mutation),
  *  so a worktree-created link shows up right away. */
-export async function getJiraLinkPreference(repo: string): Promise<JiraLink | null> {
+export async function getJiraLinkPreference(
+  repo: string,
+): Promise<JiraLink | null> {
   const store = await getStore();
   const id = await repoIdentity(repo);
   const primary = asLink(await store.get(id));
@@ -131,9 +149,16 @@ export async function getJiraLinkPreference(repo: string): Promise<JiraLink | nu
   return asLink(await store.get(repo));
 }
 
-export function resolveJiraLink(preference: JiraLink | null, catalog: JiraCatalog): JiraLink | null {
+export function resolveJiraLink(
+  preference: JiraLink | null,
+  catalog: JiraCatalog,
+): JiraLink | null {
   if (!preference || preference.connectionMode === "disabled") return null;
-  if (preference.connectionMode === "default" && catalog.defaultSite !== preference.siteHost) return null;
+  if (
+    preference.connectionMode === "default" &&
+    catalog.defaultSite !== preference.siteHost
+  )
+    return null;
   return preference;
 }
 

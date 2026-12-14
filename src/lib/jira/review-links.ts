@@ -13,10 +13,16 @@ function jiraTextSegments(text: string, project: string): Segment[] {
   if (!/^[A-Z][A-Z0-9_]*$/i.test(project)) return [{ text }];
   const parts: Segment[] = [];
   let cursor = 0;
-  for (const match of text.matchAll(/(?<![A-Za-z0-9])([A-Za-z][A-Za-z0-9_]*)-\d+(?![A-Za-z])(?!\.\d)/g)) {
+  for (const match of text.matchAll(
+    /(?<![A-Za-z0-9])([A-Za-z][A-Za-z0-9_]*)-\d+(?![A-Za-z])(?!\.\d)/g,
+  )) {
     const i = match.index;
     const prefix = match[1];
-    if (prefix !== prefix.toUpperCase() && prefix.toUpperCase() !== project.toUpperCase()) continue;
+    if (
+      prefix !== prefix.toUpperCase() &&
+      prefix.toUpperCase() !== project.toUpperCase()
+    )
+      continue;
     if (i > cursor) parts.push({ text: text.slice(cursor, i) });
     parts.push({ text: match[0], key: match[0].toUpperCase() });
     cursor = i + match[0].length;
@@ -26,12 +32,18 @@ function jiraTextSegments(text: string, project: string): Segment[] {
 }
 
 /** Title and commit text are not rendered as Markdown. Preserve explicit links and code. */
-export function jiraPlainTextSegments(text: string, project: string): Segment[] {
+export function jiraPlainTextSegments(
+  text: string,
+  project: string,
+): Segment[] {
   const parts: Segment[] = [];
-  const protectedText = /\x60{3}[\s\S]*?(?:\x60{3}|$)|\x60[^\x60\n]+\x60|\[[^\]\n]*\]\([^\n)]*\)|https?:\/\/[^\s<>]+/g;
+  const protectedText =
+    /\x60{3}[\s\S]*?(?:\x60{3}|$)|\x60[^\x60\n]+\x60|\[[^\]\n]*\]\([^\n)]*\)|https?:\/\/[^\s<>]+/g;
   let cursor = 0;
   for (const match of text.matchAll(protectedText)) {
-    parts.push(...jiraTextSegments(text.slice(cursor, match.index), project), { text: match[0] });
+    parts.push(...jiraTextSegments(text.slice(cursor, match.index), project), {
+      text: match[0],
+    });
     cursor = match.index + match[0].length;
   }
   parts.push(...jiraTextSegments(text.slice(cursor), project));
@@ -40,7 +52,11 @@ export function jiraPlainTextSegments(text: string, project: string): Segment[] 
 
 /** Runs only on already sanitized Markdown. Existing links and code spans are
  * not candidates. Strip any user-supplied marker before inserting new links. */
-export function linkifyReviewJiraHtml(html: string, site: string, project: string): string {
+export function linkifyReviewJiraHtml(
+  html: string,
+  site: string,
+  project: string,
+): string {
   const template = document.createElement("template");
   template.innerHTML = html;
   const root = template.content;
@@ -50,7 +66,11 @@ export function linkifyReviewJiraHtml(html: string, site: string, project: strin
   const textNodes: Text[] = [];
   while (walker.nextNode()) textNodes.push(walker.currentNode as Text);
   for (const node of textNodes) {
-    if (node.parentElement?.closest("a, code, pre, kbd, samp, button, style, script, textarea"))
+    if (
+      node.parentElement?.closest(
+        "a, code, pre, kbd, samp, button, style, script, textarea",
+      )
+    )
       continue;
     const parts = jiraTextSegments(node.data, project);
     if (!parts.some((part) => part.key)) continue;

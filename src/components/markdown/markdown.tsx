@@ -1,5 +1,3 @@
-import { jiraBrowserUrl } from "@/lib/jira/connection";
-import { linkifyReviewJiraHtml, ReviewJiraLinks } from "@/lib/jira/review-links";
 import { useQueryClient } from "@tanstack/react-query";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import DOMPurify from "dompurify";
@@ -61,6 +59,11 @@ import {
   cancelFrame,
   cancelTimer,
 } from "@/lib/hover-card-timing";
+import { jiraBrowserUrl } from "@/lib/jira/connection";
+import {
+  linkifyReviewJiraHtml,
+  ReviewJiraLinks,
+} from "@/lib/jira/review-links";
 import {
   cachedLensInputsComplete,
   cachedRepoLens,
@@ -1177,8 +1180,12 @@ export function Markdown({
       // installed around this one call and removed with the refs context.
       // DOMPurify removes a hook by identity: both calls take this one closure.
       DOMPurify.addHook("afterSanitizeAttributes", neutralize);
-      const sanitized = DOMPurify.sanitize(raw, { FORBID_TAGS: ["form", "area", "map"] });
-      return jiraSite && jiraProject ? linkifyReviewJiraHtml(sanitized, jiraSite, jiraProject) : sanitized;
+      const sanitized = DOMPurify.sanitize(raw, {
+        FORBID_TAGS: ["form", "area", "map"],
+      });
+      return jiraSite && jiraProject
+        ? linkifyReviewJiraHtml(sanitized, jiraSite, jiraProject)
+        : sanitized;
     } finally {
       DOMPurify.removeHook("afterSanitizeAttributes", neutralize);
       setActiveMarkdownRefs(null);
@@ -1880,10 +1887,15 @@ export function Markdown({
     aux: boolean,
   ) {
     const jiraKey = anchor.dataset.reviewJiraKey;
-    if (jira && jiraKey && anchor.getAttribute("href") === jiraBrowserUrl(jira.site, jiraKey)) {
+    if (
+      jira &&
+      jiraKey &&
+      anchor.getAttribute("href") === jiraBrowserUrl(jira.site, jiraKey)
+    ) {
       e.preventDefault();
       closeCardNow();
-      if (aux || hasChordModifier(e)) void openUrl(jiraBrowserUrl(jira.site, jiraKey)).catch(toastError);
+      if (aux || hasChordModifier(e))
+        void openUrl(jiraBrowserUrl(jira.site, jiraKey)).catch(toastError);
       else jira.open(jiraKey);
       return;
     }

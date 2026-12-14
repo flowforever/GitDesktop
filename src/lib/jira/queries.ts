@@ -61,7 +61,11 @@ import type {
 export const JIRA_CATALOG_KEY = ["jira-connections"] as const;
 
 export function useJiraCatalog() {
-  return useQuery({ queryKey: JIRA_CATALOG_KEY, queryFn: getJiraCatalog, networkMode: "always" });
+  return useQuery({
+    queryKey: JIRA_CATALOG_KEY,
+    queryFn: getJiraCatalog,
+    networkMode: "always",
+  });
 }
 
 export function useJiraLinkPreference(repo: string, enabled: boolean) {
@@ -298,7 +302,8 @@ export function useJiraProjectSearch(site: string, query: string) {
     queryKey: ["jira-project-search", site, query] as const,
     queryFn: () => jiraProjectSearch(site, query),
     enabled: site.length > 0,
-    placeholderData: (previous, query) => query?.queryKey[1] === site ? previous : undefined,
+    placeholderData: (previous, query) =>
+      query?.queryKey[1] === site ? previous : undefined,
     staleTime: 30_000,
   });
 }

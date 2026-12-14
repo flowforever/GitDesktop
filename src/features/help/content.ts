@@ -2954,10 +2954,17 @@ local repository straight to GitLab (it creates the project, adds it as
 
 ## Jira issues
 
-Link a **Jira Cloud** project to any repository and the Issues tab gains a
-**Jira · PROJECTKEY** section. Link one from the repo **⋯** menu's **Link Jira project…**
-(pick your Jira site and a project), then browse the project's issues alongside any local
-ones. The open / closed / all filter maps to Jira's status **categories** — "To Do" and
+Add a reusable connection under **Settings → Jira connections**. Jira Cloud uses your
+site, email, and API token. Jira Data Center uses an HTTPS base URL (including its
+context path) and a personal access token. **Test and save** verifies the connection;
+credentials stay in the system keychain. Data Center project and issue views are
+read-only, and require direct network or VPN access and trusted TLS.
+
+From the repo **⋯** menu choose **Link Jira project…**, select the default or a named
+connection, and pick a project. The Issues tab gains a **Jira · PROJECTKEY** section.
+A changed default requires choosing a project on that site; explicit links stay on their
+original site. In a review, clicking a Jira key opens a preview on the linked instance;
+**Open in Jira** opens the browser. Existing links and code are unchanged. The open / closed / all filter maps to Jira's status **categories** — "To Do" and
 "In Progress" issues count as open, and anything in the **Done** category counts as closed
 — while each row still shows its real status name (e.g. *Selected for Development*,
 *In Review*, *Done*). Open an issue to read its **status**, **type**, **priority**,

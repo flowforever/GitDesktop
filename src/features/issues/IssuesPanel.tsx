@@ -32,7 +32,6 @@ import {
 import { useScopeProbeReason } from "@/features/conversations/useScopeProbeReason";
 import { presentError } from "@/lib/error-summary";
 import type { IssueStateFilter } from "@/lib/git/api";
-import { jiraBrowserUrl } from "@/lib/jira/connection";
 import {
   forgeFeatureReady,
   forgeProbeReason,
@@ -54,6 +53,7 @@ import {
 import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
 import { reloadLocalIssues } from "@/lib/issues/local";
 import { localIssueKey, useLocalIssues } from "@/lib/issues/queries";
+import { jiraBrowserUrl } from "@/lib/jira/connection";
 import {
   jiraIssuesKey,
   useJiraIssues,

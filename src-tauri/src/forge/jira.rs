@@ -183,8 +183,7 @@ fn normalize_site(site: &str) -> AppResult<String> {
         Ok(s)
     } else {
         Err(AppError::Jira(
-            "Enter your Jira Cloud site, e.g. yourteam.atlassian.net (custom domains \
-             and Server/DC aren't supported yet)."
+            "This operation requires Jira Cloud. Use a site such as yourteam.atlassian.net."
                 .into(),
         ))
     }

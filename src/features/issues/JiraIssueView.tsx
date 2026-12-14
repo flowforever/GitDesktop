@@ -68,10 +68,10 @@ import { ISSUE_SWITCH_LOADING_REASON } from "@/features/issues/RemoteIssueViewPa
 import { clipTitleFromText } from "@/lib/clip-title";
 import { presentError } from "@/lib/error-summary";
 import { type PendingRepoWrite, pendingWriteMatching } from "@/lib/git/queries";
-import { jiraBrowserUrl } from "@/lib/jira/connection";
 import type { ForgeUserRef } from "@/lib/git/types";
 import { hasChordModifier } from "@/lib/hotkeys/binding";
 import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { jiraBrowserUrl } from "@/lib/jira/connection";
 import { formatHmDelta, isValidJiraDuration } from "@/lib/jira/duration";
 import {
   type JiraWriteKind,
