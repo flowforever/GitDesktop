@@ -32,23 +32,27 @@
 }
 
 /* The marker overlays the existing number gutter, without shifting the code. */
-.gd-diff-columns [data-gd-focus-kind] {
+.gd-diff-columns:not([data-flow-current="false"] *) [data-gd-focus-kind] {
   --gd-row-marker: var(--primary);
   --gd-row-tint: color-mix(in srgb, var(--foreground) 7%, var(--background));
   font-weight: 650;
   z-index: 2;
 }
 
-.gd-diff-columns [data-gd-focus-kind="click"] {
+.gd-diff-columns:not([data-flow-current="false"] *)
+  [data-gd-focus-kind="click"] {
   --gd-row-marker: var(--muted-foreground);
 }
 
-.gd-diff-columns [data-gd-focus-kind="click"][data-gd-focus-plain],
-.gd-diff-columns [data-gd-focus-kind="click"][data-gd-focus-plain] + td {
+.gd-diff-columns:not([data-flow-current="false"] *)
+  [data-gd-focus-kind="click"][data-gd-focus-plain],
+.gd-diff-columns:not([data-flow-current="false"] *)
+  [data-gd-focus-kind="click"][data-gd-focus-plain]
+  + td {
   background-color: var(--gd-row-tint, var(--muted)) !important;
 }
 
-.gd-diff-columns [data-gd-focus-glyph] {
+.gd-diff-columns:not([data-flow-current="false"] *) [data-gd-focus-glyph] {
   position: absolute;
   z-index: 2;
   top: 4px;
@@ -58,7 +62,8 @@
   cursor: default;
 }
 
-.gd-diff-columns [data-gd-focus-glyph]::before {
+.gd-diff-columns:not([data-flow-current="false"] *)
+  [data-gd-focus-glyph]::before {
   content: "";
   pointer-events: none;
   position: absolute;
@@ -69,7 +74,7 @@
     center / contain no-repeat;
 }
 
-.gd-diff-columns [data-gd-focus-tooltip] {
+.gd-diff-columns:not([data-flow-current="false"] *) [data-gd-focus-tooltip] {
   display: none;
   position: absolute;
   z-index: 4;
@@ -89,17 +94,22 @@
   gap: 2px;
 }
 
-.gd-diff-columns [data-gd-focus-glyph]:hover > [data-gd-focus-tooltip] {
+.gd-diff-columns:not([data-flow-current="false"] *)
+  [data-gd-focus-glyph]:hover
+  > [data-gd-focus-tooltip] {
   display: grid;
 }
 
-.gd-diff-columns [data-gd-focus-tooltip] kbd {
+.gd-diff-columns:not([data-flow-current="false"] *)
+  [data-gd-focus-tooltip]
+  kbd {
   margin-inline-end: 0.5em;
   font-family: inherit;
   font-weight: 600;
 }
 
-.gd-diff-columns [data-gd-focus-range]:not(.diff-multi-select-active)::after {
+.gd-diff-columns:not([data-flow-current="false"] *)
+  [data-gd-focus-range]:not(.diff-multi-select-active)::after {
   content: "";
   position: absolute;
   pointer-events: none;
@@ -109,7 +119,9 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .gd-diff-columns [data-gd-focus-motion] > [data-gd-focus-glyph] {
+  .gd-diff-columns:not([data-flow-current="false"] *)
+    [data-gd-focus-motion]
+    > [data-gd-focus-glyph] {
     animation: gd-diff-marker-vertical 160ms cubic-bezier(0.2, 0.75, 0.25, 1)
       both;
   }
@@ -122,4 +134,10 @@
   to {
     transform: translateY(0);
   }
+}
+
+/* Nearby file cards can be mounted for smooth scrolling without showing
+   their retained selection alongside the active file marker. */
+[data-flow-current="false"] [data-gd-focus-glyph] {
+  display: none;
 }
