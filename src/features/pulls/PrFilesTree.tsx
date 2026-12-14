@@ -40,6 +40,7 @@ export type PrTreeFile =
   | { path: string; sourceOnly: true; undecodable?: boolean; entryId?: string };
 type PrFile = PrTreeFile;
 type FileTreeRow = PathTreeRow<PrFile>;
+export type PrFileListLayout = "flat" | "tree";
 type FolderState = {
   allFiles: boolean;
   defaultCollapsed: boolean;
@@ -84,6 +85,7 @@ export function PrFilesTree({
   header,
   notice,
   allFiles = false,
+  layout = "tree",
   sourceLabel = "Unchanged",
   revealRequest,
   defaultWidth,
@@ -97,6 +99,7 @@ export function PrFilesTree({
   header?: ReactNode;
   notice?: ReactNode;
   allFiles?: boolean;
+  layout?: PrFileListLayout;
   sourceLabel?: string;
   revealRequest?: { path: string; id: number };
   defaultWidth?: number;
@@ -128,8 +131,13 @@ export function PrFilesTree({
     [files],
   );
   const rows = useMemo(
-    () => visibleTreeRows(allRows, folders),
-    [allRows, folders],
+    () =>
+      layout === "tree"
+        ? visibleTreeRows(allRows, folders)
+        : allRows.flatMap((row) =>
+            row.kind === "leaf" ? [{ ...row, depth: 0 }] : [],
+          ),
+    [allRows, folders, layout],
   );
   const changedFolders = useMemo(() => {
     const paths = new Set<string>();
@@ -146,7 +154,8 @@ export function PrFilesTree({
     return paths;
   }, [allFiles, files]);
   const activeKey =
-    cursor?.selectedPath === effectivePath
+    cursor?.selectedPath === effectivePath &&
+    (layout === "tree" || !cursor.key.startsWith("folder:"))
       ? cursor.key
       : effectivePath !== null
         ? `file:${effectivePath}`
@@ -261,7 +270,7 @@ export function PrFilesTree({
   function onKeyDown(event: KeyboardEvent) {
     if (event.defaultPrevented) return;
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-      if (hasChordModifier(event)) return;
+      if (layout === "flat" || hasChordModifier(event)) return;
       const row = rows[focusIndex];
       if (!row) return;
       event.preventDefault();
@@ -305,7 +314,11 @@ export function PrFilesTree({
     const containsChanges =
       row.kind === "folder" && changedFolders.has(row.path);
     const label =
-      row.kind === "folder" ? row.label : pathBasename(row.item.path);
+      row.kind === "folder"
+        ? row.label
+        : layout === "flat"
+          ? row.item.path
+          : pathBasename(row.item.path);
     const dot = label.lastIndexOf(".");
     const suffix =
       row.kind === "leaf" && dot > 0 && label.length - dot <= 10
@@ -388,7 +401,12 @@ export function PrFilesTree({
                   />
                   <ReviewFileIcon path={row.item.path} />
                   <span className="sr-only">
-                    {row.item.path.slice(0, row.item.path.lastIndexOf("/") + 1)}
+                    {layout === "tree"
+                      ? row.item.path.slice(
+                          0,
+                          row.item.path.lastIndexOf("/") + 1,
+                        )
+                      : null}
                     <span>{label}</span>
                   </span>
                   <span
@@ -450,6 +468,7 @@ export function PrFilesTree({
       <FileRowActions
         repoPath={repoPath}
         blameRev={blameRev}
+        copyPath
         className={virtual ? "flex min-h-0 flex-1 flex-col" : undefined}
       >
         {tree}

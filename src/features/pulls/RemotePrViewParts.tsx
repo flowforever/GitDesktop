@@ -3,6 +3,8 @@ import {
   ArrowRightIcon,
   ClockIcon,
   FilesIcon,
+  ListBulletsIcon,
+  TreeStructureIcon,
 } from "@phosphor-icons/react";
 import {
   type ComponentProps,
@@ -34,6 +36,11 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   DegradedListNotice,
   useRetryFocusRescue,
@@ -111,7 +118,11 @@ import {
   PrContinuousFiles,
 } from "./PrContinuousFiles";
 import { PrFileContextMarker } from "./PrFileContextMarker";
-import { PrFilesTree, type PrTreeFile } from "./PrFilesTree";
+import {
+  type PrFileListLayout,
+  PrFilesTree,
+  type PrTreeFile,
+} from "./PrFilesTree";
 import { PrFullFileLoading } from "./PrFullFileLoading";
 import { PrImportTargetPicker } from "./PrImportTargetPicker";
 import {
@@ -256,6 +267,8 @@ export function PrFilesPane({
   const diffEntity = `${lens ?? ""}#${number ?? ""}`;
   const scopeKey = JSON.stringify([repoPath, diffEntity, blameRev ?? null]);
   const discussionExpansion = useInlineDiscussionExpansion(scopeKey);
+  const [fileListLayout, setFileListLayout] =
+    useState<PrFileListLayout>("tree");
   const ownHistory = usePrFileHistory(
     scopeKey,
     effectivePath,
@@ -474,6 +487,11 @@ export function PrFilesPane({
       id: (previous?.id ?? 0) + 1,
       active: true,
     }));
+  }
+  function changeFileListLayout(layout: PrFileListLayout) {
+    if (layout === fileListLayout) return;
+    setFileListLayout(layout);
+    if (shownPath) revealFile(shownPath);
   }
   function navigateFile(
     visit: PrFileVisit,
@@ -951,6 +969,7 @@ export function PrFilesPane({
         repoPath={repoPath}
         blameRev={blameRev}
         allFiles={scope.allFiles}
+        layout={fileListLayout}
         sourceLabel={sourceLabel}
         header={
           <div className="review-workbench-files-toolbar flex min-w-0 flex-1 items-center gap-1">
@@ -982,7 +1001,49 @@ export function PrFilesPane({
                 weight={scope.allFiles ? "fill" : "regular"}
               />
             </DisabledReasonButton>
-            <span className="ml-auto inline-flex items-center gap-1">
+            <span
+              role="group"
+              aria-label={t("File list layout")}
+              className="inline-flex shrink-0 items-center gap-1"
+            >
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      size="icon-xs"
+                      variant={
+                        fileListLayout === "flat" ? "secondary" : "ghost"
+                      }
+                      aria-label={t("Flat")}
+                      aria-pressed={fileListLayout === "flat"}
+                      onClick={() => changeFileListLayout("flat")}
+                    >
+                      <ListBulletsIcon aria-hidden />
+                    </Button>
+                  }
+                />
+                <TooltipContent>{t("Flat")}</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      size="icon-xs"
+                      variant={
+                        fileListLayout === "tree" ? "secondary" : "ghost"
+                      }
+                      aria-label={t("Tree")}
+                      aria-pressed={fileListLayout === "tree"}
+                      onClick={() => changeFileListLayout("tree")}
+                    >
+                      <TreeStructureIcon aria-hidden />
+                    </Button>
+                  }
+                />
+                <TooltipContent>{t("Tree")}</TooltipContent>
+              </Tooltip>
+            </span>
+            <span className="review-workbench-file-navigation ml-auto inline-flex shrink-0 items-center gap-1">
               <span
                 role="group"
                 aria-label="File history navigation"

@@ -6,7 +6,9 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { copyText } from "@/lib/clipboard";
 import { suppressContextMenu } from "@/lib/context-menu";
+import { useT } from "@/lib/i18n/runtime";
 import { BlameDialog } from "./BlameDialog";
 import { FileHistoryDialog } from "./FileHistoryDialog";
 
@@ -35,6 +37,7 @@ import { FileHistoryDialog } from "./FileHistoryDialog";
 export function FileRowActions({
   repoPath,
   blameRev,
+  copyPath = false,
   className,
   onKeyDown,
   children,
@@ -42,6 +45,8 @@ export function FileRowActions({
   repoPath: string;
   /** Revision to pin Blame at (commit sha or branch). Omit to hide Blame. */
   blameRev?: string;
+  /** Copies the Git path; historical files need not exist in the checkout. */
+  copyPath?: boolean;
   /** Passed to the wrapped container element. */
   className?: string;
   /** The list's arrow-key handler — preserved on the container. */
@@ -49,6 +54,7 @@ export function FileRowActions({
   /** The file rows (each carrying `data-path`). */
   children: ReactNode;
 }) {
+  const t = useT();
   // The path under the cursor when the menu opened, or null for blank space.
   const [menuPath, setMenuPath] = useState<string | null>(null);
   const [historyPath, setHistoryPath] = useState<string | null>(null);
@@ -83,6 +89,13 @@ export function FileRowActions({
         </ContextMenuTrigger>
         {menuPath && (
           <ContextMenuContent className="min-w-56">
+            {copyPath && (
+              <ContextMenuItem
+                onClick={() => void copyText(menuPath, t("Path copied"))}
+              >
+                {t("Copy file path")}
+              </ContextMenuItem>
+            )}
             <ContextMenuItem onClick={() => setHistoryPath(menuPath)}>
               View file history…
             </ContextMenuItem>
