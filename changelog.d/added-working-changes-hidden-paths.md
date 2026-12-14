@@ -1,0 +1,1 @@
+- Hide files or folders in Working changes with a right-click. Linked worktrees share these list-only rules, and the toolbar eye icon reveals hidden entries without including them in Stage all.

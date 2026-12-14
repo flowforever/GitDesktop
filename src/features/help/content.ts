@@ -101,6 +101,12 @@ the current Git status. Select unchanged files for read-only syntax-highlighted
 code and Markdown source, plain text, or a PNG, JPEG, GIF, WebP, or SVG
 preview. Changed files open their diff.
 
+The **Flat**, **Tree**, and **All files** controls use toolbar icons.
+Right-click a file or folder to hide it from the list, and use the eye icon to
+reveal and unhide hidden paths. Linked worktrees share these display rules.
+**Stage all** skips hidden files even while they are shown. Hiding does not
+change Git ignore rules or which files are already staged.
+
 Switch tabs with the number keys ({{kbd:tab-changes}} through {{kbd:tab-insights}}; see
 *Keyboard & navigation*). Issues, Discussions, Actions, and Tags need \`gh\` and a
 GitHub remote; **Findings** works on a GitHub remote with \`gh\`, a GitLab one with

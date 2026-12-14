@@ -2,8 +2,13 @@ import { Popover } from "@base-ui/react/popover";
 import {
   CaretDownIcon,
   CaretRightIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  FilesIcon,
   FunnelIcon,
+  ListBulletsIcon,
   StackIcon,
+  TreeStructureIcon,
 } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -35,10 +40,16 @@ import { Checkbox } from "@/components/ui/checkbox";
 import {
   ContextMenu,
   ContextMenuContent,
+  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { AgentActivityStrip } from "@/features/agent-progress/ActivityIndicators";
 import {
   fileActivityMarks,
@@ -137,6 +148,11 @@ import {
   parseFolderRowKey,
   rowAfterFolderLeaves,
 } from "./folder-stage-targets";
+import { HiddenWorkingPathItem } from "./HiddenWorkingPathItem";
+import {
+  useWorkingPathVisibility,
+  withoutHiddenWorkingPaths,
+} from "./hidden-working-paths";
 import {
   cursorAfterAdvance,
   dialogClaimStep,
@@ -574,6 +590,7 @@ export function ChangesPanel({
 }) {
   const t = useT();
   const status = useRepoStatus(repoPath);
+  const visibility = useWorkingPathVisibility(repoPath, active);
   const activity = useWorktreeActivity(repoPath, active);
   const queryClient = useQueryClient();
   const stage = useStage(repoPath);
@@ -738,6 +755,47 @@ export function ChangesPanel({
   });
 
   const entries = status.data?.entries ?? [];
+  const visibleEntries = useMemo(
+    () =>
+      (status.data?.entries ?? []).filter(
+        (entry) => !visibility.obscured(entry.path),
+      ),
+    [status.data?.entries, visibility.obscured],
+  );
+  const hideTarget =
+    menuTarget?.kind === "row"
+      ? {
+          path: menuTarget.entry.path,
+          folder: menuTarget.entry.path.endsWith("/"),
+        }
+      : menuTarget?.kind === "folder"
+        ? { path: menuTarget.path, folder: true }
+        : null;
+
+  useEffect(() => {
+    if (!active) return;
+    if (selectedFile && visibility.obscured(selectedFile.path))
+      clearSelectedFile();
+    if (previewPath && visibility.obscured(previewPath)) onPreview?.(null);
+  }, [
+    active,
+    selectedFile,
+    previewPath,
+    visibility.obscured,
+    clearSelectedFile,
+    onPreview,
+  ]);
+
+  useEffect(() => {
+    setSelectedKeys((prev) => {
+      const next = new Set(
+        [...prev].filter(
+          (key) => !visibility.obscured(key.slice(key.indexOf(":") + 1)),
+        ),
+      );
+      return next.size === prev.size ? prev : next;
+    });
+  }, [visibility.obscured]);
   const checkoutEvents = useMemo(
     () =>
       activity.filter((event) => sameCheckout(event.worktreePath, repoPath)),
@@ -746,6 +804,16 @@ export function ChangesPanel({
   const changedPaths = useMemo(
     () => new Set(entries.map((entry) => entry.path)),
     [entries],
+  );
+  const followableChangedPaths = useMemo(
+    () =>
+      new Set(
+        withoutHiddenWorkingPaths(
+          status.data?.entries ?? [],
+          visibility.ruleFor,
+        ).map((entry) => entry.path),
+      ),
+    [status.data?.entries, visibility.ruleFor],
   );
   const activityMarks = useMemo(
     () => fileActivityMarks(checkoutEvents, changedPaths),
@@ -859,7 +927,7 @@ export function ChangesPanel({
   } = useMemo(
     () =>
       buildChangeRows(
-        status.data?.entries ?? [],
+        visibleEntries,
         text,
         activeKinds,
         settings.data?.changesViewMode === "tree",
@@ -867,7 +935,7 @@ export function ChangesPanel({
         collapsedSections,
       ),
     [
-      status.data?.entries,
+      visibleEntries,
       text,
       activeKinds,
       settings.data?.changesViewMode,
@@ -896,7 +964,12 @@ export function ChangesPanel({
       ),
     );
   }, [navRows, onBrowseRows, repoPath, status.data, status.isPlaceholderData]);
-  const stageableUnstaged = unstagedEntries.filter(canStage);
+  // Show hidden is for inspection; it does not widen the Stage all target.
+  const bulkStageEntries = withoutHiddenWorkingPaths(
+    unstagedEntries,
+    visibility.ruleFor,
+  );
+  const stageableUnstaged = bulkStageEntries.filter(canStage);
   const nothingMatches =
     entries.length > 0 &&
     stagedEntries.length === 0 &&
@@ -910,7 +983,7 @@ export function ChangesPanel({
   // Row actions act on the selected rows' own records, so a staged row never
   // drags in its path's unstaged side or untracked twin; path-level actions
   // (stash, ignore, untrack, exclude) take each selected path once.
-  const bulk = bulkRowTargets(selectedKeys, entries);
+  const bulk = bulkRowTargets(selectedKeys, visibleEntries);
   const stageableSelected = bulk.unstagedRows.filter(canStage);
   const selectedDiscard = excludeConflicted(discardReach(bulk.unstagedRows));
   const untrackedPaths = useMemo(
@@ -2270,7 +2343,7 @@ export function ChangesPanel({
   }
 
   function stageAll() {
-    void stageSkippingSubmodules(stageableUnstaged, unstagedEntries).catch(
+    void stageSkippingSubmodules(stageableUnstaged, bulkStageEntries).catch(
       onError,
     );
   }
@@ -2839,7 +2912,13 @@ export function ChangesPanel({
   );
 
   function openActivityDiff(path: string) {
-    if (statusRefreshFailed || readFailed || mutating) return false;
+    if (
+      statusRefreshFailed ||
+      readFailed ||
+      mutating ||
+      visibility.obscured(path)
+    )
+      return false;
     const unstagedEntry = rowEntry(entries, path, false);
     const entry = unstagedEntry ?? rowEntry(entries, path, true);
     if (!entry) return false;
@@ -2855,7 +2934,7 @@ export function ChangesPanel({
     repoPath,
     active,
     events: checkoutEvents,
-    changed: changedPaths,
+    changed: followableChangedPaths,
     confirmedAt: status.dataUpdatedAt,
     blocked: statusRefreshFailed || readFailed || mutating,
     openDiff: openActivityDiff,
@@ -2999,7 +3078,9 @@ export function ChangesPanel({
             }
             reason={
               row.section === "unstaged" && stageableUnstaged.length === 0
-                ? noneStageableCopy(stageBlocks(unstagedEntries)).reason
+                ? bulkStageEntries.length === 0 && unstagedEntries.length > 0
+                  ? t("Stage all skips hidden files.")
+                  : noneStageableCopy(stageBlocks(bulkStageEntries)).reason
                 : null
             }
             onClick={row.section === "staged" ? unstageAll : stageAll}
@@ -3046,6 +3127,13 @@ export function ChangesPanel({
             title={row.path}
             className="min-w-0 flex-1"
           />
+          {visibility.ruleFor(row.path, true) && (
+            <EyeSlashIcon
+              className="size-3 shrink-0"
+              aria-label={t("Hidden in Changes")}
+              role="img"
+            />
+          )}
           <span className="shrink-0 tabular-nums">({row.count})</span>
         </div>
       );
@@ -3059,6 +3147,9 @@ export function ChangesPanel({
         disabled={mutating}
         checking={checking}
         stat={statFor(row.entry, row.staged)}
+        visibilityHidden={
+          !!visibility.ruleFor(row.entry.path, row.entry.path.endsWith("/"))
+        }
         agentMark={activityMarks.get(row.entry.path)}
         agentFollowed={
           highlight?.path === row.entry.path &&
@@ -3109,40 +3200,91 @@ export function ChangesPanel({
           <span className="mr-auto pl-1 text-xs font-semibold">
             Working changes
           </span>
-          <Button
-            size="xs"
-            variant={!treeMode ? "secondary" : "ghost"}
-            aria-pressed={!treeMode}
-            onClick={() => {
-              if (treeMode) toggleViewMode();
-            }}
-          >
-            {t("Flat")}
-          </Button>
-          <Button
-            ref={viewToggleRef}
-            size="xs"
-            aria-label="Directory tree view"
-            variant={treeMode ? "secondary" : "ghost"}
-            aria-pressed={treeMode}
-            onClick={() => {
-              if (!treeMode) toggleViewMode();
-            }}
-          >
-            {t("Tree")}
-          </Button>
-          <Button
-            size="xs"
-            variant={allFiles ? "secondary" : "outline"}
-            role="switch"
-            aria-checked={allFiles}
-            onClick={() => {
-              if (allFiles) onPreview?.(null);
-              setAllFilesRepo(allFiles ? null : repoPath);
-            }}
-          >
-            {t("All files")}
-          </Button>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  size="icon-xs"
+                  variant={!treeMode ? "secondary" : "ghost"}
+                  aria-label={t("Flat")}
+                  aria-pressed={!treeMode}
+                  onClick={() => {
+                    if (treeMode) toggleViewMode();
+                  }}
+                >
+                  <ListBulletsIcon aria-hidden />
+                </Button>
+              }
+            />
+            <TooltipContent>{t("Flat")}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  ref={viewToggleRef}
+                  size="icon-xs"
+                  variant={treeMode ? "secondary" : "ghost"}
+                  aria-label={t("Directory tree view")}
+                  aria-pressed={treeMode}
+                  onClick={() => {
+                    if (!treeMode) toggleViewMode();
+                  }}
+                >
+                  <TreeStructureIcon aria-hidden />
+                </Button>
+              }
+            />
+            <TooltipContent>{t("Tree")}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  size="icon-xs"
+                  variant={allFiles ? "secondary" : "ghost"}
+                  role="switch"
+                  aria-label={t("All files")}
+                  aria-checked={allFiles}
+                  onClick={() => {
+                    if (allFiles) onPreview?.(null);
+                    setAllFilesRepo(allFiles ? null : repoPath);
+                  }}
+                >
+                  <FilesIcon aria-hidden />
+                </Button>
+              }
+            />
+            <TooltipContent>{t("All files")}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  size="icon-xs"
+                  variant={visibility.showHidden ? "secondary" : "ghost"}
+                  role="switch"
+                  aria-label={t("Show hidden files")}
+                  aria-checked={visibility.showHidden}
+                  disabled={!visibility.ready}
+                  onClick={visibility.toggleShowHidden}
+                >
+                  {visibility.showHidden ? (
+                    <EyeIcon aria-hidden />
+                  ) : (
+                    <EyeSlashIcon aria-hidden />
+                  )}
+                </Button>
+              }
+            />
+            <TooltipContent>
+              {t(
+                visibility.showHidden
+                  ? "Hide hidden files"
+                  : "Show hidden files",
+              )}
+            </TooltipContent>
+          </Tooltip>
         </div>
         <AgentActivityStrip
           events={checkoutEvents}
@@ -3158,6 +3300,7 @@ export function ChangesPanel({
             repoPath={repoPath}
             entries={entries}
             activityMarks={activityMarks}
+            visibility={visibility}
             tree={treeMode}
             mayStage={!mutating && !statusRefreshFailed}
             chosenPath={previewPath ?? selectedFile?.path ?? null}
@@ -3294,7 +3437,7 @@ export function ChangesPanel({
                 key={repoPath}
                 flatRows={flatRows}
                 hasStaged={stagedEntries.length > 0}
-                entries={status.data?.entries}
+                entries={visibleEntries}
                 text={text}
                 activeKinds={activeKinds}
                 viewMode={viewMode}
@@ -3304,6 +3447,8 @@ export function ChangesPanel({
                 focusCursorMove={focusCursorMove}
                 tabStopKey={tabStopKey}
                 nothingMatches={nothingMatches}
+                hiddenOnly={visibleEntries.length === 0 && entries.length > 0}
+                onShowHidden={visibility.toggleShowHidden}
                 onClearFilter={() => {
                   setFilterText("");
                   setActiveKinds(new Set());
@@ -3320,6 +3465,15 @@ export function ChangesPanel({
                 renderRow={renderRow}
               />
               <ContextMenuContent className="min-w-64">
+                {hideTarget && (
+                  <>
+                    <HiddenWorkingPathItem
+                      item={hideTarget}
+                      visibility={visibility}
+                    />
+                    <ContextMenuSeparator />
+                  </>
+                )}
                 <ChangesContextMenuItems
                   target={menuTarget}
                   repoPath={repoPath}
@@ -3517,6 +3671,8 @@ function VirtualizedChangeList({
   focusCursorMove,
   tabStopKey,
   nothingMatches,
+  hiddenOnly,
+  onShowHidden,
   onClearFilter,
   onListKeyDown,
   onListFocus,
@@ -3549,6 +3705,8 @@ function VirtualizedChangeList({
   /** The list's roving tab stop, kept mounted at any scroll position. */
   tabStopKey: string | null;
   nothingMatches: boolean;
+  hiddenOnly?: boolean;
+  onShowHidden?: () => void;
   onClearFilter: () => void;
   onListKeyDown: (e: KeyboardEvent) => void;
   /** Every focus inside the list, delegated: the panel keeps its folder cursor
@@ -3754,13 +3912,17 @@ function VirtualizedChangeList({
     >
       {nothingMatches ? (
         <div className="px-2 py-8 text-center text-xs text-muted-foreground">
-          <p>No files match the filter</p>
+          <p>
+            {hiddenOnly
+              ? t("All changes are hidden.")
+              : t("No files match the filter")}
+          </p>
           <button
             type="button"
-            onClick={onClearFilter}
+            onClick={hiddenOnly ? onShowHidden : onClearFilter}
             className="mt-1 cursor-pointer font-medium underline underline-offset-2 hover:no-underline"
           >
-            Clear filter
+            {t(hiddenOnly ? "Show hidden files" : "Clear filter")}
           </button>
         </div>
       ) : (

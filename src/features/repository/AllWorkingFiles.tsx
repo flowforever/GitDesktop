@@ -1,8 +1,13 @@
-import { FileIcon, FolderIcon } from "@phosphor-icons/react";
+import { EyeSlashIcon, FileIcon, FolderIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import { Input } from "@/components/ui/input";
 import { AgentFileMark } from "@/features/agent-progress/ActivityIndicators";
 import type { FileActivityMark } from "@/features/agent-progress/activity";
@@ -12,6 +17,11 @@ import type { FileEntry } from "@/lib/git/types";
 import { useT } from "@/lib/i18n/runtime";
 import { listKeyboardNav } from "@/lib/list-keyboard-nav";
 import { cn } from "@/lib/utils";
+import { HiddenWorkingPathItem } from "./HiddenWorkingPathItem";
+import type {
+  HiddenWorkingPath,
+  WorkingPathVisibility,
+} from "./hidden-working-paths";
 
 type PathInfo = { path: string; undecodable: boolean };
 export type WorkingFile = PathInfo & { entry?: FileEntry };
@@ -75,6 +85,7 @@ export function AllWorkingFiles({
   tree,
   mayStage,
   activityMarks,
+  visibility,
   chosenPath,
   onPreview,
   onDiff,
@@ -85,6 +96,7 @@ export function AllWorkingFiles({
   tree: boolean;
   mayStage: boolean;
   activityMarks?: ReadonlyMap<string, FileActivityMark>;
+  visibility?: WorkingPathVisibility;
   chosenPath: string | null;
   onPreview: (path: string) => void;
   onDiff: (entry: FileEntry, staged: boolean) => void;
@@ -105,10 +117,14 @@ export function AllWorkingFiles({
   const [q, setQ] = useState("");
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const [active, setActive] = useState(0);
+  const [menuItem, setMenuItem] = useState<HiddenWorkingPath | null>(null);
+  const obscured = visibility?.obscured;
   const scroll = useRef<HTMLDivElement>(null);
   const rows = useMemo(() => {
-    const matches = mergeWorktreeFiles(data ?? [], entries).filter((file) =>
-      file.path.toLowerCase().includes(q.trim().toLowerCase()),
+    const matches = mergeWorktreeFiles(data ?? [], entries).filter(
+      (file) =>
+        !obscured?.(file.path) &&
+        file.path.toLowerCase().includes(q.trim().toLowerCase()),
     );
     return tree
       ? treeRows(matches, folded)
@@ -120,7 +136,7 @@ export function AllWorkingFiles({
             file,
           }),
         );
-  }, [data, entries, q, tree, folded]);
+  }, [data, entries, q, tree, folded, obscured]);
   const list = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scroll.current,
@@ -179,75 +195,115 @@ export function AllWorkingFiles({
           </Button>
         </div>
       )}
-      <div
-        ref={scroll}
-        onKeyDown={nav}
-        className="min-h-0 flex-1 overflow-auto"
-      >
-        <div className="relative" style={{ height: list.getTotalSize() }}>
-          {list.getVirtualItems().map((virtual) => {
-            const row = rows[virtual.index];
-            const entry = row.file?.entry;
-            return (
-              <div
-                key={row.id}
-                className={cn(
-                  "absolute inset-x-0 top-0 flex h-[33px] items-center gap-1 pr-1",
-                  row.file?.path === chosenPath && "bg-primary/10",
-                )}
-                style={{
-                  transform: `translateY(${virtual.start}px)`,
-                  paddingInlineStart: 5 + row.depth * 12,
-                }}
-              >
-                <button
-                  type="button"
-                  className="flex min-w-0 flex-1 items-center gap-1.5 truncate rounded-md px-1 py-1 text-left text-xs hover:bg-muted"
-                  data-inventory-row={row.id}
-                  title={row.file?.path ?? row.dir}
-                  disabled={row.file?.undecodable}
-                  aria-expanded={row.dir ? !folded.has(row.dir) : undefined}
-                  onFocus={() => setActive(virtual.index)}
-                  onClick={() => activate(row)}
+      <ContextMenu>
+        <ContextMenuTrigger
+          render={
+            <div
+              ref={scroll}
+              onKeyDown={nav}
+              className="min-h-0 flex-1 overflow-auto"
+              onContextMenuCapture={(event) => {
+                const target =
+                  event.target instanceof Element
+                    ? event.target.closest<HTMLElement>("[data-inventory-path]")
+                    : null;
+                const path = target?.dataset.inventoryPath;
+                setMenuItem(
+                  path
+                    ? {
+                        path,
+                        folder: target?.dataset.inventoryFolder === "true",
+                      }
+                    : null,
+                );
+              }}
+            />
+          }
+        >
+          <div className="relative" style={{ height: list.getTotalSize() }}>
+            {list.getVirtualItems().map((virtual) => {
+              const row = rows[virtual.index];
+              const entry = row.file?.entry;
+              const path = row.dir ?? row.file?.path ?? "";
+              const folder = !!row.dir || path.endsWith("/");
+              const hidden = visibility?.ruleFor(path, folder);
+              return (
+                <div
+                  key={row.id}
+                  data-inventory-path={path}
+                  data-inventory-folder={folder}
+                  className={cn(
+                    "absolute inset-x-0 top-0 flex h-[33px] items-center gap-1 pr-1",
+                    row.file?.path === chosenPath && "bg-primary/10",
+                  )}
+                  style={{
+                    transform: `translateY(${virtual.start}px)`,
+                    paddingInlineStart: 5 + row.depth * 12,
+                  }}
                 >
-                  {row.dir ? (
-                    <FolderIcon className="size-4 shrink-0" aria-hidden />
-                  ) : (
-                    <FileIcon className="size-4 shrink-0" aria-hidden />
-                  )}
-                  <span className="min-w-0 flex-1 truncate">{row.label}</span>
-                  {row.file && (
-                    <AgentFileMark mark={activityMarks?.get(row.file.path)} />
-                  )}
-                </button>
-                {entry?.unstaged && entry.staged && !row.file?.undecodable && (
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    onClick={() => onDiff(entry, true)}
-                    aria-label={`View staged diff for ${entry.path}`}
+                  <button
+                    type="button"
+                    className="flex min-w-0 flex-1 items-center gap-1.5 truncate rounded-md px-1 py-1 text-left text-xs hover:bg-muted"
+                    data-inventory-row={row.id}
+                    title={row.file?.path ?? row.dir}
+                    disabled={row.file?.undecodable}
+                    aria-expanded={row.dir ? !folded.has(row.dir) : undefined}
+                    onFocus={() => setActive(virtual.index)}
+                    onClick={() => activate(row)}
                   >
-                    Staged diff
-                  </Button>
-                )}
-                {entry && !row.file?.undecodable && (
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={!mayStage}
-                    onClick={() =>
-                      onToggle(entry, !entry.unstaged && !!entry.staged)
-                    }
-                    aria-label={`${!entry.unstaged && entry.staged ? "Unstage" : "Stage"} ${entry.path}`}
-                  >
-                    {!entry.unstaged && entry.staged ? "−" : "+"}
-                  </Button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
+                    {row.dir ? (
+                      <FolderIcon className="size-4 shrink-0" aria-hidden />
+                    ) : (
+                      <FileIcon className="size-4 shrink-0" aria-hidden />
+                    )}
+                    <span className="min-w-0 flex-1 truncate">{row.label}</span>
+                    {hidden && (
+                      <EyeSlashIcon
+                        className="size-3 shrink-0 text-muted-foreground"
+                        role="img"
+                        aria-label={t("Hidden in Changes")}
+                      />
+                    )}
+                    {row.file && (
+                      <AgentFileMark mark={activityMarks?.get(row.file.path)} />
+                    )}
+                  </button>
+                  {entry?.unstaged &&
+                    entry.staged &&
+                    !row.file?.undecodable && (
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        onClick={() => onDiff(entry, true)}
+                        aria-label={`View staged diff for ${entry.path}`}
+                      >
+                        Staged diff
+                      </Button>
+                    )}
+                  {entry && !row.file?.undecodable && (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      disabled={!mayStage}
+                      onClick={() =>
+                        onToggle(entry, !entry.unstaged && !!entry.staged)
+                      }
+                      aria-label={`${!entry.unstaged && entry.staged ? "Unstage" : "Stage"} ${entry.path}`}
+                    >
+                      {!entry.unstaged && entry.staged ? "−" : "+"}
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </ContextMenuTrigger>
+        {menuItem && visibility && (
+          <ContextMenuContent>
+            <HiddenWorkingPathItem item={menuItem} visibility={visibility} />
+          </ContextMenuContent>
+        )}
+      </ContextMenu>
     </div>
   );
 }
