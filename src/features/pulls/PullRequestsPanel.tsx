@@ -752,12 +752,16 @@ export function PullRequestsPanel({
 
   const {
     localCollapsed,
-    remoteCollapsed,
+    remoteCollapsed: savedRemoteCollapsed,
     toggleLocal,
     toggleRemote,
     isReviewGroupCollapsed,
     toggleReviewGroup,
   } = useCollapsedSections("pulls");
+  // Use the unfiltered inventory so search, status, and archived visibility
+  // do not add or remove the section controls.
+  const showLocalSection = (localPrs.data?.length ?? 0) > 0;
+  const remoteCollapsed = showLocalSection && savedRemoteCollapsed;
 
   // The grouping needs its own answered page: a truncated map can't say which bucket
   // the rows it dropped belong to, so it falls back to the flat list rather than
@@ -1269,6 +1273,7 @@ export function PullRequestsPanel({
         archivedLocalCount={archivedLocalCount}
         showArchived={showArchived}
         onToggleArchived={() => setShowArchived((v) => !v)}
+        showLocalSection={showLocalSection}
         localCollapsed={localCollapsed}
         remoteCollapsed={remoteCollapsed}
         onToggleLocal={toggleLocal}

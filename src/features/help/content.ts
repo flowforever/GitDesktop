@@ -1717,6 +1717,8 @@ model; resolve it with the whole-file accepts or your editor.{{/ai}}`,
 The **Merge Requests** tab ({{kbd:tab-pulls}}) retains the current state, search,
 author, label, and review filters. Opening a GitLab MR with a recognized project
 URL takes you to its Review tab. Local pull requests retain their own details.
+The **Local** section only appears when the repository has local pull requests.
+You can always use **New → Local pull request…** to create one.
 
 The tab manages GitHub PRs, GitLab merge requests,
 Bitbucket pull requests, and local PRs. (GitHub and GitLab need the matching CLI, \`gh\` or

@@ -1,0 +1,1 @@
+- Repository merge and pull request lists stay open without extra fold controls when there are no local drafts.

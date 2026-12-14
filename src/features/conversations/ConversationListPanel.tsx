@@ -292,6 +292,9 @@ export function ConversationListPanel<
   // keyboard nav over the whole list
   onListKeyDown: KeyboardEventHandler;
   // local section
+  /** When false, omit Local and use a static provider label for the sole list.
+   *  The caller must also keep remoteCollapsed false for keyboard navigation. */
+  showLocalSection?: boolean;
   stateLocal: L[];
   visibleLocal: L[];
   localKey: (item: L) => string;
@@ -473,6 +476,7 @@ export function ConversationListPanel<
     onFilterText,
     onListKeyDown,
     stateLocal,
+    showLocalSection = true,
     visibleLocal,
     localKey,
     isLocalActive,
@@ -909,14 +913,16 @@ export function ConversationListPanel<
           className="outline-none"
           onKeyDown={onListKeyDown}
         >
-          <SectionHeader
-            label="Local"
-            collapsed={localCollapsed}
-            onToggle={onToggleLocal}
-            count={visibleLocal.length}
-            className="pt-2 pb-1"
-          />
-          {!localCollapsed && (
+          {showLocalSection && (
+            <SectionHeader
+              label="Local"
+              collapsed={localCollapsed}
+              onToggle={onToggleLocal}
+              count={visibleLocal.length}
+              className="pt-2 pb-1"
+            />
+          )}
+          {showLocalSection && !localCollapsed && (
             <>
               {visibleLocal.length === 0 ? (
                 <p className="px-3 py-2 text-xs text-muted-foreground">
@@ -962,20 +968,26 @@ export function ConversationListPanel<
             </>
           )}
 
-          <SectionHeader
-            label={remoteLabel}
-            collapsed={remoteCollapsed}
-            onToggle={onToggleRemote}
-            // Omit the count while the remote section is pending/not-ready — a
-            // count then would be wrong or misleading; show it only once the
-            // list is loaded.
-            count={
-              ghReady && !ghPending && !listPending
-                ? visibleRemote.length
-                : undefined
-            }
-            className="pt-3 pb-1"
-          />
+          {showLocalSection ? (
+            <SectionHeader
+              label={remoteLabel}
+              collapsed={remoteCollapsed}
+              onToggle={onToggleRemote}
+              // Omit the count while the remote section is pending/not-ready — a
+              // count then would be wrong or misleading; show it only once the
+              // list is loaded.
+              count={
+                ghReady && !ghPending && !listPending
+                  ? visibleRemote.length
+                  : undefined
+              }
+              className="pt-3 pb-1"
+            />
+          ) : (
+            <p className="px-3 pt-2 pb-1 text-xs text-muted-foreground">
+              {remoteLabel}
+            </p>
+          )}
           {!remoteCollapsed && remoteNote && (
             <p className="px-3 pb-1 text-[11px] text-muted-foreground">
               {remoteNote}

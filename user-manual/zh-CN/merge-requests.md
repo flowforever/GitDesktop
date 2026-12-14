@@ -14,7 +14,7 @@
 
 Repo 中的 **Mine** 是分配给我或请求我评审，不等于「我发起的」。GitHub 特有的团队评审、评审分组与 Fork/Upstream 范围只在该平台或仓库支持时显示。不要用一个项目的筛选按钮推断另一个平台的设置有问题。
 
-![仓库内全宽 MR 列表及筛选控件](../assets/screenshots/core-merge-requests.webp)
+仓库有本地拉取请求时才显示 **Local** 分组。没有本地记录时，远端列表直接显示，平台名称不再是折叠按钮。仍可通过 **New → Local pull request…** 新建本地草稿。
 
 ## 从列表进评审
 
