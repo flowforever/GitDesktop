@@ -34,10 +34,11 @@ Each click of the layout button cycles horizontal → expanded vertical → coll
 
 The layout button stays next to the window controls in both layouts. Its icon
 shows the current layout. Drag the right edge of an expanded vertical
-sidebar to resize it. The app remembers the width. With the sidebar collapsed, hover or focus **My
-Works** to reveal its queues. Select a queue to open My Works without expanding
-the sidebar. Use the arrow keys and Enter to select. Press Escape, click
-outside the menu, or open an MR to close it.
+sidebar to resize it. The app remembers the width. With the sidebar collapsed,
+hover over **My Works** to reveal its queues. Move the pointer off the icon
+and menu to dismiss it. Clicking the icon only switches to My Works.
+Keyboard focus or Right Arrow opens the menu; use the arrow keys and Enter
+to select a queue. Escape, an outside click, or opening an MR closes it.
 
 **Team Merge Requests** is the default label-based custom filter. Its existing labels carry over. In **Work queues**, choose **Add filter**, name it, and enter up to six GitLab labels (one per line). A request matches if it has any of those labels. Select a custom queue and choose **Edit filter** to rename, update, or remove it. When the queues are collapsed, **Add filter** is next to the queue picker in My Works.
 

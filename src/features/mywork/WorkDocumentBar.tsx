@@ -387,7 +387,10 @@ export function WorkDocumentBar({
     start: number;
     next: number;
   } | null>(null);
-  const [queuesOpen, setQueuesOpen] = useState(false);
+  const [queueTrigger, setQueueTrigger] = useState<
+    "pointer" | "keyboard" | null
+  >(null);
+  const queuesOpen = queueTrigger !== null;
   const homeButton = useRef<HTMLButtonElement>(null);
   const flyoutRow = useRef<HTMLDivElement>(null);
   const closeTimer = useRef<number | undefined>(undefined);
@@ -399,7 +402,7 @@ export function WorkDocumentBar({
   const dismissFlyout = useCallback(
     (restoreFocus = false) => {
       cancelClose();
-      setQueuesOpen(false);
+      setQueueTrigger(null);
       if (restoreFocus) {
         suppressFlyoutFocus.current = true;
         homeButton.current?.focus({ preventScroll: true });
@@ -600,13 +603,24 @@ export function WorkDocumentBar({
         vertical ? "work-vertical-fixed-row" : "contents",
         id === "home" && flyoutAvailable && "work-queue-flyout-anchor",
       )}
+      onBlur={
+        id === "home" && flyoutAvailable
+          ? (event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) {
+                setQueueTrigger((trigger) =>
+                  trigger === "keyboard" ? null : trigger,
+                );
+              }
+            }
+          : undefined
+      }
       onPointerEnter={
         id === "home" && flyoutAvailable
           ? (event) => {
               if (event.pointerType !== "mouse" && event.pointerType !== "pen")
                 return;
               cancelClose();
-              setQueuesOpen(true);
+              setQueueTrigger("pointer");
             }
           : undefined
       }
@@ -617,11 +631,10 @@ export function WorkDocumentBar({
                 return;
               cancelClose();
               closeTimer.current = window.setTimeout(() => {
-                if (
-                  !flyoutRow.current?.contains(document.activeElement) &&
-                  !flyoutRow.current?.matches(":hover")
-                )
-                  dismissFlyout();
+                // Pointer-opened menus follow hover even if the tab kept focus.
+                setQueueTrigger((trigger) =>
+                  trigger === "pointer" ? null : trigger,
+                );
               }, 160);
             }
           : undefined
@@ -652,16 +665,13 @@ export function WorkDocumentBar({
             }
             onFocus={
               id === "home" && flyoutAvailable
-                ? () => {
-                    if (!suppressFlyoutFocus.current) setQueuesOpen(true);
-                  }
-                : undefined
-            }
-            onBlur={
-              id === "home" && flyoutAvailable
                 ? (event) => {
-                    if (!flyoutRow.current?.contains(event.relatedTarget))
-                      dismissFlyout();
+                    if (
+                      !suppressFlyoutFocus.current &&
+                      event.currentTarget.matches(":focus-visible")
+                    ) {
+                      setQueueTrigger((trigger) => trigger ?? "keyboard");
+                    }
                   }
                 : undefined
             }
@@ -683,7 +693,7 @@ export function WorkDocumentBar({
                     ) {
                       event.preventDefault();
                       event.stopPropagation();
-                      setQueuesOpen(true);
+                      setQueueTrigger("keyboard");
                       requestAnimationFrame(() => {
                         flyoutRow.current
                           ?.querySelector<HTMLElement>('[role="menuitemradio"]')

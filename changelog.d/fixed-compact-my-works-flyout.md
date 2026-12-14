@@ -1,0 +1,1 @@
+- The collapsed My Works queue menu now follows pointer hover and no longer stays over the MR after clicking the My Works tab.
