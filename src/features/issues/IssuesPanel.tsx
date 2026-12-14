@@ -53,6 +53,7 @@ import {
 import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
 import { reloadLocalIssues } from "@/lib/issues/local";
 import { localIssueKey, useLocalIssues } from "@/lib/issues/queries";
+import { jiraBrowserUrl } from "@/lib/jira/connection";
 import {
   jiraIssuesKey,
   useJiraIssues,
@@ -709,7 +710,7 @@ export function IssuesPanel({ repoPath }: { repoPath: string }) {
                     className="cursor-pointer text-muted-foreground"
                     onClick={() =>
                       openUrl(
-                        `https://${link.siteHost}/browse/${link.projectKey}`,
+                        jiraBrowserUrl(link.siteHost, link.projectKey),
                       ).catch(toastError)
                     }
                     title={`Open ${link.projectKey} in Jira`}

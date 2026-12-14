@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { RelativeTime } from "@/components/relative-time";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { clipTitle } from "@/lib/clip-title";
@@ -9,6 +10,7 @@ import { cn } from "@/lib/utils";
 export interface CommitRow {
   id: string;
   subject: string;
+  linkedSubject?: ReactNode;
   shortSha: string;
   author: string;
   date?: string | null;
@@ -55,7 +57,42 @@ export function CommitsList({
     <ScrollArea className="min-h-0 flex-1 overflow-hidden">
       <div onKeyDown={onKeyDown}>
         {commits.map((c) =>
-          onSelect ? (
+          onSelect && c.linkedSubject ? (
+            <div
+              key={c.id}
+              className={cn(
+                "relative border-b px-4 py-2",
+                selectedId === c.id
+                  ? "bg-accent text-accent-foreground"
+                  : "hover:bg-muted/60",
+              )}
+            >
+              <button
+                type="button"
+                data-row={c.id}
+                aria-label={c.subject}
+                className="absolute inset-0 w-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                onClick={() => onSelect(c.id)}
+              />
+              <div className="pointer-events-none relative">
+                <p
+                  className="truncate text-xs font-medium"
+                  onMouseEnter={clipTitle(c.subject)}
+                >
+                  {c.linkedSubject}
+                </p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  <span className="font-mono">{c.shortSha}</span> · {c.author}
+                  {c.date && parseableDate(c.date) && (
+                    <>
+                      {" "}
+                      · <RelativeTime date={c.date} />
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+          ) : onSelect ? (
             <button
               type="button"
               key={c.id}

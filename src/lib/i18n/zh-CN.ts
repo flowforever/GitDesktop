@@ -1,5 +1,29 @@
 // App-owned strings only. Keep the English key stable when editing a translation.
 export const zhCN = {
+  "Jira connections": "Jira 连接",
+  "Add Jira connection": "添加 Jira 连接",
+  "This Jira site is already in the list.": "此 Jira 站点已在列表中。",
+  "Enter the Jira Cloud account email.": "输入 Jira Cloud 账号邮箱。",
+  "Enter a Jira API token or Data Center personal access token.":
+    "输入 Jira API Token 或 Data Center 个人访问令牌。",
+  "Jira connection saved.": "Jira 连接已保存。",
+  "Jira connection verified.": "Jira 连接验证通过。",
+  "Set as default": "设为默认",
+  "Test connection": "测试连接",
+  "Remove from list": "从列表移除",
+  "Instance type": "实例类型",
+  "Display name": "显示名称",
+  "Jira site": "Jira 站点",
+  "Atlassian account email": "Atlassian 账号邮箱",
+  "API token": "API Token",
+  "Personal access token": "个人访问令牌",
+  "Leave blank to reuse the saved credential": "留空以复用已有凭据",
+  "Test and save": "测试并保存",
+  "Removing a connection from this list leaves existing explicit repository links and their saved credentials in place.":
+    "从列表移除连接不会影响已明确选定它的仓库，以及其已保存的凭据。",
+  "Jira issue": "Jira 工单",
+  "Loading Jira issue…": "正在加载 Jira 工单…",
+  "Open in Jira": "在 Jira 中打开",
   "GitLab file changes": "GitLab 文件改动",
   "This file’s diff wasn’t loaded with the merge request.":
     "此文件的差异未随合并请求加载。",

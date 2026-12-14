@@ -482,12 +482,13 @@ export const capabilities: Capability[] = [
   },
   {
     group: "Forges & trackers",
-    label: "Jira Cloud — link a project, browse & work issues in-app",
+    label: "Jira connections — manage Cloud and read-only Data Center projects",
     highlight: true,
   },
   {
     group: "Forges & trackers",
-    label: "Jira keys in branches, commits & PRs link back to the Issues tab",
+    label:
+      "Open Jira tickets directly from review titles, discussions, and commits",
   },
 
   // — Issues & discussions —

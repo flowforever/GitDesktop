@@ -5,6 +5,7 @@ import {
   reloadToleratingEmptyStore,
 } from "@/lib/plugin-store";
 import { writeWithRollback } from "@/lib/plugin-store-rollback";
+import { type JiraConnectionKind, normalizeJiraConnection } from "./connection";
 
 /** A repo's link to a Jira project. Personal app-data — never written into the
  *  repo itself — keyed by the repo's worktree-stable identity so the link is
@@ -16,10 +17,75 @@ export interface JiraLink {
   projectKey: string;
   /** The project's display name, cached for the section header + picker. */
   projectName: string;
+  connectionMode?: "default" | "explicit" | "disabled";
 }
 
 // Personal app-data — one link per repo, keyed by repo identity.
 const STORE_FILE = "jira-links.json";
+const CATALOG_KEY = "__jira_connections_v1__";
+
+export interface JiraConnection {
+  site: string;
+  kind: JiraConnectionKind;
+  name: string;
+}
+
+export interface JiraCatalog {
+  connections: JiraConnection[];
+  defaultSite: string | null;
+}
+
+function readCatalog(raw: unknown): JiraCatalog {
+  const catalog = raw as Partial<JiraCatalog> | undefined;
+  const connections: JiraConnection[] = [];
+  if (Array.isArray(catalog?.connections)) {
+    for (const row of catalog.connections) {
+      if (
+        !row ||
+        (row.kind !== "cloud" && row.kind !== "data-center") ||
+        typeof row.site !== "string" ||
+        typeof row.name !== "string"
+      )
+        continue;
+      try {
+        const site = normalizeJiraConnection(row.kind, row.site);
+        if (!connections.some((existing) => existing.site === site))
+          connections.push({ site, kind: row.kind, name: row.name });
+      } catch {
+        // Bad hand-edited rows cannot become credential destinations.
+      }
+    }
+  }
+  return {
+    connections,
+    defaultSite: connections.some((c) => c.site === catalog?.defaultSite)
+      ? (catalog?.defaultSite ?? null)
+      : null,
+  };
+}
+
+export async function getJiraCatalog(): Promise<JiraCatalog> {
+  return readCatalog(await (await getStore()).get(CATALOG_KEY));
+}
+
+export async function updateJiraCatalog(
+  update: (previous: JiraCatalog) => JiraCatalog,
+): Promise<void> {
+  await serialize(() =>
+    withAppStoreLock(STORE_FILE, async () => {
+      await reloadRaw();
+      const store = await getStore();
+      return writeWithRollback(store, async () => {
+        await store.set(
+          CATALOG_KEY,
+          readCatalog(update(await getJiraCatalog())),
+        );
+        await store.save();
+      });
+    }),
+  );
+}
+
 const getStore = memoizedStoreLoader(STORE_FILE);
 
 // Serialize every read-modify-write on this store (and the reload) through one
@@ -56,6 +122,11 @@ function asLink(v: unknown): JiraLink | null {
     siteHost: o.siteHost,
     projectKey: o.projectKey,
     projectName: o.projectName,
+    ...(o.connectionMode === "default" ||
+    o.connectionMode === "explicit" ||
+    o.connectionMode === "disabled"
+      ? { connectionMode: o.connectionMode }
+      : {}),
   };
 }
 
@@ -67,13 +138,35 @@ const preferIdentity = (id: JiraLink | undefined, legacy: JiraLink): JiraLink =>
 /** This repo's Jira link (or `null` when unlinked). Read-only path: merges in a
  *  record still under a legacy checkout-path key (folded on the next mutation),
  *  so a worktree-created link shows up right away. */
-export async function getJiraLink(repo: string): Promise<JiraLink | null> {
+export async function getJiraLinkPreference(
+  repo: string,
+): Promise<JiraLink | null> {
   const store = await getStore();
   const id = await repoIdentity(repo);
   const primary = asLink(await store.get(id));
   if (primary) return primary;
   if (id === repo) return null;
   return asLink(await store.get(repo));
+}
+
+export function resolveJiraLink(
+  preference: JiraLink | null,
+  catalog: JiraCatalog,
+): JiraLink | null {
+  if (!preference || preference.connectionMode === "disabled") return null;
+  if (
+    preference.connectionMode === "default" &&
+    catalog.defaultSite !== preference.siteHost
+  )
+    return null;
+  return preference;
+}
+
+export async function getJiraLink(repo: string): Promise<JiraLink | null> {
+  const preference = await getJiraLinkPreference(repo);
+  if (preference?.connectionMode !== "default")
+    return preference?.connectionMode === "disabled" ? null : preference;
+  return resolveJiraLink(preference, await getJiraCatalog());
 }
 
 /** Identity store key for `repo` (`identity` resolved before the store lock),

@@ -11,6 +11,7 @@
 //! written via [`md_to_adf`].
 
 mod adf;
+mod data_center;
 mod md_to_adf;
 
 use std::sync::OnceLock;
@@ -159,6 +160,18 @@ struct JiraCredentials {
 /// `^[a-z0-9-]+\.atlassian\.net$` — v1 is Jira Cloud only, and this also prevents
 /// sending the token to an arbitrary host. Returns the bare host (e.g.
 /// `yourteam.atlassian.net`) or a clear error.
+fn data_center_site(site: &str) -> AppResult<Option<String>> {
+    if normalize_site(site).is_ok() || !site.trim().starts_with("https://") {
+        return Ok(None);
+    }
+    data_center::site(site).map(Some)
+}
+
+fn browser_url(site: &str, key: &str) -> String {
+    if site.starts_with("https://") { format!("{site}/browse/{key}") }
+    else { format!("https://{site}/browse/{key}") }
+}
+
 fn normalize_site(site: &str) -> AppResult<String> {
     let s = site.trim();
     let s = s
@@ -170,8 +183,7 @@ fn normalize_site(site: &str) -> AppResult<String> {
         Ok(s)
     } else {
         Err(AppError::Jira(
-            "Enter your Jira Cloud site, e.g. yourteam.atlassian.net (custom domains \
-             and Server/DC aren't supported yet)."
+            "This operation requires Jira Cloud. Use a site such as yourteam.atlassian.net."
                 .into(),
         ))
     }
@@ -603,6 +615,8 @@ struct JiraUser {
     #[serde(default)]
     account_id: Option<String>,
     #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
     display_name: Option<String>,
     #[serde(default)]
     email_address: Option<String>,
@@ -631,7 +645,7 @@ impl JiraUser {
     /// (id empty) — callers surface it as an unattributed ref rather than dropping it.
     fn to_ref(&self) -> ForgeUserRef {
         ForgeUserRef {
-            id: self.account_id.clone().unwrap_or_default(),
+            id: self.account_id.clone().or_else(|| self.name.clone()).unwrap_or_default(),
             label: self.display_name.clone().unwrap_or_default(),
             avatar_url: self.avatar_url(),
             is_bot: false,
@@ -665,7 +679,7 @@ pub struct JiraStoredAccount {
 fn account_info_from_myself(me: JiraUser, email_fallback: &str) -> JiraAccountInfo {
     JiraAccountInfo {
         display_name: me.display_name.clone().unwrap_or_default(),
-        account_id: me.account_id.clone().unwrap_or_default(),
+        account_id: me.account_id.clone().or_else(|| me.name.clone()).unwrap_or_default(),
         avatar_url: me.avatar_url(),
         email: me
             .email_address
@@ -874,6 +888,11 @@ async fn persist_account(
 /// written if validation fails), then store email/token + the resolved base and return
 /// the account info (never the token).
 pub async fn set_account(site: &str, email: &str, token: &str) -> AppResult<JiraAccountInfo> {
+    if email.trim().is_empty() {
+        if let Some(base) = data_center_site(site)? {
+            return data_center::connect(&base, token).await;
+        }
+    }
     let site = normalize_site(site)?;
     let email = email.trim().to_string();
     let token = token.trim().to_string();
@@ -987,6 +1006,9 @@ fn specialize_reuse_error(err: AppError) -> AppError {
 /// The stored account for a site (keyring existence read ONLY — no network). `None`
 /// when no token is stored. The token is never returned.
 pub async fn account(site: &str) -> AppResult<Option<JiraStoredAccount>> {
+    if let Some(base) = data_center_site(site)? {
+        return data_center::account(&base).await;
+    }
     let site = normalize_site(site)?;
     tauri::async_runtime::spawn_blocking(move || {
         let email = crate::secrets::read_forge_secret(&site, KEY_EMAIL)?;
@@ -1005,6 +1027,9 @@ pub async fn account(site: &str) -> AppResult<Option<JiraStoredAccount>> {
 /// Disconnect a Jira account for a site — delete all three keyring entries (email, token,
 /// and the resolved `api_base` mode; a missing entry is tolerated).
 pub async fn clear_account(site: &str) -> AppResult<()> {
+    if let Some(base) = data_center_site(site)? {
+        return data_center::clear(&base).await;
+    }
     let site = normalize_site(site)?;
     tauri::async_runtime::spawn_blocking(move || {
         crate::secrets::delete_forge_secret(&site, KEY_EMAIL)?;
@@ -1020,6 +1045,9 @@ pub async fn clear_account(site: &str) -> AppResult<()> {
 /// (site-direct or gateway — resolved at connect time). Distinct errors for
 /// no-creds-stored (via [`load_credentials`]) / 401 / 403 (via [`http_error`]).
 pub async fn validate(site: &str) -> AppResult<JiraAccountInfo> {
+    if let Some(base) = data_center_site(site)? {
+        return data_center::validate(&base).await;
+    }
     let site = normalize_site(site)?;
     let creds = load_credentials(&site).await?;
     let email = creds.email.clone();
@@ -1063,6 +1091,16 @@ struct JiraProjectRaw {
 /// Search projects for the picker — `GET /rest/api/3/project/search?query=&maxResults=50`,
 /// a single page. `query` is percent-encoded into the query string.
 pub async fn project_search(site: &str, query: &str) -> AppResult<Vec<JiraProject>> {
+    if let Some(base) = data_center_site(site)? {
+        let rows: Vec<JiraProjectRaw> = data_center::get(&base, "project", &[]).await?;
+        let query = query.trim().to_lowercase();
+        return Ok(rows.into_iter().filter_map(|row| {
+            let key = row.key?;
+            let name = row.name.unwrap_or_else(|| key.clone());
+            (key.to_lowercase().contains(&query) || name.to_lowercase().contains(&query))
+                .then(|| JiraProject { id: row.id.unwrap_or_default(), key, name, avatar_url: String::new() })
+        }).take(MAX_RESULTS as usize).collect());
+    }
     let site = normalize_site(site)?;
     let creds = load_credentials(&site).await?;
     let path = format!(
@@ -1282,7 +1320,7 @@ fn map_issue_info(
         parent: extract_parent(&fields),
         components: extract_named_array(&fields, "components"),
         fix_versions: extract_named_array(&fields, "fixVersions"),
-        url: format!("https://{site}/browse/{key}"),
+        url: browser_url(site, &key),
         key,
     })
 }
@@ -1774,6 +1812,17 @@ pub async fn issue_list(
     project_key: &str,
     state: &str,
 ) -> AppResult<Vec<JiraIssueInfo>> {
+    if let Some(base) = data_center_site(site)? {
+        let jql = build_list_jql(project_key, state)?;
+        let map = crate::jira_field_maps::SiteFieldMap::default();
+        let fields = list_fields_for(&map).join(",");
+        let limit = MAX_RESULTS.to_string();
+        let response: JiraSearchResponse = data_center::get(
+            &base, "search", &[("jql", &jql), ("fields", &fields), ("maxResults", &limit)]
+        ).await?;
+        return Ok(response.issues.iter().take(MAX_RESULTS as usize)
+            .filter_map(|issue| map_issue_info(&base, issue, &map)).collect());
+    }
     let site = normalize_site(site)?;
     // Grammar-validate the key and build the JQL BEFORE any network call.
     let jql = build_list_jql(project_key, state)?;
@@ -1897,6 +1946,10 @@ pub struct JiraIssueDetails {
 /// [`JiraComment`], converting its ADF `body` to markdown. Used both for the embedded
 /// comment list and for the single comment a `POST …/comment` returns. Defensive: every
 /// field degrades to empty/None.
+fn read_jira_body(body: &Value) -> String {
+    body.as_str().map(str::to_string).unwrap_or_else(|| adf::adf_to_markdown(body))
+}
+
 fn map_comment(c: &Value) -> JiraComment {
     JiraComment {
         id: c
@@ -1905,7 +1958,7 @@ fn map_comment(c: &Value) -> JiraComment {
             .unwrap_or("")
             .to_string(),
         author: parse_user(c.get("author")),
-        body_md: c.get("body").map(adf::adf_to_markdown).unwrap_or_default(),
+        body_md: c.get("body").map(read_jira_body).unwrap_or_default(),
         created_at: c
             .get("created")
             .and_then(Value::as_str)
@@ -2023,28 +2076,44 @@ fn worklogs_total_of(fields: &Value) -> u64 {
 /// `GET /rest/api/3/issue/<key>?fields=…`. The description + comment bodies (ADF) are
 /// converted to markdown; every nullable field degrades to `None`/empty.
 pub async fn issue_view(site: &str, key: &str) -> AppResult<JiraIssueDetails> {
-    let site = normalize_site(site)?;
+    let dc = data_center_site(site)?;
+    let site = match &dc {
+        Some(base) => base.clone(),
+        None => normalize_site(site)?,
+    };
     if !is_valid_issue_key(key) {
         return Err(AppError::InvalidArgument(format!(
             "invalid Jira issue key: {key}"
         )));
     }
-    let creds = load_credentials(&site).await?;
+    let creds = if dc.is_none() { Some(load_credentials(&site).await?) } else { None };
     // Lazy field-map discovery (never errors); the issue key's prefix is the project key
     // for the board override.
-    let map = resolve_site_map(&creds, &site, project_key_of_issue(key)).await;
+    let map = match &creds {
+        Some(creds) => resolve_site_map(creds, &site, project_key_of_issue(key)).await,
+        None => crate::jira_field_maps::SiteFieldMap::default(),
+    };
     let custom = detail_custom_fields_suffix(&map);
     let path = format!(
         "issue/{key}?fields=summary,description,status,issuetype,priority,assignee,\
          reporter,labels,created,updated,duedate,resolution,parent,components,fixVersions,\
          comment,timetracking,worklog{custom}"
     );
-    let issue: Value = get_json(&creds, &path, "issue").await?;
+    let issue: Value = match &creds {
+        Some(creds) => get_json(creds, &path, "issue").await?,
+        None => {
+            let fields = path.split_once("?fields=").map(|(_, fields)| fields).unwrap_or("");
+            data_center::get(&site, &format!("issue/{key}"), &[("fields", fields)]).await?
+        }
+    };
     let fields = issue.get("fields").cloned().unwrap_or(Value::Null);
 
     // The caller's accountId (cached per site), for own-comment UX gating. Best-effort —
     // any failure yields None and the issue view still succeeds.
-    let viewer_account_id = resolve_viewer_account_id(&creds, &site).await;
+    let viewer_account_id = match &creds {
+        Some(creds) => resolve_viewer_account_id(creds, &site).await,
+        None => None,
+    };
 
     let CommonIssueFields {
         summary,
@@ -2059,7 +2128,7 @@ pub async fn issue_view(site: &str, key: &str) -> AppResult<JiraIssueDetails> {
     let description_md = fields
         .get("description")
         .filter(|d| !d.is_null())
-        .map(adf::adf_to_markdown)
+        .map(read_jira_body)
         .unwrap_or_default();
 
     Ok(JiraIssueDetails {
@@ -2094,7 +2163,7 @@ pub async fn issue_view(site: &str, key: &str) -> AppResult<JiraIssueDetails> {
         fix_versions: extract_named_array(&fields, "fixVersions"),
         description_md,
         comments: map_comments(&fields),
-        url: format!("https://{site}/browse/{key}"),
+        url: browser_url(&site, key),
         key: key.to_string(),
         viewer_account_id,
         time_tracking: parse_time_tracking(&fields),
@@ -2540,7 +2609,7 @@ pub async fn user_search(site: &str, key: &str, query: &str) -> AppResult<Vec<Fo
 }
 
 /// The per-project permissions the frontend uses to gate write actions.
-#[derive(Serialize)]
+#[derive(Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct JiraProjectPermissions {
     pub add_comments: bool,
@@ -2610,6 +2679,9 @@ fn parse_permissions(body: &Value) -> JiraProjectPermissions {
 /// `permissions.<KEY>.havePermission == true`; a missing/malformed key defaults to
 /// `false` rather than erroring the whole probe.
 pub async fn permissions(site: &str, project_key: &str) -> AppResult<JiraProjectPermissions> {
+    if data_center_site(site)?.is_some() {
+        return Ok(JiraProjectPermissions::default());
+    }
     let site = normalize_site(site)?;
     if !is_valid_project_key(project_key) {
         return Err(AppError::InvalidArgument(format!(

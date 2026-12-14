@@ -112,6 +112,11 @@ const EXCLUDED = [
     reason: "Jira",
   },
   {
+    file: "src/features/issues/ReviewJiraLinks.tsx",
+    snippet: "{issue.data.descriptionMd}",
+    reason: "Jira, never a forge-hosted Markdown body",
+  },
+  {
     file: "src/features/security-findings/FindingDetailView.tsx",
     snippet: "{alert.description}",
     reason: "security advisory",

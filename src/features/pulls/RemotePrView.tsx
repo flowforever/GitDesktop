@@ -116,6 +116,10 @@ import {
 } from "@/features/diff/DiffTextSearch";
 import { AssigneesPopover } from "@/features/issues/IssueMetaPickers";
 import { JiraRefRow } from "@/features/issues/JiraRefRow";
+import {
+  ReviewJiraProvider,
+  ReviewJiraText,
+} from "@/features/issues/ReviewJiraLinks";
 import { ReviewBranchCopy } from "@/features/pulls/ReviewBranchCopy";
 import { PROMOTION_BLOCKS_CHECKOUT } from "@/features/repository/checkout-copy";
 import { TabPanel } from "@/features/repository/TabPanel";
@@ -3617,65 +3621,74 @@ export function RemotePrView({
     content: ReactNode,
     sidebar?: ReactNode,
     chrome?: ReactNode,
-  ) => (
-    <div
-      ref={setHostNode}
-      tabIndex={-1}
-      data-review-keyboard=""
-      className="review-workbench flex h-full min-h-0 flex-col outline-none"
-      {...heldParentProps(hold.holding)}
-    >
-      <HeldFrame
-        holding={hold.holding}
-        className="flex h-full min-h-0 flex-col"
+  ) => {
+    const pane = (
+      <div
+        ref={setHostNode}
+        tabIndex={-1}
+        data-review-keyboard=""
+        className="review-workbench flex h-full min-h-0 flex-col outline-none"
+        {...heldParentProps(hold.holding)}
       >
-        <div className="review-workbench-panes flex min-h-0 flex-1">
-          <div
-            ref={chatCodeHostRef}
-            className="relative flex min-h-0 min-w-0 flex-1 flex-col"
-          >
-            {chrome}
-            {reviewKeyboardActive && (
-              <DiffTextSearch
-                key={section}
-                ref={pageFind}
-                scope={
-                  section === "files" ||
-                  (section === "commits" && selectedCommitOid)
-                    ? "diff"
-                    : "review"
-                }
-                contentRef={reviewSearchRef}
-                onGlobalSearch={(seed) => allFind.current?.show(seed) ?? false}
+        <HeldFrame
+          holding={hold.holding}
+          className="flex h-full min-h-0 flex-col"
+        >
+          <div className="review-workbench-panes flex min-h-0 flex-1">
+            <div
+              ref={chatCodeHostRef}
+              className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+            >
+              {chrome}
+              {reviewKeyboardActive && (
+                <DiffTextSearch
+                  key={section}
+                  ref={pageFind}
+                  scope={
+                    section === "files" ||
+                    (section === "commits" && selectedCommitOid)
+                      ? "diff"
+                      : "review"
+                  }
+                  contentRef={reviewSearchRef}
+                  onGlobalSearch={(seed) =>
+                    allFind.current?.show(seed) ?? false
+                  }
+                />
+              )}
+              <div ref={reviewSearchRef} className="contents">
+                <SuppressNestedDiffSearch>
+                  <ReviewComparisonContext
+                    value={{ comparison: visibleComparison, held: newRevision }}
+                  >
+                    <ReviewMrLinkContext value={routeReviewLink}>
+                      {content}
+                    </ReviewMrLinkContext>
+                  </ReviewComparisonContext>
+                </SuppressNestedDiffSearch>
+              </div>
+              <MrChatSelectionAction
+                hostRef={chatCodeHostRef}
+                context={chatScope}
+                enabled={chatInteractive}
+                onRequest={chatSelection.enqueue}
               />
-            )}
-            <div ref={reviewSearchRef} className="contents">
-              <SuppressNestedDiffSearch>
-                <ReviewComparisonContext
-                  value={{ comparison: visibleComparison, held: newRevision }}
-                >
-                  <ReviewMrLinkContext value={routeReviewLink}>
-                    {content}
-                  </ReviewMrLinkContext>
-                </ReviewComparisonContext>
-              </SuppressNestedDiffSearch>
             </div>
-            <MrChatSelectionAction
-              hostRef={chatCodeHostRef}
-              context={chatScope}
-              enabled={chatInteractive}
-              onRequest={chatSelection.enqueue}
-            />
+            <ReviewComparisonContext
+              value={{ comparison: visibleComparison, held: newRevision }}
+            >
+              {sidebar}
+            </ReviewComparisonContext>
           </div>
-          <ReviewComparisonContext
-            value={{ comparison: visibleComparison, held: newRevision }}
-          >
-            {sidebar}
-          </ReviewComparisonContext>
-        </div>
-      </HeldFrame>
-    </div>
-  );
+        </HeldFrame>
+      </div>
+    );
+    return (
+      <ReviewJiraProvider repoPath={repoPath} requestIdentity={entityKey}>
+        {pane}
+      </ReviewJiraProvider>
+    );
+  };
   // Action availability is shared by the title row and close/reopen focus handoff.
   // Only the loaded, visible view can accept the resulting focus claim.
   const openActionsShown =
@@ -5205,7 +5218,7 @@ export function RemotePrView({
                 </div>
               </div>
               <DetailTitleRow
-                heading={pr.title}
+                heading={<ReviewJiraText text={pr.title} />}
                 headingClassName="review-workbench-title min-w-0 text-xl font-bold tracking-tight sm:text-[28px]/9"
               />
               <div className="review-workbench-meta flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
@@ -6114,6 +6127,7 @@ export function RemotePrView({
                 commits={pr.commits.map((c) => ({
                   id: c.oid,
                   subject: c.headline,
+                  linkedSubject: <ReviewJiraText text={c.headline} />,
                   shortSha: c.oid.slice(0, 7),
                   author: c.author,
                   date: c.date,

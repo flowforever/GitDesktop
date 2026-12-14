@@ -71,6 +71,7 @@ import { type PendingRepoWrite, pendingWriteMatching } from "@/lib/git/queries";
 import type { ForgeUserRef } from "@/lib/git/types";
 import { hasChordModifier } from "@/lib/hotkeys/binding";
 import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { jiraBrowserUrl } from "@/lib/jira/connection";
 import { formatHmDelta, isValidJiraDuration } from "@/lib/jira/duration";
 import {
   type JiraWriteKind,
@@ -1838,7 +1839,7 @@ export function JiraIssueView({
   // Rebuild Jira's canonical browse path from the current `issueKey`: `issue.url`
   // belongs to the LOADED issue, which is the previous one during a placeholder.
   const browseUrl = link.data
-    ? `https://${link.data.siteHost}/browse/${issueKey}`
+    ? jiraBrowserUrl(link.data.siteHost, issueKey)
     : issue.url;
   const detailsStale = details.isPlaceholderData;
   const staleDim = detailsStale && "opacity-80";
