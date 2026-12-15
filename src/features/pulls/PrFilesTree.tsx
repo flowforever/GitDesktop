@@ -24,6 +24,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { FileRowActions } from "@/features/history/FileRowActions";
+import type { BinaryKind } from "@/lib/git/types";
 import { hasChordModifier } from "@/lib/hotkeys/binding";
 import { listKeyboardNav } from "@/lib/list-keyboard-nav";
 import {
@@ -36,7 +37,13 @@ import { cn } from "@/lib/utils";
 import { ReviewFileIcon } from "./ReviewFileIcon";
 
 export type PrTreeFile =
-  | { path: string; additions: number; deletions: number; sourceOnly?: false }
+  | {
+      path: string;
+      additions: number;
+      deletions: number;
+      binaryKind?: BinaryKind | null;
+      sourceOnly?: false;
+    }
   | { path: string; sourceOnly: true; undecodable?: boolean; entryId?: string };
 type PrFile = PrTreeFile;
 type FileTreeRow = PathTreeRow<PrFile>;
@@ -80,6 +87,8 @@ export function PrFilesTree({
   binaryPaths,
   effectivePath,
   onSelectPath,
+  onHoverPath,
+  className,
   repoPath,
   blameRev,
   header,
@@ -94,6 +103,8 @@ export function PrFilesTree({
   binaryPaths?: ReadonlySet<string>;
   effectivePath: string | null;
   onSelectPath: (path: string) => void;
+  onHoverPath?: (path: string) => void;
+  className?: string;
   repoPath?: string;
   blameRev?: string;
   header?: ReactNode;
@@ -357,6 +368,11 @@ export function PrFilesTree({
                 ...style,
               }}
               onFocus={() => rememberCursor(row)}
+              onMouseEnter={
+                row.kind === "leaf" && !row.item.sourceOnly && onHoverPath
+                  ? () => onHoverPath(row.item.path)
+                  : undefined
+              }
               onClick={() =>
                 row.kind === "folder" ? toggleFolder(row) : activate(row)
               }
@@ -463,25 +479,23 @@ export function PrFilesTree({
       {rows.map((row, index) => renderRow(row, index))}
     </div>
   );
-  const content =
-    repoPath !== undefined ? (
-      <FileRowActions
-        repoPath={repoPath}
-        blameRev={blameRev}
-        copyPath
-        className={virtual ? "flex min-h-0 flex-1 flex-col" : undefined}
-      >
-        {tree}
-      </FileRowActions>
-    ) : (
-      tree
-    );
+  const content = (
+    <FileRowActions
+      key={JSON.stringify([repoPath, blameRev, allFiles])}
+      repoPath={repoPath}
+      blameRev={blameRev}
+      copyPath
+      className={virtual ? "flex min-h-0 flex-1 flex-col" : undefined}
+    >
+      {tree}
+    </FileRowActions>
+  );
 
   return (
     <DetailRail
       ariaLabel={allFiles ? "All files" : "Changed files"}
       role="tree"
-      className="min-w-0"
+      className={cn("min-w-0", className)}
       defaultWidth={defaultWidth}
       header={header}
       headerClassName="flex-1 pl-0"
@@ -521,7 +535,12 @@ function PrFileStatus({
         stat={
           file.sourceOnly
             ? undefined
-            : { added: file.additions, deleted: file.deletions, isBinary }
+            : {
+                added: file.additions,
+                deleted: file.deletions,
+                isBinary,
+                binaryKind: file.binaryKind,
+              }
         }
         format={reviewFileCount}
         className={cn(

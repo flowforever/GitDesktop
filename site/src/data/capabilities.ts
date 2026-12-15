@@ -144,7 +144,7 @@ export const capabilities: Capability[] = [
   {
     group: "Diffs & staging",
     label:
-      "Changes → All files previews unchanged worktree files as highlighted source or images, including SVG",
+      "Changes → All files offers context menus and previews for unchanged worktree files",
   },
   {
     group: "Diffs & staging",

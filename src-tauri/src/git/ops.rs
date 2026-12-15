@@ -2695,8 +2695,23 @@ fn path_listing(stdout: &[u8]) -> Vec<PathListingEntry> {
 /// Every file git currently tracks (`git ls-files`), so the user can untrack one
 /// that isn't showing pending changes (e.g. accidentally committed). Read-only.
 #[tauri::command]
-pub async fn git_list_tracked(repo_path: String) -> AppResult<Vec<PathListingEntry>> {
-    let out = run_git(Some(&repo_path), &["ls-files", "-z"], DEFAULT_TIMEOUT).await?;
+pub async fn git_list_tracked(
+    repo_path: String,
+    revision: Option<String>,
+) -> AppResult<Vec<PathListingEntry>> {
+    let out = if let Some(revision) = revision {
+        if !matches!(revision.len(), 40 | 64) || !revision.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return Err(AppError::InvalidArgument("A full commit ID is required.".into()));
+        }
+        run_git(
+            Some(&repo_path),
+            &["ls-tree", "--full-tree", "-r", "--name-only", "-z", &revision, "--"],
+            DEFAULT_TIMEOUT,
+        )
+        .await?
+    } else {
+        run_git(Some(&repo_path), &["ls-files", "-z"], DEFAULT_TIMEOUT).await?
+    };
     Ok(path_listing(&out.stdout))
 }
 
@@ -9261,7 +9276,7 @@ mod tests {
     async fn list_tracked_reports_a_real_replacement_name_as_decodable() {
         let (dir, repo) = setup_repo("tracked-fffd").await;
         commit_file(&repo, dir.path(), "x\u{FFFD}y.txt", "r\n", "fffd").await;
-        let tracked = git_list_tracked(repo).await.unwrap();
+        let tracked = git_list_tracked(repo, None).await.unwrap();
         assert_eq!(
             tracked,
             vec![
@@ -9275,6 +9290,20 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn tracked_inventory_at_commit_does_not_read_the_live_index() {
+        let (dir, repo) = setup_repo("tracked-at-commit").await;
+        commit_file(&repo, dir.path(), "old.txt", "old\n", "old").await;
+        let old = git(&repo, &["rev-parse", "HEAD"]).await.trim().to_owned();
+        commit_file(&repo, dir.path(), "new.txt", "new\n", "new").await;
+        let snapshot = git_list_tracked(repo.clone(), Some(old)).await.unwrap();
+        assert!(snapshot.iter().any(|row| row.path == "old.txt"));
+        assert!(!snapshot.iter().any(|row| row.path == "new.txt"));
+        let current = git_list_tracked(repo.clone(), None).await.unwrap();
+        assert!(current.iter().any(|row| row.path == "new.txt"));
+        assert!(git_list_tracked(repo, Some("HEAD".into())).await.is_err());
     }
 
     async fn subjects(repo: &str) -> Vec<String> {

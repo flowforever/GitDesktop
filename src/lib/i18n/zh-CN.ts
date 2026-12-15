@@ -444,6 +444,13 @@ export const zhCN = {
   "File list layout": "文件列表布局",
   "Copy file path": "复制文件路径",
   "Path copied": "路径已复制",
+  "Flat list": "平铺列表",
+  "Folder tree": "目录树",
+  "All files requires a local copy of this commit":
+    "查看全部文件需要在本地有此提交",
+  "Could not load files at this commit.": "无法加载此提交的文件。",
+  "Loading repository files…": "正在加载仓库文件…",
+  "File no longer exists.": "文件已不存在。",
   "All files": "全部文件",
   "Directory tree view": "目录树视图",
   "Show hidden files": "显示已隐藏项",

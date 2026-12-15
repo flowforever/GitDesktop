@@ -1,11 +1,8 @@
 import { CopyIcon } from "@phosphor-icons/react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { DetailRail, DetailRailRow } from "@/components/detail-rail";
-import { DiffStat } from "@/components/diff-stat";
-import { PathText } from "@/components/path-text";
+import { DetailRailRow } from "@/components/detail-rail";
 import { RelativeTime } from "@/components/relative-time";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   DegradedListNotice,
@@ -28,8 +25,9 @@ import {
   useSlotRead,
   useSlotWidget,
 } from "@/features/diff/file-slot";
-import { FileRowActions } from "@/features/history/FileRowActions";
+import { CommitFilesRail } from "@/features/history/CommitFilesRail";
 import { ReviewJiraText } from "@/features/issues/ReviewJiraLinks";
+import { WorktreeFilePreview } from "@/features/repository/WorktreeFilePreview";
 import { copyText } from "@/lib/clipboard";
 import { presentError } from "@/lib/error-summary";
 import { sectionIsBinary, splitUnifiedDiff } from "@/lib/git/diff-split";
@@ -43,10 +41,8 @@ import type {
   PrCommitOut,
   RemoteLens,
 } from "@/lib/git/types";
-import { listKeyboardNav } from "@/lib/list-keyboard-nav";
 import { useUiStore } from "@/lib/stores/ui";
 import { parseableDate } from "@/lib/time";
-import { cn } from "@/lib/utils";
 import {
   CommitComments,
   CommitLineComposer,
@@ -123,6 +119,17 @@ export function PrCommitDetail({
     [sections],
   );
 
+  const [sourceChoice, setSourceChoice] = useState<{
+    scope: string;
+    path: string;
+  } | null>(null);
+  const sourceScope = JSON.stringify([repoPath, commit.oid]);
+  const sourcePath =
+    sourceChoice?.scope === sourceScope ? sourceChoice.path : null;
+  const pickSource = (path: string | null) => {
+    if (path) useUiStore.getState().noteUserInteraction();
+    setSourceChoice(path ? { scope: sourceScope, path } : null);
+  };
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   // Default to the first file until the user picks one (derived, so there's no
   // empty-selection frame while an effect catches up).
@@ -134,16 +141,9 @@ export function PrCommitDetail({
   // `#N` lookup) strands; the automatic selections stay silent.
   const pickPath = (path: string) => {
     useUiStore.getState().noteUserInteraction();
+    pickSource(null);
     setSelectedPath(path);
   };
-
-  const onFilesKeyDown = listKeyboardNav({
-    items: files,
-    activeIndex: files.findIndex((f) => f.path === effectivePath),
-    onActivate: (f) => pickPath(f.path),
-    rowKey: (f) => f.path,
-    rowAttr: "data-path",
-  });
 
   // The file's diff swaps through the pane's two-slot hold, within this
   // commit; another one re-targets the shown slot in place.
@@ -295,83 +295,55 @@ export function PrCommitDetail({
                   className="shrink-0 border-b px-4 py-1.5"
                 />
                 <DetailRailRow>
-                  <DetailRail
-                    ariaLabel="Changed files"
-                    header={
-                      <p className="truncate text-xs text-muted-foreground">
-                        {files.length} changed file
-                        {files.length === 1 ? "" : "s"}
-                      </p>
-                    }
-                  >
-                    {/* overflow-hidden contains the list's natural height (vendored Root
-                        is `relative`-only) so a long file list can't leak a window scrollbar. */}
-                    <ScrollArea className="min-h-0 flex-1 overflow-hidden">
-                      <FileRowActions
-                        repoPath={repoPath}
-                        blameRev={commit.oid}
-                        onKeyDown={onFilesKeyDown}
-                      >
-                        {files.map((file) => (
-                          <button
-                            type="button"
-                            key={file.path}
-                            data-path={file.path}
-                            aria-current={
-                              effectivePath === file.path || undefined
-                            }
-                            className={cn(
-                              "flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs",
-                              effectivePath === file.path
-                                ? "bg-accent text-accent-foreground"
-                                : "hover:bg-muted/60",
-                            )}
-                            onClick={() => pickPath(file.path)}
-                          >
-                            <PathText
-                              path={file.path}
-                              className="flex-1 font-mono"
-                            />
-                            <DiffStat
-                              added={file.added}
-                              deleted={file.deleted}
-                              isBinary={file.isBinary}
-                            />
-                          </button>
-                        ))}
-                      </FileRowActions>
-                    </ScrollArea>
-                  </DetailRail>
+                  <CommitFilesRail
+                    repoPath={repoPath}
+                    hash={commit.oid}
+                    files={files}
+                    effectivePath={sourcePath ?? effectivePath}
+                    onDiff={pickPath}
+                    onSource={pickSource}
+                    available={commitPresent.data === true}
+                  />
                   <main className="flex min-w-0 flex-1 flex-col">
                     <div className="min-h-0 flex-1">
-                      <FileSlots
-                        slots={diffSlots}
-                        target={diffTarget}
-                        busy={diffSlots.holding || diffSlots.read.loading}
-                      >
-                        {(view) =>
-                          view.kind === "file" ? (
-                            <PrCommitFileDiffSlot
-                              repoPath={repoPath}
-                              sha={commit.oid}
-                              path={view.file}
-                              sections={sections}
-                              comments={comments.data}
-                              canComment={canCommentCommits}
-                              provider={provider}
-                              lens={lens}
-                              previewRev={
-                                commitPresent.data === true
-                                  ? commit.oid
-                                  : undefined
-                              }
-                              reportRead={diffSlots.reportRead}
-                            />
-                          ) : (
-                            <DiffPlaceholder message="No file changes in this commit" />
-                          )
-                        }
-                      </FileSlots>
+                      {sourcePath ? (
+                        <WorktreeFilePreview
+                          key={sourceScope + sourcePath}
+                          repoPath={repoPath}
+                          revision={commit.oid}
+                          path={sourcePath}
+                          embedded
+                        />
+                      ) : (
+                        <FileSlots
+                          slots={diffSlots}
+                          target={diffTarget}
+                          busy={diffSlots.holding || diffSlots.read.loading}
+                        >
+                          {(view) =>
+                            view.kind === "file" ? (
+                              <PrCommitFileDiffSlot
+                                repoPath={repoPath}
+                                sha={commit.oid}
+                                path={view.file}
+                                sections={sections}
+                                comments={comments.data}
+                                canComment={canCommentCommits}
+                                provider={provider}
+                                lens={lens}
+                                previewRev={
+                                  commitPresent.data === true
+                                    ? commit.oid
+                                    : undefined
+                                }
+                                reportRead={diffSlots.reportRead}
+                              />
+                            ) : (
+                              <DiffPlaceholder message="No file changes in this commit" />
+                            )
+                          }
+                        </FileSlots>
+                      )}
                     </div>
                     <CommitComments
                       repoPath={repoPath}
@@ -382,7 +354,7 @@ export function PrCommitDetail({
                       // A failed refresh keeps this commit's own patch, which
                       // still resolves.
                       diffReady={diff.data !== undefined}
-                      selectedPath={effectivePath}
+                      selectedPath={sourcePath ? null : effectivePath}
                       selectedBinary={sectionIsBinary(
                         sections.get(effectivePath ?? "") ?? "",
                       )}

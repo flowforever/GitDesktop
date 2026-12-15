@@ -6,16 +6,30 @@ import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
   ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { Input } from "@/components/ui/input";
 import { AgentFileMark } from "@/features/agent-progress/ActivityIndicators";
 import type { FileActivityMark } from "@/features/agent-progress/activity";
+import { copyText } from "@/lib/clipboard";
+import { suppressContextMenu } from "@/lib/context-menu";
+import {
+  openWithDefault,
+  openWithProgram,
+  pathKind,
+  revealInExplorer,
+} from "@/lib/git/api";
 import { gitListTracked, gitListUntracked } from "@/lib/git/api/workingtree";
 import { repoKeys } from "@/lib/git/queries";
+import { pathHasReservedComponent } from "@/lib/git/reserved-device-name";
 import type { FileEntry } from "@/lib/git/types";
+import { isWindows } from "@/lib/hotkeys/binding";
 import { useT } from "@/lib/i18n/runtime";
 import { listKeyboardNav } from "@/lib/list-keyboard-nav";
+import { useSettings } from "@/lib/settings/queries";
+import { toastError } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { HiddenWorkingPathItem } from "./HiddenWorkingPathItem";
 import type {
@@ -23,7 +37,7 @@ import type {
   WorkingPathVisibility,
 } from "./hidden-working-paths";
 
-type PathInfo = { path: string; undecodable: boolean };
+type PathInfo = { path: string; undecodable: boolean; tracked?: boolean };
 export type WorkingFile = PathInfo & { entry?: FileEntry };
 export function mergeWorktreeFiles(
   paths: PathInfo[],
@@ -40,10 +54,31 @@ export function mergeWorktreeFiles(
     map.set(entry.path, {
       path: entry.path,
       undecodable: map.get(entry.path)?.undecodable === true,
+      tracked: map.get(entry.path)?.tracked,
       entry,
     });
   }
   return [...map.values()].sort((a, b) => a.path.localeCompare(b.path));
+}
+/** Only an addressable Git path gets local file-manager/program actions. */
+export function workingInventoryAbsolutePath(
+  repo: string,
+  relative: string,
+  windows = isWindows,
+) {
+  const clean = relative.replace(/\/$/, "");
+  const segments = clean.split("/");
+  if (segments.some((s) => !s || s === "." || s === ".." || s.includes("\0")))
+    return null;
+  if (
+    windows &&
+    (/[\\:]/.test(clean) ||
+      segments.some((s) => /[. ]$/.test(s)) ||
+      pathHasReservedComponent(clean, windows))
+  )
+    return null;
+  const sep = windows ? "\\" : "/";
+  return `${repo}${sep}${segments.join(sep)}`;
 }
 type TreeRow = {
   id: string;
@@ -90,6 +125,8 @@ export function AllWorkingFiles({
   onPreview,
   onDiff,
   onToggle,
+  onHistory,
+  onBlame,
 }: {
   repoPath: string;
   entries: FileEntry[];
@@ -101,6 +138,8 @@ export function AllWorkingFiles({
   onPreview: (path: string) => void;
   onDiff: (entry: FileEntry, staged: boolean) => void;
   onToggle: (entry: FileEntry, staged: boolean) => void;
+  onHistory?: (path: string) => void;
+  onBlame?: (path: string) => void;
 }) {
   const t = useT();
   const { data, isPending, isError, refetch } = useQuery({
@@ -110,14 +149,23 @@ export function AllWorkingFiles({
         gitListTracked(repoPath),
         gitListUntracked(repoPath),
       ]);
-      return [...tracked, ...untracked];
+      return [
+        ...tracked.map((file) => ({ ...file, tracked: true })),
+        ...untracked,
+      ];
     },
     networkMode: "always",
   });
   const [q, setQ] = useState("");
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const [active, setActive] = useState(0);
-  const [menuItem, setMenuItem] = useState<HiddenWorkingPath | null>(null);
+  const [menuItem, setMenuItem] = useState<
+    (HiddenWorkingPath & { tracked: boolean }) | null
+  >(null);
+  const settings = useSettings();
+  const editor = (settings.data?.externalEditor ?? "").trim();
+  const editorName =
+    (settings.data?.externalEditorName ?? "").trim() || "editor";
   const obscured = visibility?.obscured;
   const scroll = useRef<HTMLDivElement>(null);
   const rows = useMemo(() => {
@@ -153,6 +201,27 @@ export function AllWorkingFiles({
       list.scrollToIndex(index, { align: "auto" });
     },
   });
+  const absolutePath = menuItem
+    ? workingInventoryAbsolutePath(repoPath, menuItem.path)
+    : null;
+  async function openLocal(
+    path: string,
+    absolute: string,
+    kind: "reveal" | "editor" | "default",
+  ) {
+    try {
+      const actual = await pathKind(repoPath, path.replace(/\/$/, ""));
+      if (actual === "missing") throw new Error(t("File no longer exists."));
+      if (kind === "reveal") await revealInExplorer(absolute);
+      else if (actual === "file" || actual === "symlink") {
+        if (kind === "editor") await openWithProgram(editor, absolute);
+        else await openWithDefault(absolute);
+      }
+    } catch (error) {
+      toastError(error);
+    }
+  }
+
   function activate(row: TreeRow) {
     if (row.dir) {
       const dir = row.dir;
@@ -208,11 +277,17 @@ export function AllWorkingFiles({
                     ? event.target.closest<HTMLElement>("[data-inventory-path]")
                     : null;
                 const path = target?.dataset.inventoryPath;
+                if (!path || target?.dataset.inventoryUnreadable === "true") {
+                  setMenuItem(null);
+                  suppressContextMenu(event);
+                  return;
+                }
                 setMenuItem(
                   path
                     ? {
                         path,
                         folder: target?.dataset.inventoryFolder === "true",
+                        tracked: target?.dataset.inventoryTracked === "true",
                       }
                     : null,
                 );
@@ -232,6 +307,8 @@ export function AllWorkingFiles({
                   key={row.id}
                   data-inventory-path={path}
                   data-inventory-folder={folder}
+                  data-inventory-tracked={row.file?.tracked === true}
+                  data-inventory-unreadable={row.file?.undecodable === true}
                   className={cn(
                     "absolute inset-x-0 top-0 flex h-[33px] items-center gap-1 pr-1",
                     row.file?.path === chosenPath && "bg-primary/10",
@@ -298,9 +375,74 @@ export function AllWorkingFiles({
             })}
           </div>
         </ContextMenuTrigger>
-        {menuItem && visibility && (
-          <ContextMenuContent>
-            <HiddenWorkingPathItem item={menuItem} visibility={visibility} />
+        {menuItem && (
+          <ContextMenuContent className="min-w-56">
+            {visibility && (
+              <>
+                <HiddenWorkingPathItem
+                  item={menuItem}
+                  visibility={visibility}
+                />
+                <ContextMenuSeparator />
+              </>
+            )}
+            {absolutePath && (
+              <ContextMenuItem
+                onClick={() => void copyText(absolutePath, t("Path copied"))}
+              >
+                {t("Copy file path")}
+              </ContextMenuItem>
+            )}
+            <ContextMenuItem
+              onClick={() => void copyText(menuItem.path, t("Path copied"))}
+            >
+              {t("Copy relative file path")}
+            </ContextMenuItem>
+            {absolutePath && (
+              <>
+                <ContextMenuSeparator />
+                <ContextMenuItem
+                  onClick={() =>
+                    void openLocal(menuItem.path, absolutePath, "reveal")
+                  }
+                >
+                  {t("Show in Explorer")}
+                </ContextMenuItem>
+                {!menuItem.folder && editor && (
+                  <ContextMenuItem
+                    onClick={() =>
+                      void openLocal(menuItem.path, absolutePath, "editor")
+                    }
+                  >
+                    {t("Open in {editor}").replace("{editor}", editorName)}
+                  </ContextMenuItem>
+                )}
+                {!menuItem.folder && (
+                  <ContextMenuItem
+                    onClick={() =>
+                      void openLocal(menuItem.path, absolutePath, "default")
+                    }
+                  >
+                    {t("Open with default program")}
+                  </ContextMenuItem>
+                )}
+              </>
+            )}
+            {!menuItem.folder && menuItem.tracked && (onHistory || onBlame) && (
+              <>
+                <ContextMenuSeparator />
+                {onHistory && (
+                  <ContextMenuItem onClick={() => onHistory(menuItem.path)}>
+                    {t("View file history…")}
+                  </ContextMenuItem>
+                )}
+                {onBlame && (
+                  <ContextMenuItem onClick={() => onBlame(menuItem.path)}>
+                    {t("Blame…")}
+                  </ContextMenuItem>
+                )}
+              </>
+            )}
           </ContextMenuContent>
         )}
       </ContextMenu>

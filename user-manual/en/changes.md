@@ -43,3 +43,5 @@ Expand **Recent activity** to open a file with a confirmed Git diff. **Follow la
 [Watch the two-file demo](../assets/demos/follow-latest.gif).
 
 In a changed SVG file, choose **Text** for the source diff or **Image** for the rendered comparison. Image mode does not show line-staging controls.
+
+In **All files**, right-click an unchanged file for its copy-path, open, reveal, and visibility actions. Tracked files can also open history and blame. Unchanged files don't offer staging or discard actions.

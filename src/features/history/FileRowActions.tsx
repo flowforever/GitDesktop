@@ -42,7 +42,7 @@ export function FileRowActions({
   onKeyDown,
   children,
 }: {
-  repoPath: string;
+  repoPath?: string;
   /** Revision to pin Blame at (commit sha or branch). Omit to hide Blame. */
   blameRev?: string;
   /** Copies the Git path; historical files need not exist in the checkout. */
@@ -96,10 +96,12 @@ export function FileRowActions({
                 {t("Copy file path")}
               </ContextMenuItem>
             )}
-            <ContextMenuItem onClick={() => setHistoryPath(menuPath)}>
-              View file history…
-            </ContextMenuItem>
-            {blameRev && (
+            {repoPath && (
+              <ContextMenuItem onClick={() => setHistoryPath(menuPath)}>
+                {t("View file history…")}
+              </ContextMenuItem>
+            )}
+            {repoPath && blameRev && (
               <ContextMenuItem onClick={() => setBlamePath(menuPath)}>
                 Blame…
               </ContextMenuItem>
@@ -108,7 +110,7 @@ export function FileRowActions({
         )}
       </ContextMenu>
 
-      {historyPath && (
+      {historyPath && repoPath && (
         <FileHistoryDialog
           repoPath={repoPath}
           path={historyPath}
@@ -118,7 +120,7 @@ export function FileRowActions({
           }}
         />
       )}
-      {blamePath && (
+      {blamePath && repoPath && (
         <BlameDialog
           repoPath={repoPath}
           path={blamePath}

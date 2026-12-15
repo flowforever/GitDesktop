@@ -3303,6 +3303,8 @@ export function ChangesPanel({
               onPreview?.(null);
               handleSelect(entry, staged, { ctrlOrMeta: false, shift: false });
             }}
+            onHistory={setHistoryPath}
+            onBlame={setBlamePath}
             onToggle={handleToggle}
           />
         ) : entries.length === 0 ? (

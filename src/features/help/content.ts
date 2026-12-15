@@ -95,6 +95,10 @@ The sidebar can still be collapsed in list-and-detail views with the button
 at the end of the toolbar or {{kbd:toggle-sidebar}}. The tabs stay visible.
 Drag the divider to adjust the sidebar width, or focus it and use the Left
 and Right arrow keys. Full-width views have no divider.
+Unchanged files in **All files** also have a right-click menu for applicable file
+actions. Commit details use the same Flat and Tree layouts and can browse the
+exact commit with **All files** when the commit is local.
+
 In **Changes**, use **Flat** or **Tree** independently of **All files**.
 Use **Source / Preview** to switch between source and rendered Markdown when
 you open an unchanged Markdown file in Repo or MR Changes.

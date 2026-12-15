@@ -27,8 +27,11 @@ export function reservedDeviceName(path: string): string | null {
  * Mirrors the backend's `path_has_reserved_component` (src-tauri/src/fsops.rs),
  * which the path stash excludes on. Always false off Windows.
  */
-export function pathHasReservedComponent(path: string): boolean {
-  return isWindows && path.split("/").some(isReservedComponent);
+export function pathHasReservedComponent(
+  path: string,
+  windows = isWindows,
+): boolean {
+  return windows && path.split("/").some(isReservedComponent);
 }
 
 /** Whether one path component names a device. Win32 strips trailing dots and
