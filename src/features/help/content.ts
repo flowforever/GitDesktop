@@ -2960,11 +2960,11 @@ context path) and a personal access token. **Test and save** verifies the connec
 credentials stay in the system keychain. Data Center project and issue views are
 read-only, and require direct network or VPN access and trusted TLS.
 
-From the repo **⋯** menu choose **Link Jira project…**, select the default or a named
-connection, and pick a project. The Issues tab gains a **Jira · PROJECTKEY** section.
-A changed default requires choosing a project on that site; explicit links stay on their
-original site. In a review, clicking a Jira key opens a preview on the linked instance;
-**Open in Jira** opens the browser. Existing links and code are unchanged. The open / closed / all filter maps to Jira's status **categories** — "To Do" and
+GitEverything fetches accessible projects and refreshes the local catalog every six
+hours while running. Reviews open recognized Jira keys without repository setup.
+When a key matches multiple sites, the matching global default wins; otherwise the
+text stays plain. **Open in Jira** opens the browser. Existing repository issue lists
+keep their saved projects. Existing links and code are unchanged. The open / closed / all filter maps to Jira's status **categories** — "To Do" and
 "In Progress" issues count as open, and anything in the **Done** category counts as closed
 — while each row still shows its real status name (e.g. *Selected for Development*,
 *In Review*, *Done*). Open an issue to read its **status**, **type**, **priority**,

@@ -482,7 +482,8 @@ export const capabilities: Capability[] = [
   },
   {
     group: "Forges & trackers",
-    label: "Jira connections — manage Cloud and read-only Data Center projects",
+    label:
+      "Jira connections — discover Cloud and read-only Data Center projects across repos",
     highlight: true,
   },
   {

@@ -1092,8 +1092,7 @@ export function Markdown({
   const queryClient = useQueryClient();
   const followReviewMrLink = useContext(ReviewMrLinkContext);
   const jira = useContext(ReviewJiraLinks);
-  const jiraSite = jira?.site;
-  const jiraProject = jira?.project;
+  const jiraResolveSite = jira?.resolveSite;
   const hostedRepo = hostedImages?.repoPath;
   const hostedHost = hostedImages?.host;
   // Only a render with the source watches the cache; its snapshot changes only
@@ -1183,8 +1182,8 @@ export function Markdown({
       const sanitized = DOMPurify.sanitize(raw, {
         FORBID_TAGS: ["form", "area", "map"],
       });
-      return jiraSite && jiraProject
-        ? linkifyReviewJiraHtml(sanitized, jiraSite, jiraProject)
+      return jiraResolveSite
+        ? linkifyReviewJiraHtml(sanitized, jiraResolveSite)
         : sanitized;
     } finally {
       DOMPurify.removeHook("afterSanitizeAttributes", neutralize);
@@ -1193,8 +1192,7 @@ export function Markdown({
   }, [
     children,
     hljsVersion,
-    jiraSite,
-    jiraProject,
+    jiraResolveSite,
     refs?.provider,
     refs?.repoPath,
     refs?.lens,
@@ -1887,15 +1885,17 @@ export function Markdown({
     aux: boolean,
   ) {
     const jiraKey = anchor.dataset.reviewJiraKey;
+    const site = jiraKey ? jira?.resolveSite(jiraKey) : undefined;
     if (
       jira &&
       jiraKey &&
-      anchor.getAttribute("href") === jiraBrowserUrl(jira.site, jiraKey)
+      site &&
+      anchor.getAttribute("href") === jiraBrowserUrl(site, jiraKey)
     ) {
       e.preventDefault();
       closeCardNow();
       if (aux || hasChordModifier(e))
-        void openUrl(jiraBrowserUrl(jira.site, jiraKey)).catch(toastError);
+        void openUrl(jiraBrowserUrl(site, jiraKey)).catch(toastError);
       else jira.open(jiraKey);
       return;
     }

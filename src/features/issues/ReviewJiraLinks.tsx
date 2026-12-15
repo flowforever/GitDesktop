@@ -1,5 +1,5 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { type ReactNode, useContext, useState } from "react";
+import { type ReactNode, useCallback, useContext, useState } from "react";
 import { Markdown } from "@/components/markdown/markdown";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,7 +14,8 @@ import { presentError } from "@/lib/error-summary";
 import { hasChordModifier } from "@/lib/hotkeys/binding";
 import { useT } from "@/lib/i18n/runtime";
 import { jiraBrowserUrl } from "@/lib/jira/connection";
-import { useJiraIssue, useJiraLink } from "@/lib/jira/queries";
+import { useJiraProjectCatalogs } from "@/lib/jira/project-catalog";
+import { useJiraIssue } from "@/lib/jira/queries";
 import {
   jiraPlainTextSegments,
   ReviewJiraLinks,
@@ -25,12 +26,14 @@ export function ReviewJiraText({ text }: { text: string }) {
   const jira = useContext(ReviewJiraLinks);
   if (!jira) return text;
   let offset = 0;
-  return jiraPlainTextSegments(text, jira.project).map((part) => {
+  return jiraPlainTextSegments(text, jira.resolveSite).map((part) => {
     const at = offset;
     offset += part.text.length;
     if (!part.key) return part.text;
     const key = part.key;
-    const url = jiraBrowserUrl(jira.site, key);
+    const site = jira.resolveSite(key);
+    if (!site) return part.text;
+    const url = jiraBrowserUrl(site, key);
     return (
       <a
         className="pointer-events-auto text-primary hover:underline"
@@ -65,12 +68,17 @@ export function ReviewJiraProvider({
   children: ReactNode;
 }) {
   const t = useT();
-  const link = useJiraLink(repoPath).data;
+  const resolve = useJiraProjectCatalogs();
+  const resolveSite = useCallback(
+    (key: string) => resolve(key)?.siteHost,
+    [resolve],
+  );
   const [selected, setSelected] = useState<{
     site: string;
     key: string;
     requestIdentity: string;
   } | null>(null);
+  const link = selected ? resolve(selected.key) : null;
   const key =
     selected &&
     selected.site === link?.siteHost &&
@@ -81,16 +89,13 @@ export function ReviewJiraProvider({
   return (
     <>
       <ReviewJiraLinks.Provider
-        value={
-          link
-            ? {
-                site: link.siteHost,
-                project: link.projectKey,
-                open: (key) =>
-                  setSelected({ site: link.siteHost, key, requestIdentity }),
-              }
-            : null
-        }
+        value={{
+          resolveSite,
+          open: (key) => {
+            const site = resolveSite(key);
+            if (site) setSelected({ site, key, requestIdentity });
+          },
+        }}
       >
         {children}
       </ReviewJiraLinks.Provider>

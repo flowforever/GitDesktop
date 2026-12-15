@@ -61,4 +61,4 @@ In the **Changes** tab of a GitLab MR on origin, supported binary images show di
 
 ## Open Jira tickets from a review
 
-In a repository with a linked Jira project, ticket keys in the MR title, description, discussion replies, inline comments, and commit messages open a preview on the repository’s Jira instance. Select **Open in Jira** to use the browser. Existing links and snippets marked as code are not rewritten; repositories without a resolved project link leave ticket text unchanged.
+Once Jira is connected in **Settings → Jira connections**, keys in the MR title, description, discussion, inline comments, and commits open a preview without repo configuration. For a key present on more than one site, the matching default wins; without one the key stays plain. Select **Open in Jira** to use the browser. Existing links and code are preserved.

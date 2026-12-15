@@ -60,6 +60,14 @@ export const jiraValidate = (site: string) =>
 export const jiraProjectSearch = (site: string, query: string) =>
   invoke<JiraProject[]>("jira_project_search", { site, query });
 
+export const jiraProjectCatalog = (site: string) =>
+  invoke<{ accountId: string; projects: JiraProject[] }>(
+    "jira_project_catalog",
+    {
+      site,
+    },
+  );
+
 /** One bounded page of the linked project's issues, filtered by state through
  *  `statusCategory`. */
 export const jiraIssueList = (

@@ -27,6 +27,8 @@ const CATALOG_KEY = "__jira_connections_v1__";
 export interface JiraConnection {
   site: string;
   kind: JiraConnectionKind;
+  accountId?: string;
+  revision?: string;
   name: string;
 }
 
@@ -50,7 +52,15 @@ function readCatalog(raw: unknown): JiraCatalog {
       try {
         const site = normalizeJiraConnection(row.kind, row.site);
         if (!connections.some((existing) => existing.site === site))
-          connections.push({ site, kind: row.kind, name: row.name });
+          connections.push({
+            site,
+            kind: row.kind,
+            name: row.name,
+            accountId:
+              typeof row.accountId === "string" ? row.accountId : undefined,
+            revision:
+              typeof row.revision === "string" ? row.revision : undefined,
+          });
       } catch {
         // Bad hand-edited rows cannot become credential destinations.
       }
@@ -80,6 +90,33 @@ export async function updateJiraCatalog(
           CATALOG_KEY,
           readCatalog(update(await getJiraCatalog())),
         );
+        await store.save();
+      });
+    }),
+  );
+}
+
+const projectCatalogStorageKey = (site: string) =>
+  `__jira_projects_v1__:${site}`;
+
+export async function getJiraProjects(site: string): Promise<unknown> {
+  return (await getStore()).get(projectCatalogStorageKey(site));
+}
+
+export async function storeJiraProjects(
+  connection: JiraConnection,
+  catalog: unknown,
+): Promise<void> {
+  await serialize(() =>
+    withAppStoreLock(STORE_FILE, async () => {
+      await reloadRaw();
+      const latest = (await getJiraCatalog()).connections.find(
+        (c) => c.site === connection.site,
+      );
+      if (!latest || latest.revision !== connection.revision) return;
+      const store = await getStore();
+      return writeWithRollback(store, async () => {
+        await store.set(projectCatalogStorageKey(connection.site), catalog);
         await store.save();
       });
     }),

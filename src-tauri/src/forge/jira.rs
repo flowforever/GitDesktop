@@ -1120,6 +1120,81 @@ pub async fn project_search(site: &str, query: &str) -> AppResult<Vec<JiraProjec
         .collect())
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CatalogPage {
+    values: Vec<JiraProjectRaw>,
+    start_at: Option<usize>,
+    is_last: Option<bool>,
+    total: Option<usize>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JiraProjectCatalog {
+    account_id: String,
+    projects: Vec<JiraProject>,
+}
+
+pub async fn project_catalog(site: &str) -> AppResult<JiraProjectCatalog> {
+    let (account, rows) = if let Some(base) = data_center_site(site)? {
+        let account = data_center::validate(&base).await?;
+        let rows: Vec<JiraProjectRaw> = data_center::get(&base, "project", &[]).await?;
+        if data_center::validate(&base).await?.account_id != account.account_id {
+            return Err(AppError::Jira("The Jira account changed during project discovery.".into()));
+        }
+        (account, rows)
+    } else {
+        let site = normalize_site(site)?;
+        let creds = load_credentials(&site).await?;
+        let account = probe_myself(&creds, "").await?;
+        let mut rows = Vec::new();
+        for _ in 0..1_000 {
+            let start = rows.len();
+            let page: CatalogPage = get_json(
+                &creds,
+                &format!("project/search?startAt={start}&maxResults={MAX_RESULTS}"),
+                "projects",
+            )
+            .await?;
+            if page.start_at.is_some_and(|offset| offset != start) {
+                break;
+            }
+            let empty = page.values.is_empty();
+            rows.extend(page.values);
+            if page.is_last == Some(true) || page.total.is_some_and(|n| rows.len() >= n) {
+                return Ok(to_project_catalog(account, rows));
+            }
+            if empty {
+                if page.is_last.is_none() && page.total.is_none() {
+                    return Ok(to_project_catalog(account, rows));
+                }
+                break;
+            }
+        }
+        return Err(AppError::Jira("Jira returned an incomplete project catalog.".into()));
+    };
+    Ok(to_project_catalog(account, rows))
+}
+
+fn to_project_catalog(account: JiraAccountInfo, rows: Vec<JiraProjectRaw>) -> JiraProjectCatalog {
+    JiraProjectCatalog {
+        account_id: account.account_id,
+        projects: rows
+            .into_iter()
+            .filter_map(|p| {
+                let key = p.key?;
+                Some(JiraProject {
+                    id: p.id.unwrap_or_default(),
+                    name: p.name.unwrap_or_else(|| key.clone()),
+                    key,
+                    avatar_url: String::new(),
+                })
+            })
+            .collect(),
+    }
+}
+
 // ── Issue list ─────────────────────────────────────────────────────────────────
 
 /// Parent (epic) reference — Epic Link was removed from the REST API in 2025;

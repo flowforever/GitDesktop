@@ -19,10 +19,13 @@ const api = vi.hoisted(() => ({
   update: vi.fn(),
   link: vi.fn(),
   browser: vi.fn(),
+  projects: vi.fn(),
+  stored: new Map<string, unknown>(),
 }));
 vi.mock("@/lib/jira/api", async (load) => ({
   ...(await load<typeof import("@/lib/jira/api")>()),
   jiraIssueView: api.read,
+  jiraProjectCatalog: api.projects,
   jiraSetAccount: api.connect,
 }));
 vi.mock("@/lib/jira/store", async (load) => ({
@@ -30,6 +33,10 @@ vi.mock("@/lib/jira/store", async (load) => ({
   getJiraCatalog: api.catalog,
   updateJiraCatalog: api.update,
   getJiraLink: api.link,
+  getJiraProjects: async (site: string) => api.stored.get(site),
+  storeJiraProjects: async (connection: { site: string }, catalog: unknown) => {
+    api.stored.set(connection.site, catalog);
+  },
 }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: api.browser }));
 
@@ -40,7 +47,22 @@ const link = { siteHost: site, projectKey: "WEB", projectName: "Web Platform" };
 beforeEach(() => {
   vi.clearAllMocks();
   api.catalog.mockResolvedValue({ connections: [], defaultSite: null });
-  api.connect.mockResolvedValue({ displayName: "Example user" });
+  api.stored.clear();
+  api.connect.mockResolvedValue({
+    displayName: "Example user",
+    accountId: "fixture-user",
+  });
+  api.projects.mockResolvedValue({
+    accountId: "fixture-user",
+    projects: [
+      ...Array.from({ length: 50 }, (_, n) => ({
+        key: `PROJ${n}`,
+        name: "Project",
+      })),
+      { key: "OPS", name: "Ops" },
+      { key: "WEB", name: "Web" },
+    ],
+  });
   api.read.mockResolvedValue({
     key: "OPS-20",
     summary: "Verify staging",
@@ -116,14 +138,28 @@ it("validates a PAT without persisting it in the Jira connection catalog", async
   await user.click(screen.getByRole("button", { name: "Test and save" }));
   await screen.findByText("Jira connection saved.");
   expect(api.connect).toHaveBeenCalledWith(site, "", "fixture-pat");
-  expect(catalog).toEqual({ connections: [connection], defaultSite: null });
+  expect(catalog).toEqual({
+    connections: [
+      {
+        ...connection,
+        accountId: "fixture-user",
+        revision: expect.any(String),
+      },
+    ],
+    defaultSite: null,
+  });
   await user.click(screen.getByRole("button", { name: "Set as default" }));
   await waitFor(() => expect(catalog.defaultSite).toBe(site));
   expect(JSON.stringify(catalog)).not.toContain("fixture-pat");
 });
 
-it("opens a ticket from Review on its repo's Jira site without rewriting explicit links or code", async () => {
+it("opens a project beyond the first page from Review without a repo link without rewriting explicit links or code", async () => {
   const user = userEvent.setup();
+  api.catalog.mockResolvedValue({
+    connections: [connection],
+    defaultSite: null,
+  });
+  api.link.mockResolvedValue(null);
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ReviewJiraProvider repoPath="/repo" requestIdentity="mr:1">
@@ -149,6 +185,9 @@ it("opens a ticket from Review on its repo's Jira site without rewriting explici
     "https://example.test/link",
   );
   expect(api.read).not.toHaveBeenCalled();
+  expect(api.link).not.toHaveBeenCalled();
+  expect(api.stored.get(site)).toMatchObject({ accountId: "fixture-user" });
+  expect(api.projects).toHaveBeenCalledTimes(1);
   await user.click(jira);
   expect(
     await screen.findByText("OPS-20 · Verify staging"),
@@ -167,4 +206,70 @@ it("preserves plaintext URLs, bracket links and code in title or commit text", (
     "WEB-1",
     "OPS-6",
   ]);
+});
+
+it("keeps an ambiguous key plain without a matching default and refreshes at six hours", async () => {
+  const { findJiraProject, projectCatalogIsFresh, PROJECT_REFRESH_MS } =
+    await import("@/lib/jira/project-catalog");
+  const first = {
+    site,
+    catalog: {
+      accountId: "one",
+      fetchedAt: 10,
+      projects: [{ key: "WEB", name: "Web" }],
+    },
+  };
+  const second = {
+    site: "cloud.atlassian.net",
+    catalog: { ...first.catalog, accountId: "two" },
+  };
+  expect(
+    findJiraProject("WEB-9", [first, second], "elsewhere.atlassian.net"),
+  ).toBeNull();
+  expect(findJiraProject("WEB-9", [first, second], second.site)?.siteHost).toBe(
+    second.site,
+  );
+  expect(findJiraProject("WEB-9", [first], second.site)?.siteHost).toBe(
+    first.site,
+  );
+  expect(projectCatalogIsFresh(10, 10 + PROJECT_REFRESH_MS - 1)).toBe(true);
+  expect(projectCatalogIsFresh(10, 10 + PROJECT_REFRESH_MS)).toBe(false);
+});
+
+it("retains an expired catalog when refresh fails and never reuses it for another account", async () => {
+  const { PROJECT_REFRESH_MS } = await import("@/lib/jira/project-catalog");
+  api.stored.set(site, {
+    accountId: "old-account",
+    revision: "old",
+    fetchedAt: Date.now() - PROJECT_REFRESH_MS,
+    projects: [{ key: "WEB", name: "Web" }],
+  });
+  api.projects.mockRejectedValue(new Error("offline"));
+  api.catalog.mockResolvedValue({
+    connections: [{ ...connection, accountId: "old-account", revision: "old" }],
+    defaultSite: null,
+  });
+  const first = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ReviewJiraProvider repoPath="/a" requestIdentity="mr:2">
+        <ReviewJiraText text="WEB-10" />
+      </ReviewJiraProvider>
+    </QueryClientProvider>,
+  );
+  await screen.findByRole("link", { name: "WEB-10" });
+  first.unmount();
+  api.catalog.mockResolvedValue({
+    connections: [{ ...connection, accountId: "new-account", revision: "new" }],
+    defaultSite: null,
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ReviewJiraProvider repoPath="/b" requestIdentity="mr:3">
+        <ReviewJiraText text="WEB-11" />
+      </ReviewJiraProvider>
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(api.projects).toHaveBeenCalledTimes(2));
+  expect(screen.queryByRole("link", { name: "WEB-11" })).toBeNull();
+  expect(api.stored.get(site)).toMatchObject({ accountId: "old-account" });
 });

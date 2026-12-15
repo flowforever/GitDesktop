@@ -76,7 +76,6 @@ import { cn } from "@/lib/utils";
 import { CreateIssueDialog } from "./CreateIssueDialog";
 import { CreateJiraIssueDialog } from "./CreateJiraIssueDialog";
 import { CreateLocalIssueDialog } from "./CreateLocalIssueDialog";
-import { RepoJiraDialog } from "./RepoJiraDialog";
 
 /** Where the "New" menu's forge item creates the issue. An unrecognized or
  *  absent provider routes through gh, so GitHub is the fallback (mirrors
@@ -87,19 +86,18 @@ const NEW_ISSUE_LABEL: Record<ForgeProvider, string> = {
   bitbucket: "Issue on Bitbucket…",
 };
 
-/** Bitbucket has retired its native issue tracker (deleted platform-wide
- *  2026-08-20); issues moved to Jira. When the repo has no Jira link yet, invite
- *  the user to link one — that's the only issue story for a Bitbucket repo. */
-function BitbucketLinkJiraCta({ onLink }: { onLink: () => void }) {
+/** Bitbucket has retired its native issue tracker. A repo without a saved
+ * Jira list still supports global ticket links from Review. */
+function BitbucketJiraSettingsCta({ onLink }: { onLink: () => void }) {
   return (
     <div className="space-y-2.5 px-3 py-4 text-xs text-muted-foreground">
       <p>
-        Bitbucket has retired its native issue tracker — link a Jira project to
-        browse its issues here.
+        This repository has no saved Jira issue list. Configure Jira in Settings
+        to open ticket references from Review.
       </p>
       <Button size="sm" className="cursor-pointer" onClick={onLink}>
         <KanbanIcon data-icon="inline-start" />
-        Link your Jira project
+        Jira connections
       </Button>
     </div>
   );
@@ -241,7 +239,7 @@ export function IssuesPanel({ repoPath }: { repoPath: string }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [createLocalOpen, setCreateLocalOpen] = useState(false);
   const [createJiraOpen, setCreateJiraOpen] = useState(false);
-  const [jiraOpen, setJiraOpen] = useState(false);
+  const openJiraSettings = () => useUiStore.getState().openSettings("jira");
   const localIssues = useLocalIssues(repoPath);
   // A linked Jira project is a third issue source, independent of the git host.
   const jiraLink = useJiraLink(repoPath);
@@ -303,7 +301,6 @@ export function IssuesPanel({ repoPath }: { repoPath: string }) {
     () => setCreateJiraOpen(true),
     canCreateJira,
   );
-  useHotkeyAction("link-jira-project", () => setJiraOpen(true));
   // Each scope action mirrors its toolbar segment's availability, and adds the
   // tab (`onIssuesTab`, hoisted above): both panels stay mounted under <Activity>,
   // so an ungated registration would rewrite this repo's issue filter from the
@@ -455,17 +452,15 @@ export function IssuesPanel({ repoPath }: { repoPath: string }) {
   const axisCap = isGitLab ? gitlabAxisCap(providerName) : undefined;
 
   // The Bitbucket remote (host) section never has issues — its tracker is
-  // retired. Unlinked, it invites linking a Jira project; linked, the Jira
-  // section below IS the content, so the host section collapses to a one-line
-  // pointer rather than the ForgeNotReady connection ladder. Non-BB repos never
-  // see a Jira CTA here (quiet promotion — dialog via menu/palette).
+  // retired. An existing linked Jira list remains visible; other Bitbucket
+  // repositories explain where global Jira ticket previews are available.
   const bitbucketNotReadySlot = isBitbucket ? (
     link ? (
       <p className="px-3 py-2 text-[11px] text-muted-foreground">
         Issues for this repository live in Jira, below.
       </p>
     ) : (
-      <BitbucketLinkJiraCta onLink={() => setJiraOpen(true)} />
+      <BitbucketJiraSettingsCta onLink={openJiraSettings} />
     )
   ) : undefined;
 
@@ -733,7 +728,7 @@ export function IssuesPanel({ repoPath }: { repoPath: string }) {
                       variant="outline"
                       size="sm"
                       className="cursor-pointer"
-                      onClick={() => setJiraOpen(true)}
+                      onClick={openJiraSettings}
                     >
                       Reconnect
                     </Button>
@@ -805,7 +800,7 @@ export function IssuesPanel({ repoPath }: { repoPath: string }) {
             <button
               type="button"
               aria-label={`Reconnect ${link.projectKey}`}
-              onClick={() => setJiraOpen(true)}
+              onClick={openJiraSettings}
               className={DEGRADED_ACTION_CLASS}
             >
               Reconnect
@@ -837,12 +832,6 @@ export function IssuesPanel({ repoPath }: { repoPath: string }) {
             onOpenChange={setCreateJiraOpen}
           />
         )}
-        <RepoJiraDialog
-          repoPath={repoPath}
-          open={jiraOpen}
-          onOpenChange={setJiraOpen}
-          existingLink={link}
-        />
       </ConversationListPanel>
     </div>
   );
