@@ -4,13 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LabelsPopover } from "@/features/conversations/LabelsPopover";
 import type { RepoLabel } from "@/lib/git/types";
 
-const { mutate, repoLabels } = vi.hoisted(() => ({
-  mutate: vi.fn(),
+const { saveLabelEdit, repoLabels } = vi.hoisted(() => ({
+  saveLabelEdit: vi.fn(),
   repoLabels: vi.fn(),
 }));
 vi.mock("@/lib/git/queries", () => ({
   useRepoLabels: repoLabels,
-  useEditPrLabels: () => ({ mutate }),
+  useEditPrLabels: () => ({ mutate: saveLabelEdit }),
   usePendingLabelEdit: () => ({ pending: false, paused: false }),
 }));
 
@@ -76,10 +76,10 @@ describe("MR Labels picker", () => {
     expect(
       within(popup).getByRole("checkbox", { name: longLabel }),
     ).toBeChecked();
-    expect(mutate).not.toHaveBeenCalled();
+    expect(saveLabelEdit).not.toHaveBeenCalled();
 
     await user.keyboard("{Escape}");
-    expect(mutate).toHaveBeenCalledExactlyOnceWith(
+    expect(saveLabelEdit).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         addNames: ["Bug", longLabel],
         addIds: [first.id, last.id],
@@ -102,7 +102,7 @@ describe("MR Labels picker", () => {
       "No labels match your search.",
     );
     await user.keyboard("{Escape}");
-    expect(mutate).not.toHaveBeenCalled();
+    expect(saveLabelEdit).not.toHaveBeenCalled();
 
     await user.click(trigger);
     const reopened = await screen.findByRole("searchbox", {
