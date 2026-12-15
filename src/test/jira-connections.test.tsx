@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { Markdown } from "@/components/markdown/markdown";
@@ -67,7 +73,16 @@ beforeEach(() => {
     key: "OPS-20",
     summary: "Verify staging",
     statusName: "In progress",
+    statusCategory: "indeterminate",
+    priorityName: "High",
+    assignee: { id: "avery", label: "Avery Morgan", avatarUrl: "" },
     descriptionMd: "Ready for review.",
+    descriptionHtml: `<h4>Validation</h4><ul><li><strong>Ready</strong> for review</li></ul>
+      <table><tbody><tr><th>Stage</th><td>QA</td></tr></tbody></table>
+      <pre><code>pnpm test</code></pre><blockquote>Safe quote</blockquote>
+      <a href="/jira/browse/OPS-22">Related ticket</a>
+      <a href="javascript:void(0)">Unsafe link</a>
+      <img src="https://example.test/remote.png" alt="Unexpected"><iframe src="https://example.test"></iframe>`,
   });
   api.link.mockResolvedValue(link);
   api.browser.mockResolvedValue(undefined);
@@ -189,12 +204,56 @@ it("opens a project beyond the first page from Review without a repo link withou
   expect(api.stored.get(site)).toMatchObject({ accountId: "fixture-user" });
   expect(api.projects).toHaveBeenCalledTimes(1);
   await user.click(jira);
+  expect(api.browser).toHaveBeenCalledExactlyOnceWith(`${site}/browse/OPS-20`);
+  expect(api.read).not.toHaveBeenCalled();
+  expect(screen.queryByRole("heading", { name: "Verify staging" })).toBeNull();
+
+  await user.unhover(jira);
+  await user.hover(jira);
   expect(
-    await screen.findByText("OPS-20 · Verify staging"),
-  ).toBeInTheDocument();
+    await screen.findByRole("heading", { name: "Verify staging" }),
+  ).toBeVisible();
+  expect(screen.getByText("Avery Morgan")).toBeVisible();
+  expect(screen.getByText("High")).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Validation" })).toBeVisible();
+  expect(within(screen.getByRole("table")).getByText("QA")).toBeVisible();
+  expect(screen.getByText("Ready").tagName).toBe("STRONG");
+  expect(screen.getByText("pnpm test").tagName).toBe("CODE");
+  expect(screen.getByRole("link", { name: "Related ticket" })).toHaveAttribute(
+    "href",
+    `${site}/browse/OPS-22`,
+  );
+  expect(screen.queryByRole("link", { name: "Unsafe link" })).toBeNull();
+  expect(screen.queryByRole("img", { name: "Unexpected" })).toBeNull();
+  expect(document.querySelector("iframe")).toBeNull();
+  const handle = screen.getByRole("button", { name: "Resize Jira preview" });
+  const popup = handle.closest<HTMLElement>("[aria-labelledby]");
+  if (!popup) throw new Error("Missing Jira preview");
+  vi.spyOn(popup, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(100, 100, 440, 280),
+  );
+  fireEvent.keyDown(handle, { key: "ArrowRight" });
+  expect(popup.style.width).toBe("464px");
+  fireEvent.keyDown(handle, { key: "ArrowDown" });
+  expect(popup.style.height).toBe("304px");
   expect(api.read).toHaveBeenCalledWith(site, "OPS-20");
-  await user.click(screen.getByRole("button", { name: "Open in Jira" }));
-  expect(api.browser).toHaveBeenCalledWith(`${site}/browse/OPS-20`);
+
+  const externalLink = screen.getByRole("link", { name: "Open in Jira" });
+  await user.hover(externalLink);
+  await new Promise((resolve) => setTimeout(resolve, 280));
+  expect(externalLink).toBeVisible();
+  await user.keyboard("{Escape}");
+  expect(externalLink).not.toBeInTheDocument();
+
+  await user.tab({ shift: true });
+  const titleLink = screen.getByRole("link", { name: "WEB-42" });
+  expect(titleLink).toHaveFocus();
+  expect(
+    await screen.findByRole("heading", { name: "Verify staging" }),
+  ).toBeVisible();
+  await user.keyboard("{Enter}");
+  expect(api.browser).toHaveBeenLastCalledWith(`${site}/browse/WEB-42`);
+  expect(screen.queryByRole("heading", { name: "Verify staging" })).toBeNull();
 });
 
 it("preserves plaintext URLs, bracket links and code in title or commit text", () => {

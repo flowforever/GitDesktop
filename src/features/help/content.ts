@@ -2963,7 +2963,10 @@ read-only, and require direct network or VPN access and trusted TLS.
 GitEverything fetches accessible projects and refreshes the local catalog every six
 hours while running. Reviews open recognized Jira keys without repository setup.
 When a key matches multiple sites, the matching global default wins; otherwise the
-text stays plain. **Open in Jira** opens the browser. Existing repository issue lists
+text stays plain. Click a ticket key or press {{key:Enter}} to open Jira in the
+browser. Hover over or focus the key to preview the formatted description. The
+description scrolls within the card. Drag the bottom-right handle to resize.
+Existing repository issue lists
 keep their saved projects. Existing links and code are unchanged. The open / closed / all filter maps to Jira's status **categories** — "To Do" and
 "In Progress" issues count as open, and anything in the **Done** category counts as closed
 — while each row still shows its real status name (e.g. *Selected for Development*,

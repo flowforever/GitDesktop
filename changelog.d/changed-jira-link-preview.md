@@ -1,0 +1,1 @@
+- Open Jira tickets directly in the browser. Hover or focus a link for a resizable preview that preserves common Jira description formatting.
