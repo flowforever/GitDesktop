@@ -230,6 +230,10 @@ export const gitUntrack = (
 export const gitListTracked = (repoPath: string) =>
   invoke<PathListingEntry[]>("git_list_tracked", { repoPath });
 
+/** Enumerate the exact commit, not the live index or current worktree. */
+export const gitListFilesAtCommit = (repoPath: string, revision: string) =>
+  invoke<PathListingEntry[]>("git_list_tracked", { repoPath, revision });
+
 /** Every file in the working tree git doesn't track and doesn't ignore. */
 export const gitListUntracked = (repoPath: string) =>
   invoke<PathListingEntry[]>("git_list_untracked", { repoPath });

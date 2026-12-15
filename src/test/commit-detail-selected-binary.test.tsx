@@ -229,12 +229,8 @@ function railRow(path: string) {
   const expand = screen.queryByRole("button", { name: "Expand file list" });
   if (expand) fireEvent.click(expand);
   const row = screen
-    .getAllByRole("button")
-    .find(
-      (b) =>
-        b.textContent?.startsWith(path) &&
-        /Binary file|added/.test(b.textContent),
-    );
+    .getAllByRole("treeitem")
+    .find((item) => item.getAttribute("data-path") === path);
   if (!row) throw new Error(`no rail row for ${path}`);
   return row;
 }
@@ -671,10 +667,12 @@ describe("CommitDetailView file rail", () => {
     renderView(A);
     await screen.findByText("note on the whole commit");
     const row = railRow("m.bin");
-    expect(row.querySelector("[aria-hidden]")?.textContent).toBe("mode");
-    expect(row.querySelector(".sr-only")?.textContent).toBe(
-      "Binary file, mode changed",
-    );
+    expect(
+      row.querySelector("[data-file-tree-status] [aria-hidden]")?.textContent,
+    ).toBe("mode");
+    expect(
+      row.querySelector("[data-file-tree-status] .sr-only")?.textContent,
+    ).toBe("Binary file, mode changed");
     // The rail's ScrollArea updates a tick after the last read: let it land
     // inside act.
     await settle();

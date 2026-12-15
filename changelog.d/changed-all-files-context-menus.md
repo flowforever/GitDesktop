@@ -1,0 +1,1 @@
+- Use file actions on unchanged files in All Files. Commit Changes now uses the same tree and flat file rail and can browse the exact commit snapshot.

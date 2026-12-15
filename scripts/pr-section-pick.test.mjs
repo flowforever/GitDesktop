@@ -127,10 +127,10 @@ test("mutation control: a helper that skips the note fails the pin", () => {
 // activation, so no automatic call can reach the helper through a prop.
 const FILE_PICKS = {
   "src/features/pulls/PrCommitDetail.tsx": {
-    // The file row's keyboard activation and click.
-    userCalls: 2,
-    // The commit comments' path chip.
-    userProps: 1,
+    // The shared rail funnels pointer clicks and keyboard picks through onDiff.
+    userCalls: 0,
+    // One prop for the shared file rail, one for the commit comments' path chip.
+    userProps: 2,
     automatic: [],
   },
   "src/features/pulls/RemotePrView.tsx": {
@@ -158,7 +158,7 @@ const FILE_PICKS = {
 };
 
 const PATH_HELPER =
-  /const pickPath = \(path: string\) => \{\n\s*useUiStore\.getState\(\)\.noteUserInteraction\(\);\n\s*setSelectedPath\(path\);\n\s*\};/;
+  /const pickPath = \(path: string\) => \{\n\s*useUiStore\.getState\(\)\.noteUserInteraction\(\);\n(?:\s*pickSource\(null\);\n)?\s*setSelectedPath\(path\);\n\s*\};/;
 const PATH_HELPER_SET = /^\s*setSelectedPath\(path\);$/;
 
 /** The file-pick pin's verdict over one component's source. */
@@ -265,8 +265,8 @@ test("mutation control: a reverted file row click fails the pin", () => {
   const file = "src/features/pulls/PrCommitDetail.tsx";
   const source = read(file);
   const reverted = source.replace(
-    "onClick={() => pickPath(file.path)}",
-    "onClick={() => setSelectedPath(file.path)}",
+    "onDiff={pickPath}",
+    "onDiff={setSelectedPath}",
   );
   assert.notEqual(reverted, source, "mutation target not found");
   assert.notDeepEqual(auditPaths(reverted, FILE_PICKS[file]), []);

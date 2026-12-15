@@ -83,13 +83,15 @@ export function WorktreeFilePreview({
   repoPath,
   path,
   embedded = false,
+  revision = null,
 }: {
   repoPath: string;
   path: string;
   embedded?: boolean;
+  revision?: string | null;
 }) {
   const t = useT();
-  const file = useFileAtRev(repoPath, null, path, true);
+  const file = useFileAtRev(repoPath, revision, path, true);
   const { data } = file;
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const preview = useMemo(() => toPreview(data, path), [data, path]);
@@ -178,7 +180,7 @@ export function WorktreeFilePreview({
             path={path}
             text={preview.text}
             repoPath={repoPath}
-            rev={null}
+            rev={revision}
             refreshKey={file.dataUpdatedAt}
           >
             <FileSource path={path} text={preview.text} />

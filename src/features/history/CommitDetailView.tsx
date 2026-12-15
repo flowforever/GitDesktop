@@ -10,11 +10,10 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { CommitAuthorAvatar } from "@/components/commit-author-avatar";
-import { DetailRail, DetailRailRow } from "@/components/detail-rail";
+import { DetailRailRow } from "@/components/detail-rail";
 import { DiffStat } from "@/components/diff-stat";
 import type { MarkdownRefs } from "@/components/markdown/markdown-refs";
 import { MENU_HELD_ROW_CLASS } from "@/components/menu-held-row";
-import { PathText } from "@/components/path-text";
 import { RelativeTime } from "@/components/relative-time";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,7 +23,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AmendForcePushDialog } from "@/features/commit/AmendForcePushDialog";
 import {
@@ -47,6 +45,7 @@ import {
   useSlotRead,
   useSlotWidget,
 } from "@/features/diff/file-slot";
+import { CommitFilesRail } from "@/features/history/CommitFilesRail";
 import { JiraRefRow } from "@/features/issues/JiraRefRow";
 import {
   CommitComments,
@@ -58,6 +57,7 @@ import {
 import { usePrCapabilities } from "@/features/pulls/usePrCapabilities";
 import { isConflictedEntry } from "@/features/repository/bulk-row-targets";
 import { PROMOTION_BLOCKS_CHECKOUT } from "@/features/repository/checkout-copy";
+import { WorktreeFilePreview } from "@/features/repository/WorktreeFilePreview";
 import { clipTitleFromText } from "@/lib/clip-title";
 import { copyText } from "@/lib/clipboard";
 import { presentError } from "@/lib/error-summary";
@@ -93,7 +93,6 @@ import {
 } from "@/lib/git/types";
 import { dispatchAction } from "@/lib/hotkeys/handler-registry";
 import { useAvailableActions } from "@/lib/hotkeys/hotkeys";
-import { listKeyboardNav } from "@/lib/list-keyboard-nav";
 import { useConfirm } from "@/lib/stores/confirm";
 import { refuseIfSwitched } from "@/lib/stores/notifications";
 import { useUiStore } from "@/lib/stores/ui";
@@ -115,7 +114,6 @@ import {
 import { EditDatesDialog, type EditDatesTarget } from "./EditDatesDialog";
 import { RESOLVE_CONFLICTS_HINT } from "./edit-dates-route";
 import { headAgrees } from "./editable-set";
-import { FileRowActions } from "./FileRowActions";
 import { MergeParentDialog, type MergePickTarget } from "./HistoryDialogs";
 import { useAmendWithConfirm } from "./useAmendCommit";
 
@@ -177,6 +175,15 @@ export function CommitDetailView({
   const files = useCommitFiles(repoPath, hash);
   // Batch-resolve commit-author avatars (GitHub-only; deduped by react-query).
   useCommitAuthorAvatarIndex(repoPath);
+  const [sourceChoice, setSourceChoice] = useState<{
+    scope: string;
+    path: string;
+  } | null>(null);
+  const sourceScope = JSON.stringify([repoPath, hash]);
+  const sourcePath =
+    sourceChoice?.scope === sourceScope ? sourceChoice.path : null;
+  const pickSource = (path: string | null) =>
+    setSourceChoice(path ? { scope: sourceScope, path } : null);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   // Reset the manual selection when a different commit is shown — a render
   // -time state adjustment, not an effect.
@@ -688,21 +695,11 @@ export function CommitDetailView({
   // would silently no-op and snap the diff to the first file. Only honor the jump
   // when the local diff actually has that path; otherwise say so instead.
   const selectFileFromComments = (path: string) => {
-    if (fileList.some((f) => f.path === path)) setSelectedPath(path);
-    else toast.info(`${path} isn't in this commit's local diff`);
+    if (fileList.some((f) => f.path === path)) {
+      pickSource(null);
+      setSelectedPath(path);
+    } else toast.info(`${path} isn't in this commit's local diff`);
   };
-  // Arrow keys walk the file list; the diff loads off a deferred path (above),
-  // so rapid arrowing never fetches a diff per file passed — only the one
-  // landed on. No neighbor prefetch on arrow: it fired on every pause and
-  // stalled input. Mouse hover still warms a row's diff.
-  const onFilesKeyDown = listKeyboardNav({
-    items: fileList,
-    activeIndex: fileList.findIndex((f) => f.path === effectivePath),
-    onActivate: (file) => setSelectedPath(file.path),
-    rowKey: (file) => file.path,
-    rowAttr: "data-path",
-  });
-
   return shell(
     <>
       <div
@@ -928,53 +925,19 @@ export function CommitDetailView({
           className="shrink-0 border-b px-4 py-1.5"
         />
         <DetailRailRow>
-          <DetailRail
-            ariaLabel="Changed files"
+          <CommitFilesRail
+            repoPath={repoPath}
+            hash={hash}
+            files={files.data}
+            effectivePath={sourcePath ?? effectivePath}
+            onDiff={setSelectedPath}
+            onSource={pickSource}
             className={cn(PLACEHOLDER_FADE, staleDim)}
-            header={
-              <p className="truncate text-xs text-muted-foreground">
-                {files.data.length} changed file
-                {files.data.length === 1 ? "" : "s"}
-              </p>
+            available={!stale && !files.isPlaceholderData}
+            onHoverPath={(path) =>
+              hoverPrefetch(() => prefetchFileDiff(hash, path))
             }
-          >
-            {/* overflow-hidden contains the list's natural height (vendored Root is
-              `relative`-only) so a long file list can't leak a window scrollbar. */}
-            <ScrollArea className="min-h-0 flex-1 overflow-hidden">
-              <FileRowActions
-                repoPath={repoPath}
-                blameRev={hash}
-                onKeyDown={onFilesKeyDown}
-              >
-                {files.data.map((file) => (
-                  <button
-                    type="button"
-                    key={file.path}
-                    data-path={file.path}
-                    aria-current={effectivePath === file.path || undefined}
-                    className={cn(
-                      "flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs",
-                      effectivePath === file.path
-                        ? "bg-accent text-accent-foreground"
-                        : "hover:bg-muted/60",
-                    )}
-                    onClick={() => setSelectedPath(file.path)}
-                    onMouseEnter={() =>
-                      hoverPrefetch(() => prefetchFileDiff(hash, file.path))
-                    }
-                  >
-                    <PathText path={file.path} className="flex-1 font-mono" />
-                    <DiffStat
-                      added={file.added}
-                      deleted={file.deleted}
-                      isBinary={file.isBinary}
-                      binaryKind={file.binaryKind}
-                    />
-                  </button>
-                ))}
-              </FileRowActions>
-            </ScrollArea>
-          </DetailRail>
+          />
           <main
             ref={diffRegion}
             aria-busy={diffBusy}
@@ -985,32 +948,42 @@ export function CommitDetailView({
             onPointerMove={armDiff}
             onFocusCapture={armDiff}
           >
-            <FileSlots slots={diffSlots} target={diffTarget}>
-              {(view) =>
-                view.kind === "file" ? (
-                  <CommitFileDiffSlot
-                    repoPath={repoPath}
-                    hash={hash}
-                    renderedHash={renderedHash}
-                    path={view.file}
-                    enabled={diffEnabledFor(view.file)}
-                    stale={stale}
-                    comments={comments.data}
-                    commentsReady={commentsReady}
-                    // A null list path keeps every file's comments in the
-                    // list, so no slot may draw them inline then.
-                    anchorsOn={commentsReady && selectedPathProp !== null}
-                    commentRefs={commentRefs}
-                    providerKey={providerKey}
-                    remoteSections={remoteSections}
-                    remoteDiffReady={remoteDiff.isSuccess}
-                    reportRead={diffSlots.reportRead}
-                  />
-                ) : (
-                  <DiffPlaceholder message="Select a file to see its changes" />
-                )
-              }
-            </FileSlots>
+            {sourcePath ? (
+              <WorktreeFilePreview
+                key={sourceScope + sourcePath}
+                repoPath={repoPath}
+                revision={hash}
+                path={sourcePath}
+                embedded
+              />
+            ) : (
+              <FileSlots slots={diffSlots} target={diffTarget}>
+                {(view) =>
+                  view.kind === "file" ? (
+                    <CommitFileDiffSlot
+                      repoPath={repoPath}
+                      hash={hash}
+                      renderedHash={renderedHash}
+                      path={view.file}
+                      enabled={diffEnabledFor(view.file)}
+                      stale={stale}
+                      comments={comments.data}
+                      commentsReady={commentsReady}
+                      // A null list path keeps every file's comments in the
+                      // list, so no slot may draw them inline then.
+                      anchorsOn={commentsReady && selectedPathProp !== null}
+                      commentRefs={commentRefs}
+                      providerKey={providerKey}
+                      remoteSections={remoteSections}
+                      remoteDiffReady={remoteDiff.isSuccess}
+                      reportRead={diffSlots.reportRead}
+                    />
+                  ) : (
+                    <DiffPlaceholder message="Select a file to see its changes" />
+                  )
+                }
+              </FileSlots>
+            )}
           </main>
         </DetailRailRow>
 
@@ -1030,7 +1003,7 @@ export function CommitDetailView({
           diffReady={providerKey !== "github" || remoteDiff.isSuccess}
           // Null keeps every file's comments in the list, so every slot's inline
           // anchors are off then (the slots' `anchorsOn`).
-          selectedPath={selectedPathProp}
+          selectedPath={sourcePath ? null : selectedPathProp}
           selectedBinary={selectedBinary}
           onSelectFile={selectFileFromComments}
           lens="origin"
