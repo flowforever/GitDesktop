@@ -1,9 +1,11 @@
 //! Read-only Jira Data Center API v2. The exact HTTPS base URL (including its
 //! context path) scopes the PAT. The client verifies TLS and never redirects.
-use super::{account_info_from_myself, JiraAccountInfo, JiraStoredAccount, JiraUser, KEY_TOKEN};
+use super::{account_info_from_myself, JiraAccountInfo, JiraStoredAccount, JiraUser};
 use crate::error::{AppError, AppResult};
 use std::{sync::OnceLock, time::Duration};
 use tauri_plugin_http::reqwest::{redirect, Client, Url};
+
+const KEY_TOKEN: &str = "jira-data-center-pat";
 
 pub(super) fn site(input: &str) -> AppResult<String> {
     let invalid = || {
@@ -40,7 +42,15 @@ pub(super) fn site(input: &str) -> AppResult<String> {
 }
 
 fn namespace(site: &str) -> String {
-    format!("jira-data-center:{site}")
+    // Encode the complete canonical base: forge references reject ':' and '/',
+    // and context paths and non-default ports must remain distinct.
+    use std::fmt::Write as _;
+
+    let mut name = String::from("jira-data-center-");
+    for byte in site.bytes() {
+        write!(&mut name, "{byte:02x}").expect("writing to String cannot fail");
+    }
+    name
 }
 
 fn client() -> AppResult<&'static Client> {
@@ -180,6 +190,28 @@ mod tests {
         ] {
             assert!(site(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn credential_namespace_uses_safe_characters_and_keeps_sites_distinct() {
+        let sites = [
+            "https://jira.example.test",
+            "https://jira.example.test/jira",
+            "https://jira.example.test:8443/jira",
+            "https://[2001:db8::1]/jira",
+        ];
+        let names: std::collections::HashSet<_> = sites
+            .into_iter()
+            .map(|url| namespace(&site(url).unwrap()))
+            .collect();
+        assert_eq!(names.len(), sites.len());
+        assert!(names.iter().all(|name| name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))));
+        assert_eq!(
+            namespace(&site("https://JIRA.example.test:443/jira/").unwrap()),
+            namespace("https://jira.example.test/jira")
+        );
     }
 
     #[test]

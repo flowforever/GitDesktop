@@ -1,0 +1,1 @@
+- Fix an error that prevented GitEverything from saving Jira Data Center connections after Jira accepted the token.
