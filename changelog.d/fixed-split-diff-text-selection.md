@@ -1,0 +1,1 @@
+- Keep text selection and copying on the starting side in Split Diff and Split Full File.

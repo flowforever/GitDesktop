@@ -141,3 +141,11 @@
 [data-flow-current="false"] [data-gd-focus-glyph] {
   display: none;
 }
+
+/* Wrapped split rows alternate old/new in DOM order. Hide native selection
+   painting in the other column; clipboard projection keeps it out of the copy. */
+[data-gd-text-side="old"] .diff-line-new-content,
+[data-gd-text-side="new"] .diff-line-old-content {
+  -webkit-user-select: none;
+  user-select: none;
+}

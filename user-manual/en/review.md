@@ -44,6 +44,8 @@ Focus the code area (click it or use Tab), then press **Space** for the next cha
 
 Opening a changed file marks its first change. The icon beside the line number follows the change arrows and Space / Shift+Space; a thin stripe indicates a multi-line change. In Split it marks the target side only. Click a code line to focus just that row. Reduce Motion removes the icon’s vertical movement. Hover the icon for the Space and Shift+Space shortcuts.
 
+In Split, drag to select and copy code from one column at a time in both Diff and Full file. Crossing the divider does not select the other side.
+
 
 **Option+1/2/3/4** on Mac or **Alt+1/2/3/4** on Windows/Linux selects **Conversation / Commits / Changes / Review**. The Review key is inactive when the tab is unavailable. Hover a section button to see its current binding.
 
