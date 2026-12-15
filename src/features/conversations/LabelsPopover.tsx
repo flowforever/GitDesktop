@@ -1,11 +1,12 @@
 import { Popover } from "@base-ui/react/popover";
 import { TagIcon } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { DisabledReasonButton } from "@/components/disabled-reason-button";
 import { MetaValueCell } from "@/components/meta-field-cells";
 import { usePanelPortalContainer } from "@/components/panel-portal";
 import { RepositoryLabel } from "@/components/repository-label";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import {
   useEditPrLabels,
@@ -13,6 +14,7 @@ import {
   useRepoLabels,
 } from "@/lib/git/queries";
 import type { RemoteLens, RepoLabel } from "@/lib/git/types";
+import { useT } from "@/lib/i18n/runtime";
 import { useRovingRows } from "@/lib/list-keyboard-nav";
 import {
   pendingWriteReason,
@@ -69,6 +71,7 @@ export function LabelsPopover({
   cells?: boolean;
   compactChips?: boolean;
 }) {
+  const t = useT();
   const repoLabels = useRepoLabels(repoPath, enabled, lens);
   const editLabels = useEditPrLabels(repoPath, lens);
   // The cache, not `editLabels`: a remount on this entity would read its own fresh
@@ -76,6 +79,9 @@ export function LabelsPopover({
   const labelEdit = usePendingLabelEdit(repoPath, target, number);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Set<string>>(new Set());
+  const [filter, setFilter] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const portalContainer = usePanelPortalContainer();
   // Ranked: the caller's reason outranks a write the viewer started.
   const heldReason = (() => {
@@ -93,13 +99,15 @@ export function LabelsPopover({
     }
   })();
 
-  const rows = repoLabels.data ?? [];
-  // Tab cycles the rows: nothing else in this popup is focusable, so one-handed
-  // Tab+Space multi-select is worth its native Tab exit (Esc still closes).
+  const allRows = repoLabels.data ?? [];
+  const normalized = filter.trim().toLowerCase();
+  const rows = normalized
+    ? allRows.filter((label) => label.name.toLowerCase().includes(normalized))
+    : allRows;
+  // With a search field, keep Tab native and use the arrows to move within rows.
   const nav = useRovingRows({
     items: rows,
     rowKey: (label) => label.name,
-    tabAdvances: true,
   });
 
   function toggleDraft(name: string, on: boolean) {
@@ -113,6 +121,7 @@ export function LabelsPopover({
 
   function handleOpenChange(o: boolean) {
     if (o) {
+      setFilter("");
       setDraft(new Set(labels.map((l) => l.name)));
       setOpen(true);
       return;
@@ -173,57 +182,78 @@ export function LabelsPopover({
           sideOffset={4}
           className="isolate z-50"
         >
-          <Popover.Popup className="w-60 rounded-none bg-popover p-2 text-popover-foreground shadow-md ring-1 ring-foreground/10">
+          <Popover.Popup
+            initialFocus={searchRef}
+            className="flex max-h-[min(24rem,var(--available-height))] w-64 max-w-(--available-width) flex-col overflow-hidden rounded-none bg-popover p-2 text-popover-foreground shadow-md ring-1 ring-foreground/10"
+          >
             {/* Title names the popup via aria-labelledby — a bare caption leaves the
                 dialog unnamed; render keeps the <p> off Title's default <h2>. */}
             <Popover.Title
               render={<p />}
-              className="px-1 pb-1.5 text-xs font-medium"
+              className="shrink-0 px-1 pb-1.5 text-xs font-medium"
             >
               Labels
             </Popover.Title>
-            {rows.length === 0 && (
-              <p className="px-1 py-1 text-xs text-muted-foreground">
-                {emptyPickerCopy(repoLabels, LABELS_PICKER_COPY)}
-              </p>
-            )}
-            {/* Unstyled but NOT removable — see `useRovingRows`. */}
-            <div onKeyDown={nav.onRowKeyDown}>
+            <Input
+              ref={searchRef}
+              type="search"
+              value={filter}
+              onChange={(event) => {
+                setFilter(event.currentTarget.value);
+                if (listRef.current) listRef.current.scrollTop = 0;
+              }}
+              aria-label={t("Search labels")}
+              placeholder={t("Search labels")}
+              className="my-1 shrink-0"
+            />
+            <div
+              ref={listRef}
+              onKeyDown={nav.onRowKeyDown}
+              className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
+            >
+              {rows.length === 0 && (
+                <p
+                  role="status"
+                  className="px-1 py-1 text-xs text-muted-foreground"
+                >
+                  {allRows.length
+                    ? t("No labels match your search.")
+                    : emptyPickerCopy(repoLabels, LABELS_PICKER_COPY)}
+                </p>
+              )}
               {rows.map((label) => (
                 <label
                   key={label.name}
                   className={cn(
-                    "flex cursor-pointer items-center gap-2 px-1 py-1.5 text-xs hover:bg-muted/60",
+                    "flex cursor-pointer items-start gap-2 px-1 py-1.5 text-xs hover:bg-muted/60",
                     nav.isActive(label) && "bg-muted/60",
                   )}
                 >
                   <Checkbox
                     {...nav.rowProps(label)}
+                    className="shrink-0"
                     checked={draft.has(label.name)}
                     onCheckedChange={(v) => toggleDraft(label.name, v === true)}
                   />
                   <span
                     aria-hidden
-                    className="size-2 shrink-0 rounded-full"
+                    className="mt-1 size-2 shrink-0 rounded-full"
                     style={{ backgroundColor: `#${label.color}` }}
                   />
-                  <span className="flex-1 truncate" title={label.name}>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                     {label.name}
                   </span>
                 </label>
               ))}
             </div>
-            {/* Tab is trapped in both directions while rows exist, so the
-                remaining keyboard exit has to be on screen AND announced —
-                Description wires it as the popup's aria-describedby. */}
-            {rows.length > 0 && (
-              <Popover.Description
-                render={<p />}
-                className="mt-1 border-t px-1 pt-1.5 text-[11px] text-muted-foreground"
-              >
-                Changes apply when this closes. Tab cycles the rows; Esc closes.
-              </Popover.Description>
-            )}
+            <Popover.Description
+              render={<p />}
+              className="mt-1 shrink-0 border-t px-1 pt-1.5 text-[11px] text-muted-foreground"
+            >
+              {t(
+                "Changes apply when this closes. Use arrow keys in the list; Esc closes.",
+              )}
+            </Popover.Description>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
