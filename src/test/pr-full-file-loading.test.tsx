@@ -38,6 +38,9 @@ const PATH = "src/app/lang/directoryIntegration/index-en_US.ts";
 const comparison = vi.mocked(gitPrSnapshotComparison);
 const snapshot = vi.mocked(gitPrSnapshotFiles);
 const clients: QueryClient[] = [];
+// jsdom has no layout; the virtual source editor measures rendered text.
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
 beforeAll(stubCanvas);
 beforeEach(() => {
   vi.clearAllMocks();
@@ -197,22 +200,43 @@ describe("full file comparison loading and identical versions", () => {
     expect(screen.queryByRole("button", { name: "Show full diff" })).toBeNull();
   });
 
-  it("refuses an equal file beyond the row budget with a visible explanation", async () => {
-    comparison.mockResolvedValueOnce(
-      pair(
-        Array.from({ length: 5_100 }, (_, index) => `label-${index}`).join(
-          "\n",
-        ),
-      ),
-    );
+  it("opens either pinned source for a +1/-1 patch over the full comparison row budget", async () => {
+    const rest = Array.from(
+      { length: 5_100 },
+      (_, index) => `label-${index}`,
+    ).join("\n");
+    const old = pair(`before-marker\n${rest}`);
+    const next = pair(`after-marker\n${rest}`);
+    comparison.mockResolvedValueOnce({
+      ...next,
+      before: old.before,
+      patch: `diff --git a/${PATH} b/${PATH}\n--- a/${PATH}\n+++ b/${PATH}\n@@ -1 +1 @@\n-before-marker\n+after-marker\n`,
+    });
     mountComparison();
 
     expect(
       await screen.findByText(
-        "Full comparison is too large to display safely. Use Diff to review its changes.",
+        "Full comparison is too large. Showing one version at a time.",
       ),
     ).toBeVisible();
+    const source = await screen.findByRole("textbox", {
+      name: `Source of ${PATH}`,
+    });
+    expect(source).toHaveTextContent("after-marker");
     expect(screen.queryByRole("group", { name: `Diff of ${PATH}` })).toBeNull();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Before source" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("textbox", { name: `Source of ${PATH}` }),
+      ).toHaveTextContent("before-marker"),
+    );
+    expect(
+      screen.getByRole("button", { name: "Before source" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(comparison).toHaveBeenCalledOnce();
   });
 
   it("shows native pair loading explicitly with one filename until both versions arrive", async () => {
