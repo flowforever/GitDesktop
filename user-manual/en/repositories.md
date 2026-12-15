@@ -16,7 +16,9 @@ Right-click an open repository or worktree tab and choose **Open in New Window**
 
 ## All worktrees
 
-The sidebar lists all user worktrees in your added local repositories, including main and linked checkouts, with no 20-row cap. It fills the available height and scrolls independently in a wide window. Rows are sorted by their HEAD commit’s committer time, newest first, with unavailable times last. Staged files or agent activity do not affect the order. Open a row to open that exact checkout. Internal agent-session worktrees stay hidden.
+The sidebar lists linked worktrees in your added local repositories, with no 20-row cap. Main checkouts are excluded from the list and its count; open them from the repository list on the left. It fills the available height and scrolls independently in a wide window. Rows are sorted by their HEAD commit’s committer time, newest first, with unavailable times last. Staged files or agent activity do not affect the order. Open a row to open that exact checkout. Internal agent-session worktrees stay hidden.
+
+Select **Refresh worktrees** beside the heading to check for local changes to the worktree list without losing the current view.
 
 For long lists, scroll to the bottom or select **Show more worktrees** to reveal the next batch. The sort order stays the same.
 

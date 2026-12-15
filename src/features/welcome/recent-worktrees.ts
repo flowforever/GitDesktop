@@ -16,7 +16,9 @@ export function listedWorktrees(
 ): RecentWorktree[] {
   const ordered = sources.flatMap(({ repo, worktrees }) =>
     worktrees
-      .filter((worktree) => !isSessionBranchName(worktree.branch))
+      .filter(
+        (worktree) => !worktree.isMain && !isSessionBranchName(worktree.branch),
+      )
       .map((worktree) => ({
         key: normPath(worktree.path),
         repo,
