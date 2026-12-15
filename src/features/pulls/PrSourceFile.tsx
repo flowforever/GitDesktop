@@ -274,6 +274,18 @@ export function PrSourceFile({
   );
 }
 
+/** Source-only preview of the already-read, pinned comparison bytes. */
+export function PrSnapshotSourceBody({
+  path,
+  data,
+}: {
+  path: string;
+  data: FileBytes;
+}) {
+  const content = useMemo(() => sourceContent(data), [data]);
+  return <SourceBody path={path} content={content} importLinks={false} />;
+}
+
 function SourceBody({
   path,
   content,

@@ -1,5 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { type ComponentProps, useContext, useMemo } from "react";
+import {
+  type ComponentProps,
+  lazy,
+  Suspense,
+  useContext,
+  useMemo,
+  useState,
+} from "react";
 import { Button } from "@/components/ui/button";
 import {
   DegradedListNotice,
@@ -17,6 +24,7 @@ import { DiffContent } from "@/features/diff/DiffSurfaceLazy";
 import { useReportPaneSettled } from "@/features/diff/diff-pane-hold";
 import { type SlotRead, useSlotRead } from "@/features/diff/file-slot";
 import { presentError } from "@/lib/error-summary";
+import type { PrSnapshotComparison } from "@/lib/git/api/pr-snapshot";
 import { FULL_OID_RE } from "@/lib/git/oid";
 import { prSnapshotComparisonOptions } from "@/lib/git/queries/pr-snapshot";
 import type { RemoteLens, ReviewThreadOut } from "@/lib/git/types";
@@ -39,6 +47,95 @@ import {
   type FullContextRefusal,
 } from "./pr-full-context";
 import { ReviewComparisonContext } from "./review-comparison-context";
+
+const SnapshotSourceBody = lazy(() =>
+  import("./PrSourceFile").then((module) => ({
+    default: module.PrSnapshotSourceBody,
+  })),
+);
+
+function OversizedComparisonSource({
+  pair,
+  onUseDiff,
+}: {
+  pair: PrSnapshotComparison;
+  onUseDiff?: () => void;
+}) {
+  const t = useT();
+  const [choice, setChoice] = useState<"before" | "after" | null>(null);
+  const before =
+    pair.oldPath &&
+    pair.before &&
+    !pair.before.tooLarge &&
+    typeof pair.before.base64 === "string"
+      ? { path: pair.oldPath, data: pair.before }
+      : null;
+  const after =
+    pair.newPath &&
+    pair.after &&
+    !pair.after.tooLarge &&
+    typeof pair.after.base64 === "string"
+      ? { path: pair.newPath, data: pair.after }
+      : null;
+  const side = choice ?? (after ? "after" : "before");
+  const source = side === "before" ? before : after;
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1.5 text-xs">
+        <span className="mr-auto text-muted-foreground">
+          {source
+            ? t("Full comparison is too large. Showing one version at a time.")
+            : t("Full comparison is too large to display safely.")}
+        </span>
+        {before && (
+          <Button
+            size="sm"
+            variant={side === "before" ? "secondary" : "ghost"}
+            aria-pressed={side === "before"}
+            onClick={() => setChoice("before")}
+          >
+            {t("Before source")}
+          </Button>
+        )}
+        {after && (
+          <Button
+            size="sm"
+            variant={side === "after" ? "secondary" : "ghost"}
+            aria-pressed={side === "after"}
+            onClick={() => setChoice("after")}
+          >
+            {t("After source")}
+          </Button>
+        )}
+        {onUseDiff && (
+          <Button size="sm" variant="outline" onClick={onUseDiff}>
+            {t("Back to Diff")}
+          </Button>
+        )}
+      </div>
+      <div className="min-h-0 flex-1">
+        {source ? (
+          <Suspense
+            fallback={<PrFullFileLoading message={t("Loading file source…")} />}
+          >
+            <SnapshotSourceBody
+              key={side}
+              path={source.path}
+              data={source.data}
+            />
+          </Suspense>
+        ) : (
+          <DiffPlaceholder
+            message={t(
+              "The source versions are too large to preview. Use Diff to review the changes.",
+            )}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
 
 const REFUSAL: Record<FullContextRefusal, string> = {
   "too-large":
@@ -72,6 +169,7 @@ export function PrFullFileDiff({
   reportRead,
   discussions,
   onRetry,
+  onUseDiff,
   onOpenImport,
   importDisabled,
   recovery = false,
@@ -87,6 +185,7 @@ export function PrFullFileDiff({
     expansion: InlineDiscussionExpansion;
   } & DiffThreadWiring;
   onRetry?: () => void;
+  onUseDiff?: () => void;
   onOpenImport?: ComponentProps<typeof PrCodeImportLinks>["onOpen"];
   importDisabled?: boolean;
   recovery?: boolean;
@@ -193,6 +292,16 @@ export function PrFullFileDiff({
     });
   }, [discussions, groups, ready]);
   const versions = prComparisonVersions(read.data, path, headSha);
+  const oversizedPair =
+    !recovery &&
+    !read.isPlaceholderData &&
+    result?.kind === "unavailable" &&
+    result.reason === "too-large" &&
+    read.data &&
+    versions &&
+    (read.data.newPath ?? read.data.oldPath) === path
+      ? read.data
+      : null;
   let body;
   if (!enabled)
     body = (
@@ -268,6 +377,20 @@ export function PrFullFileDiff({
           {body}
         </PrCodeImportLinks>
       );
+  } else if (oversizedPair) {
+    body = (
+      <OversizedComparisonSource
+        key={JSON.stringify([
+          repoPath,
+          lens,
+          oversizedPair.baseSha,
+          headSha,
+          path,
+        ])}
+        pair={oversizedPair}
+        onUseDiff={onUseDiff}
+      />
+    );
   } else if (result?.kind === "empty")
     body = <DiffPlaceholder message={EMPTY[result.change]} />;
   else
@@ -333,7 +456,11 @@ export function PrFullFileDiff({
           oldPath={read.data?.oldPath ?? undefined}
           versions={versions}
           pending={
-            !enabled || read.isPending || read.isPlaceholderData || !versions
+            !enabled ||
+            read.isPending ||
+            read.isPlaceholderData ||
+            !versions ||
+            oversizedPair !== null
           }
         >
           {body}

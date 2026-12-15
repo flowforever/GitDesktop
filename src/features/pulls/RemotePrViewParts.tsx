@@ -453,8 +453,8 @@ export function PrFilesPane({
       history.visit({ path, kind: "change", allFiles: !scope.allFiles });
     else setEmptyScope({ key: scopeKey, allFiles: !scope.allFiles });
   }
-  function setFileMode(full: boolean) {
-    if (!interactionEnabled || !showFileViewToggle) return;
+  function setFileMode(full: boolean, path = shownPath) {
+    if (!path || !interactionEnabled || !showFileViewToggle) return;
     if (full && (!snapshotReady || !comparisonSupported || lineComposerOpen()))
       return;
     useUiStore.getState().noteUserInteraction();
@@ -462,8 +462,8 @@ export function PrFilesPane({
       const paths = new Set(
         previous.key === fileViewKey ? previous.paths : NO_OPEN_PREVIEWS,
       );
-      if (full) paths.add(shownPath);
-      else paths.delete(shownPath);
+      if (full) paths.add(path);
+      else paths.delete(path);
       return { key: fileViewKey, paths };
     });
   }
@@ -877,6 +877,7 @@ export function PrFilesPane({
                   discussions={discussions}
                   reportRead={ignoreSlotRead}
                   onRetry={onRetry}
+                  onUseDiff={() => setFileMode(false, row.path)}
                   onOpenImport={active ? importLinks.onOpen : undefined}
                   importDisabled={importDisabled}
                 />
@@ -1212,6 +1213,7 @@ export function PrFilesPane({
                       }}
                       reportRead={diffSlots.reportRead}
                       onRetry={onRetry}
+                      onUseDiff={() => setFileMode(false, view.file.path)}
                       onOpenImport={importLinks.onOpen}
                       importDisabled={importDisabled}
                     />
@@ -1353,6 +1355,7 @@ function PrFullFileSlot({
   discussions,
   reportRead,
   onRetry,
+  onUseDiff,
   onOpenImport,
   importDisabled,
 }: {
@@ -1361,6 +1364,7 @@ function PrFullFileSlot({
   discussions: ComponentProps<typeof PrFullFileDiff>["discussions"];
   reportRead: (read: SlotRead) => void;
   onRetry?: () => void;
+  onUseDiff?: () => void;
 } & PrImportWiring) {
   const t = useT();
   const snapshot = usePrSnapshotFiles(
@@ -1439,6 +1443,7 @@ function PrFullFileSlot({
           lens={view.lens}
           reportRead={reportRead}
           onRetry={onRetry}
+          onUseDiff={onUseDiff}
           onOpenImport={onOpenImport}
           importDisabled={importDisabled}
         />

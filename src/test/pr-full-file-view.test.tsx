@@ -1099,14 +1099,14 @@ describe("changed-file full source", () => {
     expect(bytes).not.toHaveBeenCalled();
   });
 
-  it("refuses oversized versions without falling back to a head-only file", async () => {
+  it("labels the readable side when the other is too large and offers one-click return to Diff", async () => {
     comparison.mockResolvedValueOnce({
       baseSha: BASE,
       headSha: HEAD,
       oldPath: PATH,
       newPath: PATH,
       before: { base64: null, mime: null, tooLarge: true, size: 20_000_001 },
-      after: fileBytes("after"),
+      after: fileBytes("after-source-only"),
       patch: null,
     });
     mountPane();
@@ -1114,13 +1114,24 @@ describe("changed-file full source", () => {
 
     expect(
       await screen.findByText(
-        "Full comparison is too large to display safely. Use Diff to review its changes.",
+        "Full comparison is too large. Showing one version at a time.",
       ),
     ).toBeVisible();
     expect(
-      screen.queryByRole("region", { name: `Source of ${PATH}` }),
-    ).toBeNull();
+      screen.getByRole("button", { name: "After source" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "Before source" })).toBeNull();
+    await screen.findByText("after-source-only");
     expect(bytes).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Back to Diff" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Back to Diff" })).toBeNull(),
+    );
+    expect(screen.getByRole("button", { name: /^Diff$/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 });
 

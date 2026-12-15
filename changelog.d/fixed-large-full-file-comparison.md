@@ -1,0 +1,1 @@
+- Show available read-only source versions instead of a blank Full File comparison when an MR file exceeds the render limit.

@@ -31,6 +31,16 @@ export const zhCN = {
   "Open MR Link to review this file in GitLab.":
     "可通过 MR Link 在 GitLab 查看此文件。",
   "Loading both file versions…": "正在加载文件的两个版本…",
+  "Full comparison is too large. Showing one version at a time.":
+    "全文比较过大，已改为一次查看一个版本的原文。",
+  "Full comparison is too large to display safely.":
+    "全文比较过大，无法安全显示。",
+  "The source versions are too large to preview. Use Diff to review the changes.":
+    "原文也过大，无法预览。请回到差异查看改动。",
+  "Before source": "改动前原文",
+  "After source": "改动后原文",
+  "Back to Diff": "返回差异",
+  "Loading file source…": "正在加载文件原文…",
   "The two MR versions have identical text.":
     "该文件在 MR 的两个版本中内容相同。",
   "Could not display this file comparison safely. Open MR Link to review it in GitLab.":
