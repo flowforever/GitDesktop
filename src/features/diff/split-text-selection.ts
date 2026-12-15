@@ -1,4 +1,5 @@
 import { type RefObject, useEffect } from "react";
+import { copyText } from "@/lib/clipboard";
 
 type Side = "old" | "new";
 const HOST = "[data-gd-diff-row-focus]";
@@ -107,7 +108,7 @@ export function installSplitTextSelection(host: HTMLElement) {
   };
 
   const copy = (event: ClipboardEvent) => {
-    if (event.defaultPrevented || !event.clipboardData) return;
+    if (event.defaultPrevented) return;
     if (element(event.target as Node | null)?.closest(CONTROLS)) return;
     sync();
     const selection = read();
@@ -133,8 +134,8 @@ export function installSplitTextSelection(host: HTMLElement) {
       pieces.push(piece.toString().replace(/\r?\n$/, ""));
     }
     if (!pieces.length) return;
-    event.clipboardData.setData("text/plain", pieces.join("\n"));
     event.preventDefault();
+    void copyText(pieces.join("\n"));
   };
 
   host.addEventListener("mousedown", start, true);

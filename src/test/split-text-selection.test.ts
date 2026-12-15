@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { installSplitTextSelection } from "@/features/diff/split-text-selection";
 
+const { copyText } = vi.hoisted(() => ({ copyText: vi.fn() }));
+vi.mock("@/lib/clipboard", () => ({ copyText }));
+
 const rows = [0, 1, 2];
 type Side = "old" | "new";
 const cell = (side: Side, row: number) =>
@@ -9,6 +12,7 @@ let cleanup: (() => void) | undefined;
 
 afterEach(() => {
   cleanup?.();
+  copyText.mockClear();
   cleanup = undefined;
   document.getSelection()?.removeAllRanges();
   document.body.innerHTML = "";
@@ -37,10 +41,8 @@ function token(host: HTMLElement, side: Side, row: number) {
 
 function copy(target: HTMLElement) {
   const event = new Event("copy", { bubbles: true, cancelable: true });
-  const setData = vi.fn();
-  Object.defineProperty(event, "clipboardData", { value: { setData } });
   target.dispatchEvent(event);
-  return { event, setData };
+  return event;
 }
 
 describe.each([true, false])("split selection with wrap=%s", (wrap) => {
@@ -58,13 +60,12 @@ describe.each([true, false])("split selection with wrap=%s", (wrap) => {
       );
       document.dispatchEvent(new Event("selectionchange"));
       expect(host.dataset.gdTextSide).toBe(side);
-      const { event, setData } = copy(host);
+      const event = copy(host);
       expect(event.defaultPrevented).toBe(true);
-      expect(setData).toHaveBeenCalledWith(
-        "text/plain",
+      expect(copyText).toHaveBeenCalledWith(
         `${side.slice(1)}-0\n${side}-1\n${side.slice(0, 2)}`,
       );
-      expect(setData.mock.calls[0]?.[1]).not.toContain(other);
+      expect(copyText.mock.calls[0]?.[0]).not.toContain(other);
     },
   );
 
@@ -86,8 +87,8 @@ describe.each([true, false])("split selection with wrap=%s", (wrap) => {
           `.diff-line-${side}-content`,
         ),
       ).not.toBeNull();
-      expect(copy(host).setData).toHaveBeenCalledWith(
-        "text/plain",
+      copy(host);
+      expect(copyText).toHaveBeenCalledWith(
         `${side}-0\n${side}-1\n${side.slice(0, 2)}`,
       );
     },
@@ -106,8 +107,8 @@ describe.each([true, false])("split selection with wrap=%s", (wrap) => {
       const selection = document.getSelection();
       selection?.setBaseAndExtent(start, 1, token(host, other, 2), 1);
       document.dispatchEvent(new MouseEvent("mouseup"));
-      expect(copy(host).setData).toHaveBeenCalledWith(
-        "text/plain",
+      copy(host);
+      expect(copyText).toHaveBeenCalledWith(
         `${side.slice(1)}-0\n${side}-1\n${side}-2`,
       );
     },
@@ -120,8 +121,8 @@ describe.each([true, false])("split selection with wrap=%s", (wrap) => {
       ?.setBaseAndExtent(token(host, "old", 0), 0, token(host, "old", 2), 2);
     const editor = host.querySelector("textarea");
     if (!editor) throw new Error("missing editor");
-    const { event, setData } = copy(editor);
+    const event = copy(editor);
     expect(event.defaultPrevented).toBe(false);
-    expect(setData).not.toHaveBeenCalled();
+    expect(copyText).not.toHaveBeenCalled();
   });
 });
