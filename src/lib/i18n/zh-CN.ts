@@ -266,6 +266,10 @@ export const zhCN = {
   Author: "作者",
   Label: "标签",
   Labels: "标签",
+  "Search labels": "搜索标签",
+  "No labels match your search.": "没有符合搜索条件的标签。",
+  "Changes apply when this closes. Use arrow keys in the list; Esc closes.":
+    "关闭后应用改动。可用方向键在列表中移动，按 Esc 关闭。",
   Assignees: "指派人",
   Reviewers: "评审者",
   "My Merge Requests": "我的合并请求",

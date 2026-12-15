@@ -1,0 +1,1 @@
+- Search by name in the Labels picker. Long lists stay scrollable and long label names wrap without hiding other choices.
