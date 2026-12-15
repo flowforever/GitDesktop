@@ -1129,7 +1129,7 @@ describe("changed-file full source", () => {
       expect(screen.queryByRole("button", { name: "Back to Diff" })).toBeNull(),
     );
     expect(
-      screen.getByRole("button", { name: "Diff", exact: true }),
+      screen.getByRole("button", { name: /^Diff$/ }),
     ).toHaveAttribute("aria-pressed", "true");
   });
 });
