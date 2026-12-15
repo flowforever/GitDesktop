@@ -489,7 +489,7 @@ export const capabilities: Capability[] = [
   {
     group: "Forges & trackers",
     label:
-      "Open Jira tickets directly from review titles, discussions, and commits",
+      "Open Jira tickets in the browser or hover for a resizable preview in reviews",
   },
 
   // — Issues & discussions —

@@ -1546,8 +1546,28 @@ export function Markdown({
     }, CARD_CLOSE_DELAY);
   }
 
+  function jiraAnchorKey(anchor: HTMLAnchorElement) {
+    const key = anchor.dataset.reviewJiraKey;
+    const site = key ? jira?.resolveSite(key) : undefined;
+    return site &&
+      key &&
+      anchor.getAttribute("href") === jiraBrowserUrl(site, key)
+      ? key
+      : null;
+  }
+
   function onPointerOver(e: React.PointerEvent) {
     const anchor = (e.target as HTMLElement).closest("a");
+    const jiraKey = anchor && jiraAnchorKey(anchor);
+    if (anchor && jiraKey && jira) {
+      closeCardNow();
+      if (
+        e.pointerType !== "touch" &&
+        !(e.relatedTarget instanceof Node && anchor.contains(e.relatedTarget))
+      )
+        jira.preview(jiraKey, anchor, "pointer");
+      return;
+    }
     const target = anchor && anyTarget(anchor);
     if (!anchor || !target) return;
     cardPointerAnchor.current = anchor;
@@ -1569,6 +1589,13 @@ export function Markdown({
 
   function onPointerOut(e: React.PointerEvent) {
     const anchor = (e.target as HTMLElement).closest("a");
+    if (anchor && jiraAnchorKey(anchor) && jira) {
+      if (
+        !(e.relatedTarget instanceof Node && anchor.contains(e.relatedTarget))
+      )
+        jira.leave(anchor, "pointer");
+      return;
+    }
     if (!anchor || !anyTarget(anchor)) return;
     // Crossing into the card is not leaving it. The popup portals outside this
     // wrapper, so the browser reports the move as a plain pointerout on the
@@ -1590,6 +1617,13 @@ export function Markdown({
 
   function onFocusCapture(e: React.FocusEvent) {
     const anchor = (e.target as HTMLElement).closest("a");
+    const jiraKey = anchor && jiraAnchorKey(anchor);
+    if (anchor && jiraKey && jira) {
+      closeCardNow();
+      if (anchor.matches(":focus-visible"))
+        jira.preview(jiraKey, anchor, "focus");
+      return;
+    }
     const target = anchor && anyTarget(anchor);
     if (!anchor || !target) return;
     // Keyboard arrival only. Landing on a reference by Tab is already the
@@ -1610,6 +1644,10 @@ export function Markdown({
 
   function onBlurCapture(e: React.FocusEvent) {
     const anchor = (e.target as HTMLElement).closest("a");
+    if (anchor && jiraAnchorKey(anchor) && jira) {
+      jira.leave(anchor, "focus");
+      return;
+    }
     if (!anchor || !anyTarget(anchor)) return;
     // A pending focus-open belongs to the anchor being blurred, so it dies here
     // whatever the pointer is doing — otherwise it would open a card for a
@@ -1884,19 +1922,13 @@ export function Markdown({
      *  the third button would move the view the user meant to leave alone. */
     aux: boolean,
   ) {
-    const jiraKey = anchor.dataset.reviewJiraKey;
+    const jiraKey = jiraAnchorKey(anchor);
     const site = jiraKey ? jira?.resolveSite(jiraKey) : undefined;
-    if (
-      jira &&
-      jiraKey &&
-      site &&
-      anchor.getAttribute("href") === jiraBrowserUrl(site, jiraKey)
-    ) {
+    if (jira && jiraKey && site) {
       e.preventDefault();
+      e.stopPropagation();
       closeCardNow();
-      if (aux || hasChordModifier(e))
-        void openUrl(jiraBrowserUrl(site, jiraKey)).catch(toastError);
-      else jira.open(jiraKey);
+      jira.openInBrowser(jiraBrowserUrl(site, jiraKey));
       return;
     }
     const target = refTarget(anchor);

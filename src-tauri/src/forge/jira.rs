@@ -2001,6 +2001,9 @@ pub struct JiraIssueDetails {
     pub fix_versions: Vec<String>,
     /// The description ADF converted to markdown (empty when there's no description).
     pub description_md: String,
+    /// Untrusted rendered wiki description from Data Center; sanitize before displaying.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description_html: Option<String>,
     pub comments: Vec<JiraComment>,
     pub url: String,
     /// The CALLER's Jira accountId (per-site in-process cache, one `GET /myself` per
@@ -2147,6 +2150,34 @@ fn worklogs_total_of(fields: &Value) -> u64 {
         .unwrap_or(0)
 }
 
+fn rendered_issue_description(issue: &Value) -> Option<String> {
+    issue
+        .pointer("/renderedFields/description")
+        .and_then(Value::as_str)
+        .filter(|html| !html.trim().is_empty())
+        .map(str::to_owned)
+}
+
+#[cfg(test)]
+#[test]
+fn rendered_description_uses_only_the_server_field_when_present() {
+    assert_eq!(
+        rendered_issue_description(&serde_json::json!({
+            "fields": {"description": "h2. Details"},
+            "renderedFields": {"description": "<h2>Details</h2>"}
+        }))
+        .as_deref(),
+        Some("<h2>Details</h2>")
+    );
+    for issue in [
+        serde_json::json!({"fields": {"description": "h2. Details"}}),
+        serde_json::json!({"renderedFields": {"description": null}}),
+        serde_json::json!({"renderedFields": {"description": " "}}),
+    ] {
+        assert!(rendered_issue_description(&issue).is_none());
+    }
+}
+
 /// Full details for one Jira issue's read view. Validates `key`, then
 /// `GET /rest/api/3/issue/<key>?fields=…`. The description + comment bodies (ADF) are
 /// converted to markdown; every nullable field degrades to `None`/empty.
@@ -2178,7 +2209,12 @@ pub async fn issue_view(site: &str, key: &str) -> AppResult<JiraIssueDetails> {
         Some(creds) => get_json(creds, &path, "issue").await?,
         None => {
             let fields = path.split_once("?fields=").map(|(_, fields)| fields).unwrap_or("");
-            data_center::get(&site, &format!("issue/{key}"), &[("fields", fields)]).await?
+            data_center::get(
+                &site,
+                &format!("issue/{key}"),
+                &[("fields", fields), ("expand", "renderedFields")],
+            )
+            .await?
         }
     };
     let fields = issue.get("fields").cloned().unwrap_or(Value::Null);
@@ -2205,6 +2241,8 @@ pub async fn issue_view(site: &str, key: &str) -> AppResult<JiraIssueDetails> {
         .filter(|d| !d.is_null())
         .map(read_jira_body)
         .unwrap_or_default();
+
+    let description_html = dc.as_ref().and_then(|_| rendered_issue_description(&issue));
 
     Ok(JiraIssueDetails {
         summary,
@@ -2237,6 +2275,7 @@ pub async fn issue_view(site: &str, key: &str) -> AppResult<JiraIssueDetails> {
         components: extract_named_array(&fields, "components"),
         fix_versions: extract_named_array(&fields, "fixVersions"),
         description_md,
+        description_html,
         comments: map_comments(&fields),
         url: browser_url(&site, key),
         key: key.to_string(),

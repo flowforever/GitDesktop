@@ -138,6 +138,8 @@ export interface JiraIssueDetails extends JiraIssueInfo {
   resolutionName: string | null;
   /** Description body, already converted ADF → markdown. */
   descriptionMd: string;
+  /** Untrusted Data Center wiki rendering, when returned by the server. */
+  descriptionHtml?: string;
   comments: JiraComment[];
   /** The calling account's accountId, so the UI can recognise the viewer's OWN
    *  comments to offer edit/delete. `null` = unknown (hide own-comment

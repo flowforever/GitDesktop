@@ -98,6 +98,23 @@ fn render_block(node: &Value, depth: usize) -> String {
                 .join("\n")
         }
         "rule" => "---".to_string(),
+        "table" => render_table(node, depth),
+        "panel" => render_blocks(children(node), depth),
+        "expand" | "nestedExpand" => {
+            let body = render_blocks(children(node), depth);
+            match node.pointer("/attrs/title").and_then(Value::as_str) {
+                Some(title) if !title.is_empty() => format!("**{title}**\n\n{body}"),
+                _ => body,
+            }
+        }
+        "taskList" => children(node)
+            .iter()
+            .map(|task| {
+                let state = if task.pointer("/attrs/state").and_then(Value::as_str) == Some("DONE") { "x" } else { " " };
+                format!("- [{state}] {}", render_inline_content(task))
+            })
+            .collect::<Vec<_>>()
+            .join("\n"),
         // A bare block-level unknown: recurse into its children as blocks (so a wrapping
         // node we don't model still surfaces everything inside), else its inline text.
         _ => match node.get("content").and_then(Value::as_array) {
@@ -105,6 +122,47 @@ fn render_block(node: &Value, depth: usize) -> String {
             None => render_inline_content(node),
         },
     }
+}
+
+fn children(node: &Value) -> &[Value] {
+    node.get("content").and_then(Value::as_array).map_or(&[], Vec::as_slice)
+}
+
+fn render_table(node: &Value, depth: usize) -> String {
+    let rows: Vec<Vec<String>> = children(node)
+        .iter()
+        .map(|row| {
+            children(row)
+                .iter()
+                .map(|cell| {
+                    render_blocks(children(cell), depth)
+                        .lines()
+                        .filter(|line| !line.trim().is_empty())
+                        .collect::<Vec<_>>()
+                        .join("<br>")
+                        .replace('|', "\\|")
+                })
+                .collect()
+        })
+        .filter(|row: &Vec<String>| !row.is_empty())
+        .collect();
+    let width = rows.iter().map(Vec::len).max().unwrap_or(0);
+    if width == 0 {
+        return String::new();
+    }
+    let line = |row: &[String]| {
+        let cells = (0..width)
+            .map(|i| row.get(i).map(String::as_str).unwrap_or(""))
+            .collect::<Vec<_>>();
+        format!("| {} |", cells.join(" | "))
+    };
+    let has_header = children(node).first().is_some_and(|row| {
+        children(row).iter().any(|cell| cell.get("type").and_then(Value::as_str) == Some("tableHeader"))
+    });
+    let (header, body) = if has_header { (line(&rows[0]), &rows[1..]) } else { (line(&[]), rows.as_slice()) };
+    let mut out = vec![header, line(&vec!["---".to_owned(); width])];
+    out.extend(body.iter().map(|row| line(row)));
+    out.join("\n")
 }
 
 #[derive(Clone, Copy)]
@@ -611,4 +669,27 @@ mod tests {
         ]));
         assert_eq!(adf_to_markdown(&d), "kept");
     }
+    #[test]
+    fn table_and_task_list_preserve_content_and_formatting() {
+        let document = doc(json!([
+            {"type":"table","content":[
+                {"type":"tableRow","content":[
+                    {"type":"tableHeader","content":[{"type":"paragraph","content":[{"type":"text","text":"Stage"}]}]},
+                    {"type":"tableHeader","content":[{"type":"paragraph","content":[{"type":"text","text":"Result"}]}]}
+                ]},
+                {"type":"tableRow","content":[
+                    {"type":"tableCell","content":[{"type":"paragraph","content":[{"type":"text","text":"A|B"}]}]},
+                    {"type":"tableCell","content":[{"type":"paragraph","content":[{"type":"text","text":"Pass","marks":[{"type":"strong"}]}]}]}
+                ]}
+            ]},
+            {"type":"taskList","content":[
+                {"type":"taskItem","attrs":{"state":"DONE"},"content":[{"type":"text","text":"Verified"}]}
+            ]}
+        ]));
+        assert_eq!(
+            adf_to_markdown(&document),
+            "| Stage | Result |\n| --- | --- |\n| A\\|B | **Pass** |\n\n- [x] Verified"
+        );
+    }
+
 }

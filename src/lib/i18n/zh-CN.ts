@@ -21,6 +21,10 @@ export const zhCN = {
   "Test and save": "测试并保存",
   "Removing a connection from this list leaves existing explicit repository links and their saved credentials in place.":
     "从列表移除连接不会影响已明确选定它的仓库，以及其已保存的凭据。",
+  Assignee: "指派人",
+  Priority: "优先级",
+  "No description provided.": "没有提供描述。",
+  "Resize Jira preview": "调整 Jira 预览大小",
   "Jira issue": "Jira 工单",
   "Loading Jira issue…": "正在加载 Jira 工单…",
   "Open in Jira": "在 Jira 中打开",

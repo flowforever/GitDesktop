@@ -3,7 +3,13 @@ import { jiraBrowserUrl } from "./connection";
 
 export interface ReviewJiraContext {
   resolveSite: (key: string) => string | undefined;
-  open: (key: string) => void;
+  preview: (
+    key: string,
+    anchor: HTMLAnchorElement,
+    mode: "pointer" | "focus",
+  ) => void;
+  leave: (anchor: HTMLAnchorElement, mode: "pointer" | "focus") => void;
+  openInBrowser: (url: string) => void;
 }
 export const ReviewJiraLinks = createContext<ReviewJiraContext | null>(null);
 type Segment = { text: string; key?: string };
