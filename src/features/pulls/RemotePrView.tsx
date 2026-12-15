@@ -115,7 +115,6 @@ import {
   DiffTextSearch,
 } from "@/features/diff/DiffTextSearch";
 import { AssigneesPopover } from "@/features/issues/IssueMetaPickers";
-import { JiraRefRow } from "@/features/issues/JiraRefRow";
 import {
   ReviewJiraProvider,
   ReviewJiraText,
@@ -5351,14 +5350,6 @@ export function RemotePrView({
                     </div>
                   ))}
                 </div>
-                <JiraRefRow
-                  repoPath={repoPath}
-                  sources={[
-                    { label: "title", text: pr.title },
-                    { label: "description", text: pr.body },
-                    { label: "branch name", text: pr.headRefName },
-                  ]}
-                />
                 {/* One label/value grid for every meta field, two pairs wide until the
             PANEL (not the viewport) is too narrow for them — the PR view's width
             tracks its panel, so this is a container query. `minmax(0,…)` lets a

@@ -413,10 +413,9 @@ impl GitDesktopMcp {
     /// Resolve the bound repo's linked Jira project (`{siteHost, projectKey,
     /// projectName}`) from the headless `jira-links.json` store. The `jira_*` tools
     /// NEVER take a `site`/`projectKey` param — the stored link is the single source of
-    /// truth (an agent must not be able to point them at an arbitrary Jira site), so
-    /// every one resolves through here. A repo with no link returns an actionable error
-    /// telling the user how to create one in GitDesktop (the same call-time pattern the
-    /// Bitbucket-issue tools use — registration stays static).
+    /// truth (an agent must not be able to point them at an arbitrary Jira site).
+    /// Without a saved binding the tool returns a scope error; global GUI
+    /// connections do not expand the repo-bound MCP tool's access.
     async fn jira_link(&self) -> Result<crate::jira_links::JiraLinkEntry, McpError> {
         let mut link = crate::jira_links::get_link(&self.repo).await.map_err(app_err)?;
         if link.is_none() {
@@ -429,8 +428,9 @@ impl GitDesktopMcp {
         }
         link.ok_or_else(|| {
             McpError::invalid_request(
-                "This repository has no linked Jira project — link one in GitDesktop \
-                 (repo menu → Link Jira project).",
+                "This repo-scoped Jira tool requires an existing saved project binding. \
+                 For a repository without one, open a ticket from Review using the \
+                 global Jira connection in GitEverything Settings.",
                 None,
             )
         })

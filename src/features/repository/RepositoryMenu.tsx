@@ -8,7 +8,6 @@ import {
   FolderOpenIcon,
   GearSixIcon,
   GitForkIcon,
-  KanbanIcon,
   LinkBreakIcon,
   LinkIcon,
   ShieldCheckIcon,
@@ -46,7 +45,6 @@ import { useAutomationHistoryDialog } from "@/features/automations/AutomationHis
 import { RepoAutomationsDialog } from "@/features/automations/RepoAutomationsDialog";
 import { BranchRulesDialog } from "@/features/branch-rules/BranchRulesDialog";
 import { HooksDialog } from "@/features/hooks/HooksDialog";
-import { RepoJiraDialog } from "@/features/issues/RepoJiraDialog";
 import { useAddUpstreamOffer } from "@/features/pulls/AddUpstreamOffer";
 // Type-only, so the chunk stays split; `typeof` queries on these bindings are
 // type-space only and legal — value-position use is what `import type` forbids.
@@ -90,7 +88,6 @@ import { isLocalRepoQuery } from "@/lib/git/queries/local-query-filter";
 import { knownProvider, providerLabel } from "@/lib/git/types";
 import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
 import { useT } from "@/lib/i18n/runtime";
-import { useJiraLink } from "@/lib/jira/queries";
 import { useRepoNotificationsDialog } from "@/lib/notifications/matrix";
 import {
   ACT_PENDING_REASON,
@@ -249,7 +246,6 @@ export function RepositoryMenu({
           lifecycle,
         ).length > 0,
     );
-  const [jiraOpen, setJiraOpen] = useState(false);
   const [repoSettingsOpen, setRepoSettingsOpen] = useState(false);
   // React's `lazy` suspends on its first element render even when the shared
   // import has already resolved, so a warmed open would still flash the
@@ -399,7 +395,6 @@ export function RepositoryMenu({
 
   // The repo's Jira link (if any), so the menu item reads "Change…" vs "Link…"
   // and the dialog opens in edit mode.
-  const jiraLink = useJiraLink(repoPath);
 
   // A local git-config write, so unlike Repository settings it reads no admin
   // probe: clones of someone else's fork reach it too. Hidden with no upstream
@@ -639,7 +634,6 @@ export function RepositoryMenu({
       (selectedPr.kind === "local" || repoLens === "origin") &&
       prAutomationConfigured,
   );
-  useHotkeyAction("link-jira-project", () => setJiraOpen(true));
   useHotkeyAction("repository-settings", openRepoSettings, canOpenRepoSettings);
   useHotkeyAction("branch-rules", () => setBranchRulesOpen(true));
   useHotkeyAction("git-hooks", () => setHooksOpen(true));
@@ -822,12 +816,6 @@ export function RepositoryMenu({
         row("notifications", "Notifications…", BellIcon, () =>
           openRepoNotifications(repoPath),
         ),
-        row(
-          "jira",
-          jiraLink.data ? "Change Jira project…" : "Link Jira project…",
-          KanbanIcon,
-          () => setJiraOpen(true),
-        ),
         ...(canOpenRepoSettings || repoSettingsHeldReason !== undefined
           ? [
               row(
@@ -938,12 +926,6 @@ export function RepositoryMenu({
         repoPath={repoPath}
         open={automationsOpen}
         onOpenChange={setAutomationsOpen}
-      />
-      <RepoJiraDialog
-        repoPath={repoPath}
-        open={jiraOpen}
-        onOpenChange={setJiraOpen}
-        existingLink={jiraLink.data ?? null}
       />
       {/* Open-gated (unlike the always-mounted siblings above) so its lazy
           chunk loads on demand, not on boot. `open` stays true while

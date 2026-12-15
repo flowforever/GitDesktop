@@ -412,6 +412,7 @@ pub fn run() {
             forge::jira_clear_account,
             forge::jira_validate,
             forge::jira_project_search,
+            forge::jira_project_catalog,
             forge::jira_issue_list,
             forge::jira_issue_view,
             forge::jira_issue_comment,

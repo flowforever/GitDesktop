@@ -64,10 +64,11 @@ export function JiraConnectionsSection() {
       catalog.data?.connections.some((c) => c.site === canonical)
     )
       throw new Error(t("This Jira site is already in the list."));
+    let account: Awaited<ReturnType<typeof jiraValidate>>;
     if (token.trim()) {
       if (kind === "cloud" && !email.trim())
         throw new Error(t("Enter the Jira Cloud account email."));
-      await jiraSetAccount(
+      account = await jiraSetAccount(
         canonical,
         kind === "cloud" ? email.trim() : "",
         token,
@@ -77,10 +78,16 @@ export function JiraConnectionsSection() {
         throw new Error(
           t("Enter a Jira API token or Data Center personal access token."),
         );
-      await jiraValidate(canonical);
+      account = await jiraValidate(canonical);
     }
     await update((previous) => {
-      const entry = { site: canonical, kind, name: name.trim() || canonical };
+      const entry = {
+        site: canonical,
+        kind,
+        name: name.trim() || canonical,
+        accountId: account.accountId,
+        revision: crypto.randomUUID(),
+      };
       const found = previous.connections.some((c) => c.site === canonical);
       return {
         ...previous,

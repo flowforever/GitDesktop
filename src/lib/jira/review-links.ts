@@ -2,15 +2,16 @@ import { createContext } from "react";
 import { jiraBrowserUrl } from "./connection";
 
 export interface ReviewJiraContext {
-  site: string;
-  project: string;
+  resolveSite: (key: string) => string | undefined;
   open: (key: string) => void;
 }
 export const ReviewJiraLinks = createContext<ReviewJiraContext | null>(null);
 type Segment = { text: string; key?: string };
 
-function jiraTextSegments(text: string, project: string): Segment[] {
-  if (!/^[A-Z][A-Z0-9_]*$/i.test(project)) return [{ text }];
+function jiraTextSegments(
+  text: string,
+  project: string | ((key: string) => string | undefined),
+): Segment[] {
   const parts: Segment[] = [];
   let cursor = 0;
   for (const match of text.matchAll(
@@ -18,13 +19,17 @@ function jiraTextSegments(text: string, project: string): Segment[] {
   )) {
     const i = match.index;
     const prefix = match[1];
-    if (
-      prefix !== prefix.toUpperCase() &&
-      prefix.toUpperCase() !== project.toUpperCase()
-    )
-      continue;
+    const key = match[0].toUpperCase();
+    if (typeof project === "string") {
+      if (!/^[A-Z][A-Z0-9_]*$/i.test(project)) continue;
+      if (
+        prefix !== prefix.toUpperCase() &&
+        prefix.toUpperCase() !== project.toUpperCase()
+      )
+        continue;
+    } else if (!project(key)) continue;
     if (i > cursor) parts.push({ text: text.slice(cursor, i) });
-    parts.push({ text: match[0], key: match[0].toUpperCase() });
+    parts.push({ text: match[0], key });
     cursor = i + match[0].length;
   }
   if (cursor < text.length) parts.push({ text: text.slice(cursor) });
@@ -34,7 +39,7 @@ function jiraTextSegments(text: string, project: string): Segment[] {
 /** Title and commit text are not rendered as Markdown. Preserve explicit links and code. */
 export function jiraPlainTextSegments(
   text: string,
-  project: string,
+  project: string | ((key: string) => string | undefined),
 ): Segment[] {
   const parts: Segment[] = [];
   const protectedText =
@@ -54,8 +59,7 @@ export function jiraPlainTextSegments(
  * not candidates. Strip any user-supplied marker before inserting new links. */
 export function linkifyReviewJiraHtml(
   html: string,
-  site: string,
-  project: string,
+  resolveSite: (key: string) => string | undefined,
 ): string {
   const template = document.createElement("template");
   template.innerHTML = html;
@@ -72,11 +76,12 @@ export function linkifyReviewJiraHtml(
       )
     )
       continue;
-    const parts = jiraTextSegments(node.data, project);
+    const parts = jiraTextSegments(node.data, resolveSite);
     if (!parts.some((part) => part.key)) continue;
     const replacement = document.createDocumentFragment();
     for (const part of parts) {
-      if (!part.key) {
+      const site = part.key ? resolveSite(part.key) : undefined;
+      if (!part.key || !site) {
         replacement.append(document.createTextNode(part.text));
         continue;
       }

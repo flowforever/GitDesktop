@@ -950,6 +950,12 @@ pub async fn jira_project_search(
     jira::project_search(&site, &query).await
 }
 
+/// Fetch the complete catalog of projects accessible to the current Jira account.
+#[tauri::command]
+pub async fn jira_project_catalog(site: String) -> AppResult<jira::JiraProjectCatalog> {
+    jira::project_catalog(&site).await
+}
+
 /// A linked Jira project's issues. `state` ∈ `"open"` | `"closed"` | `"all"` (mapped
 /// through `statusCategory`). One page of `POST /rest/api/3/search/jql`.
 #[tauri::command]

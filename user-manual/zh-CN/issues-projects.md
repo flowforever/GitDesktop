@@ -4,7 +4,7 @@
 
 ![仓库的 Issues 列表及状态和搜索筛选](../assets/screenshots/tools-issues.webp)
 
-在 **Tools → Issues** 查看、搜索和处理事项。GitHub 和 GitLab 可以使用各自的 Issue；Bitbucket 仓库可配 Jira Cloud。也可以保留本地事项，准备好再发布。创建或修改状态前核对当前仓库与托管平台。优先使用筛选而不是逐条滚动。
+在 **Tools → Issues** 查看、搜索和处理事项。GitHub 和 GitLab 可以使用各自的 Issue；已有 Jira 绑定的 Bitbucket 仓库保留工单列表。也可以保留本地事项，准备好再发布。创建或修改状态前核对当前仓库与托管平台。优先使用筛选而不是逐条滚动。
 
 ## Projects
 
@@ -23,4 +23,4 @@
 
 ## 在仓库复用 Jira 连接
 
-在仓库菜单打开 **Link Jira project**，选择设置中的默认连接、指定连接，或 **在此仓库停用 Jira**。选中项目后保存。如果默认实例换了，需要重新选择项目，不会将旧项目编号静默套用到新站点。明确指定的旧项目链接保留原站点。Jira Data Center 支持查看项目工单和详情，不支持在应用里写入；编辑时使用 **在 Jira 中打开**。
+只需在 **设置 → Jira 连接** 配置一次。Review 中的工单号通过缓存的项目目录匹配，不需要配置仓库。已经绑定的仓库工单列表保留；没有旧绑定的仓库仍可从 Review 直接打开工单。Jira Data Center 在应用内只读。Jira MCP 工具仍限于仓库已保存的项目，不会从全局目录猜测项目。

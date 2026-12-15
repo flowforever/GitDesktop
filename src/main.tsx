@@ -1,3 +1,4 @@
+import { JiraProjectCatalogRefresh } from "@/lib/jira/project-catalog";
 // Position is load-bearing: the transport must be installed before any other
 // module's evaluation can reach an invoke() — this import stays FIRST.
 import "@/lib/transport/install-desktop";
@@ -90,6 +91,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <WorkspaceMrLinks />
+      {!detachedReview && !detachedRepo && <JiraProjectCatalogRefresh />}
       <TooltipProvider>
         <ErrorBoundary>
           {/* One calm motion baseline: reducedMotion="user" disables transform/
