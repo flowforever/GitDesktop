@@ -136,9 +136,10 @@ window, the two lists stack. Opening a repository creates its own application ta
 opening the same checkout again selects its existing tab. My works, Repositories
 and your MR tabs remain available as you switch between repositories.
 
-**All worktrees** lists every user worktree in your local repository list,
-including main and linked checkouts. It fills the remaining sidebar height and
-scrolls independently in a wide window. It sorts by the worktree HEAD's commit
+**All worktrees** lists linked working trees in your local repositories. Main
+checkouts remain accessible from the repository list on the left. Use **Refresh
+worktrees** by the heading to reread the list without hiding existing rows. The
+panel fills the remaining sidebar height and scrolls independently in a wide window. It sorts by the worktree HEAD's commit
 time, newest first; staging files or agent edits do not change that order.
 Unknown commit times are shown last. In long lists, scroll to the bottom or
 select **Show more worktrees** to reveal the next batch without changing the order.

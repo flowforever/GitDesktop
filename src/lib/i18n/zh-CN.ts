@@ -324,8 +324,9 @@ export const zhCN = {
   "Open Repository": "打开仓库",
   "Local repositories": "本地仓库",
   "All worktrees": "全部工作树",
-  "All checkouts in your local repositories, newest HEAD commit first.":
-    "列出本地仓库的工作树，按 HEAD 提交时间从新到旧排列。",
+  "Refresh worktrees": "刷新工作树",
+  "Linked worktrees in your local repositories, newest HEAD commit first.":
+    "列出本地仓库的关联工作树，按 HEAD 提交时间从新到旧排列。",
   "Worktree shortcuts": "工作树快捷入口",
   "Show more worktrees": "显示更多工作树",
   "No worktrees to show.": "暂无工作树。",

@@ -1,4 +1,4 @@
-import { GitBranchIcon } from "@phosphor-icons/react";
+import { ArrowsClockwiseIcon, GitBranchIcon } from "@phosphor-icons/react";
 import { useQueries } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { ListRowSkeletons } from "@/components/list-row-skeleton";
@@ -51,6 +51,7 @@ export function RecentWorktreesPanel() {
     rowKey: (entry) => entry.key,
   });
   const loading = settings.isPending || reads.some((read) => read.isPending);
+  const fetching = reads.some((read) => read.isFetching);
   const failed = settings.isError || reads.some((read) => read.isError);
 
   useEffect(() => {
@@ -86,13 +87,32 @@ export function RecentWorktreesPanel() {
           <h2 id={headingId} className="repositories-section-title">
             {t("All worktrees")}
           </h2>
-          {entries.length > 0 && (
-            <span className="repositories-count">{entries.length}</span>
-          )}
+          <div className="flex shrink-0 items-center gap-1">
+            {entries.length > 0 && (
+              <span className="repositories-count">{entries.length}</span>
+            )}
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              aria-label={t("Refresh worktrees")}
+              title={t("Refresh worktrees")}
+              aria-busy={fetching}
+              disabled={reads.length === 0 || fetching}
+              onClick={() => {
+                for (const read of reads) void read.refetch();
+              }}
+            >
+              <ArrowsClockwiseIcon
+                aria-hidden
+                className={fetching ? "motion-safe:animate-spin" : undefined}
+              />
+            </Button>
+          </div>
         </div>
         <p className="text-[11px] text-muted-foreground">
           {t(
-            "All checkouts in your local repositories, newest HEAD commit first.",
+            "Linked worktrees in your local repositories, newest HEAD commit first.",
           )}
         </p>
       </div>
@@ -169,7 +189,6 @@ export function RecentWorktreesPanel() {
                           onMouseEnter={clipTitleFromText}
                         >
                           {repoDisplayName(repo)}
-                          {worktree.isMain && ` · ${t("Main workspace")}`}
                         </span>
                         <span className="sr-only">{worktree.path}</span>
                       </span>

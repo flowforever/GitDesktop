@@ -133,7 +133,7 @@ const rowLabels = () =>
     .map((row) => row.textContent);
 
 describe("All worktrees panel", () => {
-  it("lists all unique local worktrees across repositories by HEAD commit, excluding internal sessions", async () => {
+  it("lists all unique local worktrees across repositories by HEAD commit, excluding main checkouts and internal sessions", async () => {
     pages.set(REPOS[0].path, [
       ...Array.from({ length: 23 }, (_, index) =>
         worktree(`branch-${index + 1}`, ACTIVITY + index),
@@ -163,13 +163,49 @@ describe("All worktrees panel", () => {
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
     expect(rowLabels()).toEqual(
       [
-        "main-workspace",
         "detached-checkout",
         ...Array.from({ length: 23 }, (_, index) => `branch-${23 - index}`),
       ].map((branch) => expect.stringContaining(branch)),
     );
-    expect(screen.getByText(/Main workspace$/)).toBeInTheDocument();
+    expect(screen.queryByText("main-workspace")).not.toBeInTheDocument();
+    expect(screen.getByText("24")).toHaveClass("repositories-count");
     expect(screen.queryByText("GD/Session/hidden")).toBeNull();
+  });
+
+  it("shows the empty state when only primary checkouts exist", async () => {
+    pages.set(REPOS[0].path, [worktree("trunk", ACTIVITY, { isMain: true })]);
+    show([REPOS[0]]);
+
+    expect(await screen.findByText("No worktrees to show.")).toBeVisible();
+    expect(screen.queryByRole("listbox", { name: "All worktrees" })).toBeNull();
+  });
+
+  it("refreshes the worktree list without hiding its existing rows or counting main checkouts", async () => {
+    pages.set(REPOS[0].path, [worktree("before-refresh")]);
+    show([REPOS[0]]);
+    await screen.findByText("before-refresh");
+
+    let finish!: (rows: UserWorktree[]) => void;
+    vi.mocked(listUserWorktrees).mockReturnValueOnce(
+      new Promise<UserWorktree[]>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const refresh = screen.getByRole("button", { name: "Refresh worktrees" });
+    await userEvent.click(refresh);
+    await waitFor(() => expect(refresh).toBeDisabled());
+    expect(refresh).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByText("before-refresh")).toBeVisible();
+
+    finish([
+      worktree("after-refresh"),
+      worktree("trunk", ACTIVITY, { isMain: true }),
+    ]);
+    expect(await screen.findByText("after-refresh")).toBeVisible();
+    expect(screen.queryByText("before-refresh")).toBeNull();
+    expect(screen.queryByText("trunk")).toBeNull();
+    expect(screen.getByText("1")).toHaveClass("repositories-count");
+    expect(refresh).toBeEnabled();
   });
 
   it("renders large result sets in scroll batches without changing global order", async () => {

@@ -1,0 +1,1 @@
+- Repositories now shows only linked worktrees in the All worktrees panel. Use the header refresh icon to reload the list, or open main checkouts from the repository list.
