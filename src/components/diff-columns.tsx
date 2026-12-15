@@ -9,6 +9,7 @@ import {
 import { ResizeSeparator } from "@/components/resize-separator";
 import { DiffTextSearch } from "@/features/diff/DiffTextSearch";
 import { useDiffRowFocus } from "@/features/diff/row-focus";
+import { useSplitTextSelection } from "@/features/diff/split-text-selection";
 import { useDiffLayoutStore } from "@/lib/stores/diff-layout";
 import { useContainerWidth } from "@/lib/use-container-width";
 import "./diff-columns.css";
@@ -39,6 +40,7 @@ export function DiffColumns({
   const [measureRef, width] = useContainerWidth<HTMLDivElement>();
   const contentRef = useRef<HTMLDivElement>(null);
   useDiffRowFocus(contentRef, mode, focusIdentity);
+  useSplitTextSelection(contentRef, mode === "split");
   const parentSearch = useContext(DiffSearchScope);
   const id = useId();
   const preferred = useDiffLayoutStore((s) => s.oldPanePercent);
