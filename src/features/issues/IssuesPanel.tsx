@@ -92,8 +92,8 @@ function BitbucketJiraSettingsCta({ onLink }: { onLink: () => void }) {
   return (
     <div className="space-y-2.5 px-3 py-4 text-xs text-muted-foreground">
       <p>
-        This repository has no saved Jira issue list. Configure Jira in
-        Settings to open ticket references from Review.
+        This repository has no saved Jira issue list. Configure Jira in Settings
+        to open ticket references from Review.
       </p>
       <Button size="sm" className="cursor-pointer" onClick={onLink}>
         <KanbanIcon data-icon="inline-start" />
