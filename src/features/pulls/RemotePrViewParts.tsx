@@ -1983,7 +1983,14 @@ function MissingGitLabPatch({
       {expanded ? (
         <Suspense
           fallback={
-            <PrFullFileLoading message={t("Loading both file versions…")} />
+            <PrFileContextMarker
+              className="h-full"
+              path={path}
+              headSha={headSha}
+              pending
+            >
+              <PrFullFileLoading message={t("Loading both file versions…")} />
+            </PrFileContextMarker>
           }
         >
           <PrFullFileDiff
