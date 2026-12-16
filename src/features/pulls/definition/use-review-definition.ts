@@ -30,6 +30,7 @@ export type DefinitionScope = {
 };
 
 export type ReviewDefinitionPreview = {
+  visitId: number;
   side: "old" | "new";
   sha: string;
   targets: (ReviewDefinitionTarget & { text: string })[];
@@ -95,10 +96,12 @@ function resolveInWorker(
 
 export function useReviewDefinition(scope: DefinitionScope) {
   const client = useQueryClient();
+  const nextVisit = useRef(0);
   const active = useRef<AbortController | null>(null);
   const [result, setResult] = useState<{
     key: string;
-    preview: ReviewDefinitionPreview;
+    entries: ReviewDefinitionPreview[];
+    index: number;
   } | null>(null);
   const [working, setWorking] = useState(false);
   const key = JSON.stringify([
@@ -108,6 +111,34 @@ export function useReviewDefinition(scope: DefinitionScope) {
     scope.headSha,
     scope.path,
   ]);
+  const history = result?.key === key && scope.enabled ? result : null;
+  const preview = history?.entries[history.index] ?? null;
+  function remember(
+    target: Omit<ReviewDefinitionPreview, "visitId">,
+    from: ReviewDefinitionPreview | null,
+  ) {
+    const next = { ...target, visitId: ++nextVisit.current };
+    setResult((previous) => {
+      const entries =
+        from &&
+        previous?.key === key &&
+        previous.entries[previous.index] === from
+          ? [...previous.entries.slice(0, previous.index + 1), next].slice(-20)
+          : [next];
+      return { key, entries, index: entries.length - 1 };
+    });
+  }
+
+  function move(step: -1 | 1) {
+    active.current?.abort();
+    setResult((previous) => {
+      if (previous?.key !== key) return previous;
+      const index = previous.index + step;
+      return index >= 0 && index < previous.entries.length
+        ? { ...previous, index }
+        : previous;
+    });
+  }
   // biome-ignore lint/correctness/useExhaustiveDependencies: abort pending lookups on a review snapshot or availability change.
   useEffect(() => {
     const clear = () => active.current?.abort();
@@ -120,7 +151,11 @@ export function useReviewDefinition(scope: DefinitionScope) {
     };
   }, [key, scope.enabled]);
 
-  async function open(position: ReviewDefinitionPosition) {
+  async function open(
+    position: ReviewDefinitionPosition,
+    from: ReviewDefinitionPreview | null = null,
+  ) {
+    if (from && (from !== preview || from.side !== position.side)) return;
     if (
       !scope.enabled ||
       lineComposerOpen() ||
@@ -128,7 +163,7 @@ export function useReviewDefinition(scope: DefinitionScope) {
     )
       return;
     if (
-      position.shownPath !== scope.path ||
+      (!from && position.shownPath !== scope.path) ||
       position.paintedHead !== scope.headSha
     )
       return;
@@ -144,9 +179,9 @@ export function useReviewDefinition(scope: DefinitionScope) {
     setWorking(true);
     let worker: Worker | undefined;
     try {
-      let sha = scope.headSha;
+      let sha = from?.sha ?? scope.headSha;
       let path = position.path;
-      if (position.side === "old") {
+      if (!from && position.side === "old") {
         if (!scope.comparisonSupported) {
           toast.info("The old-side snapshot is unavailable for this review.");
           return;
@@ -248,7 +283,7 @@ export function useReviewDefinition(scope: DefinitionScope) {
           .slice(0, 12)
           .map((target) => ({ ...target, text: files[target.path] as string }));
         if (targets.length)
-          setResult({ key, preview: { side: position.side, sha, targets } });
+          remember({ side: position.side, sha, targets }, from);
         else toast.info("No definition found in this MR revision.");
         return;
       }
@@ -268,10 +303,77 @@ export function useReviewDefinition(scope: DefinitionScope) {
       }
     }
   }
+  async function openFile(path: string, line: number, sha: string) {
+    if (
+      !scope.enabled ||
+      lineComposerOpen() ||
+      sha !== scope.headSha ||
+      !FULL_OID_RE.test(sha)
+    )
+      return;
+    active.current?.abort();
+    const task = new AbortController();
+    active.current = task;
+    const epoch = useUiStore.getState().interactionEpoch;
+    const current = () =>
+      !task.signal.aborted &&
+      useUiStore.getState().interactionEpoch === epoch &&
+      !lineComposerOpen();
+    setWorking(true);
+    try {
+      const files = await client.fetchQuery(
+        prSnapshotFilesOptions(scope.repoPath, scope.number, sha, scope.lens),
+      );
+      if (
+        !current() ||
+        !files.some((file) => !file.undecodable && file.path === path)
+      )
+        return;
+      const text = decode(
+        await client.fetchQuery(
+          prSnapshotFileOptions(scope.repoPath, sha, path, scope.lens),
+        ),
+      );
+      if (!current()) return;
+      if (text === null) {
+        toast.info("This file is unavailable as text in this MR revision.");
+        return;
+      }
+      const targetLine = Math.max(
+        1,
+        Math.min(line, text.split(/\r?\n/).length),
+      );
+      remember(
+        {
+          sha,
+          side: "new",
+          targets: [{ path, line: targetLine, column: 0, name: path, text }],
+        },
+        preview,
+      );
+    } catch {
+      if (current())
+        toast.info("Could not open this file from the MR revision.");
+    } finally {
+      if (active.current === task) {
+        active.current = null;
+        setWorking(false);
+      }
+    }
+  }
+
   return {
     open,
+    openFile,
     working,
-    preview: result?.key === key && scope.enabled ? result.preview : null,
-    close: () => setResult(null),
+    preview,
+    canBack: !!history && history.index > 0,
+    canForward: !!history && history.index + 1 < history.entries.length,
+    historyIndex: history?.index ?? 0,
+    move,
+    close: () => {
+      active.current?.abort();
+      setResult(null);
+    },
   };
 }

@@ -8,9 +8,11 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { diffLang } from "@/features/diff/diff-lang";
 import { HighlightedLine } from "@/features/diff/HighlightedLine";
 import { isModClick } from "@/lib/hotkeys/binding";
+import { ReviewQuickOpen } from "./ReviewQuickOpen";
 import {
   type ReviewDefinitionPosition,
   readReviewDefinitionPosition,
@@ -36,37 +38,125 @@ function positionAtPoint(event: MouseEvent, host: HTMLElement) {
     : null;
 }
 
+type ViewState = {
+  index: number;
+  page: number;
+  scrollTop: number;
+  scrollLeft: number;
+};
+
 function DefinitionPreview({
   result,
   close,
+  follow,
+  backInHistory,
+  forwardInHistory,
+  viewStates,
 }: {
   result: ReviewDefinitionPreview;
   close: () => void;
+  follow: (
+    path: string,
+    line: number,
+    column: number,
+    lineText: string,
+  ) => void;
+  backInHistory: (() => void) | null;
+  forwardInHistory: (() => void) | null;
+  viewStates: WeakMap<ReviewDefinitionPreview, ViewState>;
 }) {
-  const [index, setIndex] = useState(0);
+  const initial = useRef(viewStates.get(result));
+  const [index, setIndex] = useState(initial.current?.index ?? 0);
   const target = result.targets[index] ?? result.targets[0];
   const lines = target.text.split(/\r?\n/);
-  const [page, setPage] = useState(() => Math.floor((target.line - 1) / 350));
+  const [page, setPage] = useState(
+    () => initial.current?.page ?? Math.floor((target.line - 1) / 350),
+  );
+  const [location, setLocation] = useState(() => target.line);
+  const [symbolQuery, setSymbolQuery] = useState("");
+  const [symbols, setSymbols] = useState<{ name: string; line: number }[]>([]);
+  const [scannedPath, setScannedPath] = useState<string | null>(null);
+  const [symbolError, setSymbolError] = useState(false);
+  const seekingSymbols = symbolQuery.startsWith("@");
+  useEffect(() => {
+    if (
+      !seekingSymbols ||
+      scannedPath === target.path ||
+      !DEFINITION_FILE_RE.test(target.path)
+    )
+      return;
+    let worker: Worker;
+    try {
+      worker = new Worker(
+        new URL("./review-definition-worker.ts", import.meta.url),
+        { type: "module" },
+      );
+    } catch {
+      setSymbolError(true);
+      return;
+    }
+    worker.onmessage = ({ data }) => {
+      if (data.error) setSymbolError(true);
+      else {
+        setSymbols(data.symbols);
+        setScannedPath(target.path);
+      }
+    };
+    worker.onerror = () => setSymbolError(true);
+    worker.postMessage({
+      kind: "symbols",
+      path: target.path,
+      text: target.text,
+    });
+    return () => worker.terminate();
+  }, [scannedPath, seekingSymbols, target.path, target.text]);
+  const matchingSymbols =
+    scannedPath === target.path
+      ? symbols
+          .filter((symbol) =>
+            symbol.name
+              .toLowerCase()
+              .includes(symbolQuery.slice(1).toLowerCase()),
+          )
+          .slice(0, 20)
+      : [];
   const pageFrom = page * 350;
   const visible = lines.slice(pageFrom, pageFrom + 350);
   function changeTarget(next: number) {
+    pendingScroll.current = true;
     setIndex(next);
+    setLocation(result.targets[next].line);
+    setSymbolQuery("");
+    setSymbolError(false);
     setPage(Math.floor((result.targets[next].line - 1) / 350));
   }
   const selected = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const language = diffLang(target.path);
   const scroll = useRef<HTMLDivElement>(null);
+  const pendingScroll = useRef(true);
   useLayoutEffect(() => {
+    const saved = initial.current;
+    if (saved && scroll.current) {
+      scroll.current.scrollTop = saved.scrollTop;
+      scroll.current.scrollLeft = saved.scrollLeft;
+      pendingScroll.current = false;
+    }
+  }, []);
+  useLayoutEffect(() => {
+    if (!pendingScroll.current || Math.floor((location - 1) / 350) !== page)
+      return;
     const position = selected.current;
     const host = scroll.current;
     if (
-      position?.dataset.definitionLine === String(target.line) &&
+      position?.dataset.definitionLine === String(location) &&
       target.path &&
       host
-    )
+    ) {
       host.scrollTop = position.offsetTop - host.clientHeight / 2;
-  }, [target]);
+      pendingScroll.current = false;
+    }
+  }, [location, page, target.path]);
   useLayoutEffect(() => {
     back.current?.focus({ preventScroll: true });
   }, []);
@@ -86,11 +176,29 @@ function DefinitionPreview({
         <Button ref={back} variant="outline" size="xs" onClick={close}>
           <span aria-hidden>←</span> Back to review
         </Button>
+        <Button
+          variant="ghost"
+          size="xs"
+          aria-label="Back in Peek history"
+          disabled={!backInHistory}
+          onClick={backInHistory ?? undefined}
+        >
+          ‹
+        </Button>
+        <Button
+          variant="ghost"
+          size="xs"
+          aria-label="Forward in Peek history"
+          disabled={!forwardInHistory}
+          onClick={forwardInHistory ?? undefined}
+        >
+          ›
+        </Button>
         <span
           className="min-w-0 flex-1 truncate font-mono text-xs"
           title={target.path}
         >
-          {target.path}:{target.line}
+          {target.path}:{location}
         </span>
         <span className="text-xs text-muted-foreground">
           {result.side === "old" ? "Old side" : "New side"} ·{" "}
@@ -116,8 +224,90 @@ function DefinitionPreview({
           </select>
         </label>
       )}
+      {DEFINITION_FILE_RE.test(target.path) && (
+        <div className="shrink-0 border-b px-3 py-1.5">
+          <Input
+            aria-label="Find symbol in this file"
+            placeholder="@ Find symbol in this file"
+            className="h-7"
+            value={symbolQuery}
+            onChange={(event) => {
+              const value = event.target.value;
+              setSymbolQuery(
+                !value || value.startsWith("@") ? value : `@${value}`,
+              );
+            }}
+          />
+          {symbolQuery && (
+            <div className="max-h-28 overflow-auto">
+              {matchingSymbols.map((symbol, i) => (
+                <Button
+                  key={`${i}:${symbol.line}`}
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => {
+                    setSymbolQuery("");
+                    pendingScroll.current = true;
+                    setLocation(symbol.line);
+                    setPage(Math.floor((symbol.line - 1) / 350));
+                  }}
+                >
+                  {symbol.name} · {symbol.line}
+                </Button>
+              ))}
+              {matchingSymbols.length === 0 && (
+                <p role="status" className="text-xs">
+                  {symbolError
+                    ? "Could not read symbols."
+                    : scannedPath === target.path
+                      ? "No matching symbols."
+                      : "Reading symbols…"}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       <div
         ref={scroll}
+        onScroll={(event) => {
+          const { scrollTop, scrollLeft } = event.currentTarget;
+          viewStates.set(result, { index, page, scrollTop, scrollLeft });
+        }}
+        onClick={(event) => {
+          if (
+            !isModClick(event.nativeEvent) ||
+            !(event.target instanceof Element) ||
+            !DEFINITION_FILE_RE.test(target.path)
+          )
+            return;
+          const wrapper = event.target.closest<HTMLElement>(
+            "[data-peek-content]",
+          );
+          const row = wrapper?.closest<HTMLElement>("[data-peek-line]");
+          const line = Number(row?.dataset.peekLine);
+          if (!wrapper || !Number.isSafeInteger(line) || !lines[line - 1])
+            return;
+          const point = document.caretPositionFromPoint?.(
+            event.clientX,
+            event.clientY,
+          );
+          const fallback =
+            !point &&
+            document.caretRangeFromPoint?.(event.clientX, event.clientY);
+          const node =
+            point?.offsetNode ?? (fallback ? fallback.startContainer : null);
+          const offset = point?.offset ?? (fallback ? fallback.startOffset : 0);
+          if (!node || !wrapper.contains(node)) return;
+          const range = document.createRange();
+          range.selectNodeContents(wrapper);
+          range.setEnd(node, offset);
+          const column = range.toString().length;
+          if (column >= lines[line - 1].length) return;
+          event.preventDefault();
+          event.stopPropagation();
+          follow(target.path, line, column, lines[line - 1]);
+        }}
         tabIndex={0}
         className="relative min-h-0 flex-1 overflow-auto py-1 font-mono text-xs leading-relaxed"
       >
@@ -131,31 +321,32 @@ function DefinitionPreview({
           return (
             <div
               key={i}
-              ref={i + 1 === target.line ? selected : undefined}
-              data-definition-line={
-                i + 1 === target.line ? target.line : undefined
-              }
+              data-peek-line={i + 1}
+              ref={i + 1 === location ? selected : undefined}
+              data-definition-line={i + 1 === location ? location : undefined}
               className={
-                i + 1 === target.line
+                i + 1 === location
                   ? "flex min-w-max bg-primary/10"
                   : "flex min-w-max"
               }
-              aria-current={i + 1 === target.line ? "location" : undefined}
+              aria-current={i + 1 === location ? "location" : undefined}
             >
               <span className="w-12 shrink-0 select-none px-2 text-right text-muted-foreground">
                 {i + 1}
               </span>
-              <HighlightedLine
-                content={line}
-                language={
-                  language === "tsx"
-                    ? "typescript"
-                    : language === "jsx"
-                      ? "javascript"
-                      : language
-                }
-                className="whitespace-pre"
-              />
+              <span data-peek-content>
+                <HighlightedLine
+                  content={line}
+                  language={
+                    language === "tsx"
+                      ? "typescript"
+                      : language === "jsx"
+                        ? "javascript"
+                        : language
+                  }
+                  className="whitespace-pre"
+                />
+              </span>
             </div>
           );
         })}
@@ -173,11 +364,18 @@ type Menu = { x: number; y: number; position: ReviewDefinitionPosition };
 export function ReviewDefinitionNavigation({
   contentRef,
   scope,
+  quickOpen = false,
+  changedPaths = [],
+  closeQuickOpen = () => undefined,
 }: {
   contentRef: RefObject<HTMLDivElement | null>;
   scope: DefinitionScope;
+  quickOpen?: boolean;
+  changedPaths?: readonly string[];
+  closeQuickOpen?: () => void;
 }) {
   const navigation = useReviewDefinition(scope);
+  const viewStates = useRef(new WeakMap<ReviewDefinitionPreview, ViewState>());
   const [menu, setMenu] = useState<Menu | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const origin = useRef<HTMLElement | null>(null);
@@ -257,6 +455,26 @@ export function ReviewDefinitionNavigation({
       : null;
   return (
     <>
+      {quickOpen && scope.enabled && (
+        <ReviewQuickOpen
+          key={scope.headSha}
+          scope={scope}
+          changedPaths={changedPaths}
+          close={closeQuickOpen}
+          select={(path, line, sha) => {
+            if (
+              document.activeElement instanceof HTMLElement &&
+              !document.activeElement.closest('[role="dialog"]')
+            ) {
+              origin.current = document.activeElement;
+            } else {
+              origin.current = contentRef.current;
+            }
+            closeQuickOpen();
+            void navigation.openFile(path, line, sha);
+          }}
+        />
+      )}
       {activeMenu &&
         createPortal(
           <div
@@ -286,17 +504,36 @@ export function ReviewDefinitionNavigation({
       {navigation.working && (
         <div
           role="status"
-          className="pointer-events-none absolute right-3 bottom-3 z-10 rounded-md border bg-background px-2 py-1 text-xs shadow-sm"
+          className="pointer-events-none absolute right-3 bottom-3 z-30 rounded-md border bg-background px-2 py-1 text-xs shadow-sm"
         >
-          Finding definition…
+          Loading MR source…
         </div>
       )}
       {navigation.preview && (
         <DefinitionPreview
-          key={JSON.stringify(
-            navigation.preview.targets.map(({ path, line }) => [path, line]),
-          )}
+          key={navigation.preview.visitId}
           result={navigation.preview}
+          viewStates={viewStates.current}
+          backInHistory={navigation.canBack ? () => navigation.move(-1) : null}
+          forwardInHistory={
+            navigation.canForward ? () => navigation.move(1) : null
+          }
+          follow={(path, line, column, lineText) => {
+            const from = navigation.preview;
+            if (!from) return;
+            void navigation.open(
+              {
+                path,
+                line,
+                column,
+                lineText,
+                side: from.side,
+                shownPath: scope.path ?? path,
+                paintedHead: scope.headSha,
+              },
+              from,
+            );
+          }}
           close={() => {
             navigation.close();
             restoreFocus();

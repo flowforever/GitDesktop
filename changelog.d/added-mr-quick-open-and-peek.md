@@ -1,0 +1,1 @@
+- Use Quick Open in MR Changes to read files at the reviewed revision, follow definitions through Peek history, and return to the original diff without losing your place.

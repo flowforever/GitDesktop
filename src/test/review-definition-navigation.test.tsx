@@ -4,12 +4,16 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ReviewDefinitionNavigation } from "@/features/pulls/definition/ReviewDefinitionNavigation";
-import { resolveReviewDefinition } from "@/features/pulls/definition/review-definition-engine";
+import {
+  readReviewSymbols,
+  resolveReviewDefinition,
+} from "@/features/pulls/definition/review-definition-engine";
 import type { ReviewDefinitionInput } from "@/features/pulls/definition/review-definition-types";
 import { isMac } from "@/lib/hotkeys/binding";
 import { installTransport } from "@/lib/transport";
@@ -19,23 +23,37 @@ const BASE = "b".repeat(40);
 const displayed = "export const result = total();";
 const path = "src/main.ts";
 const targetPath = "src/math.ts";
-const track = [path, targetPath];
+const leafPath = "src/leaf.ts";
+const track = [path, targetPath, leafPath];
 const source = 'import { total } from "./math";\n' + displayed;
 const baseFiles = {
   [path]: source,
-  [targetPath]: "\n\nexport function total() { return 37; }",
+  [targetPath]:
+    'import { leaf } from "./leaf";\n\nexport function total() { return 37 + leaf(); }',
+  [leafPath]: "export function leaf() { return 123; }",
 };
 const headFiles = {
   [path]: source,
-  [targetPath]: "export function total() { return 90; }",
+  [targetPath]:
+    'export function total() { return 90; }\nimport { leaf } from "./leaf";',
+  [leafPath]: "export function leaf() { return 456; }",
 };
 
 class TestWorker {
   onmessage: ((event: { data: unknown }) => void) | null = null;
   onerror = null;
-  postMessage(input: ReviewDefinitionInput) {
+  postMessage(
+    input:
+      | ReviewDefinitionInput
+      | { kind: "symbols"; path: string; text: string },
+  ) {
     queueMicrotask(() =>
-      this.onmessage?.({ data: { result: resolveReviewDefinition(input) } }),
+      this.onmessage?.({
+        data:
+          "kind" in input
+            ? { symbols: readReviewSymbols(input.path, input.text) }
+            : { result: resolveReviewDefinition(input) },
+      }),
     );
   }
   terminate() {
@@ -45,10 +63,17 @@ class TestWorker {
 
 function Fixture() {
   const contentRef = useRef<HTMLDivElement>(null);
+  const [quickOpen, setQuickOpen] = useState(false);
   return (
     <div>
+      <button type="button" onClick={() => setQuickOpen(true)}>
+        Quick Open
+      </button>
       <ReviewDefinitionNavigation
         contentRef={contentRef}
+        quickOpen={quickOpen}
+        changedPaths={[path]}
+        closeQuickOpen={() => setQuickOpen(false)}
         scope={{
           repoPath: "/repo",
           number: 7,
@@ -59,7 +84,11 @@ function Fixture() {
           comparisonSupported: true,
         }}
       />
-      <div ref={contentRef}>
+      <div ref={contentRef} data-testid="review-scroll">
+        <textarea
+          aria-label="Unsent review draft"
+          defaultValue="Keep this draft"
+        />
         <div
           data-diff-file-path={path}
           data-diff-head-sha={HEAD}
@@ -135,6 +164,9 @@ describe("go to definition in a Review tab", () => {
         </QueryClientProvider>,
       );
       const code = screen.getByTestId(`${side}-code`);
+      const scroller = screen.getByTestId("review-scroll");
+      scroller.scrollTop = 120;
+      const originalRow = code.closest("[data-diff-file-path]");
       Object.defineProperty(document, "caretPositionFromPoint", {
         configurable: true,
         value: () => ({
@@ -167,11 +199,86 @@ describe("go to definition in a Review tab", () => {
         filePath: targetPath,
         lens: "origin",
       });
-      fireEvent.click(
-        within(view).getByRole("button", { name: "Back to review" }),
+      const definition = view.querySelector<HTMLElement>(
+        side === "old"
+          ? '[data-peek-line="3"] [data-peek-content]'
+          : '[data-peek-line="2"] [data-peek-content]',
       );
+      if (!definition) throw new Error("Missing definition code");
+      const walker = document.createTreeWalker(
+        definition,
+        NodeFilter.SHOW_TEXT,
+      );
+      let node = walker.nextNode();
+      while (node && !node.textContent?.includes("leaf"))
+        node = walker.nextNode();
+      if (!node) throw new Error("Missing referenced symbol");
+      Object.defineProperty(document, "caretPositionFromPoint", {
+        configurable: true,
+        value: () => ({
+          offsetNode: node,
+          offset: node?.textContent?.indexOf("leaf"),
+        }),
+      });
+      const event = createEvent.click(node.parentElement ?? definition);
+      Object.defineProperty(event, "getModifierState", {
+        value: (key: string) => key === (isMac ? "Meta" : "Control"),
+      });
+      fireEvent(node.parentElement ?? definition, event);
+      const leaf = await screen.findByText(`${leafPath}:1`);
+      const nested = screen.getByRole("region", { name: "Definition" });
+      expect(leaf).toBeVisible();
+      expect(nested).toHaveTextContent(
+        side === "old" ? "return 123" : "return 456",
+      );
+      expect(run).toHaveBeenCalledWith(
+        "git_pr_snapshot_file",
+        expect.objectContaining({ headSha: commit, filePath: leafPath }),
+      );
+      fireEvent.click(
+        within(nested).getByRole("button", { name: "Back in Peek history" }),
+      );
+      expect(
+        screen.getByText(`${targetPath}:${side === "old" ? 3 : 1}`),
+      ).toBeVisible();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Forward in Peek history" }),
+      );
+      expect(screen.getByText(`${leafPath}:1`)).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "Back to review" }));
+      expect(
+        screen.getByRole("textbox", { name: "Unsent review draft" }),
+      ).toHaveValue("Keep this draft");
       expect(screen.queryByRole("region", { name: "Definition" })).toBeNull();
       expect(code).toBeInTheDocument();
+      expect(scroller.scrollTop).toBe(120);
+      await waitFor(() => expect(originalRow).toHaveFocus());
+      fireEvent.click(screen.getByRole("button", { name: "Quick Open" }));
+      expect(
+        await screen.findByRole("button", { name: leafPath }),
+      ).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "Changed files" }));
+      expect(screen.queryByRole("button", { name: leafPath })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "MR snapshot" }));
+      const input = screen.getByRole("textbox", {
+        name: "Find a file by path",
+      });
+      fireEvent.change(input, { target: { value: "math.ts:2" } });
+      fireEvent.keyDown(input, { key: "Enter" });
+      const quick = await screen.findByRole("region", { name: "Definition" });
+      expect(quick).toHaveTextContent(`${targetPath}:2`);
+      expect(quick).toHaveTextContent("return 90");
+      expect(quick).toHaveTextContent(HEAD.slice(0, 8));
+      fireEvent.change(
+        within(quick).getByRole("textbox", {
+          name: "Find symbol in this file",
+        }),
+        { target: { value: "@total" } },
+      );
+      fireEvent.click(
+        await within(quick).findByRole("button", { name: "total · 1" }),
+      );
+      expect(quick).toHaveTextContent(`${targetPath}:1`);
     },
   );
 });

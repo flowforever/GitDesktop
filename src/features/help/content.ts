@@ -1926,8 +1926,12 @@ draft before following an import.
 For TS, JS, TSX and JSX in Review, Cmd-click on macOS or Ctrl-click on
 Windows/Linux on a code symbol, or use **Go to definition** from its context
 menu. It reads the selected revision, not your checkout. Old-side lookup
-requires a verified GitLab comparison. Use **Back to review** to close the
-definition and return to the original diff.
+requires a verified GitLab comparison. Follow another definition from Peek on
+the same revision, or step back and forward through the Peek history. Use
+**Back to review** to return to the original diff without discarding it.
+Use **Quick Open** ({{kbd:review-quick-open}}) for changed files or any file in
+the MR head snapshot. Add \`:line\` to a path, or use \`@\` in the preview’s symbol
+field to find declarations in the current JS/TS file.
 
 What you can *do* here follows your access on the repository: when you lack the access an
 action needs — push access to **merge** or to flip a pull request between **draft** and
