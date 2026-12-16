@@ -3,8 +3,8 @@ import { useMemo } from "react";
 import { jiraProjectCatalog } from "./api";
 import {
   jiraCredentialScope,
-  readJiraCredentialScope,
   useJiraCredentialScopeList,
+  withJiraCredentialScope,
 } from "./credential-scope";
 import { useJiraCatalog } from "./queries";
 import {
@@ -71,7 +71,7 @@ async function loadProjects(
   if (prior && projectCatalogIsFresh(prior.fetchedAt, Date.now())) return prior;
   let catalog: Awaited<ReturnType<typeof jiraProjectCatalog>>;
   try {
-    catalog = await readJiraCredentialScope(connection.site, scope, () =>
+    catalog = await withJiraCredentialScope(connection.site, scope, () =>
       jiraProjectCatalog(connection.site),
     );
   } catch (error) {
@@ -96,7 +96,7 @@ async function loadProjects(
     fetchedAt: Date.now(),
     projects: catalog.projects.map(({ key, name }) => ({ key, name })),
   };
-  await readJiraCredentialScope(connection.site, scope, () =>
+  await withJiraCredentialScope(connection.site, scope, () =>
     storeJiraProjects(connection, next),
   );
   return next;
@@ -153,7 +153,7 @@ export function useJiraProjectCatalogs() {
         scopes[i].revision,
       ],
       queryFn: () =>
-        readJiraCredentialScope(connection.site, scopes[i], () =>
+        withJiraCredentialScope(connection.site, scopes[i], () =>
           refresh(connection, scopes[i]),
         ),
       enabled: scopes[i].phase === "active",

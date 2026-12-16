@@ -146,7 +146,8 @@ export function jiraKeyMatchesScope(
     : key.length === baselineLength;
 }
 
-export async function readJiraCredentialScope<T>(
+/** Fence a remote Jira request against a credential change before or after I/O. */
+export async function withJiraCredentialScope<T>(
   site: string,
   scope: Scope,
   read: () => Promise<T>,

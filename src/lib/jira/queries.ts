@@ -45,8 +45,8 @@ import {
   jiraCredentialScope,
   jiraKeyMatchesScope,
   jiraScopedKey,
-  readJiraCredentialScope,
   useJiraCredentialScope,
+  withJiraCredentialScope,
 } from "./credential-scope";
 import {
   clearJiraLink,
@@ -267,10 +267,11 @@ export function useJiraIssues(
       scope,
     ),
     queryFn: () =>
-      readJiraCredentialScope(site, scope, () =>
+      withJiraCredentialScope(site, scope, () =>
         jiraIssueList(site, project, state),
       ),
     enabled: !!link && scope.phase === "active",
+    networkMode: "online",
     staleTime: 30_000,
   });
   return scope.phase === "active" ? query : { ...query, data: undefined };
@@ -290,10 +291,11 @@ export function useJiraIssue(
       scope,
     ),
     queryFn: () =>
-      readJiraCredentialScope(site, scope, () =>
+      withJiraCredentialScope(site, scope, () =>
         jiraIssueView(site, key as string),
       ),
     enabled: !!link && key !== null && scope.phase === "active",
+    networkMode: "online",
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[3] === site &&
       jiraKeyMatchesScope(previousQuery.queryKey, 5, scope)
