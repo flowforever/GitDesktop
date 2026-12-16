@@ -150,12 +150,14 @@ impl Vault {
 
 fn private_dir(path: &Path) -> AppResult<()> {
     fs::create_dir_all(path.parent().ok_or_else(unavailable)?).map_err(|_| unavailable())?;
-    let mut builder = DirBuilder::new();
+    let builder = DirBuilder::new();
     #[cfg(unix)]
-    {
+    let builder = {
         use std::os::unix::fs::DirBuilderExt;
+        let mut builder = builder;
         builder.mode(0o700);
-    }
+        builder
+    };
     match builder.create(path) {
         Ok(()) => (),
         Err(e) if e.kind() == io::ErrorKind::AlreadyExists => (),
