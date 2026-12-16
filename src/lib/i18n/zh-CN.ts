@@ -27,6 +27,8 @@ export const zhCN = {
   "Resize Jira preview": "调整 Jira 预览大小",
   "Jira issue": "Jira 工单",
   "Loading Jira issue…": "正在加载 Jira 工单…",
+  "Parent ticket": "父工单",
+  "Back to previous Jira ticket": "返回上一张 Jira 工单",
   "Open in Jira": "在 Jira 中打开",
   "GitLab file changes": "GitLab 文件改动",
   "This file’s diff wasn’t loaded with the merge request.":

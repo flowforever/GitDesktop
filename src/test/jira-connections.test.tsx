@@ -332,3 +332,83 @@ it("retains an expired catalog when refresh fails and never reuses it for anothe
   expect(screen.queryByRole("link", { name: "WEB-11" })).toBeNull();
   expect(api.stored.get(site)).toMatchObject({ accountId: "old-account" });
 });
+
+it.each([false, true])(
+  "navigates to the parent inside the preview and returns (parent failure: %s)",
+  async (parentFails) => {
+    const user = userEvent.setup();
+    api.catalog.mockResolvedValue({
+      connections: [connection],
+      defaultSite: null,
+    });
+    let completeParent: () => void = () => undefined;
+    const pendingParent = new Promise<void>((resolve) => {
+      completeParent = resolve;
+    });
+    api.read.mockImplementation(async (_site: string, key: string) => {
+      if (key === "OPS-20") {
+        return {
+          key,
+          summary: "Empty subtask",
+          parent: { key: "OTHER-10", summary: "Parent title" },
+          descriptionMd: "",
+        };
+      }
+      await pendingParent;
+      if (parentFails) throw new Error("Parent unavailable");
+      return {
+        key,
+        summary: "Parent title",
+        descriptionMd: "**Parent details**",
+        parent: { key: "OPS-20", summary: "Cycle back to the original" },
+      };
+    });
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <ReviewJiraProvider repoPath="/repo" requestIdentity="mr:1">
+          <ReviewJiraText text="Fix OPS-20" />
+        </ReviewJiraProvider>
+      </QueryClientProvider>,
+    );
+
+    await user.hover(await screen.findByRole("link", { name: "OPS-20" }));
+    const parent = await screen.findByRole("button", {
+      name: "Parent ticket: OTHER-10",
+    });
+    expect(screen.getByText("No description provided.")).toBeVisible();
+    expect(api.read).not.toHaveBeenCalledWith(site, "OTHER-10");
+    await user.click(parent);
+    expect(api.read).toHaveBeenCalledWith(site, "OTHER-10");
+    expect(screen.queryByRole("heading", { name: "Empty subtask" })).toBeNull();
+    expect(screen.getByText("Loading Jira issue…")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Open in Jira" })).toHaveAttribute(
+      "href",
+      `${site}/browse/OTHER-10`,
+    );
+    completeParent();
+    if (parentFails) {
+      expect(await screen.findByRole("alert")).toBeVisible();
+    } else {
+      expect(await screen.findByText("Parent details")).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: /Parent ticket:/ }),
+      ).toBeNull();
+    }
+    expect(api.browser).not.toHaveBeenCalled();
+
+    await user.click(
+      screen.getByRole("button", { name: "Back to previous Jira ticket" }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Empty subtask" }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Open in Jira" })).toHaveAttribute(
+      "href",
+      `${site}/browse/OPS-20`,
+    );
+  },
+);
