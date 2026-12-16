@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   bundle:
-    if: github.repository == 'flowforever/GitDesktop'
+    if: github.repository_id == '1460836179' && (github.repository == 'flowforever/GitDesktop' || github.repository == 'flowforever/GitEverything')
     name: Preview installer (${{ matrix.platform }})
     runs-on: ${{ matrix.platform }}
     timeout-minutes: 55

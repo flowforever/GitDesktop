@@ -8,7 +8,9 @@ import {
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const repository = "flowforever/GitDesktop";
+import { assertReleaseRepository, legacyRepository, releaseRepository } from "./flowforever-release-repository.mjs";
+
+export const repository = releaseRepository();
 export const identifier = "io.github.flowforever.gitdesktop";
 export const productName = "GitEverything";
 
@@ -16,8 +18,9 @@ export const productName = "GitEverything";
 // Keep the original Windows package name until an in-place migration is tested.
 const windowsInstallName = "GitDesktop Flowforever";
 export const manifestName = "fork-stable.json";
-const downloadRoot = `https://github.com/${repository}/releases/download`;
-export const endpoint = `https://github.com/${repository}/releases/latest/download/${manifestName}`;
+// Keep the legacy asset URLs in the manifest: released macOS versions verify them verbatim.
+const downloadRoot = `https://github.com/${legacyRepository}/releases/download`;
+export const endpoint = `https://github.com/${legacyRepository}/releases/latest/download/${manifestName}`;
 const versionPattern = /^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})$/;
 const slots = {
   linux: {
@@ -117,7 +120,7 @@ export function manifestFor(version, signatures, date) {
 const shaPattern = /^[0-9a-f]{40}$/;
 
 function event() {
-  assert.equal(process.env.GITHUB_REPOSITORY, repository);
+  assertReleaseRepository();
   assert.equal(process.env.GITHUB_REF, "refs/heads/master");
   assert.equal(process.env.GITHUB_EVENT_NAME, "workflow_dispatch");
   const automatic = process.env.FORK_STABLE_AUTOMATIC === "true";
