@@ -16,4 +16,4 @@ This guide covers **GitEverything 0.15.62**. Screenshots show the actual applica
 - **Repository tools:** [Issues and Projects](issues-projects.md), [CI and Releases](actions-releases.md), [Insights and Findings](insights-findings.md), and [repository settings](repo-settings.md).
 - **Customize and troubleshoot:** [Agents and Automations](agents-automations.md), [settings](settings.md), and [troubleshooting](troubleshooting.md).
 
-[Download the latest stable release](https://github.com/flowforever/GitDesktop/releases/latest)
+[Download the latest stable release](https://github.com/flowforever/GitEverything/releases/latest)

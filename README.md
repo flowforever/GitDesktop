@@ -7,9 +7,9 @@
 An open-source AI workbench for GitLab reviews and Git worktrees, with live
 activity from Codex and Claude Code.
 
-[Download the latest release](https://github.com/flowforever/GitDesktop/releases/latest)
-· [English user manual](https://flowforever.github.io/GitDesktop/en/)
-· [简体中文用户手册](https://flowforever.github.io/GitDesktop/)
+[Download the latest release](https://github.com/flowforever/GitEverything/releases/latest)
+· [English user manual](https://flowforever.github.io/GitEverything/en/)
+· [简体中文用户手册](https://flowforever.github.io/GitEverything/)
 
 ## What you can do
 
@@ -38,8 +38,8 @@ activity from Codex and Claude Code.
 ## Install
 
 Choose a macOS universal DMG, Windows x64 installer, or Linux x86_64 AppImage
-from the [release assets](https://github.com/flowforever/GitDesktop/releases/latest).
-See the [installation guide](https://flowforever.github.io/GitDesktop/en/quick-start/)
+from the [release assets](https://github.com/flowforever/GitEverything/releases/latest).
+See the [installation guide](https://flowforever.github.io/GitEverything/en/quick-start/)
 for setup and platform-specific signing notes. AI features are optional. In the
 app, expand **View release notes** before updating to see what changed since
 your installed version. To troubleshoot, generate a local text report from

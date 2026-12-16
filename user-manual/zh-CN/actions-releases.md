@@ -14,4 +14,4 @@
 
 ![Tags 列表及相关操作](../assets/screenshots/tools-tags.webp)
 
-**Releases** 是发行说明和安装包等资产；**Tags** 是指向 Git 历史的标记。创建发行前先确认 tag 和目标 commit，在适用的平台检查草稿、预发布、公开状态和文件完整性。GitEverything 自身的正式安装包从[产品发布页](https://github.com/flowforever/GitDesktop/releases/latest)下载，不是当前打开项目的 Releases。
+**Releases** 是发行说明和安装包等资产；**Tags** 是指向 Git 历史的标记。创建发行前先确认 tag 和目标 commit，在适用的平台检查草稿、预发布、公开状态和文件完整性。GitEverything 自身的正式安装包从[产品发布页](https://github.com/flowforever/GitEverything/releases/latest)下载，不是当前打开项目的 Releases。

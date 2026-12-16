@@ -2,7 +2,7 @@
 
 ![Open, clone, or create a repository](../assets/screenshots/core-repositories.webp)
 
-Download your platform's package under **Assets** on the [official GitEverything release](https://github.com/flowforever/GitDesktop/releases/latest). Files ending in `.sig` are updater signatures, not installers.
+Download your platform's package under **Assets** on the [official GitEverything release](https://github.com/flowforever/GitEverything/releases/latest). Files ending in `.sig` are updater signatures, not installers.
 
 After installing, look for the Paper Red GitEverything icon: a red branch and a dark AI spark on a warm ivory tile. The icon is the same in light and dark system appearances.
 

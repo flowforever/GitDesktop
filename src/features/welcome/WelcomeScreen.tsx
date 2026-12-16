@@ -58,7 +58,7 @@ export function WelcomeScreen() {
 
   function openGuide() {
     const suffix = language === "zh-CN" ? "" : "en/";
-    void openUrl(`https://flowforever.github.io/GitDesktop/${suffix}`).catch(
+    void openUrl(`https://flowforever.github.io/GitEverything/${suffix}`).catch(
       (error) => toastErrorWithNote(error, t("Couldn't open the user guide")),
     );
   }
