@@ -6,8 +6,11 @@ import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const repository = "flowforever/GitDesktop";
-const downloads = `https://github.com/${repository}/releases/download`;
+import { assertReleaseRepository, legacyRepository, releaseRepository } from "./flowforever-release-repository.mjs";
+
+export const repository = releaseRepository();
+// Released macOS previews verify this asset URL verbatim.
+const downloads = `https://github.com/${legacyRepository}/releases/download`;
 const feedTag = "preview-channel";
 const verification = ".github/test-fixtures/preview-signature/Cargo.toml";
 const versionPattern = /^[1-9]\d{0,3}\.(?:0|[1-9]\d?)\.(?:0|[1-9]\d?)$/;
@@ -170,7 +173,7 @@ function assertCandidate(release, out, meta, draft) {
 }
 
 function publish(out) {
-  assert.equal(process.env.GITHUB_REPOSITORY, repository);
+  assertReleaseRepository();
   assert.equal(process.env.GITHUB_REF, "refs/heads/master");
   const meta = read(join(out, "preview-build.json"));
   const { version, commit, files } = meta;

@@ -45,7 +45,7 @@ env:
 jobs:
   plan:
     if: >-
-      github.repository == 'flowforever/GitDesktop' && github.ref == 'refs/heads/master' &&
+      github.repository_id == '1460836179' && (github.repository == 'flowforever/GitDesktop' || github.repository == 'flowforever/GitEverything') && github.ref == 'refs/heads/master' &&
       (!inputs.automatic || (github.actor_id == '1191872' && vars.GITDESKTOP_STABLE_AUTORELEASE_DISABLED != 'true'))
     permissions:
       actions: read

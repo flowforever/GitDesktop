@@ -16,7 +16,7 @@ concurrency:
 jobs:
   bundle:
     if: >-
-      github.repository == 'flowforever/GitDesktop' &&
+      github.repository_id == '1460836179' && (github.repository == 'flowforever/GitDesktop' || github.repository == 'flowforever/GitEverything') &&
       ((github.ref == 'refs/heads/master' && vars.GITDESKTOP_PREVIEW_PRODUCTION_ENABLED == 'true') ||
        (github.ref == 'refs/heads/ci/preview-staging' && vars.GITDESKTOP_PREVIEW_STAGING_ENABLED == 'true'))
     environment: ${{ github.ref == 'refs/heads/master' && 'preview-release' || 'preview-staging' }}
@@ -108,7 +108,7 @@ jobs:
   verify-staging:
     needs: bundle
     if: >-
-      github.repository == 'flowforever/GitDesktop' &&
+      github.repository_id == '1460836179' && (github.repository == 'flowforever/GitDesktop' || github.repository == 'flowforever/GitEverything') &&
       github.ref == 'refs/heads/ci/preview-staging' &&
       vars.GITDESKTOP_PREVIEW_STAGING_ENABLED == 'true'
     environment: preview-staging
@@ -136,7 +136,7 @@ jobs:
   publish:
     needs: bundle
     if: >-
-      github.repository == 'flowforever/GitDesktop' &&
+      github.repository_id == '1460836179' && (github.repository == 'flowforever/GitDesktop' || github.repository == 'flowforever/GitEverything') &&
       github.ref == 'refs/heads/master' &&
       vars.GITDESKTOP_PREVIEW_PRODUCTION_ENABLED == 'true'
     environment: preview-release
