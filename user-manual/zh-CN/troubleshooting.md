@@ -12,7 +12,7 @@
 
 ## 安装以后没有升级提示
 
-在 **Settings → About** 核对已安装版本和更新渠道，再手动检查。如果相同版本已经是最新，不会弹出升级。若有新版但自动更新失败，从 [正式版下载页](https://github.com/flowforever/GitDesktop/releases/latest) 手动下载。不要用预览包覆盖正式版来测试正式更新。
+在 **Settings → About** 核对已安装版本和更新渠道，再手动检查。如果相同版本已经是最新，不会弹出升级。若有新版但自动更新失败，从 [正式版下载页](https://github.com/flowforever/GitEverything/releases/latest) 手动下载。不要用预览包覆盖正式版来测试正式更新。
 
 ## 发现问题时
 

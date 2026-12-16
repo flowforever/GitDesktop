@@ -50,7 +50,7 @@ describe("stable release history", () => {
     expect(primarySignal).toBeInstanceOf(AbortSignal);
     expect(primarySignal).not.toBe(signal);
     expect(fetch).toHaveBeenLastCalledWith(
-      "https://api.github.com/repos/flowforever/GitDesktop/releases?per_page=50&page=2",
+      "https://api.github.com/repos/flowforever/GitEverything/releases?per_page=50&page=2",
       expect.objectContaining({
         signal: primarySignal,
         credentials: "omit",

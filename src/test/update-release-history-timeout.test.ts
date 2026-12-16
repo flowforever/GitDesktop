@@ -66,7 +66,7 @@ describe("release history time budget", () => {
     vi.useFakeTimers();
     const primaryFetch = hangUntilAborted();
     const tag =
-      "https://github.com/flowforever/GitDesktop/releases/tag/fork-v0.15.67";
+      "https://github.com/flowforever/GitEverything/releases/tag/fork-v0.15.67";
     nativeFetch.mockResolvedValue(
       new Response(
         `<feed xmlns="http://www.w3.org/2005/Atom"><entry><link rel="alternate" href="${tag}"/><content>Recent notes</content></entry></feed>`,

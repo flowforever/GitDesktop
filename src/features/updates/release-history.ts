@@ -2,9 +2,10 @@ import { isTauri } from "@tauri-apps/api/core";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { recordDiagnostic } from "@/lib/diagnostics";
 
-const RELEASES = "https://api.github.com/repos/flowforever/GitDesktop/releases";
+const RELEASES =
+  "https://api.github.com/repos/flowforever/GitEverything/releases";
 export const RELEASES_PAGE =
-  "https://github.com/flowforever/GitDesktop/releases";
+  "https://github.com/flowforever/GitEverything/releases";
 const ATOM_NAMESPACE = "http://www.w3.org/2005/Atom";
 const PAGE_SIZE = 50;
 const MAX_PAGES = 12;
