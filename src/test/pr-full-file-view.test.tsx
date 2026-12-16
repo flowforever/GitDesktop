@@ -1154,7 +1154,7 @@ describe("GitLab changes omitted from the loaded patch", () => {
     expect(comparison).toHaveBeenCalledTimes(1);
     expect(comparison).toHaveBeenCalledWith(REPO, 7, HEAD, PATH, "origin");
     const header = view.container.querySelector<HTMLElement>(
-      `[data-review-flow-path="${PATH}"] [data-review-file-header]`,
+      "[data-review-paged-frame] [data-review-file-header]",
     );
     if (!header) throw new Error("Missing active file header");
     expect(
