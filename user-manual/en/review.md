@@ -42,7 +42,7 @@ Inline discussions appear under the matching code line in **Diff** and **Full fi
 
 If a file exceeds the Full file comparison limit, Review shows one read-only source version at a time when available. Use **Before source** or **After source** to switch versions, or **Back to Diff** to return to the changes. The source preview is not a line-by-line comparison.
 
-If a changed GitLab file’s diff was not loaded with the merge request, select **Expand file** to compare the MR’s verified base and head versions. This can happen with generated files or other omitted patches. Only the selected file is loaded; the app does not change your checkout. If the comparison cannot be loaded or safely displayed, use **MR Link** to check the file in GitLab.
+If a changed GitLab file’s diff was not loaded with the merge request, select **Expand file** to compare the MR’s verified base and head versions. This can happen with generated files or when the merge request’s combined patch hits its size limit. A dash means the line counts aren’t known. The recovered Diff can still show changes when Full file can only show one source version at a time. Only the selected file is loaded; the app does not change your checkout. If the comparison cannot be loaded or safely displayed, use **MR Link** to check the file in GitLab.
 
 ## Review keyboard controls
 

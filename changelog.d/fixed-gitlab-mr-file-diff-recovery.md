@@ -1,0 +1,1 @@
+- Recover a GitLab MR file’s diff on demand when the combined patch hits its size limit. Large files can still show their changes and let you read the before and after source separately.

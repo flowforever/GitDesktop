@@ -32,6 +32,7 @@ export const zhCN = {
   "This file’s diff wasn’t loaded with the merge request.":
     "此文件的差异未随合并请求加载。",
   "Expand file": "展开文件",
+  "Diff line counts unavailable": "改动行数未知",
   "Open MR Link to review this file in GitLab.":
     "可通过 MR Link 在 GitLab 查看此文件。",
   "Loading both file versions…": "正在加载文件的两个版本…",

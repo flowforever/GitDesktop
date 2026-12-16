@@ -370,9 +370,28 @@ export function PrFilesPane({
     [snapshot.data],
   );
   const treeFiles = useMemo<PrTreeFile[]>(() => {
-    if (!scope.allFiles || !snapshot.data) return files;
+    const rows =
+      provider === "gitlab" &&
+      !isPending &&
+      !isError &&
+      !dataIsPlaceholder &&
+      fileDiffLookup
+        ? files.map((file) => {
+            if (file.additions !== 0 || file.deletions !== 0) return file;
+            const section = fileDiffLookup(file.path);
+            if (
+              section &&
+              (sectionIsBinary(section) ||
+                classifyHeaderOnlyDiff(section) !== null ||
+                /^@@ /m.test(section))
+            )
+              return file;
+            return { ...file, statsUnknown: true };
+          })
+        : files;
+    if (!scope.allFiles || !snapshot.data) return rows;
     return [
-      ...files,
+      ...rows,
       ...snapshot.data
         .filter((file) => file.undecodable || !changedPaths.has(file.path))
         .map((file, index) => ({
@@ -382,7 +401,17 @@ export function PrFilesPane({
           entryId: file.undecodable ? String(index) : undefined,
         })),
     ];
-  }, [files, scope.allFiles, snapshot.data, changedPaths]);
+  }, [
+    files,
+    scope.allFiles,
+    snapshot.data,
+    changedPaths,
+    provider,
+    isPending,
+    isError,
+    dataIsPlaceholder,
+    fileDiffLookup,
+  ]);
   const sourcePath =
     scope.allFiles &&
     scope.sourcePath !== null &&
@@ -1916,6 +1945,7 @@ function MissingGitLabPatch({
           }
         >
           <PrFullFileDiff
+            key={JSON.stringify([repoPath, lens, number, headSha, path])}
             path={path}
             headSha={headSha}
             repoPath={repoPath}

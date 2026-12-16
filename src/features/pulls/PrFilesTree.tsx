@@ -26,6 +26,7 @@ import {
 import { FileRowActions } from "@/features/history/FileRowActions";
 import type { BinaryKind } from "@/lib/git/types";
 import { hasChordModifier } from "@/lib/hotkeys/binding";
+import { useT } from "@/lib/i18n/runtime";
 import { listKeyboardNav } from "@/lib/list-keyboard-nav";
 import {
   flattenPathTree,
@@ -42,6 +43,7 @@ export type PrTreeFile =
       additions: number;
       deletions: number;
       binaryKind?: BinaryKind | null;
+      statsUnknown?: boolean;
       sourceOnly?: false;
     }
   | { path: string; sourceOnly: true; undecodable?: boolean; entryId?: string };
@@ -521,6 +523,7 @@ function PrFileStatus({
   isBinary: boolean;
   sourceLabel: string;
 }) {
+  const t = useT();
   return (
     <span
       data-file-tree-status
@@ -531,23 +534,32 @@ function PrFileStatus({
           {file.undecodable ? "Unreadable name" : sourceLabel}
         </span>
       )}
-      <DiffStatSlot
-        stat={
-          file.sourceOnly
-            ? undefined
-            : {
-                added: file.additions,
-                deleted: file.deletions,
-                isBinary,
-                binaryKind: file.binaryKind,
-              }
-        }
-        format={reviewFileCount}
-        className={cn(
-          "w-full min-w-0 text-right",
-          !file.sourceOnly && !isBinary && "grid grid-cols-2",
-        )}
-      />
+      {!file.sourceOnly && file.statsUnknown && !isBinary ? (
+        <span
+          aria-label={t("Diff line counts unavailable")}
+          className="text-muted-foreground"
+        >
+          —
+        </span>
+      ) : (
+        <DiffStatSlot
+          stat={
+            file.sourceOnly
+              ? undefined
+              : {
+                  added: file.additions,
+                  deleted: file.deletions,
+                  isBinary,
+                  binaryKind: file.binaryKind,
+                }
+          }
+          format={reviewFileCount}
+          className={cn(
+            "w-full min-w-0 text-right",
+            !file.sourceOnly && !isBinary && "grid grid-cols-2",
+          )}
+        />
+      )}
     </span>
   );
 }
