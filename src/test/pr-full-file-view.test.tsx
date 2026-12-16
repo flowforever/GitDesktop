@@ -1136,6 +1136,11 @@ describe("GitLab changes omitted from the loaded patch", () => {
         files: [{ path: PATH, additions: 0, deletions: 0 }],
         fileDiff: { ...patch(), text },
       });
+      await screen.findByRole(
+        "group",
+        { name: `Diff of ${PATH}` },
+        { timeout: 3_000 },
+      );
       await fullSource();
       expect(comparison).toHaveBeenCalledTimes(1);
       expect(comparison).toHaveBeenCalledWith(REPO, 7, HEAD, PATH, "origin");
@@ -1160,6 +1165,10 @@ describe("GitLab changes omitted from the loaded patch", () => {
     expect(
       within(header).getByText("1 line added, 1 line deleted"),
     ).toBeInTheDocument();
+    const expandList = screen.queryByRole("button", {
+      name: "Expand file list",
+    });
+    if (expandList) await userEvent.click(expandList);
     const opened = screen.getByRole("treeitem", { name: /changed[.]txt/ });
     expect(
       within(opened).getByText("1 line added, 1 line deleted"),
