@@ -86,10 +86,16 @@ export async function updateJiraCatalog(
       await reloadRaw();
       const store = await getStore();
       return writeWithRollback(store, async () => {
-        await store.set(
-          CATALOG_KEY,
-          readCatalog(update(await getJiraCatalog())),
-        );
+        const previous = await getJiraCatalog();
+        const next = readCatalog(update(previous));
+        for (const connection of previous.connections) {
+          const updated = next.connections.find(
+            (c) => c.site === connection.site,
+          );
+          if (!updated || updated.revision !== connection.revision)
+            await store.delete(projectCatalogStorageKey(connection.site));
+        }
+        await store.set(CATALOG_KEY, next);
         await store.save();
       });
     }),

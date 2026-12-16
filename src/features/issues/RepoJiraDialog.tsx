@@ -1,4 +1,5 @@
 import { CheckCircleIcon, LinkBreakIcon } from "@phosphor-icons/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
@@ -28,7 +29,9 @@ import { Spinner } from "@/components/ui/spinner";
 import { clipTitleFromText } from "@/lib/clip-title";
 import { presentError } from "@/lib/error-summary";
 import { jiraSetAccount } from "@/lib/jira/api";
+import { changeJiraCredential } from "@/lib/jira/credential-scope";
 import {
+  JIRA_CATALOG_KEY,
   useClearJiraLink,
   useJiraAccount,
   useJiraCatalog,
@@ -36,7 +39,7 @@ import {
   useJiraProjectSearch,
   useSaveJiraLink,
 } from "@/lib/jira/queries";
-import type { JiraLink } from "@/lib/jira/store";
+import { type JiraLink, updateJiraCatalog } from "@/lib/jira/store";
 import type { JiraAccountInfo, JiraProject } from "@/lib/jira/types";
 import { toastError } from "@/lib/toast";
 import { useSeedOnOpen } from "@/lib/use-seed-on-open";
@@ -75,6 +78,7 @@ export function RepoJiraDialog({
   onOpenChange: (open: boolean) => void;
   existingLink: JiraLink | null;
 }) {
+  const cache = useQueryClient();
   const save = useSaveJiraLink(repoPath);
   const catalog = useJiraCatalog();
   const preference = useJiraLinkPreference(repoPath, open);
@@ -181,7 +185,34 @@ export function RepoJiraDialog({
       // jira_set_account validates the (site, email, token) triple against the
       // site BEFORE persisting anything; a bad site shape / 401 / 403 throws with
       // a human message the catch surfaces inline.
-      const info = await jiraSetAccount(siteHost, email.trim(), token.trim());
+      const canonical = siteHost.toLowerCase();
+      const info = await changeJiraCredential(canonical, "active", async () => {
+        const next = await jiraSetAccount(
+          canonical,
+          email.trim(),
+          token.trim(),
+        );
+        if (
+          catalog.data?.connections.some(
+            (connection) => connection.site === canonical,
+          )
+        ) {
+          await updateJiraCatalog((current) => ({
+            ...current,
+            connections: current.connections.map((connection) =>
+              connection.site === canonical
+                ? {
+                    ...connection,
+                    accountId: next.accountId,
+                    revision: crypto.randomUUID(),
+                  }
+                : connection,
+            ),
+          }));
+          await cache.invalidateQueries({ queryKey: JIRA_CATALOG_KEY });
+        }
+        return next;
+      });
       setAccount(info);
       // Re-check the stored-account query so the summary reflects the new save.
       stored.refetch();

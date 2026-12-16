@@ -5,11 +5,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { presentError } from "@/lib/error-summary";
 import { useT } from "@/lib/i18n/runtime";
-import { jiraAccount, jiraSetAccount, jiraValidate } from "@/lib/jira/api";
+import {
+  jiraAccount,
+  jiraClearAccount,
+  jiraSetAccount,
+  jiraValidate,
+} from "@/lib/jira/api";
 import {
   type JiraConnectionKind,
   normalizeJiraConnection,
 } from "@/lib/jira/connection";
+import { changeJiraCredential } from "@/lib/jira/credential-scope";
 import { JIRA_CATALOG_KEY, useJiraCatalog } from "@/lib/jira/queries";
 import {
   type JiraCatalog,
@@ -64,39 +70,43 @@ export function JiraConnectionsSection() {
       catalog.data?.connections.some((c) => c.site === canonical)
     )
       throw new Error(t("This Jira site is already in the list."));
-    let account: Awaited<ReturnType<typeof jiraValidate>>;
-    if (token.trim()) {
-      if (kind === "cloud" && !email.trim())
-        throw new Error(t("Enter the Jira Cloud account email."));
-      account = await jiraSetAccount(
-        canonical,
-        kind === "cloud" ? email.trim() : "",
-        token,
-      );
-    } else {
-      if (!(await jiraAccount(canonical)))
-        throw new Error(
-          t("Enter a Jira API token or Data Center personal access token."),
+    await changeJiraCredential(canonical, "active", async () => {
+      let account: Awaited<ReturnType<typeof jiraValidate>>;
+      if (token.trim()) {
+        if (kind === "cloud" && !email.trim())
+          throw new Error(t("Enter the Jira Cloud account email."));
+        account = await jiraSetAccount(
+          canonical,
+          kind === "cloud" ? email.trim() : "",
+          token,
         );
-      account = await jiraValidate(canonical);
-    }
-    await update((previous) => {
-      const entry = {
-        site: canonical,
-        kind,
-        name: name.trim() || canonical,
-        accountId: account.accountId,
-        revision: crypto.randomUUID(),
-      };
-      const found = previous.connections.some((c) => c.site === canonical);
-      return {
-        ...previous,
-        connections: found
-          ? previous.connections.map((c) => (c.site === canonical ? entry : c))
-          : [...previous.connections, entry],
-      };
+      } else {
+        if (!(await jiraAccount(canonical)))
+          throw new Error(
+            t("Enter a Jira API token or Data Center personal access token."),
+          );
+        account = await jiraValidate(canonical);
+      }
+      await update((previous) => {
+        const entry = {
+          site: canonical,
+          kind,
+          name: name.trim() || canonical,
+          accountId: account.accountId,
+          revision: crypto.randomUUID(),
+        };
+        const found = previous.connections.some((c) => c.site === canonical);
+        return {
+          ...previous,
+          connections: found
+            ? previous.connections.map((c) =>
+                c.site === canonical ? entry : c,
+              )
+            : [...previous.connections, entry],
+        };
+      });
+      await cache.invalidateQueries({ queryKey: ["jira-account", canonical] });
     });
-    await cache.invalidateQueries({ queryKey: ["jira-account", canonical] });
     setEditing(null);
     setToken("");
     setNotice(t("Jira connection saved."));
@@ -194,6 +204,42 @@ export function JiraConnectionsSection() {
           >
             {t("Edit")}
           </Button>
+          {c.accountId && (
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              disabled={busy || editing !== null}
+              onClick={() =>
+                void run(async () => {
+                  await changeJiraCredential(
+                    c.site,
+                    "disconnected",
+                    async () => {
+                      await jiraClearAccount(c.site);
+                      await update((value) => ({
+                        ...value,
+                        connections: value.connections.map((item) =>
+                          item.site === c.site
+                            ? {
+                                ...item,
+                                accountId: undefined,
+                                revision: crypto.randomUUID(),
+                              }
+                            : item,
+                        ),
+                      }));
+                      await cache.invalidateQueries({
+                        queryKey: ["jira-account", c.site],
+                      });
+                    },
+                  );
+                })
+              }
+            >
+              {t("Disconnect Jira")}
+            </Button>
+          )}
           <Button
             type="button"
             size="xs"

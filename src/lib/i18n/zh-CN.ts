@@ -3,6 +3,7 @@ export const zhCN = {
   "Jira connections": "Jira 连接",
   "Jira credentials are encrypted locally and stay connected across restarts. If upgrading from Keychain storage, enter the existing token once.":
     "Jira 凭据在本地加密保存，重启后仍保持连接。若从钥匙串存储升级，只需重新输入一次原 Token。",
+  "Disconnect Jira": "断开 Jira 连接",
   "Add Jira connection": "添加 Jira 连接",
   "This Jira site is already in the list.": "此 Jira 站点已在列表中。",
   "Enter the Jira Cloud account email.": "输入 Jira Cloud 账号邮箱。",

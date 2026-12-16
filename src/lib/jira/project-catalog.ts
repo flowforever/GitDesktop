@@ -1,6 +1,11 @@
 import { useQueries } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { jiraProjectCatalog } from "./api";
+import {
+  jiraCredentialScope,
+  readJiraCredentialScope,
+  useJiraCredentialScopeList,
+} from "./credential-scope";
 import { useJiraCatalog } from "./queries";
 import {
   getJiraProjects,
@@ -15,11 +20,16 @@ const retryDelay = 60_000;
 export interface CachedJiraProjects {
   accountId: string;
   revision?: string;
+  credentialRevision?: string;
   fetchedAt: number;
   projects: { key: string; name: string }[];
 }
 
-function readEntry(value: unknown, connection: JiraConnection) {
+function readEntry(
+  value: unknown,
+  connection: JiraConnection,
+  credentialRevision: string,
+) {
   const row = value as Partial<CachedJiraProjects> | undefined;
   if (
     !row ||
@@ -27,6 +37,7 @@ function readEntry(value: unknown, connection: JiraConnection) {
     !row.accountId ||
     typeof row.fetchedAt !== "number" ||
     row.revision !== connection.revision ||
+    (row.credentialRevision ?? "") !== credentialRevision ||
     (connection.accountId && row.accountId !== connection.accountId) ||
     !Array.isArray(row.projects)
   )
@@ -34,6 +45,7 @@ function readEntry(value: unknown, connection: JiraConnection) {
   return {
     accountId: row.accountId,
     revision: row.revision,
+    credentialRevision: row.credentialRevision,
     fetchedAt: row.fetchedAt,
     projects: row.projects.filter(
       (p) => p && typeof p.key === "string" && typeof p.name === "string",
@@ -47,14 +59,27 @@ export function projectCatalogIsFresh(fetchedAt: number, now: number) {
 
 const active = new Map<string, Promise<CachedJiraProjects>>();
 
-async function loadProjects(connection: JiraConnection) {
-  const prior = readEntry(await getJiraProjects(connection.site), connection);
+async function loadProjects(
+  connection: JiraConnection,
+  scope: ReturnType<typeof jiraCredentialScope>,
+) {
+  const prior = readEntry(
+    await getJiraProjects(connection.site),
+    connection,
+    scope.revision,
+  );
   if (prior && projectCatalogIsFresh(prior.fetchedAt, Date.now())) return prior;
   let catalog: Awaited<ReturnType<typeof jiraProjectCatalog>>;
   try {
-    catalog = await jiraProjectCatalog(connection.site);
+    catalog = await readJiraCredentialScope(connection.site, scope, () =>
+      jiraProjectCatalog(connection.site),
+    );
   } catch (error) {
-    if (prior) return prior;
+    if (
+      prior &&
+      jiraCredentialScope(connection.site).revision === scope.revision
+    )
+      return prior;
     throw error;
   }
   if (
@@ -67,18 +92,28 @@ async function loadProjects(connection: JiraConnection) {
   const next: CachedJiraProjects = {
     accountId: catalog.accountId,
     revision: connection.revision,
+    credentialRevision: scope.revision,
     fetchedAt: Date.now(),
     projects: catalog.projects.map(({ key, name }) => ({ key, name })),
   };
-  await storeJiraProjects(connection, next);
+  await readJiraCredentialScope(connection.site, scope, () =>
+    storeJiraProjects(connection, next),
+  );
   return next;
 }
 
-function refresh(connection: JiraConnection) {
-  const key = JSON.stringify([connection.site, connection.revision]);
+function refresh(
+  connection: JiraConnection,
+  scope: ReturnType<typeof jiraCredentialScope>,
+) {
+  const key = JSON.stringify([
+    connection.site,
+    connection.revision,
+    scope.revision,
+  ]);
   let pending = active.get(key);
   if (!pending) {
-    pending = loadProjects(connection).finally(() => active.delete(key));
+    pending = loadProjects(connection, scope).finally(() => active.delete(key));
     active.set(key, pending);
   }
   return pending;
@@ -108,10 +143,20 @@ export function findJiraProject(
 export function useJiraProjectCatalogs() {
   const catalog = useJiraCatalog().data;
   const connections = catalog?.connections ?? [];
+  const scopes = useJiraCredentialScopeList(connections.map((c) => c.site));
   const results = useQueries({
-    queries: connections.map((connection) => ({
-      queryKey: ["jira-project-catalog", connection.site, connection.revision],
-      queryFn: () => refresh(connection),
+    queries: connections.map((connection, i) => ({
+      queryKey: [
+        "jira-project-catalog",
+        connection.site,
+        connection.revision,
+        scopes[i].revision,
+      ],
+      queryFn: () =>
+        readJiraCredentialScope(connection.site, scopes[i], () =>
+          refresh(connection, scopes[i]),
+        ),
+      enabled: scopes[i].phase === "active",
       networkMode: "always" as const,
       staleTime: 0,
       retry: false,
