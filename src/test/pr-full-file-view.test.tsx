@@ -1378,16 +1378,12 @@ describe("#195 synthetic MR truncation reproduction", () => {
     expect(
       await screen.findByRole("group", { name: `Diff of ${PATH}` }),
     ).toHaveTextContent("new-content-11000");
-    await userEvent.click(
-      screen.getByRole("button", { name: "Full file", exact: true }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: /^Full file$/ }));
     expect(
       await screen.findByText(/Showing one version at a time/),
     ).toBeVisible();
     expect(screen.getByRole("button", { name: "After source" })).toBeVisible();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Diff", exact: true }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: /^Diff$/ }));
     expect(
       await screen.findByRole("group", { name: `Diff of ${PATH}` }),
     ).toHaveTextContent("new-content-11000");
