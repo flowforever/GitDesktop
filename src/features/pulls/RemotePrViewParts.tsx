@@ -3,6 +3,7 @@ import {
   ArrowRightIcon,
   ClockIcon,
   FilesIcon,
+  FolderOpenIcon,
   ListBulletsIcon,
   TreeStructureIcon,
 } from "@phosphor-icons/react";
@@ -90,7 +91,8 @@ import {
 } from "@/lib/git/queries";
 import { usePrSnapshotFiles } from "@/lib/git/queries/pr-snapshot";
 import type { RemoteLens, ReviewThreadOut } from "@/lib/git/types";
-import { useHotkeyAction } from "@/lib/hotkeys/hotkeys";
+import { formatBinding } from "@/lib/hotkeys/binding";
+import { useEffectiveBindings, useHotkeyAction } from "@/lib/hotkeys/hotkeys";
 import { useT } from "@/lib/i18n/runtime";
 import { ACT_PENDING_REASON } from "@/lib/offline-writes";
 import type { ReviewDraft } from "@/lib/pulls/review-drafts";
@@ -267,6 +269,8 @@ export function PrFilesPane({
   const diffEntity = `${lens ?? ""}#${number ?? ""}`;
   const scopeKey = JSON.stringify([repoPath, diffEntity, blameRev ?? null]);
   const discussionExpansion = useInlineDiscussionExpansion(scopeKey);
+  const [quickOpenKey, setQuickOpenKey] = useState<string | null>(null);
+  const quickOpenBinding = useEffectiveBindings().get("review-quick-open");
   const [fileListLayout, setFileListLayout] =
     useState<PrFileListLayout>("tree");
   const ownHistory = usePrFileHistory(
@@ -947,6 +951,13 @@ export function PrFilesPane({
     </>
   );
 
+  const canQuickOpen = snapshotReady && interactionEnabled && !composerOpen;
+  useHotkeyAction(
+    "review-quick-open",
+    () => setQuickOpenKey(scopeKey),
+    canQuickOpen && quickOpenKey !== scopeKey,
+  );
+
   return (
     <DetailRailRow>
       <PrFilesTree
@@ -1002,6 +1013,20 @@ export function PrFilesPane({
                 weight={scope.allFiles ? "fill" : "regular"}
               />
             </DisabledReasonButton>
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label="Quick Open"
+              title={
+                quickOpenBinding
+                  ? `Quick Open (${formatBinding(quickOpenBinding)})`
+                  : "Quick Open"
+              }
+              disabled={!canQuickOpen}
+              onClick={() => setQuickOpenKey(scopeKey)}
+            >
+              <FolderOpenIcon aria-hidden />
+            </Button>
             <span
               role="group"
               aria-label={t("File list layout")}
@@ -1148,6 +1173,9 @@ export function PrFilesPane({
         )}
         <ReviewDefinitionNavigation
           contentRef={contentRef}
+          quickOpen={quickOpenKey === scopeKey}
+          closeQuickOpen={() => setQuickOpenKey(null)}
+          changedPaths={files.map((file) => file.path)}
           scope={{
             repoPath: repoPath ?? "",
             number: number ?? 0,

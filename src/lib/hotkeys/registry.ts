@@ -345,6 +345,12 @@ export const ACTIONS = [
     defaultBinding: null,
   },
   {
+    id: "review-quick-open",
+    label: "Quick Open MR files",
+    category: "Pull requests",
+    defaultBinding: "mod+alt+o",
+  },
+  {
     id: "search-pr-changes",
     label: "Search MR changes",
     category: "Pull requests",
