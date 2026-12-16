@@ -262,14 +262,45 @@ export function PrFullFileDiff({
     result?.kind === "ready" &&
     result.content.old === result.content.new;
   const ready = enabled && result?.kind === "ready" && !identical;
-  const oldPath = fileContent?.versions.before.path;
+  const versions = prComparisonVersions(read.data, path, headSha);
+  // Only the bounded native blob-to-blob patch may bypass the much smaller
+  // Full file render budget. Never reuse a truncated aggregate MR section.
+  const nativePatch = read.data?.patch;
+  const recoveredDiff =
+    recovery && !read.isPlaceholderData && versions && !identical
+      ? typeof nativePatch === "string" &&
+        nativePatch.length <= 500_000 &&
+        nativePatch.startsWith("diff --git ") &&
+        nativePatch.endsWith("\n") &&
+        !nativePatch.includes("\ndiff --git ") &&
+        /^@@ /m.test(nativePatch) &&
+        !nativePatch.includes("\0") &&
+        (result?.kind === "ready" ||
+          (result?.kind === "unavailable" &&
+            result.reason === "too-large" &&
+            read.data?.before?.mime === null &&
+            read.data?.after?.mime === null))
+        ? {
+            filePath: path,
+            oldPath: read.data?.oldPath ?? undefined,
+            text: nativePatch,
+            isBinary: false,
+            isTruncated: false,
+          }
+        : result?.kind === "ready" &&
+            (read.data?.oldPath === null || read.data?.newPath === null)
+          ? result.data
+          : null
+      : null;
+  const showRecoveredDiff = recoveredDiff !== null;
+  const oldPath = versions?.before?.path;
   const discussionThreads = discussions?.threads;
   const groups = useMemo(
     () => groupInlineDiscussions(discussionThreads, path, oldPath),
     [discussionThreads, path, oldPath],
   );
   const lineAnchors = useMemo<DiffLineAnchor[] | undefined>(() => {
-    if (!discussions || !ready) return undefined;
+    if (!discussions || (!ready && !showRecoveredDiff)) return undefined;
     const { expansion, threads: _threads, mentions, ...wiring } = discussions;
     return [...groups.values()].flatMap((group) => {
       const open = group.threads.filter(expansion.open);
@@ -290,10 +321,9 @@ export function PrFullFileDiff({
           ]
         : [];
     });
-  }, [discussions, groups, ready]);
-  const versions = prComparisonVersions(read.data, path, headSha);
+  }, [discussions, groups, ready, showRecoveredDiff]);
   const oversizedPair =
-    !recovery &&
+    (!recovery || recoveredDiff !== null) &&
     !read.isPlaceholderData &&
     result?.kind === "unavailable" &&
     result.reason === "too-large" &&
@@ -339,19 +369,21 @@ export function PrFullFileDiff({
         message={t("The two MR versions have identical text.")}
       />
     );
-  else if (result?.kind === "ready") {
+  else if (recoveredDiff || result?.kind === "ready") {
     body = (
       <DiffContent
-        externalChangeNavigation
-        key={`${read.data?.baseSha}:${headSha}`}
+        externalChangeNavigation={!showRecoveredDiff}
+        key={`${read.data?.baseSha}:${headSha}:${showRecoveredDiff ? "diff" : "full"}`}
         filePath={path}
-        data={result.data}
+        data={
+          recoveredDiff ?? (result?.kind === "ready" ? result.data : undefined)
+        }
         isPending={false}
         isError={false}
         repoPath={repoPath}
         anchorCommit={headSha}
-        fullContext
-        fileContent={fileContent}
+        fullContext={!showRecoveredDiff}
+        fileContent={showRecoveredDiff ? undefined : fileContent}
         lineAnchors={lineAnchors}
       />
     );
@@ -361,7 +393,7 @@ export function PrFullFileDiff({
           path={path}
           groups={groups}
           expansion={discussions.expansion}
-          enabled={ready && !read.isPlaceholderData}
+          enabled={(ready || showRecoveredDiff) && !read.isPlaceholderData}
         >
           {body}
         </InlineDiscussionGutters>
@@ -417,7 +449,7 @@ export function PrFullFileDiff({
       data-review-full-file-comparison
       className="ph-no-capture flex h-full min-h-0 flex-col outline-none"
     >
-      {!ready && (
+      {!ready && !showRecoveredDiff && (
         <div
           role="group"
           aria-label="File path"
@@ -446,7 +478,7 @@ export function PrFullFileDiff({
         onRetry={failed ? retry : undefined}
         className="border-b px-3 py-1.5"
       />
-      {ready ? (
+      {ready && !showRecoveredDiff ? (
         <div className="min-h-0 flex-1">{body}</div>
       ) : (
         <PrFileContextMarker
@@ -460,7 +492,7 @@ export function PrFullFileDiff({
             read.isPending ||
             read.isPlaceholderData ||
             !versions ||
-            oversizedPair !== null
+            (oversizedPair !== null && !showRecoveredDiff)
           }
         >
           {body}

@@ -746,7 +746,10 @@ async fn comparison_patch(
             "diff",
             "--no-ext-diff",
             "--no-color",
-            "--unified=999999",
+            "--no-textconv",
+            // Keep sparse patches usable even if the full view cannot render.
+            // The frontend reconstructs and verifies the omitted context.
+            "--unified=3",
             &old,
             &new,
         ],

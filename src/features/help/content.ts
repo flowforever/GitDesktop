@@ -1777,7 +1777,7 @@ If the changes list is incomplete, the marker says **Not in loaded changes**.
 Images have a preview, binary files have a notice, and large text uses a plain source view.
 Changes remembers each file’s **Diff / Full file** choice as you scroll in the same MR revision.
 
-If a changed GitLab file’s diff was not loaded with the merge request, choose **Expand file** to compare its verified base and head versions without switching branches. For files the app cannot compare safely, use **MR Link**.
+If a changed GitLab file’s diff was not loaded with the merge request, choose **Expand file** to compare its verified base and head versions without switching branches. If the complete comparison is too large, use **Diff** for the recovered changes or **Full file** to read either source version. For files the app cannot compare safely, use **MR Link**.
 
 An open Review tab keeps its current view during a background refresh. A small
 spinner beside the section tabs shows activity. In GitLab, if the source
