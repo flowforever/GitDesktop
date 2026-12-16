@@ -81,6 +81,7 @@ type FileRow = {
   temporary?: boolean;
   additions?: number;
   deletions?: number;
+  statsUnknown?: boolean;
 };
 
 const STICKY_INSET = 4;
@@ -631,6 +632,13 @@ function ReviewFileHeader({
             <XIcon aria-hidden />
           </Button>
         </>
+      ) : row.statsUnknown ? (
+        <span
+          aria-label={t("Diff line counts unavailable")}
+          className="text-xs text-muted-foreground"
+        >
+          —
+        </span>
       ) : !row.sideLabel ||
         row.additions !== undefined ||
         row.deletions !== undefined ? (
