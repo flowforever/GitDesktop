@@ -325,6 +325,9 @@ export const zhCN = {
   "Local repositories": "本地仓库",
   "All worktrees": "全部工作树",
   "Refresh worktrees": "刷新工作树",
+  "Mermaid flowchart": "Mermaid 流程图",
+  "This diagram could not be rendered. Showing source.":
+    "无法渲染此流程图，已显示源码。",
   "Linked worktrees in your local repositories, newest HEAD commit first.":
     "列出本地仓库的关联工作树，按 HEAD 提交时间从新到旧排列。",
   "Worktree shortcuts": "工作树快捷入口",

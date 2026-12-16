@@ -1,0 +1,1 @@
+- Markdown file previews now display common Mermaid flowcharts, with readable source fallback for unsupported diagrams.

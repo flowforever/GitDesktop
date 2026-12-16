@@ -73,6 +73,7 @@ import { isAppError } from "@/lib/tauri/invoke";
 import { toastError } from "@/lib/toast";
 import { useRetained } from "@/lib/use-retained";
 import { cn } from "@/lib/utils";
+import { buildFlowchartSvg, parseFlowchart } from "./flowchart";
 import { hljsUpgradeStore, upgradeToFullHljs } from "./markdown-hljs";
 import {
   ANY_SCHEME,
@@ -1070,9 +1071,11 @@ export function Markdown({
   repoImages,
   stagedImages,
   hostedImages,
+  flowcharts,
 }: {
   children: string;
   className?: string;
+  flowcharts?: { diagramLabel: string; sourceNotice: string };
   /** Forge context that linkifies `#N` / `!N` / `@user` and routes a click on
    *  one in-app. Omitted (or before forge status resolves) the body renders
    *  exactly as it did without the extension. */
@@ -1358,6 +1361,41 @@ export function Markdown({
   }));
   const cardId = useId();
   const bodyRef = useRef<HTMLDivElement>(null);
+  const diagramLabel = flowcharts?.diagramLabel;
+  const sourceNotice = flowcharts?.sourceNotice;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun when React replaces the sanitized body
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    if (!body || !diagramLabel || !sourceNotice) return;
+    // Capture only sanitized, Marked-rendered Mermaid fences. The HTML is
+    // React-owned, so pair every generated sibling with explicit cleanup.
+    const fences = Array.from(
+      body.querySelectorAll<HTMLElement>("pre > code.language-mermaid"),
+    ).slice(0, 8);
+    const generated: Array<{ output: HTMLElement; source: HTMLElement }> = [];
+    for (const fence of fences) {
+      const source = fence.parentElement;
+      if (!source) continue;
+      const graph = parseFlowchart(fence.textContent ?? "");
+      const output = document.createElement(graph ? "figure" : "p");
+      if (graph) {
+        output.className = "markdown-flowchart";
+        output.append(buildFlowchartSvg(graph, diagramLabel));
+        source.hidden = true;
+      } else {
+        output.className = "markdown-flowchart-notice";
+        output.textContent = sourceNotice;
+      }
+      source.before(output);
+      generated.push({ output, source });
+    }
+    return () => {
+      for (const { output, source } of generated) {
+        output.remove();
+        source.hidden = false;
+      }
+    };
+  }, [diagramLabel, sourceNotice, htmlProp]);
   // Null is closed. The viewer copies src strings rather than nodes, so this
   // holds nothing a re-parse could detach; retaining the last set keeps the
   // close fade from playing over an empty field.

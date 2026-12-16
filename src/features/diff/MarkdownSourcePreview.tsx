@@ -88,6 +88,12 @@ export function MarkdownSourcePreview({
             )}
             <div data-find-source="rendered">
               <Markdown
+                flowcharts={{
+                  diagramLabel: t("Mermaid flowchart"),
+                  sourceNotice: t(
+                    "This diagram could not be rendered. Showing source.",
+                  ),
+                }}
                 repoImages={{
                   repoPath,
                   rev,
