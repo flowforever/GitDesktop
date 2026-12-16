@@ -112,7 +112,12 @@ export function JiraConnectionsSection() {
 
   return (
     <section aria-label={t("Jira connections")} className="space-y-3">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+          {t(
+            "Jira credentials are encrypted locally and stay connected across restarts. If upgrading from Keychain storage, enter the existing token once.",
+          )}
+        </p>
         <Button
           type="button"
           size="sm"

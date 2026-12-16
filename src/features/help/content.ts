@@ -2966,7 +2966,9 @@ local repository straight to GitLab (it creates the project, adds it as
 Add a reusable connection under **Settings → Jira connections**. Jira Cloud uses your
 site, email, and API token. Jira Data Center uses an HTTPS base URL (including its
 context path) and a personal access token. **Test and save** verifies the connection;
-credentials stay in the system keychain. Data Center project and issue views are
+Jira credentials are encrypted locally and survive app restarts. When upgrading from
+Keychain storage, re-enter the same token once under **Settings → Jira connections**.
+Data Center project and issue views are
 read-only, and require direct network or VPN access and trusted TLS.
 
 GitEverything fetches accessible projects and refreshes the local catalog every six
@@ -3032,9 +3034,8 @@ available); its comments carry over to the new Jira issue, and the local issue c
 back-link to it.
 
 To connect, add an **Atlassian API token** (your Atlassian account email plus the
-token, validated against the site before it's saved and stored in your OS keychain); if
-you've already connected Bitbucket (see *Bitbucket repositories*), you can **reuse that
-credential** with one button instead of re-entering it.
+token, validated against the site and then encrypted locally). Jira does not read
+your Bitbucket credentials from Keychain.
 
 ## Local issues
 

@@ -232,7 +232,7 @@ export function useClearJiraLink(repo: string) {
   });
 }
 
-/** The stored account for a site (fast keyring check, no network); `null` when
+/** The stored account for a site (local vault check, no network); `null` when
  *  none. Disabled until a site host is present. */
 export function useJiraAccount(site: string) {
   return useQuery({

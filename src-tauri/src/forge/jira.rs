@@ -6,13 +6,14 @@
 //!
 //! Shaped like [`super::bitbucket`] but Jira-local: a per-tenant base URL
 //! (`https://<site>/rest/api/3/`), HTTP Basic auth (`email:api_token`), and Jira's
-//! `{errorMessages, errors}` envelope. Tokens live in the OS keyring under
-//! `forge/<site>/{email,token}` and never cross IPC. Bodies are ADF: read via [`adf`],
+//! `{errorMessages, errors}` envelope. Tokens are encrypted by the Jira-only vault
+//! and never returned over IPC. Bodies are ADF: read via [`adf`],
 //! written via [`md_to_adf`].
 
 mod adf;
 mod data_center;
 mod md_to_adf;
+mod vault;
 
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -43,10 +44,6 @@ fn jira_unreadable(what: &str, detail: String) -> AppError {
 
 // ── HTTP transport (Jira-local) ────────────────────────────────────────────────
 
-/// Keyring credential keys under `forge/<site>/*`.
-const KEY_EMAIL: &str = "email";
-const KEY_TOKEN: &str = "token";
-
 /// Mirror the Bitbucket transport's ceilings (`http.rs`): a per-request timeout and a
 /// tighter connect timeout so an unreachable host fails fast.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
@@ -72,9 +69,6 @@ fn client() -> &'static Client {
             .unwrap_or_else(|_| Client::new())
     })
 }
-
-/// Keyring key holding the resolved API base mode (`"direct"` | `"gateway:<cloudId>"`).
-const KEY_API_BASE: &str = "api_base";
 
 /// Which Atlassian API base a site's stored token authenticates against.
 ///
@@ -117,20 +111,18 @@ impl JiraApiBase {
         }
     }
 
-    /// The keyring value that persists this mode: `"direct"` or `"gateway:<cloudId>"`.
-    fn to_keyring_value(&self) -> String {
+    /// The vault value that persists this mode: `"direct"` or `"gateway:<cloudId>"`.
+    fn to_storage_value(&self) -> String {
         match self {
             JiraApiBase::Direct { .. } => "direct".to_string(),
             JiraApiBase::Gateway { cloud_id } => format!("gateway:{cloud_id}"),
         }
     }
 
-    /// Parse a stored keyring value back into a mode, given the site (needed to rebuild
-    /// the Direct base). `"gateway:<id>"` → Gateway (empty id → None); anything else
-    /// (including `"direct"`, an empty/absent value, or an unknown string) → Direct, so
-    /// pre-existing creds with no `api_base` entry default to site-direct and a later
-    /// 401 surfaces normally (re-linking re-resolves). Pure (testable).
-    fn from_keyring_value(value: Option<&str>, site: &str) -> Self {
+    /// Parse a stored vault value back into a mode, given the site (needed to rebuild
+    /// the Direct base). `"gateway:<id>"` → Gateway (nonempty id required); anything else
+    /// (including `"direct"`, an empty/absent value, or an unknown string) → Direct.
+    fn from_storage_value(value: Option<&str>, site: &str) -> Self {
         if let Some(rest) = value.and_then(|v| v.strip_prefix("gateway:")) {
             if !rest.is_empty() {
                 return JiraApiBase::Gateway {
@@ -145,7 +137,7 @@ impl JiraApiBase {
 }
 
 /// The stored Jira credentials (email + token) plus the resolved API base for one site,
-/// from the OS keyring. Never logged, never returned across IPC. `site` is the normalized
+/// from the local vault. Never logged, never returned across IPC. `site` is the normalized
 /// host (kept alongside the base so the error path can resolve the in-process field-name
 /// map for that site — the Gateway base carries only a cloudId, not the host).
 struct JiraCredentials {
@@ -573,36 +565,32 @@ async fn send_no_content(
     Ok(())
 }
 
-/// Load the stored credentials + resolved API base for a site from the keyring (blocking
-/// reads off-thread). `Jira("No Jira account…")` when no token is stored for that site.
-/// A missing `api_base` entry (pre-existing creds) defaults to site-direct — a later 401
-/// then surfaces normally and re-linking re-resolves the mode.
+#[derive(Deserialize, Serialize)]
+struct CloudRecord {
+    email: String,
+    token: String,
+    api_base: String,
+}
+
+fn cloud_scope(site: &str) -> String {
+    format!("cloud:{site}")
+}
+
+/// Read Jira's encrypted record, shared by UI and standalone MCP. Old Keychain
+/// records are deliberately never read, even if no vault record exists.
 async fn load_credentials(site: &str) -> AppResult<JiraCredentials> {
-    let site_owned = site.to_string();
-    let (email, token, api_base) = tauri::async_runtime::spawn_blocking(move || {
-        let email = crate::secrets::read_forge_secret(&site_owned, KEY_EMAIL)?;
-        let token = crate::secrets::read_forge_secret(&site_owned, KEY_TOKEN)?;
-        let api_base = crate::secrets::read_forge_secret(&site_owned, KEY_API_BASE)?;
-        Ok::<_, AppError>((email, token, api_base))
-    })
-    .await
-    .map_err(|e| AppError::Jira(format!("keyring task failed: {e}")))??;
-    match (email, token) {
-        (Some(email), Some(token)) if !email.is_empty() && !token.is_empty() => {
-            let base = JiraApiBase::from_keyring_value(api_base.as_deref(), site);
-            Ok(JiraCredentials {
-                email,
-                token,
-                base,
-                site: site.to_string(),
-            })
-        }
-        _ => Err(AppError::Jira(
-            "No Jira account is connected for this site. Connect it in the Jira link \
-             dialog."
+    let record: Option<CloudRecord> = vault::load(cloud_scope(site)).await?;
+    let record = record.filter(|record| !record.email.is_empty() && !record.token.is_empty())
+        .ok_or_else(|| AppError::Jira(
+            "No Jira account is connected for this site. Reconnect it in Settings."
                 .into(),
-        )),
-    }
+        ))?;
+    Ok(JiraCredentials {
+        email: record.email,
+        token: record.token,
+        base: JiraApiBase::from_storage_value(Some(&record.api_base), site),
+        site: site.to_string(),
+    })
 }
 
 // ── JSON shapes (defensive; every nullable field is Option) ────────────────────
@@ -656,7 +644,7 @@ impl JiraUser {
 // ── Account commands (set / validate / clear / read) ───────────────────────────
 
 /// The account info returned after connecting (or on validate). The TOKEN is never
-/// included — it stays in the keyring only.
+/// included — it is encrypted in the local Jira vault.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct JiraAccountInfo {
@@ -666,7 +654,7 @@ pub struct JiraAccountInfo {
     pub email: String,
 }
 
-/// The stored account (email only), for a no-network keyring read.
+/// The stored account (email only), for a no-network vault read.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct JiraStoredAccount {
@@ -858,28 +846,18 @@ async fn resolve_base(
     }
 }
 
-/// Persist the credentials + resolved base for a site (blocking keyring writes
-/// off-thread). Writes email/token and the `api_base` mode value.
+/// Persist one authenticated record only after the candidate has been validated.
 async fn persist_account(
     site: &str,
     email: &str,
     token: &str,
     base: &JiraApiBase,
 ) -> AppResult<()> {
-    let (kr_site, kr_email, kr_token, kr_base) = (
-        site.to_string(),
-        email.to_string(),
-        token.to_string(),
-        base.to_keyring_value(),
-    );
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::secrets::set_forge_secret(&kr_site, KEY_EMAIL, &kr_email)?;
-        crate::secrets::set_forge_secret(&kr_site, KEY_TOKEN, &kr_token)?;
-        crate::secrets::set_forge_secret(&kr_site, KEY_API_BASE, &kr_base)?;
-        Ok::<_, AppError>(())
-    })
-    .await
-    .map_err(|e| AppError::Jira(format!("keyring task failed: {e}")))?
+    vault::save(cloud_scope(site), CloudRecord {
+        email: email.to_string(),
+        token: token.to_string(),
+        api_base: base.to_storage_value(),
+    }).await
 }
 
 /// Connect a Jira account for a site: normalize + validate the site, resolve the API base
@@ -929,116 +907,28 @@ fn specialize_manual_error(err: AppError) -> AppError {
     ))
 }
 
-/// Whether a `(email, token)` pair read from the keyring is a usable credential —
-/// both present and non-empty. Pure (testable): the guard the Bitbucket-reuse path
-/// runs BEFORE any network call.
-fn bitbucket_creds_present(email: &Option<String>, token: &Option<String>) -> bool {
-    matches!((email, token), (Some(e), Some(t)) if !e.is_empty() && !t.is_empty())
+/// Compatibility IPC: do not touch another provider's Keychain for Jira.
+pub async fn set_account_from_bitbucket(_site: &str) -> AppResult<JiraAccountInfo> {
+    Err(AppError::Jira("Enter a Jira API token to connect Jira in Settings.".into()))
 }
 
-/// Connect a Jira account for a site by REUSING the stored Bitbucket credentials (Bitbucket
-/// Cloud shares the Atlassian API-token mechanism). Rust-side because tokens never cross
-/// IPC — the frontend can't read the Bitbucket token to hand it to `jira_set_account`.
-///
-/// Reads `forge/bitbucket.org/{email,token}` and guards their presence BEFORE any network
-/// call, resolves the API base with them ([`resolve_base`]), and on success ONLY persists
-/// the pair + base under the SITE host (not the bitbucket.org entry) so
-/// `load_credentials(site)` finds them. A stored Bitbucket token often can't reach Jira at
-/// all, so a final 401 or 403 gets reuse-specific copy ([`specialize_reuse_error`]). The
-/// token is never returned or logged.
-pub async fn set_account_from_bitbucket(site: &str) -> AppResult<JiraAccountInfo> {
-    use crate::forge::http::{BB_HOST, KEY_EMAIL as BB_KEY_EMAIL, KEY_TOKEN as BB_KEY_TOKEN};
-
-    let site = normalize_site(site)?;
-
-    // Read the stored Bitbucket credentials (blocking keyring reads off-thread).
-    let (bb_email, bb_token) = tauri::async_runtime::spawn_blocking(|| {
-        let email = crate::secrets::read_forge_secret(BB_HOST, BB_KEY_EMAIL)?;
-        let token = crate::secrets::read_forge_secret(BB_HOST, BB_KEY_TOKEN)?;
-        Ok::<_, AppError>((email, token))
-    })
-    .await
-    .map_err(|e| AppError::Jira(format!("keyring task failed: {e}")))??;
-
-    // Pre-mutation guard: no usable Bitbucket credential → clear error, no network.
-    if !bitbucket_creds_present(&bb_email, &bb_token) {
-        return Err(AppError::Jira(
-            "No Bitbucket account is connected — add your Atlassian credentials \
-             manually instead."
-                .into(),
-        ));
-    }
-    let email = bb_email.unwrap_or_default();
-    let token = bb_token.unwrap_or_default();
-
-    // Resolve the base with the Bitbucket creds. If BOTH bases fail, 401 AND 403 both mean
-    // "this token can't reach Jira" — specialize rather than show the generic 401 copy.
-    let (base, info) = resolve_base(&site, &email, &token)
-        .await
-        .map_err(specialize_reuse_error)?;
-
-    // Validated — persist the pair + resolved base under the SITE host (not bitbucket.org).
-    persist_account(&site, &email, &token, &base).await?;
-    Ok(info)
-}
-
-/// Specialize an AUTH error (401 or 403) from the Bitbucket-reuse probe into one actionable
-/// message pointing at manual entry; non-auth errors pass through unchanged.
-///
-/// A product-scoped Atlassian token (Bitbucket-only) returns **401** on Jira's
-/// `/rest/api/3/myself`, not the 403 a scope mismatch would suggest — so both codes mean
-/// "this token can't reach Jira" and the generic "expired or revoked" copy would mislead.
-/// Do NOT narrow this back to 403 only. The status marker is preserved, and the
-/// specialization is scoped to this command (`set_account`/`validate` keep the generic copy).
-fn specialize_reuse_error(err: AppError) -> AppError {
-    let code = match &err {
-        AppError::Jira(msg) if msg.contains("(401)") => "401",
-        AppError::Jira(msg) if msg.contains("(403)") => "403",
-        _ => return err,
-    };
-    AppError::Jira(format!(
-        "Your stored Bitbucket token couldn't access this Jira site — Atlassian API \
-         tokens are often product-scoped (Bitbucket-only). Create a Jira API token and \
-         enter it manually instead. ({code})"
-    ))
-}
-
-/// The stored account for a site (keyring existence read ONLY — no network). `None`
-/// when no token is stored. The token is never returned.
+/// Report connection presence without network access or returning the token.
 pub async fn account(site: &str) -> AppResult<Option<JiraStoredAccount>> {
     if let Some(base) = data_center_site(site)? {
         return data_center::account(&base).await;
     }
     let site = normalize_site(site)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let email = crate::secrets::read_forge_secret(&site, KEY_EMAIL)?;
-        let token = crate::secrets::read_forge_secret(&site, KEY_TOKEN)?;
-        Ok::<_, AppError>(match (email, token) {
-            (Some(email), Some(token)) if !email.is_empty() && !token.is_empty() => {
-                Some(JiraStoredAccount { email })
-            }
-            _ => None,
-        })
-    })
-    .await
-    .map_err(|e| AppError::Jira(format!("keyring task failed: {e}")))?
+    let record: Option<CloudRecord> = vault::load(cloud_scope(&site)).await?;
+    Ok(record.filter(|record| !record.email.is_empty() && !record.token.is_empty())
+        .map(|record| JiraStoredAccount { email: record.email }))
 }
 
-/// Disconnect a Jira account for a site — delete all three keyring entries (email, token,
-/// and the resolved `api_base` mode; a missing entry is tolerated).
+/// Disconnect from the local vault. Legacy Keychain entries are never modified.
 pub async fn clear_account(site: &str) -> AppResult<()> {
     if let Some(base) = data_center_site(site)? {
         return data_center::clear(&base).await;
     }
-    let site = normalize_site(site)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::secrets::delete_forge_secret(&site, KEY_EMAIL)?;
-        crate::secrets::delete_forge_secret(&site, KEY_TOKEN)?;
-        crate::secrets::delete_forge_secret(&site, KEY_API_BASE)?;
-        Ok::<_, AppError>(())
-    })
-    .await
-    .map_err(|e| AppError::Jira(format!("keyring task failed: {e}")))?
+    vault::clear(cloud_scope(&normalize_site(site)?)).await
 }
 
 /// Validate the STORED creds for a site by probing `/myself` against the stored API base
@@ -3755,43 +3645,43 @@ mod tests {
     }
 
     #[test]
-    fn api_base_keyring_value_round_trips() {
+    fn api_base_storage_value_round_trips() {
         let direct = JiraApiBase::Direct {
             site: "team.atlassian.net".into(),
         };
         let gateway = JiraApiBase::Gateway {
             cloud_id: "abc-123".into(),
         };
-        assert_eq!(direct.to_keyring_value(), "direct");
-        assert_eq!(gateway.to_keyring_value(), "gateway:abc-123");
+        assert_eq!(direct.to_storage_value(), "direct");
+        assert_eq!(gateway.to_storage_value(), "gateway:abc-123");
         // Round-trip: parse the stored value back (site supplied for the Direct case).
         assert_eq!(
-            JiraApiBase::from_keyring_value(Some("gateway:abc-123"), "team.atlassian.net"),
+            JiraApiBase::from_storage_value(Some("gateway:abc-123"), "team.atlassian.net"),
             gateway
         );
         assert_eq!(
-            JiraApiBase::from_keyring_value(Some("direct"), "team.atlassian.net"),
+            JiraApiBase::from_storage_value(Some("direct"), "team.atlassian.net"),
             direct
         );
     }
 
     #[test]
-    fn api_base_from_keyring_defaults_to_direct() {
+    fn api_base_from_storage_defaults_to_direct() {
         let site = "team.atlassian.net";
         let expect_direct = JiraApiBase::Direct { site: site.into() };
         // Missing entry (pre-existing creds), unknown value, and an empty gateway id all
         // default to Direct — a later 401 surfaces normally and re-linking re-resolves.
-        assert_eq!(JiraApiBase::from_keyring_value(None, site), expect_direct);
+        assert_eq!(JiraApiBase::from_storage_value(None, site), expect_direct);
         assert_eq!(
-            JiraApiBase::from_keyring_value(Some(""), site),
+            JiraApiBase::from_storage_value(Some(""), site),
             expect_direct
         );
         assert_eq!(
-            JiraApiBase::from_keyring_value(Some("weird"), site),
+            JiraApiBase::from_storage_value(Some("weird"), site),
             expect_direct
         );
         assert_eq!(
-            JiraApiBase::from_keyring_value(Some("gateway:"), site),
+            JiraApiBase::from_storage_value(Some("gateway:"), site),
             expect_direct
         );
     }
@@ -4019,57 +3909,6 @@ mod tests {
     fn map_comments_empty_when_absent() {
         assert!(map_comments(&json!({})).is_empty());
         assert!(map_comments(&json!({ "comment": {} })).is_empty());
-    }
-
-    #[test]
-    fn bitbucket_creds_present_requires_both_non_empty() {
-        let s = |v: &str| Some(v.to_string());
-        assert!(bitbucket_creds_present(&s("me@x.com"), &s("tok")));
-        // Missing either → not present.
-        assert!(!bitbucket_creds_present(&None, &s("tok")));
-        assert!(!bitbucket_creds_present(&s("me@x.com"), &None));
-        assert!(!bitbucket_creds_present(&None, &None));
-        // Empty string → not present (the guard the reuse path runs before any network).
-        assert!(!bitbucket_creds_present(&s(""), &s("tok")));
-        assert!(!bitbucket_creds_present(&s("me@x.com"), &s("")));
-    }
-
-    #[test]
-    fn specialize_reuse_error_rewrites_401_and_403_passes_others_through() {
-        // Both auth codes get the product-scoped, enter-manually framing with the status
-        // marker preserved — a product-scoped Bitbucket token returns 401 on Jira, so 401
-        // must NOT keep the generic "expired/revoked" copy.
-        for code in ["401", "403"] {
-            let base = http_error(code.parse().unwrap(), "");
-            match specialize_reuse_error(base) {
-                AppError::Jira(m) => {
-                    assert!(
-                        m.contains(&format!("({code})")),
-                        "missing marker for {code}: {m}"
-                    );
-                    let lower = m.to_lowercase();
-                    assert!(lower.contains("product-scoped"), "missing framing: {m}");
-                    assert!(lower.contains("manually"), "missing fallback: {m}");
-                    // The misleading generic 401 wording must be gone.
-                    assert!(
-                        !lower.contains("expired"),
-                        "still has generic 401 copy: {m}"
-                    );
-                }
-                other => panic!("got {other:?}"),
-            }
-        }
-        // A non-auth error (e.g. 429 rate limit) passes through UNCHANGED — the
-        // specialization is scoped to auth codes only.
-        let base_429 = http_error(429, "");
-        let AppError::Jira(orig_429) = &base_429 else {
-            panic!("expected a Jira 429");
-        };
-        let orig_429 = orig_429.clone();
-        match specialize_reuse_error(base_429) {
-            AppError::Jira(m) => assert_eq!(m, orig_429),
-            other => panic!("got {other:?}"),
-        }
     }
 
     // ── Write-path pure logic ────────────────────────────────────────────────────

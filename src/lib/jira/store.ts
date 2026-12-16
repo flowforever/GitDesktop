@@ -242,7 +242,7 @@ export async function setJiraLink(
   });
 }
 
-/** Remove `repo`'s Jira link (does NOT clear the keyring credential — the site
+/** Remove `repo`'s Jira link (does NOT clear the local Jira credential — the site
  *  account may serve other repos). */
 export async function clearJiraLink(repo: string): Promise<void> {
   return serialize(async () => {
