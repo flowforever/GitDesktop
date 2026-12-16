@@ -407,7 +407,6 @@ pub fn run() {
             forge::session::forge_reconnect,
             forge::session::forge_reconnect_cancel,
             forge::jira_set_account,
-            forge::jira_set_account_from_bitbucket,
             forge::jira_account,
             forge::jira_clear_account,
             forge::jira_validate,

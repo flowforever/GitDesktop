@@ -907,11 +907,6 @@ fn specialize_manual_error(err: AppError) -> AppError {
     ))
 }
 
-/// Compatibility IPC: do not touch another provider's Keychain for Jira.
-pub async fn set_account_from_bitbucket(_site: &str) -> AppResult<JiraAccountInfo> {
-    Err(AppError::Jira("Enter a Jira API token to connect Jira in Settings.".into()))
-}
-
 /// Report connection presence without network access or returning the token.
 pub async fn account(site: &str) -> AppResult<Option<JiraStoredAccount>> {
     if let Some(base) = data_center_site(site)? {

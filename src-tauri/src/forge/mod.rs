@@ -909,12 +909,6 @@ pub async fn jira_set_account(
     jira::set_account(&site, &email, &token).await
 }
 
-/// Compatibility command. Jira no longer reads Bitbucket’s stored credentials.
-#[tauri::command]
-pub async fn jira_set_account_from_bitbucket(site: String) -> AppResult<jira::JiraAccountInfo> {
-    jira::set_account_from_bitbucket(&site).await
-}
-
 /// The stored Jira account for a site (email only) — a local vault lookup (no
 /// network). `None` when no token is stored.
 #[tauri::command]
