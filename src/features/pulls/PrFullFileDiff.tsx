@@ -4,6 +4,7 @@ import {
   lazy,
   Suspense,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from "react";
@@ -46,6 +47,10 @@ import {
   buildPrSnapshotContext,
   type FullContextRefusal,
 } from "./pr-full-context";
+import {
+  type RecoveryLineCounts,
+  recoveryLineCounts,
+} from "./recovery-line-counts";
 import { ReviewComparisonContext } from "./review-comparison-context";
 
 const SnapshotSourceBody = lazy(() =>
@@ -173,6 +178,7 @@ export function PrFullFileDiff({
   onOpenImport,
   importDisabled,
   recovery = false,
+  onRecoveredStats,
 }: {
   repoPath: string;
   number: number;
@@ -189,6 +195,7 @@ export function PrFullFileDiff({
   onOpenImport?: ComponentProps<typeof PrCodeImportLinks>["onOpen"];
   importDisabled?: boolean;
   recovery?: boolean;
+  onRecoveredStats?: (path: string, stats: RecoveryLineCounts) => void;
 }) {
   const t = useT();
   const review = useContext(ReviewComparisonContext);
@@ -292,6 +299,12 @@ export function PrFullFileDiff({
           ? result.data
           : null
       : null;
+  const recoveredPatchText = recoveredDiff?.text;
+  useEffect(() => {
+    if (!onRecoveredStats || !recoveredPatchText || review.held) return;
+    const counts = recoveryLineCounts(recoveredPatchText);
+    if (counts) onRecoveredStats(path, counts);
+  }, [onRecoveredStats, path, recoveredPatchText, review.held]);
   const showRecoveredDiff = recoveredDiff !== null;
   const oldPath = versions?.before?.path;
   const discussionThreads = discussions?.threads;
