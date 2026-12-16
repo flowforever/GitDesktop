@@ -1,11 +1,9 @@
 //! Read-only Jira Data Center API v2. The exact HTTPS base URL (including its
 //! context path) scopes the PAT. The client verifies TLS and never redirects.
-use super::{account_info_from_myself, JiraAccountInfo, JiraStoredAccount, JiraUser};
+use super::{account_info_from_myself, vault, JiraAccountInfo, JiraStoredAccount, JiraUser};
 use crate::error::{AppError, AppResult};
 use std::{sync::OnceLock, time::Duration};
 use tauri_plugin_http::reqwest::{redirect, Client, Url};
-
-const KEY_TOKEN: &str = "jira-data-center-pat";
 
 pub(super) fn site(input: &str) -> AppResult<String> {
     let invalid = || {
@@ -42,15 +40,7 @@ pub(super) fn site(input: &str) -> AppResult<String> {
 }
 
 fn namespace(site: &str) -> String {
-    // Encode the complete canonical base: forge references reject ':' and '/',
-    // and context paths and non-default ports must remain distinct.
-    use std::fmt::Write as _;
-
-    let mut name = String::from("jira-data-center-");
-    for byte in site.bytes() {
-        write!(&mut name, "{byte:02x}").expect("writing to String cannot fail");
-    }
-    name
+    format!("data-center:{site}")
 }
 
 fn client() -> AppResult<&'static Client> {
@@ -70,12 +60,7 @@ fn client() -> AppResult<&'static Client> {
 }
 
 async fn pat(base: &str) -> AppResult<Option<String>> {
-    let name = namespace(base);
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::secrets::read_forge_secret(&name, KEY_TOKEN)
-    })
-    .await
-    .map_err(|_| AppError::Jira("Could not read the Data Center credential.".into()))?
+    vault::load(namespace(base)).await
 }
 
 async fn get_with<T: serde::de::DeserializeOwned>(
@@ -143,12 +128,7 @@ pub(super) async fn connect(base: &str, token: &str) -> AppResult<JiraAccountInf
         ));
     }
     let info = identity(get_with(base, token, "myself", &[]).await?)?;
-    let (name, token) = (namespace(base), token.to_string());
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::secrets::set_forge_secret(&name, KEY_TOKEN, &token)
-    })
-    .await
-    .map_err(|_| AppError::Jira("Could not save the Data Center credential.".into()))??;
+    vault::save(namespace(base), token.to_string()).await?;
     Ok(info)
 }
 
@@ -162,12 +142,7 @@ pub(super) async fn account(base: &str) -> AppResult<Option<JiraStoredAccount>> 
 }
 
 pub(super) async fn clear(base: &str) -> AppResult<()> {
-    let name = namespace(base);
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::secrets::delete_forge_secret(&name, KEY_TOKEN)
-    })
-    .await
-    .map_err(|_| AppError::Jira("Could not remove the Data Center credential.".into()))?
+    vault::clear(namespace(base)).await
 }
 
 #[cfg(test)]
@@ -193,7 +168,7 @@ mod tests {
     }
 
     #[test]
-    fn credential_namespace_uses_safe_characters_and_keeps_sites_distinct() {
+    fn credential_namespace_keeps_sites_distinct() {
         let sites = [
             "https://jira.example.test",
             "https://jira.example.test/jira",
@@ -205,9 +180,6 @@ mod tests {
             .map(|url| namespace(&site(url).unwrap()))
             .collect();
         assert_eq!(names.len(), sites.len());
-        assert!(names.iter().all(|name| name
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))));
         assert_eq!(
             namespace(&site("https://JIRA.example.test:443/jira/").unwrap()),
             namespace("https://jira.example.test/jira")
