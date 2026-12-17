@@ -314,6 +314,7 @@ export const nativePrCheckoutWorktree = (
   path: string,
   force: boolean,
   expectedHead?: string,
+  createOnly?: boolean,
 ) =>
   invoke<void>("native_pr_checkout_worktree", {
     repoPath,
@@ -322,6 +323,7 @@ export const nativePrCheckoutWorktree = (
     path,
     force,
     expectedHead: expectedHead ?? null,
+    ...(createOnly ? { createOnly } : {}),
   });
 
 /** One commit a worktree reset would discard. */

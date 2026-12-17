@@ -370,6 +370,7 @@ import {
 } from "./ResolveRemotePrView";
 import { ReviewComposer } from "./ReviewComposer";
 import { ReviewersPopover, userRefHint } from "./ReviewersPopover";
+import { ReviewOpenLocally } from "./ReviewOpenLocally";
 import { ReviewThreadsBlock, type SuggestionApply } from "./ReviewThreads";
 import { repoReviewDocument } from "./repo-review-document";
 import { GitLabReviewUrl } from "./review-comment-link";
@@ -4827,6 +4828,21 @@ export function RemotePrView({
             <ArrowRightIcon aria-label="into" className="size-3 shrink-0" />
             <ReviewBranchCopy branch={pr.baseRefName} kind="target" />
           </span>
+          {chatIdentity && provider && !detailsStale && (
+            <ReviewOpenLocally
+              identity={chatIdentity}
+              url={pr.url}
+              provider={provider}
+              repoPath={repoPath}
+              recents={settings.data?.recentRepos ?? []}
+              lens={lens}
+              headRefName={pr.headRefName}
+              headRepositoryOwner={pr.headRepositoryOwner}
+              crossRepository={pr.crossRepository}
+              headSha={fileHeadSha}
+              canCreate={isOpen && canCheckout && !checkoutRunning}
+            />
+          )}
           <Button
             variant="ghost"
             size="xs"
@@ -5200,20 +5216,6 @@ export function RemotePrView({
                       </DisabledReasonButton>
                     )}
                   </div>
-                  <Button
-                    variant="outline"
-                    size="xs"
-                    onClick={() => openUrl(pr.url)}
-                    title={
-                      hostName
-                        ? `Open this ${prNoun} on ${hostName}`
-                        : `Open this ${prNoun} in your browser`
-                    }
-                    className="cursor-pointer"
-                  >
-                    <ArrowSquareOutIcon data-icon="inline-start" />
-                    {hostName ?? OPEN_IN_BROWSER}
-                  </Button>
                 </div>
               </div>
               <DetailTitleRow
