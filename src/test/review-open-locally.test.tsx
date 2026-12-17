@@ -11,6 +11,7 @@ const m = vi.hoisted(() => ({
   open: vi.fn(),
   editor: vi.fn(),
   create: vi.fn(),
+  ask: vi.fn(),
 }));
 vi.mock("@/features/mywork/work-repo-checkout", () => ({
   proveWorkRepoCheckout: m.prove,
@@ -27,6 +28,9 @@ vi.mock("@/lib/git/api", () => ({
   openWithProgram: m.editor,
 }));
 vi.mock("@/lib/offline-writes", () => ({ refuseWhileOffline: () => false }));
+vi.mock("@/lib/stores/confirm", () => ({
+  useConfirm: { getState: () => ({ ask: m.ask }) },
+}));
 vi.mock("@/lib/stores/worktree-removal", () => ({
   promotionBlocksCheckout: () => false,
 }));
@@ -85,40 +89,106 @@ it("reuses the non-default clone and opens its matching worktree in VS Code", as
   await user.click(screen.getByRole("button", { name: "Open locally" }));
   await user.click(
     await screen.findByRole("menuitem", {
-      name: "Open MR Worktree in VS Code",
+      name: "Open in VS Code",
     }),
   );
   expect(m.editor).toHaveBeenCalledWith("/bin/code", `${alt}/review`);
   expect(m.create).not.toHaveBeenCalled();
 });
 
-it("does not open a fork namesake at the wrong revision", async () => {
+async function missingForkMenu(editor = false) {
   m.list.mockImplementation(async (root) => [
     row(root, "main", true),
     row(`${root}/namesake`, "feature", false, "a".repeat(40)),
   ]);
   const user = show(true);
   await user.click(screen.getByRole("button", { name: "Open locally" }));
-  const action = await screen.findByRole("menuitem", {
-    name: "Create and open MR Worktree",
-    exact: true,
+  expect(
+    await screen.findByRole("menuitem", { name: /Not created yet/ }),
+  ).toBeTruthy();
+  const action = screen.getByRole("menuitem", {
+    name: editor ? /^Open in VS Code$/ : /^Open in GitEverything$/,
   });
-  await vi.waitFor(() =>
-    expect(action.getAttribute("aria-disabled")).not.toBe("true"),
-  );
   await user.click(action);
+  await vi.waitFor(() => expect(m.ask).toHaveBeenCalledTimes(1));
+}
+
+it("previews the exact local clone and destination and never creates on cancel", async () => {
+  let answer: (value: boolean) => void = () => undefined;
+  m.ask.mockReturnValue(
+    new Promise<boolean>((resolve) => {
+      answer = resolve;
+    }),
+  );
+  await missingForkMenu();
+  const [options] = m.ask.mock.calls[0];
+  const preview = render(options.body);
+  expect(preview.getByText(path)).toBeTruthy();
+  expect(preview.getByText(slash)).toBeTruthy();
+  expect(options.confirmLabel).toBe("Create and open in GitEverything");
+  expect(m.create).not.toHaveBeenCalled();
+  expect(m.open).not.toHaveBeenCalled();
+  answer(false);
+  await vi.waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Open locally" }),
+    ).not.toBeDisabled(),
+  );
+  expect(m.create).not.toHaveBeenCalled();
+  expect(m.open).not.toHaveBeenCalled();
+});
+
+it("creates after confirmation and opens in the originally selected VS Code", async () => {
+  m.ask.mockResolvedValue(true);
+  await missingForkMenu(true);
+  await vi.waitFor(() =>
+    expect(m.editor).toHaveBeenCalledWith("/bin/code", slash),
+  );
   expect(m.create).toHaveBeenCalledWith(
     path,
     7,
     "origin",
-    ".gitdesktop/worktrees/pr-7",
+    slash,
     false,
     undefined,
     true,
   );
-  expect(m.open).toHaveBeenCalledWith(slash, expect.any(Function), {
-    tab: "changes",
-  });
+  expect(m.open).not.toHaveBeenCalled();
+});
+
+it("does not create after the confirmed destination changes", async () => {
+  let answer: (value: boolean) => void = () => undefined;
+  m.ask.mockReturnValue(
+    new Promise<boolean>((resolve) => {
+      answer = resolve;
+    }),
+  );
+  await missingForkMenu();
+  m.list.mockImplementation(async (root) => [
+    row(`${root}-new-main`, "main", true),
+  ]);
+  answer(true);
+  await vi.waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Open locally" }),
+    ).not.toBeDisabled(),
+  );
+  expect(m.create).not.toHaveBeenCalled();
+  expect(m.open).not.toHaveBeenCalled();
+});
+
+it("does not open if creation fails", async () => {
+  m.ask.mockResolvedValue(true);
+  m.create.mockRejectedValue(new Error("checkout unavailable"));
+  await missingForkMenu();
+  await vi.waitFor(() => expect(m.create).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Open locally" }),
+    ).not.toBeDisabled(),
+  );
+  expect(m.open).not.toHaveBeenCalled();
+  expect(m.editor).not.toHaveBeenCalled();
 });
 
 it("uses Git's main worktree rather than the branch named main", async () => {
@@ -129,8 +199,7 @@ it("uses Git's main worktree rather than the branch named main", async () => {
   const user = show();
   await user.click(screen.getByRole("button", { name: "Open locally" }));
   const action = await screen.findByRole("menuitem", {
-    name: "Open Main Worktree",
-    exact: true,
+    name: /^Open Main Worktree$/,
   });
   await vi.waitFor(() =>
     expect(action.getAttribute("aria-disabled")).not.toBe("true"),

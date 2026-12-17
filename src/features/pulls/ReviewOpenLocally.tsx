@@ -33,6 +33,8 @@ import {
 } from "@/lib/git/worktree-default-path";
 import { refuseWhileOffline } from "@/lib/offline-writes";
 import type { RecentRepo } from "@/lib/settings/api";
+import { reviewOriginKey } from "@/lib/settings/review-checkouts";
+import { useConfirm } from "@/lib/stores/confirm";
 import { promotionBlocksCheckout } from "@/lib/stores/worktree-removal";
 import { toastError } from "@/lib/toast";
 import { useLatestRef } from "@/lib/use-latest-ref";
@@ -94,7 +96,15 @@ async function localTargets(props: Props, current: () => boolean) {
     provider: props.provider,
     url: props.url,
   };
+  const origin = reviewOriginKey(
+    props.identity.host,
+    props.identity.repoFullName,
+  );
+  const preferred = origin
+    ? props.recents.filter((repo) => repo.reviewDefaultFor === origin)
+    : [];
   const paths = [
+    ...preferred.map((repo) => repo.path),
     props.repoPath,
     ...props.recents.map((repo) => repo.path),
   ].filter(
@@ -112,13 +122,26 @@ async function localTargets(props: Props, current: () => boolean) {
       rows: await listUserWorktrees(root, { prune: false }),
     })),
   );
-  const primary =
-    all.find(({ root }) => sameCheckout(root, props.repoPath)) ?? all[0];
+  const primary = all[0];
   const main = primary?.rows.find((row) => row.isMain && !isBareMainRow(row));
   const matched = all.flatMap(
     ({ rows }) => matchingReviewWorktree(rows, props) ?? [],
   )[0];
   return { primary, main, matched };
+}
+
+function creationDestination(
+  primary: NonNullable<Awaited<ReturnType<typeof localTargets>>>["primary"],
+  number: number,
+) {
+  if (!primary) return null;
+  const requested = deriveDefaultWorktreePath(
+    primary.root,
+    primary.rows,
+    `pr-${number}`,
+  );
+  if (!requested) return null;
+  return { root: primary.root, path: resolveTarget(primary.root, requested) };
 }
 
 export function ReviewOpenLocally(props: Props) {
@@ -142,7 +165,14 @@ export function ReviewOpenLocally(props: Props) {
       initial.repoPath === state.current.repoPath &&
       initial.url === state.current.url &&
       initial.headSha === state.current.headSha &&
-      initial.lens === state.current.lens
+      initial.lens === state.current.lens &&
+      initial.identity.number === state.current.identity.number &&
+      initial.identity.host === state.current.identity.host &&
+      initial.identity.repoFullName === state.current.identity.repoFullName &&
+      initial.provider === state.current.provider &&
+      initial.headRefName === state.current.headRefName &&
+      initial.headRepositoryOwner === state.current.headRepositoryOwner &&
+      initial.crossRepository === state.current.crossRepository
     );
   }
   function menuChanged(next: boolean) {
@@ -183,30 +213,81 @@ export function ReviewOpenLocally(props: Props) {
       if (!found || !current()) return;
       let path = kind === "main" ? found.main?.path : found.matched?.path;
       if (!path && kind === "mr" && found.primary) {
-        const { root, rows } = found.primary;
+        const planned = creationDestination(
+          found.primary,
+          initial.identity.number,
+        );
         if (
+          !planned ||
           !initial.canCreate ||
           !state.current.canCreate ||
           refuseWhileOffline() ||
-          promotionBlocksCheckout(root)
+          promotionBlocksCheckout(planned.root)
         )
           return;
-        const requested = deriveDefaultWorktreePath(
-          root,
-          rows,
-          `pr-${initial.identity.number}`,
+        const app = editor ? "VS Code" : "GitEverything";
+        const confirmed = await useConfirm.getState().ask({
+          title: "Create MR Worktree?",
+          body: (
+            <dl className="space-y-2">
+              <div>
+                <dt>Default Review clone</dt>
+                <dd className="break-all font-mono">{planned.root}</dd>
+              </div>
+              <div>
+                <dt>Worktree destination</dt>
+                <dd className="break-all font-mono">{planned.path}</dd>
+              </div>
+              <div>
+                <dt>Open in</dt>
+                <dd>{app}</dd>
+              </div>
+            </dl>
+          ),
+          confirmLabel: `Create and open in ${app}`,
+          holdOffline: true,
+        });
+        if (
+          !confirmed ||
+          !current() ||
+          !state.current.canCreate ||
+          refuseWhileOffline()
+        )
+          return;
+        const refreshed = await localTargets(state.current, current);
+        if (
+          !refreshed ||
+          !current() ||
+          !state.current.canCreate ||
+          refuseWhileOffline()
+        )
+          return;
+        const destination = creationDestination(
+          refreshed.primary,
+          initial.identity.number,
         );
-        if (!requested) return;
+        if (
+          refreshed.matched ||
+          !destination ||
+          destination.root !== planned.root ||
+          destination.path !== planned.path
+        ) {
+          toast.info(
+            "The local checkout changed. Reopen Open locally to review the new destination.",
+          );
+          return;
+        }
+        if (promotionBlocksCheckout(destination.root)) return;
         await nativePrCheckoutWorktree(
-          root,
+          destination.root,
           initial.identity.number,
           initial.lens,
-          requested,
+          destination.path,
           false,
           undefined,
           true,
         );
-        path = resolveTarget(root, requested);
+        path = destination.path;
       }
       if (!current()) return;
       if (!path) {
@@ -269,23 +350,25 @@ export function ReviewOpenLocally(props: Props) {
         >
           Open Main Worktree in VS Code
         </DropdownMenuItem>
+        {targets?.primary && (
+          <DropdownMenuItem disabled>
+            MR Worktree ·{" "}
+            {targets.matched ? targets.matched.path : "Not created yet"}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           disabled={!mrAvailable}
           onClick={() => void activate("mr", false)}
           title={targets?.matched?.path}
         >
-          {targets?.matched
-            ? "Open MR Worktree"
-            : "Create and open MR Worktree"}
+          Open in GitEverything
         </DropdownMenuItem>
         <DropdownMenuItem
           disabled={!mrAvailable}
           onClick={() => void activate("mr", true)}
           title={targets?.matched?.path}
         >
-          {targets?.matched
-            ? "Open MR Worktree in VS Code"
-            : "Create and open MR Worktree in VS Code"}
+          Open in VS Code
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

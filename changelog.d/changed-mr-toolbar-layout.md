@@ -1,0 +1,1 @@
+- See review tabs, refresh, search, and MR link actions together above the author and branches. The AI Chat header aligns with the tabs, and the Changes file headers align separately.

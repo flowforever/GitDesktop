@@ -858,6 +858,7 @@ export function PrFilesPane({
           active={shownPath}
           jump={flowJump}
           follow={continuous.follow}
+          stickyInset={0}
           enabled={interactionEnabled}
           scrollRef={contentRef}
           onVisible={(path) =>
