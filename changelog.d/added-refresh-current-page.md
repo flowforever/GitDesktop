@@ -1,0 +1,1 @@
+- Press Cmd+R (Ctrl+R on Windows and Linux) to refresh MR Detail, My Works, or the open repository without reloading the app. Create pull request moves to Cmd+Option+R (Ctrl+Alt+R).

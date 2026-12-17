@@ -4700,6 +4700,7 @@ rows; Reduce Motion switches it immediately.
   with AI (the open dialog's Generate when one is up){{/ai}} · {{kbd:stage-selected-lines}}
   stage/unstage the selected diff lines · {{kbd:undo-commit}} undo last commit ·
   {{kbd:next-conflict}} / {{kbd:previous-conflict}} next / previous conflict.
+- **Refresh:** {{kbd:refresh-current-page}} refresh data in MR Detail, My Works, or the open repository without reloading.
 - **Pull requests:** {{kbd:create-pr}} create pull request.
 - **Zoom:** {{kbd:app-zoom-in}} zoom in · {{kbd:app-zoom-out}} zoom out ·
   {{kbd:app-zoom-reset}} reset · {{key:mod}}+scroll zooms too, except over the
