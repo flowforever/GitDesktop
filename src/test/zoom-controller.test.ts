@@ -275,9 +275,6 @@ describe("zoom actions", () => {
     expect(level()).toBe(1);
     dispatchAction("app-zoom-out");
     expect(level()).toBe(0.9);
-    // A doubled init would step twice on one wheel notch.
-    wheel(-100);
-    expect(level()).toBe(1);
     __resetZoomForTests();
     expect(hasLiveHandler("app-zoom-in")).toBe(false);
   });
@@ -329,25 +326,6 @@ describe("wheel", () => {
     expect(wheel(80, { ctrlKey: false }, false).defaultPrevented).toBe(false);
   });
 
-  it("does not keep physical Control armed after keyup or window blur", async () => {
-    await start();
-    wheel(-100);
-    expect(level()).toBe(1.1);
-    document.body.dispatchEvent(
-      new KeyboardEvent("keyup", {
-        key: "Control",
-        bubbles: true,
-      }),
-    );
-    wheel(-100, {}, false);
-    expect(level()).toBe(1.1);
-    wheel(-100);
-    expect(level()).toBe(1.25);
-    window.dispatchEvent(new Event("blur"));
-    wheel(-100, {}, false);
-    expect(level()).toBe(1.25);
-  });
-
   it("cancels WebKit gesture events without consuming keyboard zoom", async () => {
     await start();
     for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
@@ -365,85 +343,28 @@ describe("wheel", () => {
     expect(level()).toBe(1);
   });
 
-  it("steps on ctrl+wheel and leaves a plain wheel alone", async () => {
+  it("blocks Ctrl and Cmd wheel zoom in all delta modes, but leaves plain scrolling alone", async () => {
     await start();
-    const plain = wheel(-100, { ctrlKey: false });
-    expect(plain.defaultPrevented).toBe(false);
+    tauri.setZoom.mockClear();
+    for (const deltaMode of [0, 1, 2]) {
+      for (const deltaY of [-100, 100]) {
+        expect(wheel(deltaY, { deltaMode }).defaultPrevented).toBe(true);
+        expect(
+          wheel(deltaY, { deltaMode, ctrlKey: false, metaKey: true })
+            .defaultPrevented,
+        ).toBe(true);
+        expect(
+          wheel(deltaY, { deltaMode, ctrlKey: false }).defaultPrevented,
+        ).toBe(false);
+      }
+    }
     expect(level()).toBe(1);
-    const zoomIn = wheel(-100);
-    expect(zoomIn.defaultPrevented).toBe(true);
-    expect(level()).toBe(1.1);
-    wheel(100, { ctrlKey: false, metaKey: true });
-    expect(level()).toBe(1);
+    expect(tauri.setZoom).not.toHaveBeenCalled();
+    expect(saveSettingsPatch).not.toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
   });
 
-  it("accumulates pixel deltas to the threshold, one step per event at most", async () => {
-    await start();
-    wheel(-20);
-    wheel(-20);
-    expect(level()).toBe(1);
-    wheel(-20);
-    expect(level()).toBe(1.1);
-    // A full notch is exactly one step, never two.
-    wheel(-100);
-    expect(level()).toBe(1.25);
-    // A 100/zoom notch at 200% sits exactly on the threshold and still steps.
-    wheel(-50);
-    expect(level()).toBe(1.5);
-  });
-
-  it("pins the 50 px threshold", async () => {
-    await start();
-    wheel(-49);
-    expect(level()).toBe(1);
-    await vi.advanceTimersByTimeAsync(300);
-    wheel(50);
-    expect(level()).toBe(0.9);
-  });
-
-  it("steps back exactly once on a reversal", async () => {
-    await start();
-    wheel(-100);
-    wheel(-100);
-    wheel(-100);
-    expect(level()).toBe(1.5);
-    wheel(100);
-    expect(level()).toBe(1.25);
-    // A partial burst one way doesn't eat into a press the other way.
-    wheel(-40);
-    wheel(50);
-    expect(level()).toBe(1.1);
-  });
-
-  it("drops the pixel remainder once a pixel step fires", async () => {
-    await start();
-    wheel(-60);
-    wheel(-40);
-    expect(level()).toBe(1.1);
-  });
-
-  it("steps once per line- or page-mode event", async () => {
-    await start();
-    wheel(-3, { deltaMode: 1 });
-    expect(level()).toBe(1.1);
-    wheel(-3, { deltaMode: 1 });
-    expect(level()).toBe(1.25);
-    wheel(3, { deltaMode: 1 });
-    expect(level()).toBe(1.1);
-    wheel(-1, { deltaMode: 2 });
-    expect(level()).toBe(1.25);
-  });
-
-  it("drops the pixel remainder when a line-mode step fires", async () => {
-    await start();
-    wheel(-40);
-    wheel(-1, { deltaMode: 1 });
-    expect(level()).toBe(1.1);
-    wheel(-10);
-    expect(level()).toBe(1.1);
-  });
-
-  it("zooms through a target that stops propagation", async () => {
+  it("blocks modified wheel even when the target stops propagation", async () => {
     await start();
     const box = document.createElement("div");
     document.body.append(box);
@@ -458,18 +379,7 @@ describe("wheel", () => {
     box.dispatchEvent(e);
     box.remove();
     expect(e.defaultPrevented).toBe(true);
-    expect(level()).toBe(1.1);
-  });
-
-  it("drops the remainder after an idle gap", async () => {
-    await start();
-    wheel(-30);
-    await vi.advanceTimersByTimeAsync(300);
-    wheel(-30);
     expect(level()).toBe(1);
-    // Negative control: the same pair without the gap steps.
-    wheel(-30);
-    expect(level()).toBe(1.1);
   });
 
   it("preventDefaults a ctrl+wheel at the boundary too", async () => {
@@ -708,18 +618,6 @@ describe("wheel over a multi-select list", () => {
     expect(grid.scrollTop).toBe(0);
   });
 
-  it("leaves the zoom accumulation alone over a list", async () => {
-    await start();
-    const { row } = markedScroller("data-multiselect", "");
-    wheel(-30);
-    wheelAt(row, -40);
-    // Outside the list, the 30 px before it still needs 20 more.
-    wheel(-10);
-    expect(level()).toBe(1);
-    wheel(-10);
-    expect(level()).toBe(1.1);
-  });
-
   it("stops at a marked list with nothing to scroll: no scroll above it, no zoom", async () => {
     await start();
     const ancestor = stubBox(div(), { scrollHeight: 2000, clientHeight: 200 });
@@ -736,20 +634,19 @@ describe("wheel over a multi-select list", () => {
     expect(level()).toBe(1);
   });
 
-  it("still zooms outside a marked list, and from a non-element target", async () => {
+  it("blocks zoom outside marked lists and for non-element targets", async () => {
     await start();
     markedScroller("aria-multiselectable", "true");
     const outside = div();
     document.body.append(outside);
-    wheelAt(outside, -60);
-    expect(level()).toBe(1.1);
-    // NEGATIVE CONTROL: a list not marked multi-select zooms too.
+    expect(wheelAt(outside, -60).defaultPrevented).toBe(true);
+    expect(level()).toBe(1);
     const plain = div("aria-multiselectable", "false");
     document.body.append(plain);
-    wheelAt(plain, -60);
-    expect(level()).toBe(1.25);
-    wheelAt(document, -60);
-    expect(level()).toBe(1.5);
+    expect(wheelAt(plain, -60).defaultPrevented).toBe(true);
+    expect(level()).toBe(1);
+    expect(wheelAt(document, -60).defaultPrevented).toBe(true);
+    expect(level()).toBe(1);
   });
 });
 
@@ -2495,7 +2392,7 @@ describe("geometry reconciler", () => {
         const r = random();
         if (r < 0.3) {
           if (random() < 0.5) setZoomLevel(pick(ZOOM_STEPS), "action");
-          else stepZoom(random() < 0.6 ? 1 : -1, "wheel");
+          else stepZoom(random() < 0.6 ? 1 : -1, "action");
         } else if (r < 0.42) {
           // A known answer races whatever is in flight.
           if (!unknownOnly) sim.answer = "known";
@@ -2910,7 +2807,7 @@ describe("toast and sources", () => {
   it("toasts user changes with a stable id and a Reset action", async () => {
     await start();
     stepZoom(1, "action");
-    stepZoom(1, "wheel");
+    stepZoom(1, "action");
     const [text, opts] = lastToast() ?? [];
     expect(text).toBe("Zoom 125%");
     expect(opts).toMatchObject({ duration: 2000 });
@@ -2943,7 +2840,7 @@ describe("toast and sources", () => {
     expect(lastToast()?.[0]).toBe("Zoom 200% · maximum");
     setZoomLevel(0.8, "action");
     vi.mocked(saveSettingsPatch).mockClear();
-    stepZoom(-1, "wheel");
+    stepZoom(-1, "action");
     expect(lastToast()?.[0]).toBe("Zoom 80% · minimum");
     await vi.advanceTimersByTimeAsync(400);
     expect(saveSettingsPatch).not.toHaveBeenCalled();
@@ -3160,32 +3057,6 @@ describe("toast and sources", () => {
 });
 
 describe("persistence", () => {
-  it("lands one trailing write for a wheel burst, carrying the final level", async () => {
-    await start();
-    wheel(-100);
-    await vi.advanceTimersByTimeAsync(100);
-    wheel(-100);
-    await vi.advanceTimersByTimeAsync(100);
-    wheel(-100);
-    expect(saveSettingsPatch).not.toHaveBeenCalled();
-    expect(cachedZoom()).toBe(1.5);
-    await vi.advanceTimersByTimeAsync(300);
-    expect(vi.mocked(saveSettingsPatch).mock.calls).toEqual([[{ zoom: 1.5 }]]);
-    expect(localStorage.getItem("gd-zoom")).toBe("1.5");
-  });
-
-  it("flushes a pending wheel write before an action write", async () => {
-    await start();
-    wheel(-100);
-    stepZoom(1, "action");
-    expect(vi.mocked(saveSettingsPatch).mock.calls).toEqual([
-      [{ zoom: 1.1 }],
-      [{ zoom: 1.25 }],
-    ]);
-    await vi.advanceTimersByTimeAsync(400);
-    expect(saveSettingsPatch).toHaveBeenCalledTimes(2);
-  });
-
   it("rolls the cache and saved level back when a write rejects", async () => {
     await start();
     stepZoom(1, "action");
@@ -3241,19 +3112,15 @@ describe("persistence", () => {
     );
   });
 
-  it("persists the saved level when a monitor hop clamps mid-wheel-burst", async () => {
+  it("persists the saved level when a monitor hop clamps after keyboard zoom", async () => {
     await start();
-    wheel(-100);
-    wheel(-100);
-    wheel(-100);
+    setZoomLevel(1.5, "action");
     expect(level()).toBe(1.5);
     tauri.currentMonitor.mockResolvedValue(monitor(900, 700));
     for (const cb of tauri.moved) cb();
     await vi.advanceTimersByTimeAsync(200);
     await flush();
     expect(level()).toBe(1.25);
-    expect(saveSettingsPatch).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(300);
     expect(vi.mocked(saveSettingsPatch).mock.calls).toEqual([[{ zoom: 1.5 }]]);
     expect(localStorage.getItem("gd-zoom")).toBe("1.5");
   });

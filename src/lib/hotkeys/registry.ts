@@ -1724,11 +1724,4 @@ export const BUILT_IN_KEYS: {
     what: "Submit a comment from its text box, or a PR or issue create/edit dialog from any field",
     binding: "mod+enter",
   },
-  // Display-only: "scroll" is no event key, and formatBinding passes it through
-  // as spelled, matching the Settings hint and the guide.
-  {
-    keys: "Ctrl+scroll",
-    what: "Zoom the app in or out",
-    binding: "mod+scroll",
-  },
 ];

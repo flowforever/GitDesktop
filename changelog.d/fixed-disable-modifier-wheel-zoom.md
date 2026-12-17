@@ -1,0 +1,1 @@
+- Prevent Cmd/Ctrl + mouse wheel from zooming the page. Keyboard shortcuts and the zoom controls in Settings still work.
