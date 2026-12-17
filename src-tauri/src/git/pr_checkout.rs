@@ -2111,21 +2111,33 @@ mod tests {
         refuse_unlinked(&top, &top).await.unwrap();
     }
 
-    /// The command gates its path before any lookup; the tests above call the core.
+    /// Both entry points use the same path gate before any lookup.
     #[test]
     fn worktree_command_gates_the_path_before_dispatch() {
-        let body = crate::github::repo_meta::tests::wiring_body(
-            include_str!("pr_checkout.rs"),
-            "native_pr_checkout_worktree",
-        );
-        let at = |needle: &str| {
-            body.find(needle)
+        let source = include_str!("pr_checkout.rs");
+        let body = |name| crate::github::repo_meta::tests::wiring_body(source, name);
+        let legacy = body("native_pr_checkout_worktree");
+        let create = body("native_pr_create_review_worktree");
+        let shared = body("native_checkout_worktree");
+        let at = |code: &str, needle: &str| {
+            code.find(needle)
                 .unwrap_or_else(|| panic!("{needle} missing from the command"))
         };
-        let dispatch = at("checkout_source(");
-        assert!(at("worktree_path_arg(") < dispatch);
-        assert!(at("refuse_ambiguous_worktree_path(path, cfg!(windows))?") < dispatch);
-        assert!(at("force_mode(") < dispatch);
+        assert!(at(&legacy, "force_mode(") < at(&legacy, "native_checkout_worktree("));
+        at(&legacy, "mode,\n        false,");
+        at(&create, "native_checkout_worktree(");
+        at(&create, "CheckoutMode::Sync,\n        true,");
+        for command in [&legacy, &create] {
+            for lookup in ["detect_non_github(", "checkout_source(", "fetch_credentials("] {
+                assert!(!command.contains(lookup), "{lookup} bypasses the shared gate");
+            }
+        }
+        let first_lookup = at(&shared, "detect_non_github(");
+        assert!(at(&shared, "worktree_path_arg(") < first_lookup);
+        assert!(at(&shared, "refuse_ambiguous_worktree_path(path, cfg!(windows))?") < first_lookup);
+        assert!(first_lookup < at(&shared, "checkout_source("));
+        assert!(at(&shared, "checkout_source(") < at(&shared, "fetch_credentials("));
+        at(&shared, "path,\n        mode,\n        create_only,");
     }
 
     /// The force guard: a commit made while the forced retry waits on its lock is
