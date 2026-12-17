@@ -3499,7 +3499,7 @@ export function RemotePrView({
       if (!missingComparison) void targetDiff.refetch(options);
       if (shownNumber !== number) return;
       if (canAutoMerge && isOpenPr) void mergeState.refetch(options);
-      if (isOpenPr) void mergeability.refetch(options);
+      if (isOpenPr && !mergeability.isFetching) mergeability.retry();
     },
     isSelectedPr && repoTab === "pulls",
   );
