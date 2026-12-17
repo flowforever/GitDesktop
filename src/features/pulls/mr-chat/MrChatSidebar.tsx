@@ -1625,11 +1625,11 @@ function ScopedMrChat({
       aria-labelledby={headingId}
       className="ph-no-capture flex h-full min-h-0 w-full min-w-0 flex-col border-l bg-[var(--workbench-rail,var(--card))] font-sans"
     >
-      <header className="shrink-0 border-b [&_[data-slot=select-trigger]]:rounded-sm">
+      <header className="review-workbench-chat-header shrink-0 border-b [&_[data-slot=select-trigger]]:rounded-sm">
         <h2 id={headingId} className="sr-only">
           {AGENT_LABELS[agent]} chat
         </h2>
-        <div className="flex min-h-10 min-w-0 items-center gap-1 px-2 py-1.5">
+        <div className="flex h-full min-w-0 items-center gap-1 px-2">
           <div className="shrink-0">
             {selectedSession ? (
               <span

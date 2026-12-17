@@ -4715,13 +4715,6 @@ export function RemotePrView({
 
   const chrome = (
     <>
-      <DegradedListNotice
-        noun={`this ${prNoun}`}
-        degraded={!retainedDocument && detailPane === "content-degraded"}
-        message={detailNotice}
-        onRetry={detailFailed ? () => details.refetch() : undefined}
-        className="shrink-0 border-b px-4 py-1.5"
-      />
       <nav aria-label={t("Review sections")} className="review-workbench-nav">
         <div className="review-workbench-nav-tabs">{sectionTabs}</div>
         {retainedDocument && (
@@ -4809,45 +4802,58 @@ export function RemotePrView({
             return true;
           }}
         />
-        <div className="review-workbench-nav-meta">
-          {pr.author && (
-            <span
-              className="review-workbench-nav-author"
-              title={displayLogin(pr.author)}
+        <div className="review-workbench-nav-actions">
+          <div className="review-workbench-link-group">
+            <Button
+              variant="ghost"
+              size="xs"
+              className="review-workbench-mr-link"
+              title={`Open this ${prNoun} in your browser`}
+              onClick={() => openUrl(pr.url)}
             >
-              <UserIcon aria-hidden className="size-3.5 shrink-0" />
-              <span className="truncate">
-                {provider === "bitbucket" ? "" : "@"}
-                {displayLogin(pr.author).replace(/^@/, "")}
-              </span>
-            </span>
-          )}
-          <span className="review-workbench-nav-branches font-mono">
-            <ReviewBranchCopy branch={pr.headRefName} kind="source" />
-            <ArrowRightIcon aria-label="into" className="size-3 shrink-0" />
-            <ReviewBranchCopy branch={pr.baseRefName} kind="target" />
-          </span>
-          <Button
-            variant="ghost"
-            size="xs"
-            className="review-workbench-mr-link"
-            title={`Open this ${prNoun} in your browser`}
-            onClick={() => openUrl(pr.url)}
-          >
-            <ArrowSquareOutIcon data-icon="inline-start" />
-            <span>{provider === "gitlab" ? "MR Link" : "PR Link"}</span>
-          </Button>
-          {pr.url && (
-            <CopyIconButton
-              text={pr.url}
-              label={t(provider === "gitlab" ? "Copy MR Link" : "Copy PR Link")}
-              toast={t("Link copied")}
-              className="shrink-0"
-            />
-          )}
+              <ArrowSquareOutIcon data-icon="inline-start" />
+              <span>{provider === "gitlab" ? "MR Link" : "PR Link"}</span>
+            </Button>
+            {pr.url && (
+              <CopyIconButton
+                text={pr.url}
+                label={t(
+                  provider === "gitlab" ? "Copy MR Link" : "Copy PR Link",
+                )}
+                toast={t("Link copied")}
+                className="shrink-0"
+              />
+            )}
+          </div>
         </div>
         <div ref={setChatExpandHost} className="review-workbench-chat-toggle" />
       </nav>
+      <div className="review-workbench-nav-meta">
+        {pr.author && (
+          <span
+            className="review-workbench-nav-author"
+            title={displayLogin(pr.author)}
+          >
+            <UserIcon aria-hidden className="size-3.5 shrink-0" />
+            <span className="truncate">
+              {provider === "bitbucket" ? "" : "@"}
+              {displayLogin(pr.author).replace(/^@/, "")}
+            </span>
+          </span>
+        )}
+        <span className="review-workbench-nav-branches font-mono">
+          <ReviewBranchCopy branch={pr.headRefName} kind="source" />
+          <ArrowRightIcon aria-label="into" className="size-3 shrink-0" />
+          <ReviewBranchCopy branch={pr.baseRefName} kind="target" />
+        </span>
+      </div>
+      <DegradedListNotice
+        noun={`this ${prNoun}`}
+        degraded={!retainedDocument && detailPane === "content-degraded"}
+        message={detailNotice}
+        onRetry={detailFailed ? () => details.refetch() : undefined}
+        className="shrink-0 border-b px-4 py-1.5"
+      />
     </>
   );
 

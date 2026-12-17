@@ -759,9 +759,16 @@ describe("RemotePrView header disclosure", () => {
     );
     expect(changes.parentElement).not.toContainElement(button("MR Link"));
     expect(navigation).toContainElement(button("MR Link"));
-    expect(navigation).toHaveTextContent("@someone");
-    expect(navigation).toHaveTextContent("feat");
-    expect(navigation).toHaveTextContent("main");
+    expect(navigation).toContainElement(button("Copy MR Link"));
+    const metadata = navigation.nextElementSibling as HTMLElement;
+    expect(metadata).toHaveClass("review-workbench-nav-meta");
+    expect(metadata).toHaveTextContent("@someone");
+    expect(metadata).toHaveTextContent("feat");
+    expect(metadata).toHaveTextContent("main");
+    for (const name of ["Copy source branch name", "Copy target branch name"]) {
+      expect(within(metadata).getByRole("button", { name })).toBeVisible();
+      expect(within(navigation).queryByRole("button", { name })).toBeNull();
+    }
     const scroller = header.closest('[data-slot="scroll-area-viewport"]');
     expect(scroller).not.toBeNull();
     expect(actions.closest('[data-slot="scroll-area-viewport"]')).toBe(
