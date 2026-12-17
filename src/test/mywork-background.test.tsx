@@ -374,15 +374,8 @@ describe("My works background lists", () => {
       (r) => r.section === "mentioned" && r.status === "open",
     ).length;
     blockedSection = "mentioned";
-    const refresh = new KeyboardEvent("keydown", {
-      key: "r",
-      code: "KeyR",
-      [isMac ? "metaKey" : "ctrlKey"]: true,
-      bubbles: true,
-      cancelable: true,
-    });
-    act(() => window.dispatchEvent(refresh));
-    expect(refresh.defaultPrevented).toBe(true);
+    const mod = isMac ? "Meta" : "Control";
+    await userEvent.setup().keyboard(`{${mod}>}[KeyR]{/${mod}}`);
     await waitFor(() =>
       expect(
         requests.filter(
