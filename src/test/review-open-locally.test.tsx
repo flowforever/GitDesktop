@@ -24,7 +24,7 @@ vi.mock("@/lib/git/api", () => ({
   detectEditors: async () => [
     { name: "Visual Studio Code", path: "/bin/code" },
   ],
-  nativePrCheckoutWorktree: m.create,
+  nativePrCreateReviewWorktree: m.create,
   openWithProgram: m.editor,
 }));
 vi.mock("@/lib/offline-writes", () => ({ refuseWhileOffline: () => false }));
@@ -144,15 +144,7 @@ it("creates after confirmation and opens in the originally selected VS Code", as
   await vi.waitFor(() =>
     expect(m.editor).toHaveBeenCalledWith("/bin/code", slash),
   );
-  expect(m.create).toHaveBeenCalledWith(
-    path,
-    7,
-    "origin",
-    slash,
-    false,
-    undefined,
-    true,
-  );
+  expect(m.create).toHaveBeenCalledWith(path, 7, "origin", slash);
   expect(m.open).not.toHaveBeenCalled();
 });
 

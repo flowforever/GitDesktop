@@ -19,7 +19,7 @@ import {
 } from "@/features/review-windows/bridge";
 import {
   detectEditors,
-  nativePrCheckoutWorktree,
+  nativePrCreateReviewWorktree,
   openWithProgram,
 } from "@/lib/git/api";
 import { prLocalBranch } from "@/lib/git/checkout-route";
@@ -278,14 +278,11 @@ export function ReviewOpenLocally(props: Props) {
           return;
         }
         if (promotionBlocksCheckout(destination.root)) return;
-        await nativePrCheckoutWorktree(
+        await nativePrCreateReviewWorktree(
           destination.root,
           initial.identity.number,
           initial.lens,
           destination.path,
-          false,
-          undefined,
-          true,
         );
         path = destination.path;
       }

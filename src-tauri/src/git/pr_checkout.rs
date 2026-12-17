@@ -730,28 +730,69 @@ pub async fn native_pr_checkout_worktree(
     path: String,
     force: bool,
     expected_head: Option<String>,
-    create_only: Option<bool>,
 ) -> AppResult<()> {
-    let path = worktree_path_arg(&path)?;
-    refuse_ambiguous_worktree_path(path, cfg!(windows))?;
     let mode = force_mode(force, expected_head.as_deref())?;
+    native_checkout_worktree(
+        &state,
+        &repo_path,
+        number,
+        lens.as_deref(),
+        &path,
+        mode,
+        false,
+    )
+    .await
+}
+
+/// Create from a confirmed Review destination, with no reset or update option.
+#[tauri::command]
+pub async fn native_pr_create_review_worktree(
+    state: tauri::State<'_, AppState>,
+    repo_path: String,
+    number: u64,
+    lens: Option<String>,
+    path: String,
+) -> AppResult<()> {
+    native_checkout_worktree(
+        &state,
+        &repo_path,
+        number,
+        lens.as_deref(),
+        &path,
+        CheckoutMode::Sync,
+        true,
+    )
+    .await
+}
+
+async fn native_checkout_worktree(
+    state: &AppState,
+    repo_path: &str,
+    number: u64,
+    lens: Option<&str>,
+    path: &str,
+    mode: CheckoutMode<'_>,
+    create_only: bool,
+) -> AppResult<()> {
+    let path = worktree_path_arg(path)?;
+    refuse_ambiguous_worktree_path(path, cfg!(windows))?;
     let forge = worktree_forge(
-        crate::forge::detect_non_github(&repo_path)
+        crate::forge::detect_non_github(repo_path)
             .await
             .map(|(p, _)| p),
     );
-    let src = checkout_source(&repo_path, number, forge, lens.as_deref()).await?;
-    let cred = fetch_credentials(&repo_path, &src.from).await?;
+    let src = checkout_source(repo_path, number, forge, lens).await?;
+    let cred = fetch_credentials(repo_path, &src.from).await?;
     Box::pin(worktree_checkout_core(
-        &state,
-        &repo_path,
+        state,
+        repo_path,
         number,
         forge,
         &src,
         &cred,
         path,
         mode,
-        create_only.unwrap_or(false),
+        create_only,
     ))
     .await
 }
