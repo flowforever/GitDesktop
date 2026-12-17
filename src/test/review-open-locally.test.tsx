@@ -99,7 +99,7 @@ it("reuses the non-default clone and opens its matching worktree in VS Code", as
 async function missingForkMenu(editor = false) {
   m.list.mockImplementation(async (root) => [
     row(root, "main", true),
-    row(`${root}/namesake`, "feature", false, "a".repeat(40)),
+    row(`${root}/namesake`, "feature"),
   ]);
   const user = show(true);
   await user.click(screen.getByRole("button", { name: "Open locally" }));
@@ -112,6 +112,49 @@ async function missingForkMenu(editor = false) {
   await user.click(action);
   await vi.waitFor(() => expect(m.ask).toHaveBeenCalledTimes(1));
 }
+
+it("reuses an exact fork from another clone but blocks creation at a different revision", async () => {
+  const worktree = `${alt}/existing-fork`;
+  let localHead = head;
+  m.list.mockImplementation(async (root) => [
+    row(root, "main", true),
+    ...(root === alt
+      ? [{ ...row(worktree, "forker/feature", false, localHead), dirty: true }]
+      : []),
+  ]);
+  const user = show(true);
+  await user.click(screen.getByRole("button", { name: "Open locally" }));
+  await screen.findByRole("menuitem", { name: new RegExp(worktree) });
+  await user.click(
+    screen.getByRole("menuitem", { name: /^Open in GitEverything$/ }),
+  );
+  await vi.waitFor(() =>
+    expect(m.open).toHaveBeenCalledWith(worktree, expect.any(Function), {
+      tab: "changes",
+    }),
+  );
+  expect(m.create).not.toHaveBeenCalled();
+
+  // Either local commits or a new server tip leave different revisions.
+  localHead = "1".repeat(40);
+  await user.click(screen.getByRole("button", { name: "Open locally" }));
+  const status = await screen.findByRole("menuitem", {
+    name: /Use Checkout options in Conversation/,
+  });
+  expect(status).toHaveAttribute("title", worktree);
+  expect(
+    screen.queryByRole("menuitem", { name: /Not created yet/ }),
+  ).toBeNull();
+  for (const name of [/^Open in GitEverything$/, /^Open in VS Code$/]) {
+    const action = screen.getByRole("menuitem", { name });
+    expect(action).toHaveAttribute("aria-disabled", "true");
+    await user.click(action);
+  }
+  expect(m.open).toHaveBeenCalledTimes(1);
+  expect(m.editor).not.toHaveBeenCalled();
+  expect(m.ask).not.toHaveBeenCalled();
+  expect(m.create).not.toHaveBeenCalled();
+});
 
 it("previews the exact local clone and destination and never creates on cancel", async () => {
   let answer: (value: boolean) => void = () => undefined;
@@ -158,6 +201,30 @@ it("does not create after the confirmed destination changes", async () => {
   await missingForkMenu();
   m.list.mockImplementation(async (root) => [
     row(`${root}-new-main`, "main", true),
+  ]);
+  answer(true);
+  await vi.waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Open locally" }),
+    ).not.toBeDisabled(),
+  );
+  expect(m.create).not.toHaveBeenCalled();
+  expect(m.open).not.toHaveBeenCalled();
+});
+
+it("rechecks for an unverified fork from another clone after confirming", async () => {
+  let answer: (value: boolean) => void = () => undefined;
+  m.ask.mockReturnValue(
+    new Promise<boolean>((resolve) => {
+      answer = resolve;
+    }),
+  );
+  await missingForkMenu();
+  m.list.mockImplementation(async (root) => [
+    row(root, "main", true),
+    ...(root === alt
+      ? [row(`${alt}/new-fork`, "forker/feature", false, "1".repeat(40))]
+      : []),
   ]);
   answer(true);
   await vi.waitFor(() =>

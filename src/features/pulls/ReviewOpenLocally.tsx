@@ -54,26 +54,33 @@ type Props = {
   canCreate: boolean;
 };
 
-export function matchingReviewWorktree(
-  rows: UserWorktree[],
-  props: Pick<
-    Props,
-    | "provider"
-    | "headRefName"
-    | "headRepositoryOwner"
-    | "crossRepository"
-    | "headSha"
-    | "identity"
-  >,
-): UserWorktree | undefined {
+type MatchProps = Pick<
+  Props,
+  | "provider"
+  | "headRefName"
+  | "headRepositoryOwner"
+  | "crossRepository"
+  | "headSha"
+  | "identity"
+>;
+
+function localReviewBranch(props: MatchProps): string {
   const nativeBranch = prLocalBranch({
     provider: props.provider,
     headRefName: props.headRefName,
     crossRepository: props.crossRepository,
     headRepositoryOwner: props.headRepositoryOwner,
   });
-  const branch =
-    nativeBranch ?? `review/pr-${props.identity.number}/${props.headRefName}`;
+  return (
+    nativeBranch ?? `review/pr-${props.identity.number}/${props.headRefName}`
+  );
+}
+
+export function matchingReviewWorktree(
+  rows: UserWorktree[],
+  props: MatchProps,
+): UserWorktree | undefined {
+  const branch = localReviewBranch(props);
   return rows.find((row) => {
     if (row.isMain || row.isDetached) return false;
     if (props.crossRepository === false)
@@ -127,7 +134,20 @@ async function localTargets(props: Props, current: () => boolean) {
   const matched = all.flatMap(
     ({ rows }) => matchingReviewWorktree(rows, props) ?? [],
   )[0];
-  return { primary, main, matched };
+  // Fork checkout does not record upstream provenance. A namesake at another
+  // revision is neither safe to reuse automatically nor an absent worktree.
+  const unverifiedFork =
+    !matched && props.crossRepository === true
+      ? all
+          .flatMap(({ rows }) => rows)
+          .find(
+            (row) =>
+              !row.isMain &&
+              !row.isDetached &&
+              row.branch === localReviewBranch(props),
+          )
+      : undefined;
+  return { primary, main, matched, unverifiedFork };
 }
 
 function creationDestination(
@@ -192,6 +212,8 @@ export function ReviewOpenLocally(props: Props) {
         }
       });
   }
+  const reviewCheckoutOptions =
+    "A local Worktree is on an unverified revision. Use Checkout options in Conversation to review it.";
   async function activate(kind: "main" | "mr", editor: boolean) {
     if (flight.current) return;
     flight.current = true;
@@ -212,6 +234,10 @@ export function ReviewOpenLocally(props: Props) {
       const found = await localTargets(initial, current);
       if (!found || !current()) return;
       let path = kind === "main" ? found.main?.path : found.matched?.path;
+      if (kind === "mr" && found.unverifiedFork) {
+        toast.info(reviewCheckoutOptions);
+        return;
+      }
       if (!path && kind === "mr" && found.primary) {
         const planned = creationDestination(
           found.primary,
@@ -262,6 +288,10 @@ export function ReviewOpenLocally(props: Props) {
           refuseWhileOffline()
         )
           return;
+        if (refreshed.unverifiedFork) {
+          toast.info(reviewCheckoutOptions);
+          return;
+        }
         const destination = creationDestination(
           refreshed.primary,
           initial.identity.number,
@@ -312,7 +342,7 @@ export function ReviewOpenLocally(props: Props) {
 
   const mrAvailable = !!(
     targets?.matched ||
-    (targets?.primary && props.canCreate)
+    (targets?.primary && !targets.unverifiedFork && props.canCreate)
   );
   const emptyLabel =
     targets === undefined
@@ -348,9 +378,15 @@ export function ReviewOpenLocally(props: Props) {
           Open Main Worktree in VS Code
         </DropdownMenuItem>
         {targets?.primary && (
-          <DropdownMenuItem disabled>
-            MR Worktree ·{" "}
-            {targets.matched ? targets.matched.path : "Not created yet"}
+          <DropdownMenuItem disabled title={targets.unverifiedFork?.path}>
+            {targets.unverifiedFork ? (
+              reviewCheckoutOptions
+            ) : (
+              <>
+                MR Worktree ·{" "}
+                {targets.matched ? targets.matched.path : "Not created yet"}
+              </>
+            )}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem
