@@ -1,0 +1,1 @@
+- Expanded the default Jira ticket preview so more of the description is readable without resizing. The preview still fits smaller windows.

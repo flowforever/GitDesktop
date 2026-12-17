@@ -112,8 +112,8 @@ export function ReviewJiraProvider({
   } | null>(null);
   function resize(width: number, height: number) {
     setSize({
-      width: Math.max(260, Math.min(width, window.innerWidth - 24)),
-      height: Math.max(185, Math.min(height, window.innerHeight - 24)),
+      width: Math.min(Math.max(260, width), window.innerWidth - 24),
+      height: Math.min(Math.max(185, height), window.innerHeight - 24),
     });
   }
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -238,7 +238,7 @@ export function ReviewJiraProvider({
                 ref={popup}
                 style={size ?? undefined}
                 aria-labelledby={titleId}
-                className="flex max-h-(--available-height) w-[27.5rem] max-w-[min(calc(100vw-1.5rem),var(--available-width))] flex-col rounded-xl border bg-popover text-popover-foreground shadow-lg"
+                className="flex h-[min(75dvh,30rem)] max-h-[min(calc(100dvh-1.5rem),var(--available-height))] w-[40rem] max-w-[min(calc(100dvw-1.5rem),var(--available-width))] flex-col rounded-xl border bg-popover text-popover-foreground shadow-lg"
                 onPointerEnter={() => {
                   pointer.current = selected.anchor;
                   clearTimer();
@@ -315,12 +315,7 @@ export function ReviewJiraProvider({
                     </dl>
                   )}
                 </header>
-                <div
-                  className={cn(
-                    "mx-4 min-h-0 flex-1 overflow-auto overscroll-contain border-t py-3 text-xs",
-                    !size && "max-h-[min(42vh,22rem)]",
-                  )}
-                >
+                <div className="mx-4 min-h-0 flex-1 overflow-auto overscroll-contain border-t py-3 text-xs">
                   {pending && (
                     <p role="status" className="text-muted-foreground">
                       {t("Loading Jira issue…")}

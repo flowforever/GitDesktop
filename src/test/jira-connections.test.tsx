@@ -238,13 +238,18 @@ it("opens a project beyond the first page from Review without a repo link withou
   const handle = screen.getByRole("button", { name: "Resize Jira preview" });
   const popup = handle.closest<HTMLElement>("[aria-labelledby]");
   if (!popup) throw new Error("Missing Jira preview");
+  expect(popup).toHaveClass("w-[40rem]", "h-[min(75dvh,30rem)]");
+  expect(popup).toHaveClass(
+    "max-w-[min(calc(100dvw-1.5rem),var(--available-width))]",
+    "max-h-[min(calc(100dvh-1.5rem),var(--available-height))]",
+  );
   vi.spyOn(popup, "getBoundingClientRect").mockReturnValue(
-    new DOMRect(100, 100, 440, 280),
+    new DOMRect(100, 100, 640, 480),
   );
   fireEvent.keyDown(handle, { key: "ArrowRight" });
-  expect(popup.style.width).toBe("464px");
+  expect(popup.style.width).toBe("664px");
   fireEvent.keyDown(handle, { key: "ArrowDown" });
-  expect(popup.style.height).toBe("304px");
+  expect(popup.style.height).toBe("504px");
   expect(api.read).toHaveBeenCalledWith(site, "OPS-20");
 
   const externalLink = screen.getByRole("link", { name: "Open in Jira" });
