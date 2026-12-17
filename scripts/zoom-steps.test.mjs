@@ -2,7 +2,7 @@
 // zoom field, and the source facts the controller rests on: native webview zoom
 // stays off, the configured window minimum is the one the controller starts
 // from, the window and webview permissions it calls are granted, and the three
-// zoom actions (one row each) and the Ctrl/Cmd+scroll cheat-sheet row exist
+// zoom actions (one row each) exist and the cheat sheet does not advertise wheel zoom
 // with their pinned shape. Runs in the no-install guards job, so every src
 // import is dynamic and reaches only install-less modules (steps.ts imports
 // nothing; heal.ts's chain stays inside @/lib/ai leaves).
@@ -559,8 +559,8 @@ function builtInFailures(text) {
   if (elements === null)
     return ["registry.ts BUILT_IN_KEYS array is unreadable"];
   return elements.some(({ text: element }) => SCROLL_ROW_RE.test(element))
-    ? []
-    : ["BUILT_IN_KEYS lacks the Ctrl/Cmd+scroll row"];
+    ? ["BUILT_IN_KEYS advertises Ctrl/Cmd+scroll zoom"]
+    : [];
 }
 
 test("native webview zoom stays off", () => {
@@ -826,38 +826,18 @@ test("the registry guard refuses a row spelling a backslash escape", () => {
   }
 });
 
-test("the cheat sheet lists the Ctrl/Cmd+scroll zoom gesture", () => {
+test("the cheat sheet does not advertise Ctrl/Cmd+scroll zoom", () => {
   const text = read(REGISTRY);
   assert.deepEqual(builtInFailures(text), []);
-  assert.equal(
-    builtInFailures(text.replace('binding: "mod+scroll"', 'binding: "mod+x"'))
-      .length,
-    1,
+  const open = text.indexOf(BUILT_IN_BODY, text.indexOf(BUILT_IN_OPEN));
+  assert.ok(open >= 0);
+  const at = open + BUILT_IN_BODY.length;
+  const wheel =
+    '{ keys: "Ctrl+scroll", what: "Zoom the app in or out", binding: "mod+scroll" },';
+  assert.deepEqual(
+    builtInFailures(text.slice(0, at) + wheel + text.slice(at)),
+    ["BUILT_IN_KEYS advertises Ctrl/Cmd+scroll zoom"],
   );
-  assert.equal(builtInFailures("").length, 1);
-  // NEGATIVE CONTROLS: the row commented out either way, or moved past the
-  // array's closing bracket, never reaches the cheat sheet.
-  const row =
-    '  {\n    keys: "Ctrl+scroll",\n    what: "Zoom the app in or out",\n    binding: "mod+scroll",\n  },\n';
-  assert.equal(text.split(row).length - 1, 1, "scroll row present once");
-  const lineCommented = row.replace(/^/gm, "// ").slice(0, -3);
-  const without = text.split(row).join("");
-  const close =
-    without.indexOf("\n];\n", without.indexOf(BUILT_IN_OPEN)) + "\n];\n".length;
-  for (const [name, mutant] of [
-    ["block comment", text.split(row).join(`  /*\n${row}  */\n`)],
-    ["line comments", text.split(row).join(lineCommented)],
-    [
-      "after the array",
-      `${without.slice(0, close)}export const MORE_KEYS = [\n${row}];\n${without.slice(close)}`,
-    ],
-  ]) {
-    assert.deepEqual(
-      builtInFailures(mutant),
-      ["BUILT_IN_KEYS lacks the Ctrl/Cmd+scroll row"],
-      name,
-    );
-  }
 });
 
 test("close-marker text in a comment, or a regex's quote, never cuts the read", () => {
@@ -870,16 +850,13 @@ test("close-marker text in a comment, or a regex's quote, never cuts the read", 
       `  // ${ACTIONS_CLOSE}\n  { id: "app-zoom-in", label: "Zoom in", category: "Application", defaultBinding: "mod+0" },\n${ACTIONS_CLOSE}`,
     );
   assert.deepEqual(registryFailures(cut), ["duplicate action app-zoom-in"]);
-  // A regex's lone quote would pair with one in the comment after it and read
-  // the commented-out scroll row as live.
-  const row =
-    '  {\n    keys: "Ctrl+scroll",\n    what: "Zoom the app in or out",\n    binding: "mod+scroll",\n  },\n';
-  assert.equal(text.split(row).length - 1, 1, "scroll row present once");
-  const regex = text
-    .split(row)
-    .join(
-      '  { keys: "a", what: String(/"/) },\n  // "/) }, { keys: "Ctrl+scroll", what: "Zoom the app in or out", binding: "mod+scroll" },\n',
-    );
+  const at =
+    text.indexOf(BUILT_IN_BODY, text.indexOf(BUILT_IN_OPEN)) +
+    BUILT_IN_BODY.length;
+  const regex =
+    text.slice(0, at) +
+    '  { keys: "a", what: String(/"/) },\n' +
+    text.slice(at);
   const failures = builtInFailures(regex);
   assert.equal(failures.length, 1);
   assert.match(failures[0], /: a regex literal or division at line \d+;/);
@@ -1015,7 +992,7 @@ function markerFailures(readSite) {
         .some((line) => `${line.trimStart()}\n`.startsWith(marker));
     if (live) return [];
     return [
-      `${file} lacks \`${marker.trim()}\`: Ctrl/Cmd+scroll over its list would zoom instead of scroll`,
+      `${file} lacks \`${marker.trim()}\`: Ctrl/Cmd+scroll would not scroll its list`,
     ];
   });
 }
@@ -1026,7 +1003,7 @@ test("the Ctrl/Cmd+click lists keep the marker Ctrl/Cmd+scroll scrolls over", ()
   // NEGATIVE CONTROLS: each marker removed or commented out, an unreadable file.
   for (const [file, marker] of MARKER_SITES) {
     const lacks = [
-      `${file} lacks \`${marker.trim()}\`: Ctrl/Cmd+scroll over its list would zoom instead of scroll`,
+      `${file} lacks \`${marker.trim()}\`: Ctrl/Cmd+scroll would not scroll its list`,
     ];
     const without = (f) =>
       f === file ? readSite(f).split(marker).join("") : readSite(f);

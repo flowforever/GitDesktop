@@ -4703,9 +4703,8 @@ rows; Reduce Motion switches it immediately.
 - **Refresh:** {{kbd:refresh-current-page}} refresh data in MR Detail, My Works, or the open repository without reloading.
 - **Pull requests:** {{kbd:create-pr}} create pull request.
 - **Zoom:** {{kbd:app-zoom-in}} zoom in · {{kbd:app-zoom-out}} zoom out ·
-  {{kbd:app-zoom-reset}} reset · {{key:mod}}+scroll zooms too, except over the
-  changed-files, project and (outside a search) history lists, where it scrolls.
-  Trackpad pinch does not zoom the page; ordinary two-finger scrolling still works.
+  {{kbd:app-zoom-reset}} reset. {{key:mod}}+scroll and trackpad pinch do not zoom the page.
+  Ordinary two-finger scrolling still works.
 {{ai}}- **Agent:** {{kbd:agent-toggle-terminal}} toggle the session terminal.
 {{/ai}}
 Every shortcut is **rebindable** in **Settings → Keyboard**: click a binding, press a new
@@ -4778,10 +4777,10 @@ Sections:
   scales the whole app, diffs included, from 80% up to 200% (capped to what your
   display fits): step it with the − and + buttons, and **Reset** returns to 100%.
   {{kbd:app-zoom-in}} zooms in, {{kbd:app-zoom-out}} zooms out, {{kbd:app-zoom-reset}}
-  resets, and {{key:mod}}+scroll zooms as well. Over a list where
+  resets. Over a list where
   {{key:mod}}+click picks several items (changed files, history outside a search,
-  project boards, tables and roadmaps), {{key:mod}}+scroll scrolls the list
-  instead, so you can keep adding to a selection. While *Zoom in* keeps its default
+  project boards, tables and roadmaps), {{key:mod}}+scroll still scrolls the list,
+  so you can keep adding to a selection. While *Zoom in* keeps its default
   shortcut, the plus key ({{key:mod++}}, numpad included) zooms in too, unless you
   bind that key to another action.
 {{ai}}- **AI** — providers, models, keys, instructions, and agent-session defaults: the

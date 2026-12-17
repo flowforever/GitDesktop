@@ -225,32 +225,26 @@ function ZoomHint() {
     return binding ? [{ id, binding }] : [];
   });
   const reset = bindings.get("app-zoom-reset");
-  const scroll = (
-    <span className="whitespace-nowrap">{formatBinding("mod")}+scroll</span>
-  );
-
   return (
     <p className="text-xs text-muted-foreground">
-      {t("Scales the whole app, diffs included.")}{" "}
-      {steps.length > 0 ? (
+      {t("Scales the whole app, diffs included.")}
+      {steps.length > 0 && (
         <>
+          {" "}
           {steps.map(({ id, binding }, i) => (
             <Fragment key={id}>
               {i > 0 ? " / " : null}
               <Kbd>{formatBinding(binding)}</Kbd>
             </Fragment>
-          ))}{" "}
-          or {scroll}
+          ))}
+          .
         </>
-      ) : (
-        <>{scroll} zooms</>
       )}
-      {reset ? (
+      {reset && (
         <>
-          ; <Kbd>{formatBinding(reset)}</Kbd> resets.
+          {" "}
+          <Kbd>{formatBinding(reset)}</Kbd> resets.
         </>
-      ) : (
-        "."
       )}
     </p>
   );

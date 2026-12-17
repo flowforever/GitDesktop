@@ -167,13 +167,13 @@ describe("Settings → Appearance interface zoom", () => {
   it("hints the default chords, one Kbd per whole chord", async () => {
     await renderSection();
     expect(hint()).toHaveTextContent(
-      "Scales the whole app, diffs included. Ctrl+= / Ctrl+- or Ctrl+scroll; Ctrl+0 resets.",
+      "Scales the whole app, diffs included. Ctrl+= / Ctrl+-. Ctrl+0 resets.",
     );
     const chords = [...hint().querySelectorAll("kbd")].map(
       (k) => k.textContent,
     );
     expect(chords).toEqual(["Ctrl+=", "Ctrl+-", "Ctrl+0"]);
-    expect(screen.getByText("Ctrl+scroll")).toHaveClass("whitespace-nowrap");
+    expect(hint()).not.toHaveTextContent("scroll");
   });
 
   it("follows a rebind", async () => {
@@ -187,19 +187,19 @@ describe("Settings → Appearance interface zoom", () => {
   it.each([
     [
       { "app-zoom-out": null },
-      "Scales the whole app, diffs included. Ctrl+= or Ctrl+scroll; Ctrl+0 resets.",
+      "Scales the whole app, diffs included. Ctrl+=. Ctrl+0 resets.",
     ],
     [
       { "app-zoom-in": null, "app-zoom-out": null },
-      "Scales the whole app, diffs included. Ctrl+scroll zooms; Ctrl+0 resets.",
+      "Scales the whole app, diffs included. Ctrl+0 resets.",
     ],
     [
       { "app-zoom-reset": null },
-      "Scales the whole app, diffs included. Ctrl+= / Ctrl+- or Ctrl+scroll.",
+      "Scales the whole app, diffs included. Ctrl+= / Ctrl+-.",
     ],
     [
       { "app-zoom-in": null, "app-zoom-out": null, "app-zoom-reset": null },
-      "Scales the whole app, diffs included. Ctrl+scroll zooms.",
+      "Scales the whole app, diffs included.",
     ],
   ])("drops unbound chords: %o", async (hotkeys, text) => {
     await renderSection(undefined, hotkeys);
