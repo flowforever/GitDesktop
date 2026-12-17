@@ -295,3 +295,76 @@ describe("scoped work and review navigation", () => {
     }
   });
 });
+
+describe("refresh current page", () => {
+  function RefreshHost({
+    refresh,
+    create,
+    enabled = true,
+    modal = false,
+  }: {
+    refresh: () => void;
+    create: () => void;
+    enabled?: boolean;
+    modal?: boolean;
+  }) {
+    useHotkeysListener();
+    useHotkeyAction("refresh-current-page", refresh, enabled);
+    useHotkeyAction("create-pr", create);
+    return modal ? (
+      <div data-slot="dialog-content" data-open="">
+        <textarea aria-label="Draft" />
+      </div>
+    ) : (
+      <textarea aria-label="Draft" />
+    );
+  }
+
+  function pressRefresh(target: EventTarget, opts: KeyboardEventInit = {}) {
+    const event = new KeyboardEvent("keydown", {
+      key: "r",
+      code: "KeyR",
+      bubbles: true,
+      cancelable: true,
+      [isMac ? "metaKey" : "ctrlKey"]: true,
+      ...opts,
+    });
+    act(() => target.dispatchEvent(event));
+    return event;
+  }
+
+  it("refreshes data rather than creating a PR, without reloading on repeat", () => {
+    const refresh = vi.fn();
+    const create = vi.fn();
+    renderHost(<RefreshHost refresh={refresh} create={create} />);
+    const draft = screen.getByRole("textbox");
+    draft.focus();
+    expect(pressRefresh(draft).defaultPrevented).toBe(true);
+    expect(pressRefresh(draft, { repeat: true }).defaultPrevented).toBe(true);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(create).not.toHaveBeenCalled();
+    pressRefresh(window, { altKey: true });
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks native reload while disabled or while a modal holds focus", () => {
+    const refresh = vi.fn();
+    const create = vi.fn();
+    const view = renderHost(
+      <RefreshHost refresh={refresh} create={create} enabled={false} />,
+    );
+    expect(pressRefresh(window).defaultPrevented).toBe(true);
+    view.unmount();
+    renderHost(<RefreshHost refresh={refresh} create={create} modal />);
+    const draft = screen.getByRole("textbox");
+    draft.focus();
+    expect(pressRefresh(draft).defaultPrevented).toBe(true);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("does not claim the chord when no page owns refresh", () => {
+    renderHost(<ListenerOnlyHost />);
+    expect(pressRefresh(window).defaultPrevented).toBe(false);
+  });
+});

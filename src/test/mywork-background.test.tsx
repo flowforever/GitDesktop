@@ -24,6 +24,8 @@ import {
   useGitLabWorkBackground,
 } from "@/lib/git/queries/gitlab-work";
 import type { MyWorkItem } from "@/lib/git/types";
+import { isMac } from "@/lib/hotkeys/binding";
+import { useHotkeysListener } from "@/lib/hotkeys/hotkeys";
 import { DEFAULT_SETTINGS } from "@/lib/settings/heal";
 import { useUiStore } from "@/lib/stores/ui";
 import { getTransport, installTransport } from "@/lib/transport";
@@ -172,6 +174,11 @@ function Background({
   useGitLabWorkBackground(enabled, teamLabels, watches);
   return null;
 }
+function RefreshListener() {
+  useHotkeysListener();
+  return null;
+}
+
 function show({ visible = true, enabled = true, background = true } = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
@@ -181,6 +188,7 @@ function show({ visible = true, enabled = true, background = true } = {}) {
     <QueryClientProvider client={client}>
       {background && <Background enabled={enabled} teamLabels={labels} />}
       <TabPanel active={shown}>
+        <RefreshListener />
         <MyWorkScreen active={shown} />
       </TabPanel>
     </QueryClientProvider>
@@ -366,7 +374,15 @@ describe("My works background lists", () => {
       (r) => r.section === "mentioned" && r.status === "open",
     ).length;
     blockedSection = "mentioned";
-    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    const refresh = new KeyboardEvent("keydown", {
+      key: "r",
+      code: "KeyR",
+      [isMac ? "metaKey" : "ctrlKey"]: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => window.dispatchEvent(refresh));
+    expect(refresh.defaultPrevented).toBe(true);
     await waitFor(() =>
       expect(
         requests.filter(

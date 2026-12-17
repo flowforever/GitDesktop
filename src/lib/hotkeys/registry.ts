@@ -68,6 +68,12 @@ export const ACTIONS = [
     defaultBinding: "mod+shift+m",
   },
   {
+    id: "refresh-current-page",
+    label: "Refresh current page",
+    category: "Navigation",
+    defaultBinding: "mod+r",
+  },
+  {
     id: "work-refresh",
     label: "Refresh My Works",
     category: "Navigation",
@@ -1250,7 +1256,7 @@ export const ACTIONS = [
     id: "create-pr",
     label: "Create pull request",
     category: "Pull requests",
-    defaultBinding: "mod+r",
+    defaultBinding: "mod+alt+r",
   },
   {
     id: "create-local-pr",

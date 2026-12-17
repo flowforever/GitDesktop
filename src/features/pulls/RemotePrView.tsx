@@ -3486,6 +3486,24 @@ export function RemotePrView({
     composerHold: conversationHold.composer,
   });
 
+  useHotkeyAction(
+    "refresh-current-page",
+    () => {
+      // Refresh the selected MR, not any previous MR held on screen while it
+      // loads. The existing revision gate protects the visible diff and drafts.
+      const options = { cancelRefetch: false };
+      void targetDetails.refetch(options);
+      void targetThreads.refetch(options);
+      if (section === "conversation" && provider)
+        void targetTimeline.refetch(options);
+      if (!missingComparison) void targetDiff.refetch(options);
+      if (shownNumber !== number) return;
+      if (canAutoMerge && isOpenPr) void mergeState.refetch(options);
+      if (isOpenPr) void mergeability.refetch(options);
+    },
+    isSelectedPr && repoTab === "pulls",
+  );
+
   const quietRefreshFailed =
     (missingComparison && !details.isFetching) ||
     refreshFailed(details) ||

@@ -1,5 +1,7 @@
 # My Works and Merge Requests
 
+Press **Cmd+R / Ctrl+R** to refresh My Works without losing your place. The existing F5 behavior is unchanged.
+
 ![My Works categories, Author and Label, and grouped MRs](../assets/screenshots/core-my-works.webp)
 
 The repository tab opens directly to the search and filter toolbar.
