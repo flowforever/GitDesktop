@@ -760,6 +760,10 @@ describe("RemotePrView header disclosure", () => {
     expect(changes.parentElement).not.toContainElement(button("MR Link"));
     expect(navigation).toContainElement(button("MR Link"));
     expect(navigation).toContainElement(button("Copy MR Link"));
+    const openLocally = within(navigation).getByRole("button", {
+      name: "Open locally",
+    });
+    expect(openLocally.nextElementSibling).toContainElement(button("MR Link"));
     const metadata = navigation.nextElementSibling as HTMLElement;
     expect(metadata).toHaveClass("review-workbench-nav-meta");
     expect(metadata).toHaveTextContent("@someone");
@@ -784,7 +788,8 @@ describe("RemotePrView header disclosure", () => {
     });
     expect(row).toContainElement(button("Close"));
     expect(row).toContainElement(actions);
-    expect(row).toContainElement(button("GitLab"));
+    expect(navigation).toContainElement(button("MR Link"));
+    expect(screen.queryByRole("button", { name: "GitLab" })).toBeNull();
     expect(heading).toHaveTextContent(/^Merge request seven$/);
     expect(header).toHaveTextContent("owner / repo");
     expect(header).toHaveTextContent("!7");
@@ -906,8 +911,8 @@ describe("RemotePrView header disclosure", () => {
       expect(actions).toContainElement(control);
       expect(header).toContainElement(control);
     }
-    expect(header).toContainElement(button("GitLab"));
-    expect(actions).toContainElement(button("GitLab"));
+    expect(header).not.toContainElement(button("MR Link"));
+    expect(screen.queryByRole("button", { name: "GitLab" })).toBeNull();
     expect(actions).not.toContainElement(button("Find in review section"));
     expect(
       screen.getByRole("navigation", { name: "Review sections" }),

@@ -1,0 +1,1 @@
+- Open a merge request's repository or matching local Worktree directly from Review, in GitEverything or VS Code. Create a missing review Worktree without resetting an existing checkout.

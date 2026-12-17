@@ -649,6 +649,7 @@ pub fn run() {
             github::pr::gh_pr_checkout_worktree,
             git::pr_checkout::native_pr_checkout,
             git::pr_checkout::native_pr_checkout_worktree,
+            git::pr_checkout::native_pr_create_review_worktree,
             github::pr::gh_repo_fork,
             github::issue::gh_issue_types,
             github::issue::gh_issue_set_type,
