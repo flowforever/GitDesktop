@@ -383,9 +383,9 @@ export function ReviewOpenLocally(props: Props) {
             Main Worktree
           </DropdownMenuLabel>
           {targets?.main && <WorktreePath path={targets.main.path} />}
-          <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2">
+          <div className="ml-6 mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">
             <DropdownMenuItem
-              className="justify-center rounded-md border border-border bg-accent/50"
+              className="justify-center rounded-md border border-border bg-muted/50"
               disabled={!targets?.main}
               onClick={() => void activate("main", false)}
             >
@@ -422,20 +422,20 @@ export function ReviewOpenLocally(props: Props) {
           {targets?.unverifiedFork ? (
             <>
               <WorktreePath path={targets.unverifiedFork.path} />
-              <p className="px-2 pb-1 text-xs text-muted-foreground">
+              <p className="pl-6 pb-1 text-xs text-muted-foreground">
                 {reviewCheckoutOptions}
               </p>
             </>
           ) : targets?.matched ? (
             <WorktreePath path={targets.matched.path} />
           ) : targets?.primary ? (
-            <p className="px-2 pb-1 text-xs text-muted-foreground">
+            <p className="pl-6 pb-1 text-xs text-muted-foreground">
               Not created yet
             </p>
           ) : null}
-          <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2">
+          <div className="ml-6 mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">
             <DropdownMenuItem
-              className="justify-center rounded-md border border-border bg-accent/50"
+              className="justify-center rounded-md border border-border bg-muted/50"
               disabled={!mrAvailable}
               onClick={() => void activate("mr", false)}
             >
@@ -463,7 +463,7 @@ export function ReviewOpenLocally(props: Props) {
 function WorktreePath({ path }: { path: string }) {
   return (
     <p
-      className="truncate px-2 pb-1 font-mono text-xs text-muted-foreground"
+      className="truncate pl-6 pb-1 font-mono text-xs text-muted-foreground"
       title={path}
     >
       {path}
