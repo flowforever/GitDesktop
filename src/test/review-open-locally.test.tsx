@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { ReviewOpenLocally } from "@/features/pulls/ReviewOpenLocally";
@@ -79,6 +79,10 @@ function show(fork = false) {
   return user;
 }
 
+function worktreeSection(name: "Main Worktree" | "MR Worktree") {
+  return within(screen.getByRole("group", { name: new RegExp(`^${name}`) }));
+}
+
 it("reuses the non-default clone and opens its matching worktree in VS Code", async () => {
   m.list.mockImplementation(async (root) =>
     root === alt
@@ -87,8 +91,14 @@ it("reuses the non-default clone and opens its matching worktree in VS Code", as
   );
   const user = show();
   await user.click(screen.getByRole("button", { name: "Open locally" }));
+  expect(await screen.findByText(`${alt}/review`)).toHaveAttribute(
+    "title",
+    `${alt}/review`,
+  );
+  expect(screen.getByText(path)).toHaveAttribute("title", path);
+  expect(screen.getByText("Existing match")).toBeVisible();
   await user.click(
-    await screen.findByRole("menuitem", {
+    worktreeSection("MR Worktree").getByRole("menuitem", {
       name: "Open in VS Code",
     }),
   );
@@ -103,10 +113,8 @@ async function missingForkMenu(editor = false) {
   ]);
   const user = show(true);
   await user.click(screen.getByRole("button", { name: "Open locally" }));
-  expect(
-    await screen.findByRole("menuitem", { name: /Not created yet/ }),
-  ).toBeTruthy();
-  const action = screen.getByRole("menuitem", {
+  expect(await screen.findByText("Not created yet")).toBeVisible();
+  const action = worktreeSection("MR Worktree").getByRole("menuitem", {
     name: editor ? /^Open in VS Code$/ : /^Open in GitEverything$/,
   });
   await user.click(action);
@@ -124,9 +132,11 @@ it("reuses an exact fork from another clone but blocks creation at a different r
   ]);
   const user = show(true);
   await user.click(screen.getByRole("button", { name: "Open locally" }));
-  await screen.findByRole("menuitem", { name: new RegExp(worktree) });
+  expect(await screen.findByText(worktree)).toHaveAttribute("title", worktree);
   await user.click(
-    screen.getByRole("menuitem", { name: /^Open in GitEverything$/ }),
+    worktreeSection("MR Worktree").getByRole("menuitem", {
+      name: /^Open in GitEverything$/,
+    }),
   );
   await vi.waitFor(() =>
     expect(m.open).toHaveBeenCalledWith(worktree, expect.any(Function), {
@@ -138,15 +148,15 @@ it("reuses an exact fork from another clone but blocks creation at a different r
   // Either local commits or a new server tip leave different revisions.
   localHead = "1".repeat(40);
   await user.click(screen.getByRole("button", { name: "Open locally" }));
-  const status = await screen.findByRole("menuitem", {
-    name: /Use Checkout options in Conversation/,
-  });
-  expect(status).toHaveAttribute("title", worktree);
   expect(
-    screen.queryByRole("menuitem", { name: /Not created yet/ }),
-  ).toBeNull();
+    await screen.findByText(/Use Checkout options in Conversation/),
+  ).toBeVisible();
+  expect(screen.getByText(worktree)).toHaveAttribute("title", worktree);
+  expect(screen.queryByText("Not created yet")).toBeNull();
   for (const name of [/^Open in GitEverything$/, /^Open in VS Code$/]) {
-    const action = screen.getByRole("menuitem", { name });
+    const action = worktreeSection("MR Worktree").getByRole("menuitem", {
+      name,
+    });
     expect(action).toHaveAttribute("aria-disabled", "true");
     await user.click(action);
   }
@@ -257,8 +267,8 @@ it("uses Git's main worktree rather than the branch named main", async () => {
   ]);
   const user = show();
   await user.click(screen.getByRole("button", { name: "Open locally" }));
-  const action = await screen.findByRole("menuitem", {
-    name: /^Open Main Worktree$/,
+  const action = worktreeSection("Main Worktree").getByRole("menuitem", {
+    name: /^Open in GitEverything$/,
   });
   await vi.waitFor(() =>
     expect(action.getAttribute("aria-disabled")).not.toBe("true"),

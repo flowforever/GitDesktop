@@ -1,4 +1,9 @@
-import { CaretDownIcon, FolderOpenIcon } from "@phosphor-icons/react";
+import {
+  CaretDownIcon,
+  CodeIcon,
+  FolderOpenIcon,
+  GitBranchIcon,
+} from "@phosphor-icons/react";
 import { isTauri } from "@tauri-apps/api/core";
 import { emitTo } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -8,7 +13,10 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { proveWorkRepoCheckout } from "@/features/mywork/work-repo-checkout";
@@ -359,51 +367,106 @@ export function ReviewOpenLocally(props: Props) {
         Open locally
         <CaretDownIcon className="size-3" aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-52">
+      <DropdownMenuContent
+        align="end"
+        className="w-[min(23.5rem,var(--available-width),calc(100vw-1rem))] min-w-0 rounded-lg p-3.5"
+      >
         {!targets?.primary && (
           <DropdownMenuItem disabled>{emptyLabel}</DropdownMenuItem>
         )}
-        <DropdownMenuItem
-          disabled={!targets?.main}
-          onClick={() => void activate("main", false)}
-          title={targets?.main?.path}
-        >
-          Open Main Worktree
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          disabled={!targets?.main}
-          onClick={() => void activate("main", true)}
-          title={targets?.main?.path}
-        >
-          Open Main Worktree in VS Code
-        </DropdownMenuItem>
-        {targets?.primary && (
-          <DropdownMenuItem disabled title={targets.unverifiedFork?.path}>
-            {targets.unverifiedFork ? (
-              reviewCheckoutOptions
-            ) : (
-              <>
-                MR Worktree ·{" "}
-                {targets.matched ? targets.matched.path : "Not created yet"}
-              </>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="flex items-center gap-2 p-0 pb-1 font-semibold text-popover-foreground">
+            <FolderOpenIcon
+              className="size-4 text-muted-foreground"
+              aria-hidden
+            />
+            Main Worktree
+          </DropdownMenuLabel>
+          {targets?.main && <WorktreePath path={targets.main.path} />}
+          <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2">
+            <DropdownMenuItem
+              className="justify-center rounded-md border border-border bg-accent/50"
+              disabled={!targets?.main}
+              onClick={() => void activate("main", false)}
+            >
+              <FolderOpenIcon
+                className="size-4 text-muted-foreground"
+                aria-hidden
+              />
+              Open in GitEverything
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="justify-center rounded-md border border-border bg-transparent"
+              disabled={!targets?.main}
+              onClick={() => void activate("main", true)}
+            >
+              <CodeIcon className="size-4 text-blue-500" aria-hidden />
+              Open in VS Code
+            </DropdownMenuItem>
+          </div>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator className="my-2.5" />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="flex flex-wrap items-center gap-2 p-0 pb-1 font-semibold text-popover-foreground">
+            <GitBranchIcon
+              className="size-4 text-muted-foreground"
+              aria-hidden
+            />
+            MR Worktree
+            {targets?.matched && !targets.unverifiedFork && (
+              <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+                Existing match
+              </span>
             )}
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuItem
-          disabled={!mrAvailable}
-          onClick={() => void activate("mr", false)}
-          title={targets?.matched?.path}
-        >
-          Open in GitEverything
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          disabled={!mrAvailable}
-          onClick={() => void activate("mr", true)}
-          title={targets?.matched?.path}
-        >
-          Open in VS Code
-        </DropdownMenuItem>
+          </DropdownMenuLabel>
+          {targets?.unverifiedFork ? (
+            <>
+              <WorktreePath path={targets.unverifiedFork.path} />
+              <p className="px-2 pb-1 text-xs text-muted-foreground">
+                {reviewCheckoutOptions}
+              </p>
+            </>
+          ) : targets?.matched ? (
+            <WorktreePath path={targets.matched.path} />
+          ) : targets?.primary ? (
+            <p className="px-2 pb-1 text-xs text-muted-foreground">
+              Not created yet
+            </p>
+          ) : null}
+          <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2">
+            <DropdownMenuItem
+              className="justify-center rounded-md border border-border bg-accent/50"
+              disabled={!mrAvailable}
+              onClick={() => void activate("mr", false)}
+            >
+              <FolderOpenIcon
+                className="size-4 text-muted-foreground"
+                aria-hidden
+              />
+              Open in GitEverything
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="justify-center rounded-md border border-border bg-transparent"
+              disabled={!mrAvailable}
+              onClick={() => void activate("mr", true)}
+            >
+              <CodeIcon className="size-4 text-blue-500" aria-hidden />
+              Open in VS Code
+            </DropdownMenuItem>
+          </div>
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function WorktreePath({ path }: { path: string }) {
+  return (
+    <p
+      className="truncate px-2 pb-1 font-mono text-xs text-muted-foreground"
+      title={path}
+    >
+      {path}
+    </p>
   );
 }

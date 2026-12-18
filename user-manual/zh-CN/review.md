@@ -1,5 +1,7 @@
 # Review Page 与 AI Chat
 
+Review 工具栏的 **Open locally** 菜单分为 **Main Worktree** 和 **MR Worktree** 两组，分别显示路径，两组都可用 **Open in GitEverything** 或 **Open in VS Code**。悬停可查看截断的完整路径。如果还没有 MR Worktree，选择应用后需确认目标路径，才会创建并打开。
+
 按 **⌘R / Ctrl+R** 刷新当前 MR。加载新数据时保留当前 Review 界面。
 
 切回已打开的评审标签页时，当前分区、选中的文件和草稿会保留。分区标签右侧的小转圈表示正在后台刷新。GitLab 同一提交版本的信息可局部更新；如果源分支有新提交或比较的目标分支发生变化，等新 Diff 准备好后，点 **载入新变更** 才切换。刷新失败可以点 **重试刷新**，不用离开页面。
