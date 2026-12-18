@@ -2528,6 +2528,17 @@ describe("native checkout wire shapes", () => {
     ]);
   });
 
+  it("the Review-only creation command cannot request a reset", async () => {
+    const path = "C:/repos/demo-pr-7";
+    const call = await capture(() =>
+      api.nativePrCreateReviewWorktree(REPO, 7, "origin", path),
+    );
+    expect(call).toEqual({
+      cmd: "native_pr_create_review_worktree",
+      args: { repoPath: REPO, number: 7, lens: "origin", path },
+    });
+  });
+
   it("the worktree checkout sends its command's camelCase keys", async () => {
     const call = await capture(() =>
       api.nativePrCheckoutWorktree(

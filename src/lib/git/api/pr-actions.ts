@@ -324,6 +324,20 @@ export const nativePrCheckoutWorktree = (
     expectedHead: expectedHead ?? null,
   });
 
+/** Create only: this route cannot update or reset an existing Worktree. */
+export const nativePrCreateReviewWorktree = (
+  repoPath: string,
+  number: number,
+  lens: RemoteLens,
+  path: string,
+) =>
+  invoke<void>("native_pr_create_review_worktree", {
+    repoPath,
+    number,
+    lens,
+    path,
+  });
+
 /** One commit a worktree reset would discard. */
 export interface WorktreeDivergedCommit {
   sha: string;

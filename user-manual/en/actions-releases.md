@@ -14,4 +14,4 @@ Rerun, cancel, dispatch, and parameter controls depend on the forge and your per
 
 ![Repository Tags list and controls](../assets/screenshots/tools-tags.webp)
 
-**Releases** contain release notes and assets; **Tags** point into Git history. Before publishing a release, verify the tag, target commit, draft or prerelease state, and assets your forge supports. GitEverything's own installers come from [the product releases](https://github.com/flowforever/GitDesktop/releases/latest), not the Releases view of the repo you have opened.
+**Releases** contain release notes and assets; **Tags** point into Git history. Before publishing a release, verify the tag, target commit, draft or prerelease state, and assets your forge supports. GitEverything's own installers come from [the product releases](https://github.com/flowforever/GitEverything/releases/latest), not the Releases view of the repo you have opened.

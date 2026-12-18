@@ -1,5 +1,7 @@
 # My Works 与 Merge Requests
 
+按 **⌘R / Ctrl+R** 刷新 My Works，保留当前队列和筛选条件。原有 F5 操作不变。
+
 ![My Works 的分类、Author、Label 和分组 MR](../assets/screenshots/core-my-works.webp)
 
 进入仓库的 Merge Requests 标签页后，可直接使用顶部的搜索和筛选。

@@ -8,8 +8,8 @@
 //! `site`/`projectKey` param, so an agent can't point them at an arbitrary Jira site. A
 //! repo with no saved binding returns a scope error. Results wrap
 //! in [`json_result_untrusted`] because Jira summaries, descriptions, and comments are
-//! third-party prose. Credentials are read headlessly from the OS keyring by the shared
-//! [`crate::forge::jira`] cores (never the `#[tauri::command]` wrappers).
+//! third-party prose. The shared [`crate::forge::jira`] cores read credentials
+//! from the encrypted local Jira vault, never via the `#[tauri::command]` wrappers.
 
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::CallToolResult;

@@ -764,6 +764,7 @@ export function MyWorkScreen({
   }
 
   useHotkeyAction("work-refresh", refresh, active && !refreshing);
+  useHotkeyAction("refresh-current-page", refresh, active && !refreshing);
   const refreshShortcut = Object.hasOwn(
     settings.data?.hotkeys ?? {},
     "work-refresh",

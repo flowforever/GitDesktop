@@ -67,6 +67,7 @@ import { TagsPanel } from "@/features/tags/TagsPanel";
 import { appDisplayName } from "@/lib/app-display-name";
 import {
   forgeFeatureReady,
+  repoKeys,
   useForgeSessionHealth,
   useForgeStatus,
   useRepoStatus,
@@ -78,6 +79,7 @@ import {
 import { useEffectiveBindings, useHotkeyAction } from "@/lib/hotkeys/hotkeys";
 import { useT } from "@/lib/i18n/runtime";
 import { useJiraLink, useJiraPermissions } from "@/lib/jira/queries";
+import { localPrKey } from "@/lib/pulls/queries";
 import { useLensGate, useSetRepoLens } from "@/lib/repo-lens/queries";
 import { useScripts, useTaskRepoKeys } from "@/lib/scripts/queries";
 import { taskInScope } from "@/lib/scripts/scope";
@@ -420,6 +422,26 @@ export function RepositoryView({
   }
 
   // Tab switching mirrors GitHub Desktop's Ctrl+1–4 by default.
+  useHotkeyAction(
+    "refresh-current-page",
+    () => {
+      if (!repoPath) return;
+      const options = { cancelRefetch: false };
+      void queryClient.invalidateQueries(
+        { queryKey: repoKeys.all(repoPath) },
+        options,
+      );
+      if (repoTab === "pulls")
+        void queryClient.invalidateQueries(
+          { queryKey: localPrKey(repoPath) },
+          options,
+        );
+    },
+    !!repoPath &&
+      !detailOnly &&
+      !(repoTab === "pulls" && embedsRemotePr && selectedPr?.kind === "remote"),
+  );
+
   useHotkeyAction("tab-changes", () => changeTab("changes"));
   useHotkeyAction("tab-history", () => changeTab("history"));
   useHotkeyAction("tab-compare", () => changeTab("compare"));

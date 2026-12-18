@@ -370,6 +370,7 @@ import {
 } from "./ResolveRemotePrView";
 import { ReviewComposer } from "./ReviewComposer";
 import { ReviewersPopover, userRefHint } from "./ReviewersPopover";
+import { ReviewOpenLocally } from "./ReviewOpenLocally";
 import { ReviewThreadsBlock, type SuggestionApply } from "./ReviewThreads";
 import { repoReviewDocument } from "./repo-review-document";
 import { GitLabReviewUrl } from "./review-comment-link";
@@ -3485,6 +3486,24 @@ export function RemotePrView({
     composerHold: conversationHold.composer,
   });
 
+  useHotkeyAction(
+    "refresh-current-page",
+    () => {
+      // Refresh the selected MR, not any previous MR held on screen while it
+      // loads. The existing revision gate protects the visible diff and drafts.
+      const options = { cancelRefetch: false };
+      void targetDetails.refetch(options);
+      void targetThreads.refetch(options);
+      if (section === "conversation" && provider)
+        void targetTimeline.refetch(options);
+      if (!missingComparison) void targetDiff.refetch(options);
+      if (shownNumber !== number) return;
+      if (canAutoMerge && isOpenPr) void mergeState.refetch(options);
+      if (isOpenPr && !mergeability.isFetching) mergeability.retry();
+    },
+    isSelectedPr && repoTab === "pulls",
+  );
+
   const quietRefreshFailed =
     (missingComparison && !details.isFetching) ||
     refreshFailed(details) ||
@@ -4715,13 +4734,6 @@ export function RemotePrView({
 
   const chrome = (
     <>
-      <DegradedListNotice
-        noun={`this ${prNoun}`}
-        degraded={!retainedDocument && detailPane === "content-degraded"}
-        message={detailNotice}
-        onRetry={detailFailed ? () => details.refetch() : undefined}
-        className="shrink-0 border-b px-4 py-1.5"
-      />
       <nav aria-label={t("Review sections")} className="review-workbench-nav">
         <div className="review-workbench-nav-tabs">{sectionTabs}</div>
         {retainedDocument && (
@@ -4809,45 +4821,73 @@ export function RemotePrView({
             return true;
           }}
         />
-        <div className="review-workbench-nav-meta">
-          {pr.author && (
-            <span
-              className="review-workbench-nav-author"
-              title={displayLogin(pr.author)}
-            >
-              <UserIcon aria-hidden className="size-3.5 shrink-0" />
-              <span className="truncate">
-                {provider === "bitbucket" ? "" : "@"}
-                {displayLogin(pr.author).replace(/^@/, "")}
-              </span>
-            </span>
-          )}
-          <span className="review-workbench-nav-branches font-mono">
-            <ReviewBranchCopy branch={pr.headRefName} kind="source" />
-            <ArrowRightIcon aria-label="into" className="size-3 shrink-0" />
-            <ReviewBranchCopy branch={pr.baseRefName} kind="target" />
-          </span>
-          <Button
-            variant="ghost"
-            size="xs"
-            className="review-workbench-mr-link"
-            title={`Open this ${prNoun} in your browser`}
-            onClick={() => openUrl(pr.url)}
-          >
-            <ArrowSquareOutIcon data-icon="inline-start" />
-            <span>{provider === "gitlab" ? "MR Link" : "PR Link"}</span>
-          </Button>
-          {pr.url && (
-            <CopyIconButton
-              text={pr.url}
-              label={t(provider === "gitlab" ? "Copy MR Link" : "Copy PR Link")}
-              toast={t("Link copied")}
-              className="shrink-0"
+        <div className="review-workbench-nav-actions">
+          {chatIdentity && provider && !detailsStale && (
+            <ReviewOpenLocally
+              identity={chatIdentity}
+              url={pr.url}
+              provider={provider}
+              repoPath={repoPath}
+              recents={settings.data?.recentRepos ?? []}
+              lens={lens}
+              headRefName={pr.headRefName}
+              headRepositoryOwner={pr.headRepositoryOwner}
+              crossRepository={pr.crossRepository}
+              headSha={fileHeadSha}
+              canCreate={canCheckout && isOpen && !checkoutRunning}
             />
           )}
+          <div className="review-workbench-link-group">
+            <Button
+              variant="ghost"
+              size="xs"
+              className="review-workbench-mr-link"
+              title={`Open this ${prNoun} in your browser`}
+              onClick={() => openUrl(pr.url)}
+            >
+              <ArrowSquareOutIcon data-icon="inline-start" />
+              <span>{provider === "gitlab" ? "MR Link" : "PR Link"}</span>
+            </Button>
+            {pr.url && (
+              <CopyIconButton
+                text={pr.url}
+                label={t(
+                  provider === "gitlab" ? "Copy MR Link" : "Copy PR Link",
+                )}
+                toast={t("Link copied")}
+                className="shrink-0"
+              />
+            )}
+          </div>
         </div>
         <div ref={setChatExpandHost} className="review-workbench-chat-toggle" />
       </nav>
+      <div className="review-workbench-nav-meta">
+        {pr.author && (
+          <span
+            className="review-workbench-nav-author"
+            title={displayLogin(pr.author)}
+          >
+            <UserIcon aria-hidden className="size-3.5 shrink-0" />
+            <span className="truncate">
+              {provider === "bitbucket" ? "" : "@"}
+              {displayLogin(pr.author).replace(/^@/, "")}
+            </span>
+          </span>
+        )}
+        <span className="review-workbench-nav-branches font-mono">
+          <ReviewBranchCopy branch={pr.headRefName} kind="source" />
+          <ArrowRightIcon aria-label="into" className="size-3 shrink-0" />
+          <ReviewBranchCopy branch={pr.baseRefName} kind="target" />
+        </span>
+      </div>
+      <DegradedListNotice
+        noun={`this ${prNoun}`}
+        degraded={!retainedDocument && detailPane === "content-degraded"}
+        message={detailNotice}
+        onRetry={detailFailed ? () => details.refetch() : undefined}
+        className="shrink-0 border-b px-4 py-1.5"
+      />
     </>
   );
 
@@ -5200,20 +5240,6 @@ export function RemotePrView({
                       </DisabledReasonButton>
                     )}
                   </div>
-                  <Button
-                    variant="outline"
-                    size="xs"
-                    onClick={() => openUrl(pr.url)}
-                    title={
-                      hostName
-                        ? `Open this ${prNoun} on ${hostName}`
-                        : `Open this ${prNoun} in your browser`
-                    }
-                    className="cursor-pointer"
-                  >
-                    <ArrowSquareOutIcon data-icon="inline-start" />
-                    {hostName ?? OPEN_IN_BROWSER}
-                  </Button>
                 </div>
               </div>
               <DetailTitleRow

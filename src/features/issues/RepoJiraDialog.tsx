@@ -1,5 +1,5 @@
 import { CheckCircleIcon, LinkBreakIcon } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
@@ -28,9 +28,10 @@ import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { clipTitleFromText } from "@/lib/clip-title";
 import { presentError } from "@/lib/error-summary";
-import { forgeBbAccount } from "@/lib/git/api";
-import { jiraSetAccount, jiraSetAccountFromBitbucket } from "@/lib/jira/api";
+import { jiraSetAccount } from "@/lib/jira/api";
+import { changeJiraCredential } from "@/lib/jira/credential-scope";
 import {
+  JIRA_CATALOG_KEY,
   useClearJiraLink,
   useJiraAccount,
   useJiraCatalog,
@@ -38,7 +39,7 @@ import {
   useJiraProjectSearch,
   useSaveJiraLink,
 } from "@/lib/jira/queries";
-import type { JiraLink } from "@/lib/jira/store";
+import { type JiraLink, updateJiraCatalog } from "@/lib/jira/store";
 import type { JiraAccountInfo, JiraProject } from "@/lib/jira/types";
 import { toastError } from "@/lib/toast";
 import { useSeedOnOpen } from "@/lib/use-seed-on-open";
@@ -60,12 +61,11 @@ function normalizeSiteHost(raw: string): string {
 
 /**
  * Link (or re-link) this repository to a Jira project. Two steps in one dialog:
- * **Connect** (validate a site + credential, reusing a stored account or an
- * offered Bitbucket credential) then **Project** (pick the project key). Config
+ * **Connect** (validate a site + credential, reusing a stored Jira account) then **Project** (pick the project key). Config
  * only — draft + dirty, Save persists the `{siteHost, projectKey, projectName}`
  * link to app-data; Discard/Esc confirms nothing. Editing an existing link
  * prefills both steps and offers a destructive Unlink (which clears the link,
- * not the keyring credential).
+ * not the local Jira credential).
  */
 export function RepoJiraDialog({
   repoPath,
@@ -78,6 +78,7 @@ export function RepoJiraDialog({
   onOpenChange: (open: boolean) => void;
   existingLink: JiraLink | null;
 }) {
+  const cache = useQueryClient();
   const save = useSaveJiraLink(repoPath);
   const catalog = useJiraCatalog();
   const preference = useJiraLinkPreference(repoPath, open);
@@ -86,14 +87,6 @@ export function RepoJiraDialog({
   const managed = siteMode !== "legacy";
   const disabled = siteMode === "disabled";
   const clear = useClearJiraLink(repoPath);
-  const bbAccount = useQuery({
-    queryKey: ["bb-account"] as const,
-    queryFn: () => forgeBbAccount(),
-    enabled: open && !managed,
-    // A keychain read: react-query's default "online" mode would park it offline.
-    networkMode: "always",
-  });
-
   // ── Connect step ──────────────────────────────────────────────────────────
   const [siteInput, setSiteInput] = useState("");
   const siteHost =
@@ -192,34 +185,39 @@ export function RepoJiraDialog({
       // jira_set_account validates the (site, email, token) triple against the
       // site BEFORE persisting anything; a bad site shape / 401 / 403 throws with
       // a human message the catch surfaces inline.
-      const info = await jiraSetAccount(siteHost, email.trim(), token.trim());
+      const canonical = siteHost.toLowerCase();
+      const info = await changeJiraCredential(canonical, "active", async () => {
+        const next = await jiraSetAccount(
+          canonical,
+          email.trim(),
+          token.trim(),
+        );
+        if (
+          catalog.data?.connections.some(
+            (connection) => connection.site === canonical,
+          )
+        ) {
+          await updateJiraCatalog((current) => ({
+            ...current,
+            connections: current.connections.map((connection) =>
+              connection.site === canonical
+                ? {
+                    ...connection,
+                    accountId: next.accountId,
+                    revision: crypto.randomUUID(),
+                  }
+                : connection,
+            ),
+          }));
+          await cache.invalidateQueries({ queryKey: JIRA_CATALOG_KEY });
+        }
+        return next;
+      });
       setAccount(info);
       // Re-check the stored-account query so the summary reflects the new save.
       stored.refetch();
     } catch (e) {
       setConnectError(presentError(e).summary);
-    } finally {
-      setValidating(false);
-    }
-  }
-
-  // One-click reuse: the backend reads the stored Bitbucket Atlassian pair (the
-  // token never crosses IPC), probes this site's /myself, and persists on
-  // success. On ANY failure — no BB account, 401 expired, or 403 "no Jira
-  // access" — surface the command's message and fall back to the manual fields
-  // with the BB email prefilled so the user can paste a Jira-scoped token.
-  async function validateFromBitbucket() {
-    setConnectError(null);
-    setValidating(true);
-    try {
-      const info = await jiraSetAccountFromBitbucket(siteHost);
-      setAccount(info);
-      stored.refetch();
-    } catch (e) {
-      setConnectError(presentError(e).summary);
-      setEmail(bbAccount.data?.email ?? "");
-      setToken("");
-      setShowCredentialForm(true);
     } finally {
       setValidating(false);
     }
@@ -306,8 +304,6 @@ export function RepoJiraDialog({
 
   const showCredentialFields =
     !managed && !summaryAccount && (!hasStored || showCredentialForm);
-  const canOfferBb =
-    showCredentialFields && !!bbAccount.data && siteHost.length > 0;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -411,25 +407,6 @@ export function RepoJiraDialog({
           ) : (
             showCredentialFields && (
               <div className="space-y-3 border p-3">
-                {canOfferBb && (
-                  <div className="space-y-1.5 border-b pb-3">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={validating || siteHost.length === 0}
-                      onClick={validateFromBitbucket}
-                    >
-                      {validating && <Spinner data-icon="inline-start" />}
-                      Use your Bitbucket credentials
-                    </Button>
-                    <p className="text-[11px] text-muted-foreground">
-                      Reuses the Atlassian token you connected to Bitbucket (
-                      {bbAccount.data?.email}) to check access to {siteHost}. It
-                      may not carry Jira scopes — if it fails, enter a Jira
-                      token below.
-                    </p>
-                  </div>
-                )}
                 <div className="space-y-2">
                   <Label htmlFor="jira-email">Atlassian account email</Label>
                   <Input

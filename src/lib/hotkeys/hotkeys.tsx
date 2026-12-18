@@ -125,6 +125,13 @@ export function useHotkeysListener() {
     const binding = eventToBinding(e);
     if (!binding) return;
     const id = byBinding.get(binding);
+    // A data refresh must never fall through to reloading the webview,
+    // even when a dialog is open or the user holds the shortcut.
+    if (id === "refresh-current-page" && hasLiveHandler(id)) {
+      e.preventDefault();
+      if (!e.repeat && !focusInOpenModal()) dispatchAction(id);
+      return;
+    }
     if (e.repeat) {
       // Holding the close chord must neither close the next tab nor leak to a
       // window-close accelerator, even after the active Review tab is gone.

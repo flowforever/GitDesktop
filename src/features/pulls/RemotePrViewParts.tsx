@@ -11,6 +11,8 @@ import {
   type ComponentProps,
   lazy,
   Suspense,
+  useCallback,
+  useContext,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -127,6 +129,11 @@ import {
 } from "./PrFilesTree";
 import { PrFullFileLoading } from "./PrFullFileLoading";
 import { PrImportTargetPicker } from "./PrImportTargetPicker";
+import {
+  type RecoveryLineCounts,
+  recoveryLineCounts,
+} from "./recovery-line-counts";
+import { ReviewComparisonContext } from "./review-comparison-context";
 import {
   type PrDiffContextResource,
   usePrDiffContext,
@@ -369,10 +376,76 @@ export function PrFilesPane({
       ),
     [snapshot.data],
   );
+  const { comparison } = useContext(ReviewComparisonContext);
+  const statsScopeKey = JSON.stringify([
+    scopeKey,
+    comparison?.targetBranch,
+    comparison?.refs?.baseSha,
+    comparison?.refs?.startSha,
+  ]);
+  const [recoveredCounts, setRecoveredCounts] = useState<{
+    scope: string;
+    byPath: ReadonlyMap<string, RecoveryLineCounts>;
+  } | null>(null);
+  const reportRecoveredStats = useCallback(
+    (path: string, counts: RecoveryLineCounts) => {
+      setRecoveredCounts((old) => {
+        const previous = old?.scope === statsScopeKey ? old.byPath : undefined;
+        const existing = previous?.get(path);
+        if (
+          existing?.additions === counts.additions &&
+          existing.deletions === counts.deletions
+        )
+          return old;
+        return {
+          scope: statsScopeKey,
+          byPath: new Map(previous).set(path, counts),
+        };
+      });
+    },
+    [statsScopeKey],
+  );
+  const initialChangedRows = useMemo<
+    (PrFile & { statsUnknown?: boolean })[]
+  >(() => {
+    if (provider !== "gitlab" || isPending || isError || dataIsPlaceholder)
+      return files;
+    return files.map((file) => {
+      if (file.additions !== 0 || file.deletions !== 0) return file;
+      const section =
+        fileDiffLookup?.(file.path) ??
+        (fileDiff?.filePath === file.path ? fileDiff.text : undefined);
+      if (section) {
+        if (
+          sectionIsBinary(section) ||
+          classifyHeaderOnlyDiff(section) !== null
+        )
+          return file;
+        const counts = recoveryLineCounts(section);
+        if (counts) return { ...file, ...counts };
+      }
+      return { ...file, statsUnknown: true };
+    });
+  }, [
+    files,
+    provider,
+    isPending,
+    isError,
+    dataIsPlaceholder,
+    fileDiffLookup,
+    fileDiff,
+  ]);
+  const changedRows = useMemo(() => {
+    if (recoveredCounts?.scope !== statsScopeKey) return initialChangedRows;
+    return initialChangedRows.map((row) => {
+      const counts = recoveredCounts.byPath.get(row.path);
+      return counts ? { ...row, ...counts, statsUnknown: false } : row;
+    });
+  }, [initialChangedRows, recoveredCounts, statsScopeKey]);
   const treeFiles = useMemo<PrTreeFile[]>(() => {
-    if (!scope.allFiles || !snapshot.data) return files;
+    if (!scope.allFiles || !snapshot.data) return changedRows;
     return [
-      ...files,
+      ...changedRows,
       ...snapshot.data
         .filter((file) => file.undecodable || !changedPaths.has(file.path))
         .map((file, index) => ({
@@ -382,7 +455,7 @@ export function PrFilesPane({
           entryId: file.undecodable ? String(index) : undefined,
         })),
     ];
-  }, [files, scope.allFiles, snapshot.data, changedPaths]);
+  }, [changedRows, scope.allFiles, snapshot.data, changedPaths]);
   const sourcePath =
     scope.allFiles &&
     scope.sourcePath !== null &&
@@ -411,8 +484,8 @@ export function PrFilesPane({
     sourcePaths,
   ]);
   const flowRows = useMemo(
-    () => continuousFileRows(files, flowPreviews),
-    [files, flowPreviews],
+    () => continuousFileRows(changedRows, flowPreviews),
+    [changedRows, flowPreviews],
   );
   const shownPath = continuous
     ? flowPath && flowRows.some((row) => row.path === flowPath)
@@ -425,10 +498,6 @@ export function PrFilesPane({
   const showFileViewToggle =
     shownPath !== null && !shownSource && changedPaths.has(shownPath);
   const fullFile = showFileViewToggle && fullFilePaths.has(shownPath);
-  const [expandedDiffs, setExpandedDiffs] = useState<{
-    scope: string;
-    paths: ReadonlySet<string>;
-  } | null>(null);
   const comparisonSupported =
     provider === "gitlab" && (lens ?? "origin") === "origin";
   const interactionReason = "Wait for the selected request to finish opening.";
@@ -652,7 +721,11 @@ export function PrFilesPane({
     fileDiffLookup,
     mentions,
   };
-  function missingPatchRecovery(path: string, section?: string) {
+  function missingPatchRecovery(
+    path: string,
+    active: boolean,
+    section?: string,
+  ) {
     if (
       provider !== "gitlab" ||
       !changedPaths.has(path) ||
@@ -670,23 +743,15 @@ export function PrFilesPane({
       return undefined;
     }
     return {
-      expanded:
-        expandedDiffs?.scope === scopeKey && expandedDiffs.paths.has(path),
-      expand:
+      active,
+      available: Boolean(
         comparisonSupported &&
-        repoPath &&
-        number &&
-        blameRev &&
-        FULL_OID_RE.test(blameRev)
-          ? () =>
-              setExpandedDiffs((previous) => ({
-                scope: scopeKey,
-                paths: new Set([
-                  ...(previous?.scope === scopeKey ? previous.paths : []),
-                  path,
-                ]),
-              }))
-          : undefined,
+          repoPath &&
+          number &&
+          blameRev &&
+          FULL_OID_RE.test(blameRev),
+      ),
+      onRecoveredStats: reportRecoveredStats,
     };
   }
   function closePreview(path: string) {
@@ -793,6 +858,7 @@ export function PrFilesPane({
           active={shownPath}
           jump={flowJump}
           follow={continuous.follow}
+          stickyInset={0}
           enabled={interactionEnabled}
           scrollRef={contentRef}
           onVisible={(path) =>
@@ -908,6 +974,7 @@ export function PrFilesPane({
                 fileDiff={rowDiff}
                 missingPatch={missingPatchRecovery(
                   row.path,
+                  active,
                   patch ?? rowDiff?.text,
                 )}
                 isPending={isPending}
@@ -1279,6 +1346,9 @@ export function PrFilesPane({
                       fileDiff={fileDiff}
                       missingPatch={missingPatchRecovery(
                         view.file.path,
+                        view.file.path === shownPath &&
+                          view.repo === repoPath &&
+                          view.file.headSha === blameRev,
                         fileDiffLookup?.(view.file.path) ??
                           (fileDiff?.filePath === view.file.path
                             ? fileDiff.text
@@ -1603,7 +1673,11 @@ function PrFileDiffSlot({
   entity: string;
   /** The parent's diff for ITS selected file; absent with no patch loaded. */
   fileDiff: ComponentProps<typeof DiffContent>["data"];
-  missingPatch?: { expanded: boolean; expand?: () => void };
+  missingPatch?: {
+    active: boolean;
+    available: boolean;
+    onRecoveredStats: (path: string, stats: RecoveryLineCounts) => void;
+  };
   isPending: boolean;
   isError: boolean;
   isPaused?: boolean;
@@ -1899,12 +1973,10 @@ function MissingGitLabPatch({
   recovery: NonNullable<Parameters<typeof PrFileDiffSlot>[0]["missingPatch"]>;
 }) {
   const t = useT();
-  const region = useRef<HTMLDivElement>(null);
-  const expanded = recovery.expanded && recovery.expand !== undefined;
+  const expanded = recovery.active && recovery.available;
   useReportPaneSettled(!expanded);
   return (
     <div
-      ref={region}
       tabIndex={-1}
       className="h-full min-h-0 outline-none"
       aria-label={t("GitLab file changes")}
@@ -1912,10 +1984,18 @@ function MissingGitLabPatch({
       {expanded ? (
         <Suspense
           fallback={
-            <PrFullFileLoading message={t("Loading both file versions…")} />
+            <PrFileContextMarker
+              className="h-full"
+              path={path}
+              headSha={headSha}
+              pending
+            >
+              <PrFullFileLoading message={t("Loading both file versions…")} />
+            </PrFileContextMarker>
           }
         >
           <PrFullFileDiff
+            key={JSON.stringify([repoPath, lens, number, headSha, path])}
             path={path}
             headSha={headSha}
             repoPath={repoPath}
@@ -1924,6 +2004,7 @@ function MissingGitLabPatch({
             reportRead={reportRead}
             discussions={discussions}
             recovery
+            onRecoveredStats={recovery.onRecoveredStats}
           />
         </Suspense>
       ) : (
@@ -1933,22 +2014,11 @@ function MissingGitLabPatch({
               "This file’s diff wasn’t loaded with the merge request.",
             )}
             action={
-              recovery.expand ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    region.current?.focus({ preventScroll: true });
-                    recovery.expand?.();
-                  }}
-                >
-                  {t("Expand file")}
-                </Button>
-              ) : (
+              !recovery.available ? (
                 <p className="px-4 text-center text-xs">
                   {t("Open MR Link to review this file in GitLab.")}
                 </p>
-              )
+              ) : undefined
             }
           />
         </PrFileContextMarker>

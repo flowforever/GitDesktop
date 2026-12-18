@@ -1,0 +1,1 @@
+- Open GitLab files whose diff was omitted without clicking Expand file. The file list and diff header show verified addition and deletion counts as the patch becomes available.

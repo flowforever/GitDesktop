@@ -1,5 +1,7 @@
 # Review Page
 
+Press **Cmd+R / Ctrl+R** to refresh the open MR. The current review stays on screen while fresh data loads.
+
 When you return to an open Review tab, the current section, selected file, and draft stay in place. A small spinner after the section tabs indicates background work. With GitLab, same-revision updates can appear in place. A changed comparison, such as a new commit or target branch, waits until the verified diff is ready; choose **Load new changes** to switch. If a refresh fails, use **Retry refresh** without leaving the page.
 
 ![The Changes diff and docked chat](../assets/screenshots/core-review-files-chat.webp)
@@ -42,7 +44,7 @@ Inline discussions appear under the matching code line in **Diff** and **Full fi
 
 If a file exceeds the Full file comparison limit, Review shows one read-only source version at a time when available. Use **Before source** or **After source** to switch versions, or **Back to Diff** to return to the changes. The source preview is not a line-by-line comparison.
 
-If a changed GitLab file’s diff was not loaded with the merge request, select **Expand file** to compare the MR’s verified base and head versions. This can happen with generated files or other omitted patches. Only the selected file is loaded; the app does not change your checkout. If the comparison cannot be loaded or safely displayed, use **MR Link** to check the file in GitLab.
+If a changed GitLab file’s diff was not loaded with the merge request, open the file to automatically compare the MR’s verified base and head versions. This can happen with generated files or when the merge request’s combined patch hits its size limit. The file list fills in verified line counts as each patch becomes available; a dash means the counts aren’t known yet. The recovered Diff can still show changes when Full file can only show one source version at a time. Only the selected file is loaded; the app does not change your checkout. If the comparison cannot be loaded or safely displayed, use **MR Link** to check the file in GitLab.
 
 ## Review keyboard controls
 
@@ -71,6 +73,6 @@ In the **Changes** tab of a GitLab MR on origin, supported binary images show di
 
 ## Open Jira tickets from a review
 
-Once Jira is connected in **Settings → Jira connections**, keys in the MR title, description, discussion, inline comments, and commits link to Jira without repo configuration. For a key present on more than one site, the matching default wins; without one the key stays plain. Click a ticket key or press Enter on it to open Jira directly in your browser. Hover or move keyboard focus to a key to preview the issue. Long descriptions scroll inside the card; drag its bottom-right corner to resize it, or focus the resize handle and press the arrow keys. The title and **Open in Jira** stay visible. Common Jira formatting, including tables and code, is preserved. Open Jira to view attachments or macros the preview cannot display. Move away or press Esc to dismiss the card. Existing links and code are preserved.
+Once Jira is connected in **Settings → Jira connections**, keys in the MR title, description, discussion, inline comments, and commits link to Jira without repo configuration. For a key present on more than one site, the matching default wins; without one the key stays plain. Click a ticket key or press Enter on it to open Jira directly in your browser. Hover or move keyboard focus to a key to preview the issue in a larger card that adapts to your window. Long descriptions scroll inside the card; drag its bottom-right corner to resize it, or focus the resize handle and press the arrow keys. The title and **Open in Jira** stay visible. Common Jira formatting, including tables and code, is preserved. Open Jira to view attachments or macros the preview cannot display. Move away or press Esc to dismiss the card. Existing links and code are preserved.
 
 Right-clicking a file in **All files** also works for unchanged files. Use **Copy file path** for a repository-relative path; file history and revision-pinned blame are offered where a repository is available. **Commits → commit details** uses the same rail and can show **All files** when the commit is available locally.

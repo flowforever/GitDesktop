@@ -23,6 +23,7 @@ import {
 } from "./navigation-handoff";
 
 export const REVIEW_WINDOW_PREFIX = "mr-review-";
+export const REVIEW_OPEN_LOCAL_WORKTREE = "review-open-local-worktree";
 export const REVIEW_LINK_DOCUMENT = "review-link-document";
 
 export type ScrollPosition = { top: number; left: number };

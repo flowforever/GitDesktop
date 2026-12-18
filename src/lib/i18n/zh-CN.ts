@@ -1,6 +1,9 @@
 // App-owned strings only. Keep the English key stable when editing a translation.
 export const zhCN = {
   "Jira connections": "Jira 连接",
+  "Jira credentials are encrypted locally and stay connected across restarts. If upgrading from Keychain storage, enter the existing token once.":
+    "Jira 凭据在本地加密保存，重启后仍保持连接。若从钥匙串存储升级，只需重新输入一次原 Token。",
+  "Disconnect Jira": "断开 Jira 连接",
   "Add Jira connection": "添加 Jira 连接",
   "This Jira site is already in the list.": "此 Jira 站点已在列表中。",
   "Enter the Jira Cloud account email.": "输入 Jira Cloud 账号邮箱。",
@@ -32,6 +35,7 @@ export const zhCN = {
   "This file’s diff wasn’t loaded with the merge request.":
     "此文件的差异未随合并请求加载。",
   "Expand file": "展开文件",
+  "Diff line counts unavailable": "改动行数未知",
   "Open MR Link to review this file in GitLab.":
     "可通过 MR Link 在 GitLab 查看此文件。",
   "Loading both file versions…": "正在加载文件的两个版本…",

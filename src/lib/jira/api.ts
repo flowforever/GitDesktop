@@ -32,15 +32,7 @@ import type {
 export const jiraSetAccount = (site: string, email: string, token: string) =>
   invoke<JiraAccountInfo>("jira_set_account", { site, email, token });
 
-/** One-click reuse of the stored Bitbucket credential: reads the stored Atlassian
- *  email + token Rust-side (the token never crosses IPC), probes the site's
- *  `/myself`, and persists under the site host on success. Throws with a distinct
- *  human message when no Bitbucket account is stored, on 401 (expired), or on 403
- *  (the Bitbucket token may not carry Jira access — enter a Jira token manually). */
-export const jiraSetAccountFromBitbucket = (site: string) =>
-  invoke<JiraAccountInfo>("jira_set_account_from_bitbucket", { site });
-
-/** The stored account for `site` (fast keyring check, no network); `null` when
+/** The stored account for `site` (local vault check, no network); `null` when
  *  none. Cold-start test mode has no keychain, so reports "not connected". */
 export const jiraAccount = (site: string) =>
   COLD_START

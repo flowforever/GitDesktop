@@ -564,8 +564,17 @@ pub(crate) async fn worktree_checkout_core(
     cred: &[String],
     path: &str,
     mode: CheckoutMode<'_>,
+    create_only: bool,
 ) -> AppResult<()> {
-    let local = checkout_names(src)?;
+    let normal_local = checkout_names(src)?;
+    // A fork without a proven owner must not claim the user's bare branch.
+    let local = if create_only && src.fork && src.owner.is_none() {
+        let dedicated = format!("review/pr-{number}/{}", src.head);
+        validate_branch(&dedicated)?;
+        dedicated
+    } else {
+        normal_local
+    };
     let resolved = resolve_worktree_path(repo_path, path);
     let expected = match mode {
         CheckoutMode::Force { expected } => Some(expected),
@@ -588,6 +597,11 @@ pub(crate) async fn worktree_checkout_core(
     )
     .await?;
     crate::git::update_marker::refuse_if_branch_updating_no_heal(state, repo_path, &local).await?;
+    if create_only && (expected.is_some() || pre.as_ref().is_some_and(|p| p.entry.is_some())) {
+        return Err(AppError::InvalidArgument(
+            "A checkout already exists at that path. Reopen the menu to refresh.".into(),
+        ));
+    }
     // Before the first write: a post-sync divergence below creates the worktree and
     // still returns Err.
     exclude_if_inside_gitdesktop(repo_path, &resolved).await;
@@ -603,7 +617,13 @@ pub(crate) async fn worktree_checkout_core(
     // finding it now means the user made one since, which this checkout must not adopt.
     let ownerless = src.fork && src.head == local;
     let Some(e) = pre.entry else {
-        let exists = branch_tip_sha(repo_path, &local).await?.is_some();
+        let existing_tip = branch_tip_sha(repo_path, &local).await?;
+        let exists = existing_tip.is_some();
+        if create_only && exists && existing_tip.as_deref() != Some(pr_tip.as_str()) {
+            return Err(AppError::InvalidArgument(
+                "The local branch does not match the request tip. Use Checkout options to review it first.".into(),
+            ));
+        }
         if exists && ownerless {
             return Err(changed_during_checkout(path));
         }
@@ -624,6 +644,9 @@ pub(crate) async fn worktree_checkout_core(
         }
         let add = ["worktree", "add", path, local.as_str()];
         worktree_add(state, repo_path, &top, path, &add, None).await?;
+        if create_only {
+            return Ok(());
+        }
         return sync(state, repo_path, path, &resolved, &local, &pr_tip).await;
     };
     if on_pr_branch(&e, &local) {
@@ -708,18 +731,68 @@ pub async fn native_pr_checkout_worktree(
     force: bool,
     expected_head: Option<String>,
 ) -> AppResult<()> {
-    let path = worktree_path_arg(&path)?;
-    refuse_ambiguous_worktree_path(path, cfg!(windows))?;
     let mode = force_mode(force, expected_head.as_deref())?;
+    native_checkout_worktree(
+        &state,
+        &repo_path,
+        number,
+        lens.as_deref(),
+        &path,
+        mode,
+        false,
+    )
+    .await
+}
+
+/// Create from a confirmed Review destination, with no reset or update option.
+#[tauri::command]
+pub async fn native_pr_create_review_worktree(
+    state: tauri::State<'_, AppState>,
+    repo_path: String,
+    number: u64,
+    lens: Option<String>,
+    path: String,
+) -> AppResult<()> {
+    native_checkout_worktree(
+        &state,
+        &repo_path,
+        number,
+        lens.as_deref(),
+        &path,
+        CheckoutMode::Sync,
+        true,
+    )
+    .await
+}
+
+async fn native_checkout_worktree(
+    state: &AppState,
+    repo_path: &str,
+    number: u64,
+    lens: Option<&str>,
+    path: &str,
+    mode: CheckoutMode<'_>,
+    create_only: bool,
+) -> AppResult<()> {
+    let path = worktree_path_arg(path)?;
+    refuse_ambiguous_worktree_path(path, cfg!(windows))?;
     let forge = worktree_forge(
-        crate::forge::detect_non_github(&repo_path)
+        crate::forge::detect_non_github(repo_path)
             .await
             .map(|(p, _)| p),
     );
-    let src = checkout_source(&repo_path, number, forge, lens.as_deref()).await?;
-    let cred = fetch_credentials(&repo_path, &src.from).await?;
+    let src = checkout_source(repo_path, number, forge, lens).await?;
+    let cred = fetch_credentials(repo_path, &src.from).await?;
     Box::pin(worktree_checkout_core(
-        &state, &repo_path, number, forge, &src, &cred, path, mode,
+        state,
+        repo_path,
+        number,
+        forge,
+        &src,
+        &cred,
+        path,
+        mode,
+        create_only,
     ))
     .await
 }
@@ -1450,8 +1523,9 @@ mod tests {
         let err = plain(&fx, "GitLab", &src).await.unwrap_err();
         assert!(matches!(err, AppError::InvalidArgument(_)), "(b) {err:?}");
         assert!(
-            err.to_string()
-                .contains("GitLab no longer has this merge request's branch, so there's nothing to check out."),
+            err.to_string().contains(
+                "GitLab no longer has this merge request's branch, so there's nothing to check out."
+            ),
             "(b) {err}"
         );
         assert!(
@@ -1577,7 +1651,53 @@ mod tests {
         expected: Option<&str>,
     ) -> AppResult<()> {
         let mode = force_mode(expected.is_some(), expected)?;
-        worktree_checkout_core(state, &fx.clone, 7, forge, src, &[], path, mode).await
+        worktree_checkout_core(state, &fx.clone, 7, forge, src, &[], path, mode, false).await
+    }
+
+    #[tokio::test]
+    async fn open_locally_create_only_does_not_touch_existing_checkout() {
+        let fx = forge_fixture("openlocal").await;
+        let (src, forge, _) = arm(&fx, Arm::Bb);
+        let state = AppState::default();
+        let target = beside(&fx, "existing-review");
+        run(&fx.clone, &["worktree", "add", "--detach", &target, "HEAD"]).await;
+        let before = rev(&target, "HEAD").await;
+        let pending = std::path::Path::new(&target).join("local-only.txt");
+        std::fs::write(&pending, "do not touch").unwrap();
+
+        assert!(worktree_checkout_core(
+            &state,
+            &fx.clone,
+            7,
+            forge,
+            &src,
+            &[],
+            &target,
+            CheckoutMode::Sync,
+            true,
+        )
+        .await
+        .is_err());
+
+        assert_eq!(rev(&target, "HEAD").await, before);
+        assert_eq!(std::fs::read_to_string(pending).unwrap(), "do not touch");
+
+        let fresh = beside(&fx, "new-review");
+        worktree_checkout_core(
+            &state,
+            &fx.clone,
+            7,
+            forge,
+            &src,
+            &[],
+            &fresh,
+            CheckoutMode::Sync,
+            true,
+        )
+        .await
+        .unwrap();
+        assert_eq!(rev(&fresh, "HEAD").await, fx.tip);
+        assert_eq!(rev(&target, "HEAD").await, before);
     }
 
     /// Drops the exclude line, so the next checkout into `.gitdesktop/worktrees/`
@@ -1691,7 +1811,7 @@ mod tests {
         let (got, fired) = tokio::join!(
             crate::git::remote::NETWORK_LOCK_WAIT_HOOK.scope(
                 queued,
-                worktree_checkout_core(&state, &open, 7, "GitLab", &src, &[], &target, mode),
+                worktree_checkout_core(&state, &open, 7, "GitLab", &src, &[], &target, mode, false),
             ),
             // A checkout that ends before the lock drops the sender; the hold still frees.
             async move {
@@ -1947,7 +2067,7 @@ mod tests {
             let src = gl("feat", false, None);
             let mode = force_mode(false, None).unwrap();
             let (got, ()) = tokio::join!(
-                worktree_checkout_core(&state, &open, 7, "GitLab", &src, &[], &target, mode),
+                worktree_checkout_core(&state, &open, 7, "GitLab", &src, &[], &target, mode, false),
                 mutate_under_admin(&state, &fx.clone, &exclude, async {
                     std::fs::remove_file(std::path::Path::new(&open).join(".git")).unwrap();
                 })
@@ -1991,21 +2111,33 @@ mod tests {
         refuse_unlinked(&top, &top).await.unwrap();
     }
 
-    /// The command gates its path before any lookup; the tests above call the core.
+    /// Both entry points use the same path gate before any lookup.
     #[test]
     fn worktree_command_gates_the_path_before_dispatch() {
-        let body = crate::github::repo_meta::tests::wiring_body(
-            include_str!("pr_checkout.rs"),
-            "native_pr_checkout_worktree",
-        );
-        let at = |needle: &str| {
-            body.find(needle)
+        let source = include_str!("pr_checkout.rs");
+        let body = |name| crate::github::repo_meta::tests::wiring_body(source, name);
+        let legacy = body("native_pr_checkout_worktree");
+        let create = body("native_pr_create_review_worktree");
+        let shared = body("native_checkout_worktree");
+        let at = |code: &str, needle: &str| {
+            code.find(needle)
                 .unwrap_or_else(|| panic!("{needle} missing from the command"))
         };
-        let dispatch = at("checkout_source(");
-        assert!(at("worktree_path_arg(") < dispatch);
-        assert!(at("refuse_ambiguous_worktree_path(path, cfg!(windows))?") < dispatch);
-        assert!(at("force_mode(") < dispatch);
+        assert!(at(&legacy, "force_mode(") < at(&legacy, "native_checkout_worktree("));
+        at(&legacy, "mode,\n        false,");
+        at(&create, "native_checkout_worktree(");
+        at(&create, "CheckoutMode::Sync,\n        true,");
+        for command in [&legacy, &create] {
+            for lookup in ["detect_non_github(", "checkout_source(", "fetch_credentials("] {
+                assert!(!command.contains(lookup), "{lookup} bypasses the shared gate");
+            }
+        }
+        let first_lookup = at(&shared, "detect_non_github(");
+        assert!(at(&shared, "worktree_path_arg(") < first_lookup);
+        assert!(at(&shared, "refuse_ambiguous_worktree_path(path, cfg!(windows))?") < first_lookup);
+        assert!(first_lookup < at(&shared, "checkout_source("));
+        assert!(at(&shared, "checkout_source(") < at(&shared, "fetch_credentials("));
+        at(&shared, "path,\n        mode,\n        create_only,");
     }
 
     /// The force guard: a commit made while the forced retry waits on its lock is
@@ -2443,7 +2575,9 @@ mod tests {
         let err = wt(&fx, "GitLab", &src, &clone, None).await.unwrap_err();
         assert_eq!(
             err.to_string(),
-            format!("invalid argument: {clone} is this repository's main checkout — pick a new folder, or the pull request's own worktree.")
+            format!(
+                "invalid argument: {clone} is this repository's main checkout — pick a new folder, or the pull request's own worktree."
+            )
         );
         assert_eq!(head_ref(&fx.clone).await, "refs/heads/main");
         assert!(own_pins(&fx.clone).await.is_empty());
@@ -2641,7 +2775,9 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             err.to_string(),
-            format!("invalid argument: Only an existing worktree of this repository can be reset to the pull request — {nope} isn't one."),
+            format!(
+                "invalid argument: Only an existing worktree of this repository can be reset to the pull request — {nope} isn't one."
+            ),
             "F5"
         );
     }

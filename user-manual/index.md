@@ -16,4 +16,4 @@ GitEverything 是一个面向 GitLab 评审和 Git worktree 的桌面 AI 工作�
 - **仓库工具**：[Issues 和 Projects](zh-CN/issues-projects.md) · [CI 和 Releases](zh-CN/actions-releases.md) · [Insights 和 Findings](zh-CN/insights-findings.md) · [仓库设置](zh-CN/repo-settings.md)
 - **配置与帮助**：[Agents 和 Automations](zh-CN/agents-automations.md) · [设置和快捷键](zh-CN/settings.md) · [常见问题](zh-CN/troubleshooting.md)
 
-[下载最新正式版](https://github.com/flowforever/GitDesktop/releases/latest)
+[下载最新正式版](https://github.com/flowforever/GitEverything/releases/latest)

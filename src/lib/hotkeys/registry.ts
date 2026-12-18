@@ -68,6 +68,12 @@ export const ACTIONS = [
     defaultBinding: "mod+shift+m",
   },
   {
+    id: "refresh-current-page",
+    label: "Refresh current page",
+    category: "Navigation",
+    defaultBinding: "mod+r",
+  },
+  {
     id: "work-refresh",
     label: "Refresh My Works",
     category: "Navigation",
@@ -1250,7 +1256,7 @@ export const ACTIONS = [
     id: "create-pr",
     label: "Create pull request",
     category: "Pull requests",
-    defaultBinding: "mod+r",
+    defaultBinding: "mod+alt+r",
   },
   {
     id: "create-local-pr",
@@ -1717,12 +1723,5 @@ export const BUILT_IN_KEYS: {
     keys: "Ctrl+Enter",
     what: "Submit a comment from its text box, or a PR or issue create/edit dialog from any field",
     binding: "mod+enter",
-  },
-  // Display-only: "scroll" is no event key, and formatBinding passes it through
-  // as spelled, matching the Settings hint and the guide.
-  {
-    keys: "Ctrl+scroll",
-    what: "Zoom the app in or out",
-    binding: "mod+scroll",
   },
 ];
