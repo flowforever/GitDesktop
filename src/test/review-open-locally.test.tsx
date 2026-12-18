@@ -176,8 +176,8 @@ it("previews the exact local clone and destination and never creates on cancel",
   await missingForkMenu();
   const [options] = m.ask.mock.calls[0];
   const preview = render(options.body);
-  expect(preview.getByText(path)).toBeTruthy();
-  expect(preview.getByText(slash)).toBeTruthy();
+  expect(within(preview.container).getByText(path)).toBeTruthy();
+  expect(within(preview.container).getByText(slash)).toBeTruthy();
   expect(options.confirmLabel).toBe("Create and open in GitEverything");
   expect(m.create).not.toHaveBeenCalled();
   expect(m.open).not.toHaveBeenCalled();
@@ -267,6 +267,7 @@ it("uses Git's main worktree rather than the branch named main", async () => {
   ]);
   const user = show();
   await user.click(screen.getByRole("button", { name: "Open locally" }));
+  expect(await screen.findByText("/dev/primary")).toBeVisible();
   const action = worktreeSection("Main Worktree").getByRole("menuitem", {
     name: /^Open in GitEverything$/,
   });
@@ -274,9 +275,11 @@ it("uses Git's main worktree rather than the branch named main", async () => {
     expect(action.getAttribute("aria-disabled")).not.toBe("true"),
   );
   await user.click(action);
-  expect(m.open).toHaveBeenCalledWith("/dev/primary", expect.any(Function), {
-    tab: "changes",
-  });
+  await vi.waitFor(() =>
+    expect(m.open).toHaveBeenCalledWith("/dev/primary", expect.any(Function), {
+      tab: "changes",
+    }),
+  );
 });
 
 it("shows the missing-clone reason without creating a checkout", async () => {
