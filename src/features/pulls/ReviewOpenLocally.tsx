@@ -383,7 +383,7 @@ export function ReviewOpenLocally(props: Props) {
             Main Worktree
           </DropdownMenuLabel>
           {targets?.main && <WorktreePath path={targets.main.path} />}
-          <div className="ml-6 mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">
+          <div className="ml-6 mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.75rem),1fr))] gap-2">
             <DropdownMenuItem
               className="justify-center rounded-md border border-border bg-muted/50"
               disabled={!targets?.main}
@@ -433,7 +433,7 @@ export function ReviewOpenLocally(props: Props) {
               Not created yet
             </p>
           ) : null}
-          <div className="ml-6 mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">
+          <div className="ml-6 mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.75rem),1fr))] gap-2">
             <DropdownMenuItem
               className="justify-center rounded-md border border-border bg-muted/50"
               disabled={!mrAvailable}
