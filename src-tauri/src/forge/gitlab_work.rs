@@ -394,6 +394,40 @@ enum MyMrReview {
     Lgtm,
 }
 
+fn has_lgtm_line(body: &str) -> bool {
+    // The conversation's LGTM button can append a line to an existing draft.
+    let mut fence: Option<(char, usize)> = None;
+    for line in body.lines() {
+        let trimmed = line.trim_start_matches(' ');
+        if line.len() - trimmed.len() >= 4 || trimmed.starts_with('\t') {
+            continue;
+        }
+        if let Some(mark @ ('`' | '~')) = trimmed.chars().next() {
+            let width = trimmed.chars().take_while(|&ch| ch == mark).count();
+            if width >= 3 {
+                if let Some((open, min_width)) = fence {
+                    if mark == open && width >= min_width && trimmed[width..].trim().is_empty() {
+                        fence = None;
+                    }
+                } else {
+                    fence = Some((mark, width));
+                }
+                continue;
+            }
+        }
+        if fence.is_none()
+            && trimmed
+                .trim_end()
+                .trim_end_matches(['.', '!'])
+                .trim_end()
+                .eq_ignore_ascii_case("LGTM")
+        {
+            return true;
+        }
+    }
+    false
+}
+
 fn my_mr_review(mr: &Value, viewer: &str) -> Option<MyMrReview> {
     let has_approval = mr
         .pointer("/approvedBy/nodes")
@@ -412,12 +446,7 @@ fn my_mr_review(mr: &Value, viewer: &str) -> Option<MyMrReview> {
         .any(|note| {
             note.get("system").and_then(Value::as_bool) == Some(false)
                 && note.pointer("/author/id").and_then(Value::as_str) == Some(viewer)
-                && note.get("body").and_then(Value::as_str).is_some_and(|body| {
-                    body.trim()
-                        .trim_end_matches(['.', '!'])
-                        .trim_end()
-                        .eq_ignore_ascii_case("LGTM")
-                })
+                && note.get("body").and_then(Value::as_str).is_some_and(has_lgtm_line)
         })
         .then_some(MyMrReview::Lgtm)
 }
@@ -966,6 +995,15 @@ pub async fn gitlab_work_todo_done(host: String, id: String) -> AppResult<()> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn lgtm_accepts_the_appended_line_without_matching_quotes_or_code() {
+        assert!(has_lgtm_line("Verified the error path.\n\nLGTM!"));
+        assert!(!has_lgtm_line("Not LGTM\n> LGTM\n    LGTM"));
+        assert!(!has_lgtm_line("```text\nLGTM\n```"));
+        assert!(!has_lgtm_line("~~~~\n~~~\nLGTM\n~~~~"));
+        assert!(has_lgtm_line("```\nexample\n```\nLGTM"));
+    }
 
     #[test]
     fn personal_review_requires_the_same_viewer_and_prefers_formal_approval() {

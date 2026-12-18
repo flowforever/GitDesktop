@@ -1,6 +1,5 @@
 import {
   CalendarBlankIcon,
-  ChatCircleIcon,
   CheckCircleIcon,
   CircleNotchIcon,
   ClockIcon,
@@ -33,22 +32,24 @@ const PIPELINE = {
 export function WorkMrStatus({
   kind,
   status,
+  showName = false,
 }: {
   kind: "pipeline" | "approval";
   status?: WorkMergeRequestStatus;
+  showName?: boolean;
 }) {
   const t = useT();
   const pipeline = status?.pipelineStatus;
-  const name = kind === "pipeline" ? t("Pipeline") : t("Approval");
+  const name = kind === "pipeline" ? t("Pipeline") : t("Approval requirements");
   const presentation =
     kind === "pipeline"
       ? pipeline && Object.hasOwn(PIPELINE, pipeline)
         ? PIPELINE[pipeline as keyof typeof PIPELINE]
         : undefined
       : status?.approved === true
-        ? (["Approved", ShieldCheckIcon, "text-success", false] as const)
+        ? (["Met", ShieldCheckIcon, "text-success", false] as const)
         : status?.approved === false
-          ? (["Not approved", ShieldWarningIcon, "text-warning", true] as const)
+          ? (["Not met", ShieldWarningIcon, "text-warning", true] as const)
           : undefined;
   const [key, Icon, tone, emphasize] = presentation ?? [];
   const label = key ? t(key) : t("Not available");
@@ -64,7 +65,7 @@ export function WorkMrStatus({
         emphasize ? tone : "text-muted-foreground",
       )}
     >
-      <span className="sr-only">{name}: </span>
+      <span className={showName ? undefined : "sr-only"}>{name}: </span>
       {Icon ? (
         <>
           <Icon aria-hidden className={cn("size-3.5 shrink-0", tone)} />
@@ -87,20 +88,13 @@ export function WorkMyReview({
 }) {
   const t = useT();
   if (review !== "approved" && review !== "lgtm") return null;
-  const approved = review === "approved";
-  const label = approved ? t("Approved by me") : "LGTM";
-  const Icon = approved ? ShieldCheckIcon : ChatCircleIcon;
+  const label = t("Reviewed by me");
   return (
     <span
-      title={approved ? label : t("You commented LGTM")}
-      className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded px-1.5 font-medium",
-        approved
-          ? "bg-success/10 text-success"
-          : "bg-muted text-muted-foreground",
-      )}
+      title={t("You approved or commented LGTM")}
+      className="inline-flex shrink-0 items-center gap-1 rounded bg-success/10 px-1.5 font-medium text-success"
     >
-      <Icon aria-hidden className="size-3.5" />
+      <CheckCircleIcon aria-hidden className="size-3.5" />
       {label}
     </span>
   );

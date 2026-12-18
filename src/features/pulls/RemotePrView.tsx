@@ -119,6 +119,7 @@ import {
   ReviewJiraProvider,
   ReviewJiraText,
 } from "@/features/issues/ReviewJiraLinks";
+import { WorkMrStatus, WorkMyReview } from "@/features/mywork/WorkMrStatuses";
 import { ReviewBranchCopy } from "@/features/pulls/ReviewBranchCopy";
 import { PROMOTION_BLOCKS_CHECKOUT } from "@/features/repository/checkout-copy";
 import { TabPanel } from "@/features/repository/TabPanel";
@@ -259,6 +260,7 @@ import {
   useUnrequestChangesPr,
   writeAccessReason,
 } from "@/lib/git/queries";
+import { useGitLabWorkMrStatus } from "@/lib/git/queries/gitlab-work";
 import {
   detectStackOffer,
   isNativeStack,
@@ -1001,6 +1003,15 @@ export function RemotePrView({
   // The rendered details are another PR's placeholder: the loading and offline
   // arms, never a hold (the held PR's details are its own).
   const detailsPlaceholder = details.isPlaceholderData;
+  const myWorkStatus = useGitLabWorkMrStatus(
+    provider === "gitlab" &&
+      panelActive &&
+      section === "conversation" &&
+      !detailsPlaceholder &&
+      details.data?.number === shownNumber
+      ? details.data?.url
+      : undefined,
+  );
   // Every handler that refuses while the rendered PR isn't the selected one reads
   // this, so each of their entry points can hold too rather than sit enabled and
   // do nothing. Declared up here beside `details` because the gates that need it
@@ -4907,6 +4918,7 @@ export function RemotePrView({
                     </>
                   )}
                   <span className="shrink-0 font-mono">{requestMark}</span>
+                  <WorkMyReview review={myWorkStatus?.myReview} />
                 </div>
                 <div
                   aria-label={t(
@@ -5288,6 +5300,15 @@ export function RemotePrView({
                   <ReviewBranchCopy branch={pr.baseRefName} kind="target" />
                 </span>
               </div>
+              {typeof myWorkStatus?.approved === "boolean" && (
+                <div className="mt-2">
+                  <WorkMrStatus
+                    kind="approval"
+                    showName
+                    status={myWorkStatus}
+                  />
+                </div>
+              )}
               <div className="review-workbench-mergeability min-w-0">
                 <PrMergeabilityBanner
                   arm={bannerArm === "clean" ? null : bannerArm}

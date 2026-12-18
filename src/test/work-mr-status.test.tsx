@@ -18,7 +18,7 @@ it("shows pipeline and approval separately", () => {
     </>,
   );
   expect(screen.getByText("Passed")).toBeVisible();
-  expect(screen.getByText("Not approved")).toBeVisible();
+  expect(screen.getByText("Not met")).toBeVisible();
 });
 
 it("renders distinct, unboxed status icons without extra tab stops", () => {
@@ -35,7 +35,7 @@ it("renders distinct, unboxed status icons without extra tab stops", () => {
     </>,
   );
   const failed = screen.getByTitle("Pipeline: Failed");
-  const approved = screen.getByTitle("Approval: Approved");
+  const approved = screen.getByTitle("Approval requirements: Met");
   expect(failed).toHaveClass("text-destructive");
   expect(approved).toHaveClass("text-muted-foreground");
   expect(approved.querySelector("svg")).toHaveClass("text-success");
@@ -58,9 +58,9 @@ it("does not treat an absent status as failed or unapproved", () => {
     </>,
   );
   expect(screen.getByText("Pipeline:")).toBeInTheDocument();
-  expect(screen.getByText("Approval:")).toBeInTheDocument();
+  expect(screen.getByText("Approval requirements:")).toBeInTheDocument();
   expect(screen.getAllByText("Not available")).toHaveLength(2);
-  expect(screen.queryByText("Not approved")).not.toBeInTheDocument();
+  expect(screen.queryByText("Not met")).not.toBeInTheDocument();
 });
 
 it("only fetches batches for visible GitLab merge requests", async () => {
@@ -98,16 +98,15 @@ it("only fetches batches for visible GitLab merge requests", async () => {
   expect(result.current.has(ignoredUrl)).toBe(false);
 });
 
-it("labels my approval and LGTM distinctly and omits an unknown review", () => {
+it("uses the same personal marker for approval and LGTM and hides unknown", () => {
   const view = render(<WorkMyReview />);
   expect(view.container).toBeEmptyDOMElement();
   view.rerender(<WorkMyReview review="lgtm" />);
-  expect(screen.getByText("LGTM")).toHaveAttribute(
+  expect(screen.getByText("Reviewed by me")).toHaveAttribute(
     "title",
-    "You commented LGTM",
+    "You approved or commented LGTM",
   );
-  expect(screen.queryByText("Approved by me")).not.toBeInTheDocument();
   view.rerender(<WorkMyReview review="approved" />);
-  expect(screen.getByText("Approved by me")).toBeVisible();
+  expect(screen.getByText("Reviewed by me")).toBeVisible();
   expect(screen.queryByText("LGTM")).not.toBeInTheDocument();
 });

@@ -1,1 +1,1 @@
-- See your own approval or recent LGTM comment beside the MR number in My Works.
+- My Works and GitLab MR Detail mark merge requests you approved or commented LGTM on as Reviewed by me. Approval requirements remain separate.

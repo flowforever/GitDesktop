@@ -33,6 +33,7 @@ import {
   forgeStatus,
   gitBranches,
 } from "@/lib/git/api";
+import { gitlabWorkMrStatuses } from "@/lib/git/api/gitlab-work";
 import { repoOriginPath, validateRepo } from "@/lib/git/api/repo";
 import { prDetailsOptions, useSetPrDraft } from "@/lib/git/queries";
 import type {
@@ -118,6 +119,11 @@ vi.mock("@/lib/attachments/api", () => ({
 vi.mock("@/lib/jira/store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/jira/store")>()),
   getJiraLink: vi.fn(),
+}));
+
+vi.mock("@/lib/git/api/gitlab-work", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/git/api/gitlab-work")>()),
+  gitlabWorkMrStatuses: vi.fn(async () => []),
 }));
 
 const REPO = "C:/repo";
@@ -685,6 +691,30 @@ describe("RemotePrView MR-wide search", () => {
 });
 
 describe("RemotePrView header disclosure", () => {
+  it("distinguishes my review from unmet approval requirements in MR Detail", async () => {
+    vi.mocked(gitlabWorkMrStatuses).mockResolvedValueOnce([
+      {
+        url: pr().url,
+        pipelineStatus: "success",
+        approved: false,
+        myReview: "lgtm",
+      },
+    ]);
+    mount();
+    const badge = await screen.findByText("Reviewed by me");
+    const heading = screen.getByRole("heading", {
+      name: /Merge request seven/,
+    });
+    const header = heading.closest("header")!;
+    expect(header.querySelector(".review-workbench-crumb")).toContainElement(
+      badge,
+    );
+    expect(
+      within(header).getByTitle("Approval requirements: Not met"),
+    ).toBeVisible();
+    expect(gitlabWorkMrStatuses).toHaveBeenCalledWith([pr().url]);
+  });
+
   it("opens the explicit MR Link toolbar button in the browser", async () => {
     vi.mocked(openUrl).mockClear();
     mount();
