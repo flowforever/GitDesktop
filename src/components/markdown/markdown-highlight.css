@@ -52,3 +52,22 @@
 .markdown-body .hljs-meta {
   color: var(--gd-syn-comment);
 }
+
+.markdown-body .markdown-flowchart {
+  margin-block: 0.625rem;
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--muted);
+}
+.markdown-body .markdown-flowchart-svg {
+  display: block;
+  min-width: min-content;
+  max-width: none;
+  margin-inline: auto;
+  font-family: var(--font-sans);
+}
+.markdown-body .markdown-flowchart-notice {
+  color: var(--muted-foreground);
+}
