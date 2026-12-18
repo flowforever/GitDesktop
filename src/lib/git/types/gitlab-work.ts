@@ -36,4 +36,5 @@ export interface WorkMergeRequestStatus {
   url: string;
   pipelineStatus: string | null;
   approved: boolean | null;
+  myReview?: "approved" | "lgtm" | null;
 }

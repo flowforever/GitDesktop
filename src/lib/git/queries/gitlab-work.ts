@@ -227,6 +227,27 @@ export function useCompleteWorkTodo() {
 }
 
 const MR_STATUS_BATCH_SIZE = 20;
+export const GITLAB_WORK_MR_STATUSES_KEY = [
+  ...GITLAB_WORK_KEY,
+  "mr-statuses",
+] as const;
+
+function workMrStatusOptions(batch: string[]) {
+  return {
+    queryKey: [...GITLAB_WORK_MR_STATUSES_KEY, batch],
+    queryFn: () => api.gitlabWorkMrStatuses(batch),
+    staleTime: 60_000,
+    retry: false,
+  } as const;
+}
+
+export function useGitLabWorkMrStatus(url: string | undefined) {
+  const query = useQuery({
+    ...workMrStatusOptions(url ? [url] : []),
+    enabled: Boolean(url) && !COLD_START_NO_GH,
+  });
+  return query.data?.find((status) => status.url === url);
+}
 
 export function useGitLabWorkMrStatuses(
   items: readonly MyWorkItem[],
@@ -246,11 +267,8 @@ export function useGitLabWorkMrStatuses(
   );
   const pages = useQueries({
     queries: batches.map((batch) => ({
-      queryKey: [...GITLAB_WORK_KEY, "mr-statuses", batch],
-      queryFn: () => api.gitlabWorkMrStatuses(batch),
+      ...workMrStatusOptions(batch),
       enabled: batch.some((url) => visibleUrls.has(url)) && !COLD_START_NO_GH,
-      staleTime: 60_000,
-      retry: false,
     })),
   });
   return new Map<string, WorkMergeRequestStatus>(

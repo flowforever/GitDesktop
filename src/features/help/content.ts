@@ -411,7 +411,9 @@ From a row menu, choose **Use as default Review clone** to pick which checkout n
 use for that remote. **Review default** marks that row; without a choice, the
 first matching checkout in recent-open order is used.
 
-The GitLab MR list in **My Works** shows **Pipeline** and **Approval**. In a
+**Reviewed by me** marks your approval or recent comment with an LGTM line
+in My Works and GitLab MR Detail. **Approval requirements** shows the MR's
+formal status separately. The GitLab MR list also shows **Pipeline**. In a
 narrow window the icon-and-text statuses move under the title. A dash means the status
 is unavailable, not failed or unapproved.
 

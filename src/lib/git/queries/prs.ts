@@ -36,6 +36,7 @@ import {
   keepPreviousDataForRepo,
   repoKeys,
 } from "./core";
+import { GITLAB_WORK_MR_STATUSES_KEY } from "./gitlab-work";
 import {
   useMutationCacheSnapshot,
   useOptimisticCacheMutation,
@@ -1297,6 +1298,10 @@ function useOptimisticCreateCommentMutation<TData>(
           args.body,
           commentIdsBeforePost.get(args) ?? null,
         );
+      if (kind === "pr" && !args.asBot)
+        void queryClient.invalidateQueries({
+          queryKey: GITLAB_WORK_MR_STATUSES_KEY,
+        });
       void invalidateRepoAfterWrite(queryClient, repo);
     },
     mutationKey,
