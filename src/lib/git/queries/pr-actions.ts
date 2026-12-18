@@ -29,6 +29,7 @@ import type {
 } from "../types";
 import { ghAccountsOptions } from "./accounts";
 import { invalidateRepoAfterWrite, repoKeys } from "./core";
+import { GITLAB_WORK_MR_STATUSES_KEY } from "./gitlab-work";
 import {
   invalidateProjectBoards,
   useMutationCacheSnapshot,
@@ -155,7 +156,10 @@ export function useApprovePr(repo: string, lens: RemoteLens) {
   return useRepoMutation(
     repo,
     (number: number) => api.forgePrApprove(repo, number, lens),
-    { identity: prWriteKey("approve", repo) },
+    {
+      identity: prWriteKey("approve", repo),
+      invalidateAfter: [GITLAB_WORK_MR_STATUSES_KEY],
+    },
   );
 }
 
@@ -240,7 +244,10 @@ export function useUnapprovePr(repo: string) {
   return useRepoMutation(
     repo,
     (number: number) => api.forgePrUnapprove(repo, number),
-    { identity: prWriteKey("unapprove", repo) },
+    {
+      identity: prWriteKey("unapprove", repo),
+      invalidateAfter: [GITLAB_WORK_MR_STATUSES_KEY],
+    },
   );
 }
 
@@ -252,7 +259,10 @@ export function useRequestChangesPr(repo: string, lens: RemoteLens) {
     repo,
     (args: { number: number; body: string }) =>
       api.forgePrRequestChanges(repo, args.number, args.body, lens),
-    { identity: prWriteKey("request-changes", repo) },
+    {
+      identity: prWriteKey("request-changes", repo),
+      invalidateAfter: [GITLAB_WORK_MR_STATUSES_KEY],
+    },
   );
 }
 

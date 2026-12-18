@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, renderHook, screen, waitFor } from "@testing-library/react";
 import { type ReactNode } from "react";
 import { expect, it, vi } from "vitest";
-import { WorkMrStatus } from "@/features/mywork/WorkMrStatuses";
+import { WorkMrStatus, WorkMyReview } from "@/features/mywork/WorkMrStatuses";
 import { useGitLabWorkMrStatuses } from "@/lib/git/queries/gitlab-work";
 import type { MyWorkItem } from "@/lib/git/types";
 import { installTransport } from "@/lib/transport";
@@ -96,4 +96,18 @@ it("only fetches batches for visible GitLab merge requests", async () => {
     urls: [url],
   });
   expect(result.current.has(ignoredUrl)).toBe(false);
+});
+
+it("labels my approval and LGTM distinctly and omits an unknown review", () => {
+  const view = render(<WorkMyReview />);
+  expect(view.container).toBeEmptyDOMElement();
+  view.rerender(<WorkMyReview review="lgtm" />);
+  expect(screen.getByText("LGTM")).toHaveAttribute(
+    "title",
+    "You commented LGTM",
+  );
+  expect(screen.queryByText("Approved by me")).not.toBeInTheDocument();
+  view.rerender(<WorkMyReview review="approved" />);
+  expect(screen.getByText("Approved by me")).toBeVisible();
+  expect(screen.queryByText("LGTM")).not.toBeInTheDocument();
 });

@@ -694,6 +694,8 @@ export const zhCN = {
   Text: "文本",
   "Loading image preview…": "正在加载图片预览…",
   "Image preview unavailable": "无法预览这张图片",
+  "Approved by me": "我已审批",
+  "You commented LGTM": "你评论了 LGTM",
   "Not approved": "未批准",
   Approved: "已批准",
   Approval: "审批",

@@ -132,7 +132,7 @@ import { TeamLabelsDialog } from "./TeamLabelsDialog";
 import { WatchMrDialog } from "./WatchMrDialog";
 import type { WorkQueueFlyoutHost } from "./WorkDocumentBar";
 import { WorkItemAuthor, WorkItemLabels } from "./WorkItemMetadata";
-import { WorkMrStatus } from "./WorkMrStatuses";
+import { WorkMrStatus, WorkMyReview } from "./WorkMrStatuses";
 import { WorkTodosList } from "./WorkTodosList";
 import { NO_CUSTOM_WORK_FILTERS, workQueueItems } from "./work-categories";
 import {
@@ -2132,6 +2132,9 @@ function MyWorkRow({
               {item.isPullRequest ? "!" : "#"}
               {item.number}
             </span>
+            {supportsMrStatuses && (
+              <WorkMyReview review={mrStatusInfo?.myReview} />
+            )}
             <WorkItemLabels
               item={item}
               className="flex-nowrap overflow-hidden [&_[data-slot=badge]]:rounded-[4px]"

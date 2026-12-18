@@ -10,6 +10,10 @@ The repository tab opens directly to the search and filter toolbar.
 
 The GitLab MR list in **My Works** shows **Pipeline** and **Approval**. Each status uses an icon and short text. In a narrow window both appear under the MR title. A dash means GitLab did not provide that status or the MR has no head pipeline; it does not mean failed or unapproved.
 
+**Approved by me** marks your current formal approval. **LGTM** marks a recent
+standalone LGTM comment from your account. If both apply, you see the approval
+marker. These marks do not change the merge status.
+
 Before the search box, choose **Open**, **Merged**, or **Closed** to filter an MR queue. **Closed** lists MRs closed without merging, including watched MRs in your personal queue. It does not change the Issues or To-dos queues.
 
 **Repo → Merge Requests** is scoped to the selected project. Filter by state, title/number, author, label, or available remote/local scope. The current **Open**, **Merged**, or **Closed** filter is highlighted and marked with a check. **Mine** here means assigned to you or requesting your review, not authored by you. GitHub-only review filters and genuine-fork controls appear only where supported.

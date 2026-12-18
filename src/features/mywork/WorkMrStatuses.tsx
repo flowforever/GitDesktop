@@ -1,5 +1,6 @@
 import {
   CalendarBlankIcon,
+  ChatCircleIcon,
   CheckCircleIcon,
   CircleNotchIcon,
   ClockIcon,
@@ -75,6 +76,32 @@ export function WorkMrStatus({
           <span className="sr-only">{label}</span>
         </>
       )}
+    </span>
+  );
+}
+
+export function WorkMyReview({
+  review,
+}: {
+  review?: WorkMergeRequestStatus["myReview"];
+}) {
+  const t = useT();
+  if (review !== "approved" && review !== "lgtm") return null;
+  const approved = review === "approved";
+  const label = approved ? t("Approved by me") : "LGTM";
+  const Icon = approved ? ShieldCheckIcon : ChatCircleIcon;
+  return (
+    <span
+      title={approved ? label : t("You commented LGTM")}
+      className={cn(
+        "inline-flex shrink-0 items-center gap-1 rounded px-1.5 font-medium",
+        approved
+          ? "bg-success/10 text-success"
+          : "bg-muted text-muted-foreground",
+      )}
+    >
+      <Icon aria-hidden className="size-3.5" />
+      {label}
     </span>
   );
 }

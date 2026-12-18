@@ -384,14 +384,56 @@ pub struct WorkMergeRequestStatus {
     url: String,
     pipeline_status: Option<String>,
     approved: Option<bool>,
+    my_review: Option<MyMrReview>,
 }
 
-fn mr_status_query(targets: &[(&str, WatchTarget)]) -> String {
+#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+enum MyMrReview {
+    Approved,
+    Lgtm,
+}
+
+fn my_mr_review(mr: &Value, viewer: &str) -> Option<MyMrReview> {
+    let has_approval = mr
+        .pointer("/approvedBy/nodes")
+        .and_then(Value::as_array)
+        .is_some_and(|nodes| {
+            nodes
+                .iter()
+                .any(|user| user.get("id").and_then(Value::as_str) == Some(viewer))
+        });
+    if has_approval {
+        return Some(MyMrReview::Approved);
+    }
+    mr.pointer("/notes/nodes")
+        .and_then(Value::as_array)?
+        .iter()
+        .any(|note| {
+            note.get("system").and_then(Value::as_bool) == Some(false)
+                && note.pointer("/author/id").and_then(Value::as_str) == Some(viewer)
+                && note.get("body").and_then(Value::as_str).is_some_and(|body| {
+                    body.trim()
+                        .trim_end_matches(['.', '!'])
+                        .trim_end()
+                        .eq_ignore_ascii_case("LGTM")
+                })
+        })
+        .then_some(MyMrReview::Lgtm)
+}
+
+fn mr_status_query(targets: &[(&str, WatchTarget)], personal: bool) -> String {
     let mut fields = String::new();
+    let personal_fields = if personal {
+        fields.push_str("currentUser { id } ");
+        "approvedBy(first: 30) { nodes { id } } notes(last: 30, filter: ONLY_COMMENTS) { nodes { author { id } system body } }"
+    } else {
+        ""
+    };
     for (index, (_, target)) in targets.iter().enumerate() {
         let path = Value::String(target.project.clone());
         fields.push_str(&format!(
-            "slot{index}: project(fullPath: {path}) {{ fullPath mergeRequest(iid: \"{}\") {{ iid approved headPipeline {{ status }} }} }} ",
+            "slot{index}: project(fullPath: {path}) {{ fullPath mergeRequest(iid: \"{}\") {{ iid approved headPipeline {{ status }} {personal_fields} }} }} ",
             target.iid
         ));
     }
@@ -405,6 +447,11 @@ fn parse_mr_statuses(
     let Some(data) = response.get("data").and_then(Value::as_object) else {
         return Vec::new();
     };
+    let viewer = data
+        .get("currentUser")
+        .and_then(|user| user.get("id"))
+        .and_then(Value::as_str)
+        .filter(|id| !id.is_empty());
     targets
         .iter()
         .enumerate()
@@ -425,6 +472,7 @@ fn parse_mr_statuses(
                     .and_then(Value::as_str)
                     .map(str::to_ascii_lowercase),
                 approved: mr.get("approved").and_then(Value::as_bool),
+                my_review: viewer.and_then(|id| my_mr_review(mr, id)),
             })
         })
         .collect()
@@ -454,28 +502,45 @@ pub async fn gitlab_work_mr_statuses(urls: Vec<String>) -> AppResult<Vec<WorkMer
                 .push((url, target));
         }
     }
-    let batches: Vec<_> = batches.into_iter().collect();
+    // Bound the number of note bodies per request and keep the same global
+    // concurrency limit even when the visible rows span multiple hosts.
+    let groups: Vec<_> = batches
+        .iter()
+        .flat_map(|(host, targets)| targets.chunks(4).map(move |group| (host, group)))
+        .collect();
     let mut result = Vec::new();
-    for batch in batches.chunks(CONCURRENCY) {
-        for statuses in futures_join_all(batch.iter().map(|(host, targets)| async move {
-            let query = format!("query={}", mr_status_query(targets));
-            let Ok(out) = glab::run_glab_api_for_host(
-                host,
-                &["graphql", "-f", &query],
-                glab::GLAB_NETWORK_TIMEOUT,
-            )
-            .await
-            else {
-                return Vec::new();
-            };
-            serde_json::from_str::<Value>(&out.stdout_lossy())
-                .map(|response| parse_mr_statuses(&response, targets))
-                .unwrap_or_default()
-        })).await {
-            result.extend(statuses);
-        }
+    for batch in groups.chunks(CONCURRENCY) {
+        let outcomes = futures_join_all(batch.iter().map(|&(host, group)| async move {
+            match fetch_mr_statuses(host, group, true).await {
+                Some(rows) => rows,
+                // Optional fields may be absent on older GitLab versions.
+                None => fetch_mr_statuses(host, group, false).await.unwrap_or_default(),
+            }
+        }))
+        .await;
+        result.extend(outcomes.into_iter().flatten());
     }
     Ok(result)
+}
+
+async fn fetch_mr_statuses(
+    host: &str,
+    targets: &[(&str, WatchTarget)],
+    personal: bool,
+) -> Option<Vec<WorkMergeRequestStatus>> {
+    let query = format!("query={}", mr_status_query(targets, personal));
+    let out = glab::run_glab_api_for_host(
+        host,
+        &["graphql", "-f", &query],
+        glab::GLAB_NETWORK_TIMEOUT,
+    )
+    .await
+    .ok()?;
+    let response: Value = serde_json::from_str(&out.stdout_lossy()).ok()?;
+    if !response.get("data").is_some_and(Value::is_object) {
+        return None;
+    }
+    Some(parse_mr_statuses(&response, targets))
 }
 
 async fn read_json(host: &str, endpoint: &str) -> AppResult<Value> {
@@ -903,6 +968,31 @@ pub async fn gitlab_work_todo_done(host: String, id: String) -> AppResult<()> {
 mod tests {
 
     #[test]
+    fn personal_review_requires_the_same_viewer_and_prefers_formal_approval() {
+        let mut mr = json!({
+            "approved": true,
+            "approvedBy": {"nodes": [{"id": "other"}]},
+            "notes": {"nodes": [
+                {"author": {"id": "other"}, "body": "LGTM", "system": false},
+                {"author": {"id": "me"}, "body": "LGTM", "system": true},
+                {"author": {"id": "me"}, "body": "Not LGTM", "system": false},
+                {"author": {"id": "me"}, "body": "> LGTM", "system": false},
+                {"author": {"id": "me"}, "body": "LGTM if fixed", "system": false}
+            ]}
+        });
+        assert_eq!(my_mr_review(&mr, "me"), None);
+        assert_eq!(my_mr_review(&mr, "other"), Some(MyMrReview::Approved));
+        mr["notes"]["nodes"].as_array_mut().unwrap().push(json!({
+            "author": {"id": "me"}, "body": " lGtM! ", "system": false
+        }));
+        assert_eq!(my_mr_review(&mr, "me"), Some(MyMrReview::Lgtm));
+        mr["approvedBy"]["nodes"].as_array_mut().unwrap().push(json!({"id": "me"}));
+        mr["approved"] = json!(false);
+        assert_eq!(my_mr_review(&mr, "me"), Some(MyMrReview::Approved));
+        assert_eq!(my_mr_review(&mr, "missing"), None);
+    }
+
+    #[test]
     fn mr_status_query_uses_validated_targets_and_parses_only_matching_results() {
         let first = "https://git.example.com/team/alpha/-/merge_requests/5";
         let second = "https://git.example.com/team/beta/-/merge_requests/5";
@@ -911,7 +1001,7 @@ mod tests {
             (first, watch_target(first, &hosts).unwrap()),
             (second, watch_target(second, &hosts).unwrap()),
         ];
-        let query = mr_status_query(&targets);
+        let query = mr_status_query(&targets, true);
         assert!(query.contains("slot0: project(fullPath: \"team/alpha\")"));
         assert!(query.contains("slot1: project(fullPath: \"team/beta\")"));
         assert!(query.contains("headPipeline { status }"));
@@ -923,7 +1013,7 @@ mod tests {
             "errors": [{"message": "a partial response"}]
         }), &targets);
         assert_eq!(rows, vec![WorkMergeRequestStatus {
-            url: first.into(), pipeline_status: Some("success".into()), approved: Some(false),
+            url: first.into(), pipeline_status: Some("success".into()), approved: Some(false), my_review: None,
         }]);
         let unknown = parse_mr_statuses(&json!({"data": {
             "slot0": {"fullPath": "team/alpha", "mergeRequest": {"iid": "5", "approved": null, "headPipeline": null}}

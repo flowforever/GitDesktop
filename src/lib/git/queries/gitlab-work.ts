@@ -227,6 +227,10 @@ export function useCompleteWorkTodo() {
 }
 
 const MR_STATUS_BATCH_SIZE = 20;
+export const GITLAB_WORK_MR_STATUSES_KEY = [
+  ...GITLAB_WORK_KEY,
+  "mr-statuses",
+] as const;
 
 export function useGitLabWorkMrStatuses(
   items: readonly MyWorkItem[],
@@ -246,7 +250,7 @@ export function useGitLabWorkMrStatuses(
   );
   const pages = useQueries({
     queries: batches.map((batch) => ({
-      queryKey: [...GITLAB_WORK_KEY, "mr-statuses", batch],
+      queryKey: [...GITLAB_WORK_MR_STATUSES_KEY, batch],
       queryFn: () => api.gitlabWorkMrStatuses(batch),
       enabled: batch.some((url) => visibleUrls.has(url)) && !COLD_START_NO_GH,
       staleTime: 60_000,
