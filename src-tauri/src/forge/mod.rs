@@ -898,7 +898,7 @@ pub async fn forge_bb_step_logs(repo_path: String, log_ref: String) -> AppResult
 
 /// Connect a Jira account for a site: normalize + validate the site, validate the
 /// (site, email, token) triple via `GET /rest/api/3/myself` BEFORE persisting (nothing
-/// stored on failure), then keep email/token in the keyring under `forge/<site>/*`.
+/// stored on failure), then encrypt the Jira credential locally.
 /// Returns the account info; the token is never returned.
 #[tauri::command]
 pub async fn jira_set_account(
@@ -909,25 +909,14 @@ pub async fn jira_set_account(
     jira::set_account(&site, &email, &token).await
 }
 
-/// Connect a Jira account for a site by REUSING the stored Bitbucket credentials
-/// (Bitbucket Cloud shares the Atlassian API-token mechanism). Runs Rust-side because
-/// tokens never cross IPC — the frontend can't read the Bitbucket token to pass it to
-/// `jira_set_account`. Validates via `/myself` before persisting under the site host;
-/// a 403 gets reuse-specific copy pointing at manual entry. The token is never returned.
-#[tauri::command]
-pub async fn jira_set_account_from_bitbucket(site: String) -> AppResult<jira::JiraAccountInfo> {
-    jira::set_account_from_bitbucket(&site).await
-}
-
-/// The stored Jira account for a site (email only) — a keyring existence read (no
+/// The stored Jira account for a site (email only) — a local vault lookup (no
 /// network). `None` when no token is stored.
 #[tauri::command]
 pub async fn jira_account(site: String) -> AppResult<Option<jira::JiraStoredAccount>> {
     jira::account(&site).await
 }
 
-/// Disconnect the Jira account for a site (delete both keyring entries; a missing entry
-/// is tolerated).
+/// Disconnect the Jira account for a site (delete the encrypted local credential).
 #[tauri::command]
 pub async fn jira_clear_account(site: String) -> AppResult<()> {
     jira::clear_account(&site).await

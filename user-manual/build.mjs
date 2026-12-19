@@ -6,8 +6,8 @@ import { sections } from "./navigation.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const dist = join(root, "dist");
-const release = "https://github.com/flowforever/GitDesktop/releases/latest";
-const source = "https://github.com/flowforever/GitDesktop";
+const release = "https://github.com/flowforever/GitEverything/releases/latest";
+const source = "https://github.com/flowforever/GitEverything";
 const copy = {
   zh: {
     lang: "zh-CN",

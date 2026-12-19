@@ -7,6 +7,7 @@ on:
       - ".github/PREVIEW-UPDATES.md"
       - ".github/FORK-STABLE-RELEASE.md"
       - ".github/scripts/fork-stable-release*.mjs"
+      - ".github/scripts/flowforever-release-repository.mjs"
       - ".github/workflows/fork-stable-release.yml"
       - ".github/scripts/check-preview-signature.sh"
       - ".github/scripts/check-preview-macos-dmg.sh"

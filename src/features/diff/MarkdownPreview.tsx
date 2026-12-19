@@ -22,6 +22,7 @@ import {
 import { presentError } from "@/lib/error-summary";
 import { decodeBase64Utf8 } from "@/lib/git/api";
 import { useFileAtRev } from "@/lib/git/queries";
+import { useT } from "@/lib/i18n/runtime";
 import { isAppError } from "@/lib/tauri/invoke";
 import { DiffPlaceholder } from "./DiffPlaceholder";
 import type { DiffContentRevs } from "./DiffSurface";
@@ -105,6 +106,7 @@ export function MarkdownDocPreview({
    *  unless the working tree really is that side — `null` reads the checkout. */
   revs: DiffContentRevs;
 }) {
+  const t = useT();
   const hasNew = revs.newRev !== undefined;
   const hasOld = revs.oldRev !== undefined;
   const newQ = useFileAtRev(repoPath, revs.newRev ?? null, filePath, hasNew);
@@ -296,6 +298,12 @@ export function MarkdownDocPreview({
             on that version: the same text at another one needs a fresh body,
             not one whose images an earlier load already rewrote. */}
         <Markdown
+          flowcharts={{
+            diagramLabel: t("Mermaid flowchart"),
+            sourceNotice: t(
+              "This diagram could not be rendered. Showing source.",
+            ),
+          }}
           key={JSON.stringify([repoPath, imageRev, imageBaseDir])}
           repoImages={{
             repoPath,

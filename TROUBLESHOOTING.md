@@ -1,6 +1,6 @@
 # GitEverything troubleshooting
 
-Start with the [illustrated user manual](https://flowforever.github.io/GitDesktop/en/troubleshooting/) ([简体中文](https://flowforever.github.io/GitDesktop/zh-CN/troubleshooting/)). These instructions apply to the formal release of the flowforever fork, not to upstream GitDesktop builds.
+Start with the [illustrated user manual](https://flowforever.github.io/GitEverything/en/troubleshooting/) ([简体中文](https://flowforever.github.io/GitEverything/zh-CN/troubleshooting/)). These instructions apply to the formal release of the flowforever fork, not to upstream GitDesktop builds.
 
 ## An update check fails
 
@@ -14,7 +14,7 @@ curl -fsSL --max-time 10 -o /dev/null \
   https://github.com/flowforever/GitDesktop/releases/latest/download/fork-stable.json
 ```
 
-A successful curl request does not prove the app used the same networking settings. Older versions show a generic failure message and may not expose the underlying updater error. For immediate recovery, download the correct stable installer from [GitEverything Releases](https://github.com/flowforever/GitDesktop/releases/latest).
+A successful curl request does not prove the app used the same networking settings. Older versions show a generic failure message and may not expose the underlying updater error. For immediate recovery, download the correct stable installer from [GitEverything Releases](https://github.com/flowforever/GitEverything/releases/latest).
 
 ## The app exits unexpectedly
 

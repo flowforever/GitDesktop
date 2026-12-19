@@ -3621,14 +3621,20 @@ pub async fn diff_pr(
             "GitLab returned changes for a different comparison".into(),
         ));
     }
+    Ok(bounded_mr_diff(&mr.changes, 2_000_000))
+}
+
+fn bounded_mr_diff(changes: &[GlabChange], limit: usize) -> String {
     let mut diff = String::new();
-    for c in &mr.changes {
-        diff.push_str(&reconstruct_file_diff(c));
+    for change in changes {
+        let section = reconstruct_file_diff(change);
+        // Never expose a partially cut hunk as if it were the complete file.
+        // Leave omitted sections eligible for on-demand snapshot comparison.
+        if section.len() <= limit - diff.len() {
+            diff.push_str(&section);
+        }
     }
-    // Cap to match the GitHub path (`gh_pr_diff`), so a pathologically large MR
-    // can't blow up the diff viewer.
-    let (text, _) = crate::git::diff::truncate_at_char_boundary(diff, 2_000_000);
-    Ok(text)
+    diff
 }
 
 /// Validate a commit sha before it's interpolated into an API path — a hex value
@@ -18936,6 +18942,26 @@ mod tests {
         // `---` separator are real content, not file headers — both must count.
         let diff = "@@ -1,2 +1,2 @@\n+++added\n---\n context\n";
         assert_eq!(count_diff_lines(diff), (1, 1));
+    }
+
+    #[test]
+    fn bounded_mr_diff_never_cuts_a_section_and_keeps_later_small_files() {
+        let change = |path: &str, text: String| GlabChange {
+            old_path: path.into(),
+            new_path: path.into(),
+            diff: text,
+            ..Default::default()
+        };
+        let first = change("first.txt", "@@ -1 +1 @@\n-a\n+b\n".into());
+        let large = change("large.txt", format!("@@ -1 +1 @@\n-a\n+{}\n", "x".repeat(300)));
+        let late = change("late.txt", "@@ -1 +1 @@\n-c\n+d\n".into());
+        let expected = format!(
+            "{}{}",
+            reconstruct_file_diff(&first),
+            reconstruct_file_diff(&late)
+        );
+        let limit = expected.len();
+        assert_eq!(bounded_mr_diff(&[first, large, late], limit), expected);
     }
 
     #[test]

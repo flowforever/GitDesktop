@@ -159,3 +159,32 @@ export function resolveReviewDefinition(
   // Retry with missing immutable blobs before using any provisional answer.
   return { read: [...read], targets: read.size ? [] : targets };
 }
+
+export function readReviewSymbols(path: string, text: string) {
+  const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+  const symbols: { name: string; line: number }[] = [];
+  const visit = (node: ts.Node) => {
+    if (symbols.length >= 10000) return;
+    if (
+      ts.isFunctionDeclaration(node) ||
+      ts.isClassDeclaration(node) ||
+      ts.isInterfaceDeclaration(node) ||
+      ts.isTypeAliasDeclaration(node) ||
+      ts.isEnumDeclaration(node) ||
+      ts.isMethodDeclaration(node) ||
+      ts.isVariableDeclaration(node)
+    ) {
+      const name = node.name;
+      if (name && ts.isIdentifier(name)) {
+        symbols.push({
+          name: name.text,
+          line:
+            file.getLineAndCharacterOfPosition(name.getStart(file)).line + 1,
+        });
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return symbols;
+}

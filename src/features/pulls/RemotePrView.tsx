@@ -119,6 +119,7 @@ import {
   ReviewJiraProvider,
   ReviewJiraText,
 } from "@/features/issues/ReviewJiraLinks";
+import { WorkMrStatus, WorkMyReview } from "@/features/mywork/WorkMrStatuses";
 import { ReviewBranchCopy } from "@/features/pulls/ReviewBranchCopy";
 import { PROMOTION_BLOCKS_CHECKOUT } from "@/features/repository/checkout-copy";
 import { TabPanel } from "@/features/repository/TabPanel";
@@ -259,6 +260,7 @@ import {
   useUnrequestChangesPr,
   writeAccessReason,
 } from "@/lib/git/queries";
+import { useGitLabWorkMrStatus } from "@/lib/git/queries/gitlab-work";
 import {
   detectStackOffer,
   isNativeStack,
@@ -370,6 +372,7 @@ import {
 } from "./ResolveRemotePrView";
 import { ReviewComposer } from "./ReviewComposer";
 import { ReviewersPopover, userRefHint } from "./ReviewersPopover";
+import { ReviewOpenLocally } from "./ReviewOpenLocally";
 import { ReviewThreadsBlock, type SuggestionApply } from "./ReviewThreads";
 import { repoReviewDocument } from "./repo-review-document";
 import { GitLabReviewUrl } from "./review-comment-link";
@@ -1000,6 +1003,15 @@ export function RemotePrView({
   // The rendered details are another PR's placeholder: the loading and offline
   // arms, never a hold (the held PR's details are its own).
   const detailsPlaceholder = details.isPlaceholderData;
+  const myWorkStatus = useGitLabWorkMrStatus(
+    provider === "gitlab" &&
+      panelActive &&
+      section === "conversation" &&
+      !detailsPlaceholder &&
+      details.data?.number === shownNumber
+      ? details.data?.url
+      : undefined,
+  );
   // Every handler that refuses while the rendered PR isn't the selected one reads
   // this, so each of their entry points can hold too rather than sit enabled and
   // do nothing. Declared up here beside `details` because the gates that need it
@@ -3485,6 +3497,24 @@ export function RemotePrView({
     composerHold: conversationHold.composer,
   });
 
+  useHotkeyAction(
+    "refresh-current-page",
+    () => {
+      // Refresh the selected MR, not any previous MR held on screen while it
+      // loads. The existing revision gate protects the visible diff and drafts.
+      const options = { cancelRefetch: false };
+      void targetDetails.refetch(options);
+      void targetThreads.refetch(options);
+      if (section === "conversation" && provider)
+        void targetTimeline.refetch(options);
+      if (!missingComparison) void targetDiff.refetch(options);
+      if (shownNumber !== number) return;
+      if (canAutoMerge && isOpenPr) void mergeState.refetch(options);
+      if (isOpenPr && !mergeability.isFetching) mergeability.retry();
+    },
+    isSelectedPr && repoTab === "pulls",
+  );
+
   const quietRefreshFailed =
     (missingComparison && !details.isFetching) ||
     refreshFailed(details) ||
@@ -4715,13 +4745,6 @@ export function RemotePrView({
 
   const chrome = (
     <>
-      <DegradedListNotice
-        noun={`this ${prNoun}`}
-        degraded={!retainedDocument && detailPane === "content-degraded"}
-        message={detailNotice}
-        onRetry={detailFailed ? () => details.refetch() : undefined}
-        className="shrink-0 border-b px-4 py-1.5"
-      />
       <nav aria-label={t("Review sections")} className="review-workbench-nav">
         <div className="review-workbench-nav-tabs">{sectionTabs}</div>
         {retainedDocument && (
@@ -4809,45 +4832,73 @@ export function RemotePrView({
             return true;
           }}
         />
-        <div className="review-workbench-nav-meta">
-          {pr.author && (
-            <span
-              className="review-workbench-nav-author"
-              title={displayLogin(pr.author)}
-            >
-              <UserIcon aria-hidden className="size-3.5 shrink-0" />
-              <span className="truncate">
-                {provider === "bitbucket" ? "" : "@"}
-                {displayLogin(pr.author).replace(/^@/, "")}
-              </span>
-            </span>
-          )}
-          <span className="review-workbench-nav-branches font-mono">
-            <ReviewBranchCopy branch={pr.headRefName} kind="source" />
-            <ArrowRightIcon aria-label="into" className="size-3 shrink-0" />
-            <ReviewBranchCopy branch={pr.baseRefName} kind="target" />
-          </span>
-          <Button
-            variant="ghost"
-            size="xs"
-            className="review-workbench-mr-link"
-            title={`Open this ${prNoun} in your browser`}
-            onClick={() => openUrl(pr.url)}
-          >
-            <ArrowSquareOutIcon data-icon="inline-start" />
-            <span>{provider === "gitlab" ? "MR Link" : "PR Link"}</span>
-          </Button>
-          {pr.url && (
-            <CopyIconButton
-              text={pr.url}
-              label={t(provider === "gitlab" ? "Copy MR Link" : "Copy PR Link")}
-              toast={t("Link copied")}
-              className="shrink-0"
+        <div className="review-workbench-nav-actions">
+          {chatIdentity && provider && !detailsStale && (
+            <ReviewOpenLocally
+              identity={chatIdentity}
+              url={pr.url}
+              provider={provider}
+              repoPath={repoPath}
+              recents={settings.data?.recentRepos ?? []}
+              lens={lens}
+              headRefName={pr.headRefName}
+              headRepositoryOwner={pr.headRepositoryOwner}
+              crossRepository={pr.crossRepository}
+              headSha={fileHeadSha}
+              canCreate={canCheckout && isOpen && !checkoutRunning}
             />
           )}
+          <div className="review-workbench-link-group">
+            <Button
+              variant="ghost"
+              size="xs"
+              className="review-workbench-mr-link"
+              title={`Open this ${prNoun} in your browser`}
+              onClick={() => openUrl(pr.url)}
+            >
+              <ArrowSquareOutIcon data-icon="inline-start" />
+              <span>{provider === "gitlab" ? "MR Link" : "PR Link"}</span>
+            </Button>
+            {pr.url && (
+              <CopyIconButton
+                text={pr.url}
+                label={t(
+                  provider === "gitlab" ? "Copy MR Link" : "Copy PR Link",
+                )}
+                toast={t("Link copied")}
+                className="shrink-0"
+              />
+            )}
+          </div>
         </div>
         <div ref={setChatExpandHost} className="review-workbench-chat-toggle" />
       </nav>
+      <div className="review-workbench-nav-meta">
+        {pr.author && (
+          <span
+            className="review-workbench-nav-author"
+            title={displayLogin(pr.author)}
+          >
+            <UserIcon aria-hidden className="size-3.5 shrink-0" />
+            <span className="truncate">
+              {provider === "bitbucket" ? "" : "@"}
+              {displayLogin(pr.author).replace(/^@/, "")}
+            </span>
+          </span>
+        )}
+        <span className="review-workbench-nav-branches font-mono">
+          <ReviewBranchCopy branch={pr.headRefName} kind="source" />
+          <ArrowRightIcon aria-label="into" className="size-3 shrink-0" />
+          <ReviewBranchCopy branch={pr.baseRefName} kind="target" />
+        </span>
+      </div>
+      <DegradedListNotice
+        noun={`this ${prNoun}`}
+        degraded={!retainedDocument && detailPane === "content-degraded"}
+        message={detailNotice}
+        onRetry={detailFailed ? () => details.refetch() : undefined}
+        className="shrink-0 border-b px-4 py-1.5"
+      />
     </>
   );
 
@@ -4867,6 +4918,7 @@ export function RemotePrView({
                     </>
                   )}
                   <span className="shrink-0 font-mono">{requestMark}</span>
+                  <WorkMyReview review={myWorkStatus?.myReview} />
                 </div>
                 <div
                   aria-label={t(
@@ -5200,20 +5252,6 @@ export function RemotePrView({
                       </DisabledReasonButton>
                     )}
                   </div>
-                  <Button
-                    variant="outline"
-                    size="xs"
-                    onClick={() => openUrl(pr.url)}
-                    title={
-                      hostName
-                        ? `Open this ${prNoun} on ${hostName}`
-                        : `Open this ${prNoun} in your browser`
-                    }
-                    className="cursor-pointer"
-                  >
-                    <ArrowSquareOutIcon data-icon="inline-start" />
-                    {hostName ?? OPEN_IN_BROWSER}
-                  </Button>
                 </div>
               </div>
               <DetailTitleRow
@@ -5262,6 +5300,15 @@ export function RemotePrView({
                   <ReviewBranchCopy branch={pr.baseRefName} kind="target" />
                 </span>
               </div>
+              {typeof myWorkStatus?.approved === "boolean" && (
+                <div className="mt-2">
+                  <WorkMrStatus
+                    kind="approval"
+                    showName
+                    status={myWorkStatus}
+                  />
+                </div>
+              )}
               <div className="review-workbench-mergeability min-w-0">
                 <PrMergeabilityBanner
                   arm={bannerArm === "clean" ? null : bannerArm}

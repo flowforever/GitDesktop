@@ -15,7 +15,7 @@ export interface JiraAccountInfo {
   email: string;
 }
 
-/** The stored account for a site (fast keyring check, no network); `null` when
+/** The stored account for a site (local vault check, no network); `null` when
  *  no credential is saved for that site. */
 export interface JiraStoredAccount {
   email: string;

@@ -331,7 +331,8 @@ describe("non-code MR Diff provenance", () => {
       name: "missing GitLab patch",
       text: "",
       isBinary: false,
-      message: "This file’s diff wasn’t loaded with the merge request.",
+      message: "Loading both file versions…",
+      pending: true,
     },
     {
       name: "header-only",
@@ -341,7 +342,7 @@ describe("non-code MR Diff provenance", () => {
     },
   ])(
     "keeps a file identity on a $name normal Diff arm",
-    async ({ text, isBinary, message }) => {
+    async ({ text, isBinary, message, pending = false }) => {
       const view = setup();
       render(
         <PrFilesPane
@@ -366,8 +367,25 @@ describe("non-code MR Diff provenance", () => {
       );
       expect(painted).not.toBeNull();
       expect(painted).toHaveAttribute("data-diff-file-path", PATH);
-      expect(painted).toHaveAttribute("data-diff-head-sha", HEAD);
-      expect(painted).not.toHaveAttribute("data-diff-context-pending", "true");
+      if (pending) {
+        expect(painted).toHaveAttribute("data-diff-context-pending", "true");
+        expect(painted).not.toHaveAttribute("data-diff-head-sha");
+        await waitFor(() =>
+          expect(gitPrSnapshotComparison).toHaveBeenCalledWith(
+            REPO,
+            7,
+            HEAD,
+            PATH,
+            "origin",
+          ),
+        );
+      } else {
+        expect(painted).toHaveAttribute("data-diff-head-sha", HEAD);
+        expect(painted).not.toHaveAttribute(
+          "data-diff-context-pending",
+          "true",
+        );
+      }
     },
   );
 

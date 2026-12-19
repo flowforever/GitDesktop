@@ -1,7 +1,7 @@
 /**
  * The app-wide GUI zoom controller: one level, persisted in settings, applied
  * through the webview's zoom factor, changed by the three zoom actions, zoom
- * in's Shift/numpad aliases, Ctrl/Cmd+wheel, the zoom toast's Reset action and
+ * in's Shift/numpad aliases, the zoom toast's Reset action and
  * the Settings control. Native webview zoom stays off (tauri.conf.json leaves
  * zoomHotkeysEnabled unset), so these are the only zoom paths. React-free: no
  * hooks, no JSX.
@@ -46,7 +46,7 @@ import {
   ZOOM_MIN,
 } from "./steps";
 
-export type ZoomSource = "settings" | "action" | "wheel";
+export type ZoomSource = "settings" | "action";
 
 export interface ZoomState {
   /** The APPLIED level; below the saved one while the monitor can't fit it. */
@@ -65,11 +65,6 @@ const TOAST_MS = 2000;
  *  to it from then on. Its close callbacks retire the id; this margin backs
  *  them up for a step landing before the callback has run. */
 const TOAST_FRESH_MARGIN_MS = 250;
-const WHEEL_PERSIST_MS = 300;
-const WHEEL_IDLE_MS = 250;
-/** Pixel wheel delta per step: one WebView2 notch (100, or 100/zoom up to 200%)
- *  is one step, while trackpad deltas accumulate. */
-const WHEEL_STEP_PX = 50;
 const MONITOR_DEBOUNCE_MS = 200;
 /** Shift+= on US layouts and numpad add, which report "+" as the key. */
 const ZOOM_IN_ALIASES = new Set(["mod+shift++", "mod++"]);
@@ -126,7 +121,7 @@ let placementTries = 0;
 // below the minimum. A platform that refuses it (an X11 tiling WM) answers with
 // a configure, so a pass: none grows again until the size or target moves.
 let refusedGrow: { size: Size; min: Size } | null = null;
-// Zoom writes not yet settled; with persistLanded and the pending wheel write,
+// Zoom writes not yet settled; with persistLanded,
 // tells the reconcile whether any user choice since launch can still reach the
 // disk.
 let writesInFlight = 0;
@@ -137,9 +132,6 @@ let toastAt = Number.NEGATIVE_INFINITY;
 let toastNamesMax = false;
 const PINCH_EVENTS = ["gesturestart", "gesturechange", "gestureend"] as const;
 let controlDown = false;
-let wheelRemainder = 0;
-let wheelIdleTimer: ReturnType<typeof setTimeout> | undefined;
-let wheelPersistTimer: ReturnType<typeof setTimeout> | undefined;
 let monitorTimer: ReturnType<typeof setTimeout> | undefined;
 let teardown: Array<() => void> = [];
 
@@ -583,25 +575,6 @@ function writeSaved(): void {
   );
 }
 
-function flushWheelPersist(): void {
-  if (wheelPersistTimer === undefined) return;
-  clearTimeout(wheelPersistTimer);
-  wheelPersistTimer = undefined;
-  writeSaved();
-}
-
-function persist(source: ZoomSource): void {
-  if (source !== "wheel") {
-    writeSaved();
-    return;
-  }
-  clearTimeout(wheelPersistTimer);
-  wheelPersistTimer = setTimeout(() => {
-    wheelPersistTimer = undefined;
-    writeSaved();
-  }, WHEEL_PERSIST_MS);
-}
-
 function currentToastId(): string {
   return `${TOAST_ID}-${toastSeq}`;
 }
@@ -652,8 +625,6 @@ function limitSuffix(level: number): string {
 }
 
 function commit(level: number, source: ZoomSource): void {
-  // The final value always lands: a pending wheel write goes out before this one.
-  if (source !== "wheel") flushWheelPersist();
   const unchanged = reconciled && level === saved && level === state.level;
   if (!unchanged) {
     generation++;
@@ -661,7 +632,7 @@ function commit(level: number, source: ZoomSource): void {
     writeMirror(level);
     patchCachedZoom(level);
     if (setState(level, state.max)) applyLevel(level);
-    persist(source);
+    writeSaved();
   }
   if (source !== "settings") showToast(level);
   else dismissToast();
@@ -756,8 +727,7 @@ export function initZoom(): void {
       if (!persistLanded) lastPersisted = settings.zoom;
       // A user change made while this read was in flight wins while it can
       // still reach the disk; once every one failed, the disk's value stands.
-      const choicePending =
-        persistLanded || writesInFlight > 0 || wheelPersistTimer !== undefined;
+      const choicePending = persistLanded || writesInFlight > 0;
       if (gen !== generation && choicePending) return;
       const savedMoved = settings.zoom !== saved;
       saved = settings.zoom;
@@ -873,33 +843,10 @@ function onWheel(e: WheelEvent): void {
   if (!isModWheel(e)) return;
   e.preventDefault();
   if (isPinchWheel(e, controlDown)) return;
-  // Over a multi-select list the gesture scrolls, leaving the zoom
-  // accumulation alone.
+  // Keep modified scrolling in lists that use the same key to select rows.
   const list =
     e.target instanceof Element ? e.target.closest(MULTISELECT_LIST) : null;
-  if (list) {
-    scrollList(e, e.target as Element, list);
-    return;
-  }
-  clearTimeout(wheelIdleTimer);
-  wheelIdleTimer = setTimeout(() => {
-    wheelRemainder = 0;
-  }, WHEEL_IDLE_MS);
-  let direction: 1 | -1 | 0 = 0;
-  if (e.deltaMode >= 1) {
-    direction = e.deltaY < 0 ? 1 : e.deltaY > 0 ? -1 : 0;
-  } else {
-    // A reversal starts a fresh accumulation rather than unwinding the old one.
-    if (e.deltaY * wheelRemainder < 0) wheelRemainder = 0;
-    wheelRemainder += e.deltaY;
-    if (Math.abs(wheelRemainder) >= WHEEL_STEP_PX) {
-      direction = wheelRemainder < 0 ? 1 : -1;
-    }
-  }
-  if (direction === 0) return;
-  // Any step, line and page mode included, starts a fresh accumulation.
-  wheelRemainder = 0;
-  stepZoom(direction, "wheel");
+  if (list) scrollList(e, e.target as Element, list);
 }
 
 function onAliasKeyDown(e: KeyboardEvent): void {
@@ -935,11 +882,7 @@ export function __zoomWorkAreaForTests(): Area | null {
 export function __resetZoomForTests(): void {
   for (const undo of teardown) undo();
   teardown = [];
-  clearTimeout(wheelIdleTimer);
-  clearTimeout(wheelPersistTimer);
   clearTimeout(monitorTimer);
-  wheelIdleTimer = undefined;
-  wheelPersistTimer = undefined;
   monitorTimer = undefined;
   initialized = false;
   state = { level: ZOOM_DEFAULT, max: ZOOM_HARD_MAX, saved: ZOOM_DEFAULT };
@@ -963,7 +906,6 @@ export function __resetZoomForTests(): void {
   toastSeq = 0;
   toastAt = Number.NEGATIVE_INFINITY;
   toastNamesMax = false;
-  wheelRemainder = 0;
   resetControl();
   listeners.clear();
   document.documentElement.style.removeProperty("--gd-chrome-zoom");

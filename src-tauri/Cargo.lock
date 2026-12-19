@@ -1596,6 +1596,7 @@ dependencies = [
  "os_info",
  "portable-pty",
  "reqwest 0.13.4",
+ "ring",
  "rmcp",
  "serde",
  "serde-saphyr",
@@ -1620,6 +1621,7 @@ dependencies = [
  "uuid",
  "windows-sys 0.61.2",
  "winreg 0.56.0",
+ "zeroize",
 ]
 
 [[package]]

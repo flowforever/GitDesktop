@@ -2,6 +2,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState } from "react";
+import { useOpenWorktree } from "@/features/repository/useOpenRepoByPath";
 import { hasParkedWrites } from "@/lib/parked-writes";
 import { queryClient } from "@/lib/query-client";
 import { useUiStore } from "@/lib/stores/ui";
@@ -17,6 +18,7 @@ import {
   forgetDetachedWindow,
   hydrateReview,
   REVIEW_LINK_DOCUMENT,
+  REVIEW_OPEN_LOCAL_WORKTREE,
   type ReviewSnapshot,
   rememberDetachedReview,
   useDetachedReviews,
@@ -166,6 +168,7 @@ export function relinquishMainReview(id: string): Promise<boolean> {
 }
 
 export function useReviewWindows() {
+  const openWorktree = useOpenWorktree();
   const [ready, setReady] = useState(false);
   const [moving, setMoving] = useState<string | null>(null);
   const busy = useRef(false);
@@ -175,6 +178,13 @@ export function useReviewWindows() {
     if (!isTauri()) return;
     let live = true;
     const registrations = [
+      listen<string>(REVIEW_OPEN_LOCAL_WORKTREE, ({ payload }) => {
+        if (!live || typeof payload !== "string" || !payload) return;
+        void openWorktree(payload, () => live, {
+          tab: "changes",
+          onApplied: () => void getCurrentWindow().setFocus().catch(toastError),
+        });
+      }),
       listen<MrDocument>(REVIEW_LINK_DOCUMENT, ({ payload }) => {
         if (!live || focusDetachedReview(documentId(payload))) return;
         void getCurrentWindow().setFocus().catch(toastError);
@@ -206,7 +216,7 @@ export function useReviewWindows() {
       for (const registration of registrations)
         void registration.then((off) => off()).catch(() => undefined);
     };
-  }, []);
+  }, [openWorktree]);
 
   async function detach(id: string) {
     if (!ready || busy.current || focusDetachedReview(id)) return;

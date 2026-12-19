@@ -1,0 +1,1 @@
+- **Open the GitEverything manual and release notes at their new addresses.** The app now uses the renamed GitHub repository and its bilingual manual. Installed versions still use the same signed update channel.

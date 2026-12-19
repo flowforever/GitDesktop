@@ -17,6 +17,10 @@ import { presentError } from "@/lib/error-summary";
 import { hasChordModifier } from "@/lib/hotkeys/binding";
 import { useT } from "@/lib/i18n/runtime";
 import { jiraBrowserUrl } from "@/lib/jira/connection";
+import {
+  jiraCredentialScope,
+  useJiraCredentialScope,
+} from "@/lib/jira/credential-scope";
 import { useJiraProjectCatalogs } from "@/lib/jira/project-catalog";
 import { useJiraIssue } from "@/lib/jira/queries";
 import {
@@ -79,6 +83,7 @@ type Selection = {
   site: string;
   key: string;
   parentTrail: string[];
+  credentialRevision: string;
   requestIdentity: string;
   anchor: HTMLAnchorElement;
 };
@@ -114,8 +119,8 @@ export function ReviewJiraProvider({
   } | null>(null);
   function resize(width: number, height: number) {
     setSize({
-      width: Math.max(260, Math.min(width, window.innerWidth - 24)),
-      height: Math.max(185, Math.min(height, window.innerHeight - 24)),
+      width: Math.min(Math.max(260, width), window.innerWidth - 24),
+      height: Math.min(Math.max(185, height), window.innerHeight - 24),
     });
   }
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -149,8 +154,11 @@ export function ReviewJiraProvider({
   }, [clearTimer, close]);
 
   const link = selected ? resolve(selected.key) : null;
+  const scope = useJiraCredentialScope(link?.siteHost ?? "");
   const key =
     selected &&
+    scope.phase === "active" &&
+    selected.credentialRevision === scope.revision &&
     selected.anchor.isConnected &&
     selected.site === link?.siteHost &&
     selected.requestIdentity === requestIdentity
@@ -203,16 +211,26 @@ export function ReviewJiraProvider({
             if (mode === "pointer") pointer.current = anchor;
             else focus.current = anchor;
             clearTimer();
-            if (active.current === anchor && selected?.anchor === anchor)
+            const credential = jiraCredentialScope(site);
+            if (credential.phase !== "active") return;
+            if (
+              active.current === anchor &&
+              selected?.anchor === anchor &&
+              selected.credentialRevision === credential.revision
+            )
               return;
             active.current = anchor;
             const show = () => {
               timer.current = null;
-              if (anchor.isConnected)
+              if (
+                anchor.isConnected &&
+                jiraCredentialScope(site).revision === credential.revision
+              )
                 setSelected({
                   site,
                   key,
                   parentTrail: [],
+                  credentialRevision: credential.revision,
                   requestIdentity,
                   anchor,
                 });
@@ -261,7 +279,7 @@ export function ReviewJiraProvider({
                 ref={popup}
                 style={size ?? undefined}
                 aria-labelledby={titleId}
-                className="flex max-h-(--available-height) w-[27.5rem] max-w-[min(calc(100vw-1.5rem),var(--available-width))] flex-col rounded-xl border bg-popover text-popover-foreground shadow-lg"
+                className="flex h-[min(75dvh,30rem)] max-h-[min(calc(100dvh-1.5rem),var(--available-height))] w-[40rem] max-w-[min(calc(100dvw-1.5rem),var(--available-width))] flex-col rounded-xl border bg-popover text-popover-foreground shadow-lg"
                 onPointerEnter={() => {
                   pointer.current = selected.anchor;
                   clearTimer();
@@ -364,10 +382,7 @@ export function ReviewJiraProvider({
                 </header>
                 <div
                   key={key}
-                  className={cn(
-                    "mx-4 min-h-0 flex-1 overflow-auto overscroll-contain border-t py-3 text-xs",
-                    !size && "max-h-[min(42vh,22rem)]",
-                  )}
+                  className="mx-4 min-h-0 flex-1 overflow-auto overscroll-contain border-t py-3 text-xs"
                 >
                   {pending && (
                     <p role="status" className="text-muted-foreground">

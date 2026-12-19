@@ -1,5 +1,7 @@
 # Repo 工作台
 
+按 **⌘R / Ctrl+R** 刷新当前 Repo 数据，不重载应用，也不会执行 Git Fetch。
+
 ![从 Tools 打开 Customize Tabs，自定义固定工具](../assets/screenshots/tools-customize.webp)
 
 从 **Repositories** 选中仓库后，顶部固定显示 **Changes、History、Merge Requests、Worktrees**。要换项目，从顶栏的 **Repositories** 或已打开的仓库 Tab 切换。项目页顶栏的 worktree 选择器用于切换检出目录。关联 worktree 只显示当前分支；回到主工作区才可切换分支。

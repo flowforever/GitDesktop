@@ -409,8 +409,8 @@ export interface AppSettings {
   darkTheme: DarkTheme;
   /** Interface language, applied independently from the bulk settings draft. */
   uiLanguage: LanguagePreference;
-  /** GUI zoom level, one of ZOOM_STEPS (Settings → Appearance, the zoom actions,
-   *  Ctrl/Cmd+wheel). Applied outside the bulk settings form (apply-on-change),
+  /** GUI zoom level, one of ZOOM_STEPS (Settings → Appearance or the zoom actions).
+   *  Applied outside the bulk settings form (apply-on-change),
    *  like theme; the window may apply a lower level when the monitor cannot fit it. */
   zoom: number;
   diffViewMode: (typeof DIFF_VIEW_MODES)[number];

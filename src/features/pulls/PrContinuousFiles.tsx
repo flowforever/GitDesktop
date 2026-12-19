@@ -81,6 +81,7 @@ type FileRow = {
   temporary?: boolean;
   additions?: number;
   deletions?: number;
+  statsUnknown?: boolean;
 };
 
 const STICKY_INSET = 4;
@@ -115,6 +116,7 @@ type FilesProps = {
   rows: readonly FileRow[];
   active: string | null;
   jump: ContinuousFileJump | null;
+  stickyInset?: number;
   follow: boolean;
   enabled: boolean;
   scrollRef: RefObject<HTMLDivElement | null>;
@@ -212,6 +214,7 @@ function PrFileFlow({
   active,
   jump,
   follow,
+  stickyInset = STICKY_INSET,
   enabled,
   scrollRef,
   onVisible,
@@ -259,10 +262,10 @@ function PrFileFlow({
         host.scrollTop +
         target.getBoundingClientRect().top -
         host.getBoundingClientRect().top -
-        STICKY_INSET,
+        stickyInset,
       behavior: "instant",
     });
-  }, [keyboardArrival, scrollRef]);
+  }, [keyboardArrival, scrollRef, stickyInset]);
   const visible = useEffectEvent((path: string) => {
     if (enabled && path !== active) onVisible(path);
   });
@@ -339,7 +342,7 @@ function PrFileFlow({
     const distance = () =>
       target.getBoundingClientRect().top -
       host.getBoundingClientRect().top -
-      STICKY_INSET;
+      stickyInset;
     const reduced = window.matchMedia?.(
       "(prefers-reduced-motion: reduce)",
     ).matches;
@@ -384,7 +387,7 @@ function PrFileFlow({
       cancelAnimationFrame(frame);
       timers.forEach(clearTimeout);
     };
-  }, [active, jump, order, scrollRef]);
+  }, [active, jump, order, scrollRef, stickyInset]);
 
   useLayoutEffect(() => {
     const host = scrollRef.current;
@@ -394,10 +397,10 @@ function PrFileFlow({
       host.scrollTop +=
         target.getBoundingClientRect().top -
         host.getBoundingClientRect().top -
-        STICKY_INSET;
+        stickyInset;
     }
     committed.current = -1;
-  }, [active, scrollRef]);
+  }, [active, scrollRef, stickyInset]);
 
   useLayoutEffect(() => {
     if (previousFollow.current === follow) return;
@@ -409,9 +412,9 @@ function PrFileFlow({
       host.scrollTop +=
         node.getBoundingClientRect().top -
         host.getBoundingClientRect().top -
-        STICKY_INSET;
+        stickyInset;
     }
-  }, [active, follow, scrollRef]);
+  }, [active, follow, scrollRef, stickyInset]);
 
   useEffect(() => {
     const host = scrollRef.current;
@@ -443,7 +446,7 @@ function PrFileFlow({
         if (path) visible(path);
         return;
       }
-      const top = host.getBoundingClientRect().top + STICKY_INSET + 1;
+      const top = host.getBoundingClientRect().top + stickyInset + 1;
       let lo = 0;
       let hi = nodes.length;
       while (lo < hi) {
@@ -471,7 +474,7 @@ function PrFileFlow({
       host.removeEventListener("pointerdown", cancel);
       host.removeEventListener("keydown", cancel);
     };
-  }, [scrollRef]);
+  }, [scrollRef, stickyInset]);
 
   function scrollToChange(path: string, target: HTMLElement) {
     const host = scrollRef.current;
@@ -491,7 +494,7 @@ function PrFileFlow({
       (line.height - host.clientHeight + stickyHeight) / 2;
     // Centering the first change of a file can otherwise put the previous
     // file above the sticky line, which makes it the active file.
-    const top = host.scrollTop + Math.max(firstTop - STICKY_INSET, center);
+    const top = host.scrollTop + Math.max(firstTop - stickyInset, center);
     // At the scroll limit, a short last card normally takes over. Keep this
     // explicit within-file jump anchored, just like a jump to a file header.
     lock.current = { path, until: performance.now() + 850 };
@@ -512,7 +515,7 @@ function PrFileFlow({
       style={
         {
           "--review-file-min": `${viewport}px`,
-          "--review-sticky-inset": `${STICKY_INSET}px`,
+          "--review-sticky-inset": `${stickyInset}px`,
         } as CSSProperties
       }
       onFocusCapture={(event) => {
@@ -631,6 +634,13 @@ function ReviewFileHeader({
             <XIcon aria-hidden />
           </Button>
         </>
+      ) : row.statsUnknown ? (
+        <span
+          aria-label={t("Diff line counts unavailable")}
+          className="text-xs text-muted-foreground"
+        >
+          —
+        </span>
       ) : !row.sideLabel ||
         row.additions !== undefined ||
         row.deletions !== undefined ? (

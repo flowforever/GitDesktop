@@ -33,6 +33,7 @@ import {
   forgeStatus,
   gitBranches,
 } from "@/lib/git/api";
+import { gitlabWorkMrStatuses } from "@/lib/git/api/gitlab-work";
 import { repoOriginPath, validateRepo } from "@/lib/git/api/repo";
 import { prDetailsOptions, useSetPrDraft } from "@/lib/git/queries";
 import type {
@@ -118,6 +119,11 @@ vi.mock("@/lib/attachments/api", () => ({
 vi.mock("@/lib/jira/store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/jira/store")>()),
   getJiraLink: vi.fn(),
+}));
+
+vi.mock("@/lib/git/api/gitlab-work", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/git/api/gitlab-work")>()),
+  gitlabWorkMrStatuses: vi.fn(async () => []),
 }));
 
 const REPO = "C:/repo";
@@ -685,6 +691,30 @@ describe("RemotePrView MR-wide search", () => {
 });
 
 describe("RemotePrView header disclosure", () => {
+  it("distinguishes my review from unmet approval requirements in MR Detail", async () => {
+    vi.mocked(gitlabWorkMrStatuses).mockResolvedValueOnce([
+      {
+        url: pr().url,
+        pipelineStatus: "success",
+        approved: false,
+        myReview: "lgtm",
+      },
+    ]);
+    mount();
+    const badge = await screen.findByText("Reviewed by me");
+    const heading = screen.getByRole("heading", {
+      name: /Merge request seven/,
+    });
+    const header = heading.closest("header")!;
+    expect(header.querySelector(".review-workbench-crumb")).toContainElement(
+      badge,
+    );
+    expect(
+      within(header).getByTitle("Approval requirements: Not met"),
+    ).toBeVisible();
+    expect(gitlabWorkMrStatuses).toHaveBeenCalledWith([pr().url]);
+  });
+
   it("opens the explicit MR Link toolbar button in the browser", async () => {
     vi.mocked(openUrl).mockClear();
     mount();
@@ -759,9 +789,20 @@ describe("RemotePrView header disclosure", () => {
     );
     expect(changes.parentElement).not.toContainElement(button("MR Link"));
     expect(navigation).toContainElement(button("MR Link"));
-    expect(navigation).toHaveTextContent("@someone");
-    expect(navigation).toHaveTextContent("feat");
-    expect(navigation).toHaveTextContent("main");
+    expect(navigation).toContainElement(button("Copy MR Link"));
+    const openLocally = within(navigation).getByRole("button", {
+      name: "Open locally",
+    });
+    expect(openLocally.nextElementSibling).toContainElement(button("MR Link"));
+    const metadata = navigation.nextElementSibling as HTMLElement;
+    expect(metadata).toHaveClass("review-workbench-nav-meta");
+    expect(metadata).toHaveTextContent("@someone");
+    expect(metadata).toHaveTextContent("feat");
+    expect(metadata).toHaveTextContent("main");
+    for (const name of ["Copy source branch name", "Copy target branch name"]) {
+      expect(within(metadata).getByRole("button", { name })).toBeVisible();
+      expect(within(navigation).queryByRole("button", { name })).toBeNull();
+    }
     const scroller = header.closest('[data-slot="scroll-area-viewport"]');
     expect(scroller).not.toBeNull();
     expect(actions.closest('[data-slot="scroll-area-viewport"]')).toBe(
@@ -777,7 +818,8 @@ describe("RemotePrView header disclosure", () => {
     });
     expect(row).toContainElement(button("Close"));
     expect(row).toContainElement(actions);
-    expect(row).toContainElement(button("GitLab"));
+    expect(navigation).toContainElement(button("MR Link"));
+    expect(screen.queryByRole("button", { name: "GitLab" })).toBeNull();
     expect(heading).toHaveTextContent(/^Merge request seven$/);
     expect(header).toHaveTextContent("owner / repo");
     expect(header).toHaveTextContent("!7");
@@ -899,8 +941,8 @@ describe("RemotePrView header disclosure", () => {
       expect(actions).toContainElement(control);
       expect(header).toContainElement(control);
     }
-    expect(header).toContainElement(button("GitLab"));
-    expect(actions).toContainElement(button("GitLab"));
+    expect(header).not.toContainElement(button("MR Link"));
+    expect(screen.queryByRole("button", { name: "GitLab" })).toBeNull();
     expect(actions).not.toContainElement(button("Find in review section"));
     expect(
       screen.getByRole("navigation", { name: "Review sections" }),

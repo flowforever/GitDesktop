@@ -101,7 +101,7 @@ test("installer config fails closed before building when the protected key is mi
     encoding: "utf8",
     env: {
       ...process.env,
-      GITHUB_REPOSITORY: "flowforever/GitDesktop",
+      GITHUB_REPOSITORY: "flowforever/GitDesktop", GITHUB_REPOSITORY_ID: "1460836179",
       GITHUB_REF: "refs/heads/master",
       GITHUB_EVENT_NAME: "workflow_dispatch",
       GITHUB_SHA: "a".repeat(40),
@@ -140,7 +140,7 @@ test("manual publishing plan refuses missing notes before querying GitHub", (t) 
     encoding: "utf8",
     env: {
       ...process.env,
-      GITHUB_REPOSITORY: "flowforever/GitDesktop",
+      GITHUB_REPOSITORY: "flowforever/GitDesktop", GITHUB_REPOSITORY_ID: "1460836179",
       GITHUB_REF: "refs/heads/master",
       GITHUB_EVENT_NAME: "workflow_dispatch",
       GITHUB_SHA: base,
@@ -259,6 +259,10 @@ test("automatic dispatch skips unchanged/docs-only ranges and pins the selected 
   const output = join(cwd, "outputs");
   writeFileSync(helper, `#!/bin/sh
 case "$*" in
+  *repos/"$GITHUB_REPOSITORY"/*) ;;
+  *) exit 92;;
+esac
+case "$*" in
   *actions/workflows/*) if [ -n "$MOCK_EARLIER_RUN" ]; then echo "$MOCK_EARLIER_RUN"; fi;;
   *releases/latest*) echo '{"draft":false,"prerelease":false,"tag_name":"${tag}"}';;
   *commits/${tag}*) echo '${base}';;
@@ -267,7 +271,7 @@ case "$*" in
 esac
 `, { mode: 0o700 });
   const env = { ...process.env, PATH: `${cwd}:${process.env.PATH}`,
-    GITHUB_REPOSITORY: "flowforever/GitDesktop", GITHUB_REF: "refs/heads/master",
+    GITHUB_REPOSITORY: "flowforever/GitDesktop", GITHUB_REPOSITORY_ID: "1460836179", GITHUB_REF: "refs/heads/master",
     GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_SHA: base, GITHUB_OUTPUT: output,
     GITHUB_ACTOR_ID: "1191872", GITHUB_RUN_ID: "300",
     FORK_STABLE_AUTOMATIC: "true", FORK_STABLE_RELEASE_SLOT: "2026-12-11T12:11+08:00" };
@@ -285,10 +289,17 @@ esac
   execFileSync(process.execPath, [entry, "plan"], { cwd, env });
   assert.equal(readFileSync(output, "utf8"), `release=true\ncommit=${sha}\nversion=0.15.21\nbase_tag=${tag}\n`);
   rmSync(output);
+  execFileSync(process.execPath, [entry, "plan"], { cwd, env: {
+    ...env, GITHUB_REPOSITORY: "flowforever/GitEverything",
+  } });
+  assert.equal(readFileSync(output, "utf8"), `release=true\ncommit=${sha}\nversion=0.15.21\nbase_tag=${tag}\n`);
+  rmSync(output);
   execFileSync(process.execPath, [entry, "plan"], { cwd, env: { ...env, MOCK_EARLIER_RUN: "299" } });
   assert.equal(readFileSync(output, "utf8"), "release=false\n");
   for (const override of [
     { GITHUB_ACTOR_ID: "42" },
+    { GITHUB_REPOSITORY_ID: "42" },
+    { GITHUB_REPOSITORY: "another-owner/GitEverything" },
     { FORK_STABLE_RELEASE_SLOT: "2026-02-30T12:11+08:00" },
     { FORK_STABLE_RELEASE_SLOT: "2026-12-11T13:11+08:00" },
     { GITHUB_EVENT_NAME: "schedule" },
@@ -320,4 +331,20 @@ test("release workflow is dispatch-only and requires exact-source CI for both mo
   assert.match(workflow, /if: >-\n\s+\$\{\{ !cancelled\(\) && needs\.plan\.result == 'success' && needs\.plan\.outputs\.release == 'true' &&\n\s+needs\.verify-source\.result == 'success' \}\}/);
   assert.doesNotMatch(workflow, /needs\.verify-source\.result == 'skipped'/);
   assert.match(workflow, /inputs\.automatic \|\| \(inputs\.publish && inputs\.accept_os_signing_status\)/);
+});
+
+test("the renamed release job still generates the exact legacy updater URLs", () => {
+  const module = new URL("./fork-stable-release.mjs", import.meta.url);
+  const out = execFileSync(process.execPath, ["--input-type=module", "-e", `
+    import { repository, endpoint, manifestFor } from ${JSON.stringify(module.href)};
+    console.log(JSON.stringify({ repository, endpoint, feed: manifestFor(
+      "0.15.99", ${JSON.stringify(signatures)}, ${JSON.stringify(date)},
+    ) }));
+  `], { encoding: "utf8", env: { ...process.env, GITHUB_REPOSITORY: "flowforever/GitEverything" } });
+  const result = JSON.parse(out);
+  assert.equal(result.repository, "flowforever/GitEverything");
+  assert.equal(result.endpoint, "https://github.com/flowforever/GitDesktop/releases/latest/download/fork-stable.json");
+  for (const { url } of Object.values(result.feed.platforms)) {
+    assert.match(url, /^https:\/\/github\.com\/flowforever\/GitDesktop\/releases\/download\/fork-v0\.15\.99\//);
+  }
 });

@@ -86,10 +86,16 @@ export async function updateJiraCatalog(
       await reloadRaw();
       const store = await getStore();
       return writeWithRollback(store, async () => {
-        await store.set(
-          CATALOG_KEY,
-          readCatalog(update(await getJiraCatalog())),
-        );
+        const previous = await getJiraCatalog();
+        const next = readCatalog(update(previous));
+        for (const connection of previous.connections) {
+          const updated = next.connections.find(
+            (c) => c.site === connection.site,
+          );
+          if (!updated || updated.revision !== connection.revision)
+            await store.delete(projectCatalogStorageKey(connection.site));
+        }
+        await store.set(CATALOG_KEY, next);
         await store.save();
       });
     }),
@@ -242,7 +248,7 @@ export async function setJiraLink(
   });
 }
 
-/** Remove `repo`'s Jira link (does NOT clear the keyring credential — the site
+/** Remove `repo`'s Jira link (does NOT clear the local Jira credential — the site
  *  account may serve other repos). */
 export async function clearJiraLink(repo: string): Promise<void> {
   return serialize(async () => {

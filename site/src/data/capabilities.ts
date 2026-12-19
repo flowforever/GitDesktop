@@ -662,7 +662,7 @@ export const capabilities: Capability[] = [
   {
     group: "Repository & workspace",
     label:
-      "My works — five GitLab categories in a sidebar, repository-grouped MRs, Open / Merged / Closed filters, author, pipeline and approval status, native Todos and complete MR detail tabs",
+      "My works — five GitLab categories in a sidebar, repository-grouped MRs, Open / Merged / Closed filters, author, pipeline and approval requirements, shared personal review marks in the list and MR detail, native Todos and complete MR detail tabs",
     ai: false,
     highlight: true,
   },
@@ -805,7 +805,7 @@ export const capabilities: Capability[] = [
   {
     group: "Repository & workspace",
     label:
-      "Interface zoom — 80–200% (capped to what your display fits), from the keyboard, Ctrl/⌘+scroll or a Settings stepper with one-press Reset",
+      "Interface zoom — 80–200% (capped to what your display fits), from the keyboard or a Settings stepper with one-press Reset",
   },
 
   // — Admin & settings —

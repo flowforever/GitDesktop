@@ -437,7 +437,7 @@ describe("GitEverything stable title-bar updates", () => {
       dialog.getByRole("button", { name: "Open GitHub Releases" }),
     );
     expect(openUrl).toHaveBeenCalledWith(
-      "https://github.com/flowforever/GitDesktop/releases",
+      "https://github.com/flowforever/GitEverything/releases",
     );
     await user.click(
       dialog.getByRole("button", { name: "Retry loading release notes" }),
@@ -470,7 +470,7 @@ describe("GitEverything stable title-bar updates", () => {
     });
     const fetch = vi.fn().mockResolvedValue(new Response("", { status: 403 }));
     vi.stubGlobal("fetch", fetch);
-    const url = "https://github.com/flowforever/GitDesktop/releases";
+    const url = "https://github.com/flowforever/GitEverything/releases";
     const entry = (version: string, encodedBody: string) =>
       `<entry><link rel="alternate" href="${url}/tag/fork-v${version}"/><content type="html">${encodedBody}</content></entry>`;
     httpFetch.mockResolvedValueOnce(

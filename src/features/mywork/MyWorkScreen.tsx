@@ -132,7 +132,7 @@ import { TeamLabelsDialog } from "./TeamLabelsDialog";
 import { WatchMrDialog } from "./WatchMrDialog";
 import type { WorkQueueFlyoutHost } from "./WorkDocumentBar";
 import { WorkItemAuthor, WorkItemLabels } from "./WorkItemMetadata";
-import { WorkMrStatus } from "./WorkMrStatuses";
+import { WorkMrStatus, WorkMyReview } from "./WorkMrStatuses";
 import { WorkTodosList } from "./WorkTodosList";
 import { NO_CUSTOM_WORK_FILTERS, workQueueItems } from "./work-categories";
 import {
@@ -158,7 +158,7 @@ const WORK_ROW_COLUMNS =
   "grid grid-cols-[minmax(0,1fr)_minmax(3.5rem,13%)_minmax(4rem,14%)_1rem] @min-[40rem]/work-list:grid-cols-[minmax(0,1fr)_minmax(5rem,16%)_minmax(4.25rem,12%)_minmax(5rem,15%)_1rem]";
 
 const WORK_MR_ROW_COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_minmax(3.5rem,13%)_minmax(4rem,14%)_1rem] @min-[40rem]/work-list:grid-cols-[minmax(0,1fr)_minmax(5rem,16%)_minmax(4.25rem,12%)_minmax(5rem,15%)_1rem] @min-[50rem]/work-list:grid-cols-[minmax(0,1fr)_minmax(5rem,13%)_minmax(4.25rem,9%)_5.5rem_6.5rem_minmax(4rem,10%)_1rem]";
+  "grid grid-cols-[minmax(0,1fr)_minmax(3.5rem,13%)_minmax(4rem,14%)_1rem] @min-[40rem]/work-list:grid-cols-[minmax(0,1fr)_minmax(5rem,16%)_minmax(4.25rem,12%)_minmax(5rem,15%)_1rem] @min-[50rem]/work-list:grid-cols-[minmax(0,1fr)_minmax(5rem,13%)_minmax(4.25rem,9%)_5.5rem_8rem_minmax(4rem,10%)_1rem]";
 
 // Per-provider copy as Records rather than ternary chains, so adding a forge is
 // one entry per surface and no sentence can silently keep another's wording.
@@ -764,6 +764,7 @@ export function MyWorkScreen({
   }
 
   useHotkeyAction("work-refresh", refresh, active && !refreshing);
+  useHotkeyAction("refresh-current-page", refresh, active && !refreshing);
   const refreshShortcut = Object.hasOwn(
     settings.data?.hotkeys ?? {},
     "work-refresh",
@@ -1745,7 +1746,7 @@ function MyWorkList({
               {t("Pipeline")}
             </span>
             <span className="hidden @min-[50rem]/work-list:inline">
-              {t("Approval")}
+              {t("Approval requirements")}
             </span>
           </>
         )}
@@ -2131,6 +2132,9 @@ function MyWorkRow({
               {item.isPullRequest ? "!" : "#"}
               {item.number}
             </span>
+            {supportsMrStatuses && (
+              <WorkMyReview review={mrStatusInfo?.myReview} />
+            )}
             <WorkItemLabels
               item={item}
               className="flex-nowrap overflow-hidden [&_[data-slot=badge]]:rounded-[4px]"

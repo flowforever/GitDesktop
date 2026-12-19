@@ -42,6 +42,13 @@ import {
   jiraWorklogUpdate,
 } from "./api";
 import {
+  jiraCredentialScope,
+  jiraKeyMatchesScope,
+  jiraScopedKey,
+  useJiraCredentialScope,
+  withJiraCredentialScope,
+} from "./credential-scope";
+import {
   clearJiraLink,
   getJiraCatalog,
   getJiraLink,
@@ -206,7 +213,7 @@ function invalidateJiraIssue(
 ) {
   if (link) {
     queryClient.invalidateQueries({
-      queryKey: jiraIssueDetailKey(repo, link.siteHost, issueKey),
+      queryKey: jiraIssueDetailPrefix(repo, link.siteHost, issueKey),
     });
   }
   queryClient.invalidateQueries({ queryKey: jiraIssuesKey(repo) });
@@ -232,7 +239,7 @@ export function useClearJiraLink(repo: string) {
   });
 }
 
-/** The stored account for a site (fast keyring check, no network); `null` when
+/** The stored account for a site (local vault check, no network); `null` when
  *  none. Disabled until a site host is present. */
 export function useJiraAccount(site: string) {
   return useQuery({
@@ -251,47 +258,51 @@ export function useJiraIssues(
   link: JiraLink | null | undefined,
   state: JiraIssueState,
 ) {
-  return useQuery({
-    // Site + project are in the key so a re-link to a different project/site is a distinct
-    // cache entry, never served the prior project's list. `?? ""` keeps the key stable
-    // while `link` is absent (the query is disabled then).
-    queryKey: [
-      ...jiraIssuesKey(repo),
-      link?.siteHost ?? "",
-      link?.projectKey ?? "",
-      state,
-    ] as const,
+  const site = link?.siteHost ?? "";
+  const project = link?.projectKey ?? "";
+  const scope = useJiraCredentialScope(site);
+  const query = useQuery({
+    queryKey: jiraScopedKey(
+      [...jiraIssuesKey(repo), site, project, state] as const,
+      scope,
+    ),
     queryFn: () =>
-      jiraIssueList(
-        // Non-null: the query is disabled unless `link` is present.
-        (link as JiraLink).siteHost,
-        (link as JiraLink).projectKey,
-        state,
+      withJiraCredentialScope(site, scope, () =>
+        jiraIssueList(site, project, state),
       ),
-    enabled: !!link,
+    enabled: !!link && scope.phase === "active",
+    networkMode: "online",
     staleTime: 30_000,
   });
+  return scope.phase === "active" ? query : { ...query, data: undefined };
 }
 
-/** One Jira issue's full detail. Enabled only when linked and a key is selected. */
+/** Issue detail, hover, and parent preview share the current account generation. */
 export function useJiraIssue(
   repo: string,
   link: JiraLink | null | undefined,
   key: string | null,
 ) {
-  return useQuery({
-    // Site is part of the key so a re-link to a different site can't serve the
-    // prior site's detail for the same key.
-    queryKey: ["repo", repo, "jira-issue", link?.siteHost ?? "", key] as const,
-    queryFn: () => jiraIssueView((link as JiraLink).siteHost, key as string),
-    enabled: !!link && key !== null,
-    // Repo-scoped: panels persist across repo switches, so don't flash the previous repo's
-    // issue. The site/query-keyed hooks below keep plain keepPreviousData.
-    placeholderData: (previous, query) =>
-      query?.queryKey[3] === link?.siteHost
-        ? keepPreviousDataForRepo(repo)(previous, query)
+  const site = link?.siteHost ?? "";
+  const scope = useJiraCredentialScope(site);
+  const query = useQuery({
+    queryKey: jiraScopedKey(
+      ["repo", repo, "jira-issue", site, key] as const,
+      scope,
+    ),
+    queryFn: () =>
+      withJiraCredentialScope(site, scope, () =>
+        jiraIssueView(site, key as string),
+      ),
+    enabled: !!link && key !== null && scope.phase === "active",
+    networkMode: "online",
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[3] === site &&
+      jiraKeyMatchesScope(previousQuery.queryKey, 5, scope)
+        ? keepPreviousDataForRepo(repo)(previous, previousQuery)
         : undefined,
   });
+  return scope.phase === "active" ? query : { ...query, data: undefined };
 }
 
 /** Project search for the link picker. Debounced-input driven by the caller;
@@ -312,8 +323,14 @@ export function useJiraProjectSearch(site: string, query: string) {
 
 /** The detail-cache key for one issue — must match `useJiraIssue`'s key exactly
  *  so optimistic patches and reads land on the same entry. */
-const jiraIssueDetailKey = (repo: string, site: string, key: string) =>
+const jiraIssueDetailPrefix = (repo: string, site: string, key: string) =>
   ["repo", repo, "jira-issue", site, key] as const;
+
+const jiraIssueDetailKey = (repo: string, site: string, key: string) =>
+  jiraScopedKey(
+    jiraIssueDetailPrefix(repo, site, key),
+    jiraCredentialScope(site),
+  );
 
 /** The linked project's write permissions (server-resolved). Permissions change rarely, so
  *  a generous staleTime keeps this off the hot path. A failed probe surfaces as `isError`
@@ -440,10 +457,10 @@ export function useJiraComment(
       jiraIssueComment((link as JiraLink).siteHost, args.issueKey, args.bodyMd),
     // The seed's repo and site are captured at mutate time instead, like every
     // settle-time cache write here.
-    onMutate: () => ({ repo, siteHost: link?.siteHost ?? null }),
-    onSuccess: (comment, args, ctx) => {
-      if (ctx.siteHost === null) return;
-      const key = jiraIssueDetailKey(ctx.repo, ctx.siteHost, args.issueKey);
+    onMutate: (args) =>
+      link ? jiraIssueDetailKey(repo, link.siteHost, args.issueKey) : null,
+    onSuccess: (comment, _args, key) => {
+      if (!key) return;
       queryClient.setQueryData<JiraIssueDetails>(key, (d) =>
         d ? { ...d, comments: [...d.comments, comment] } : d,
       );
@@ -496,6 +513,7 @@ async function applyOptimisticStatus(
   category: JiraStatusCategory,
   name: string | undefined,
 ): Promise<StatusPatchCtx> {
+  const scope = jiraCredentialScope(link.siteHost);
   const detailKey = jiraIssueDetailKey(repo, link.siteHost, issueKey);
   await queryClient.cancelQueries({ queryKey: detailKey });
   const prevDetail = queryClient.getQueryData<JiraIssueDetails>(detailKey);
@@ -510,7 +528,9 @@ async function applyOptimisticStatus(
     predicate: (q) =>
       q.queryKey[0] === "repo" &&
       q.queryKey[1] === repo &&
-      q.queryKey[2] === "jira-issues",
+      q.queryKey[2] === "jira-issues" &&
+      q.queryKey[3] === link.siteHost &&
+      jiraKeyMatchesScope(q.queryKey, 6, scope),
   });
   for (const [listKey, list] of lists) {
     if (!list) continue;
@@ -701,6 +721,7 @@ async function applyOptimisticField(
   detailPatch: Partial<JiraIssueDetails>,
   listPatch?: Partial<JiraIssueInfo>,
 ): Promise<FieldPatchCtx> {
+  const scope = jiraCredentialScope(link.siteHost);
   const detailKey = jiraIssueDetailKey(repo, link.siteHost, issueKey);
   await queryClient.cancelQueries({ queryKey: detailKey });
   const prevDetail = queryClient.getQueryData<JiraIssueDetails>(detailKey);
@@ -727,7 +748,9 @@ async function applyOptimisticField(
       predicate: (q) =>
         q.queryKey[0] === "repo" &&
         q.queryKey[1] === repo &&
-        q.queryKey[2] === "jira-issues",
+        q.queryKey[2] === "jira-issues" &&
+        q.queryKey[3] === link.siteHost &&
+        jiraKeyMatchesScope(q.queryKey, 6, scope),
     });
     const patchKeys = Object.keys(listPatch) as (keyof JiraIssueInfo)[];
     for (const [listKey, list] of lists) {

@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
@@ -15,11 +17,17 @@ import {
 } from "@/features/issues/ReviewJiraLinks";
 import { JiraConnectionsSection } from "@/features/settings/JiraConnectionsSection";
 import { normalizeJiraConnection } from "@/lib/jira/connection";
+import {
+  changeJiraCredential,
+  jiraCredentialScope,
+} from "@/lib/jira/credential-scope";
+import { useJiraIssue, useJiraIssues } from "@/lib/jira/queries";
 import { jiraPlainTextSegments } from "@/lib/jira/review-links";
 import { type JiraCatalog, resolveJiraLink } from "@/lib/jira/store";
 
 const api = vi.hoisted(() => ({
   read: vi.fn(),
+  list: vi.fn(),
   connect: vi.fn(),
   catalog: vi.fn(),
   update: vi.fn(),
@@ -31,6 +39,7 @@ const api = vi.hoisted(() => ({
 vi.mock("@/lib/jira/api", async (load) => ({
   ...(await load<typeof import("@/lib/jira/api")>()),
   jiraIssueView: api.read,
+  jiraIssueList: api.list,
   jiraProjectCatalog: api.projects,
   jiraSetAccount: api.connect,
 }));
@@ -229,13 +238,18 @@ it("opens a project beyond the first page from Review without a repo link withou
   const handle = screen.getByRole("button", { name: "Resize Jira preview" });
   const popup = handle.closest<HTMLElement>("[aria-labelledby]");
   if (!popup) throw new Error("Missing Jira preview");
+  expect(popup).toHaveClass("w-[40rem]", "h-[min(75dvh,30rem)]");
+  expect(popup).toHaveClass(
+    "max-w-[min(calc(100dvw-1.5rem),var(--available-width))]",
+    "max-h-[min(calc(100dvh-1.5rem),var(--available-height))]",
+  );
   vi.spyOn(popup, "getBoundingClientRect").mockReturnValue(
-    new DOMRect(100, 100, 440, 280),
+    new DOMRect(100, 100, 640, 480),
   );
   fireEvent.keyDown(handle, { key: "ArrowRight" });
-  expect(popup.style.width).toBe("464px");
+  expect(popup.style.width).toBe("664px");
   fireEvent.keyDown(handle, { key: "ArrowDown" });
-  expect(popup.style.height).toBe("304px");
+  expect(popup.style.height).toBe("504px");
   expect(api.read).toHaveBeenCalledWith(site, "OPS-20");
 
   const externalLink = screen.getByRole("link", { name: "Open in Jira" });
@@ -300,6 +314,7 @@ it("retains an expired catalog when refresh fails and never reuses it for anothe
   api.stored.set(site, {
     accountId: "old-account",
     revision: "old",
+    credentialRevision: jiraCredentialScope(site).revision,
     fetchedAt: Date.now() - PROJECT_REFRESH_MS,
     projects: [{ key: "WEB", name: "Web" }],
   });
@@ -412,3 +427,147 @@ it.each([false, true])(
     );
   },
 );
+
+it("never shows account A's cached or late Jira issue or parent after replacing A with denied B", async () => {
+  const scoped = { ...link, siteHost: "https://isolated.example.test/jira" };
+  let phase: "A" | "B" = "A";
+  let releaseA: (value: unknown) => void = () => undefined;
+  const fromA = new Promise((resolve) => {
+    releaseA = resolve;
+  });
+  api.read.mockImplementation(async (_site, key) => {
+    if (phase === "B") throw new Error(key === "WEB-42" ? "403" : "404");
+    if (key === "WEB-41") return fromA;
+    return { summary: "Restricted A detail" };
+  });
+  api.list.mockImplementation(async () => {
+    if (phase === "B") throw new Error("403");
+    return [{ key: "WEB-42", summary: "Restricted A list" }];
+  });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const wrapper = ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result } = renderHook(
+    () => ({
+      issue: useJiraIssue("/repo", scoped, "WEB-42"),
+      parent: useJiraIssue("/repo", scoped, "WEB-41"),
+      list: useJiraIssues("/repo", scoped, "all"),
+    }),
+    { wrapper },
+  );
+  await waitFor(() => {
+    expect(result.current.issue.data?.summary).toBe("Restricted A detail");
+    expect(result.current.list.data?.[0].summary).toBe("Restricted A list");
+    expect(api.read).toHaveBeenCalledWith(scoped.siteHost, "WEB-41");
+  });
+  let completeB: () => void = () => undefined;
+  const saving = new Promise<void>((resolve) => {
+    completeB = resolve;
+  });
+  let changed: Promise<void> = Promise.resolve();
+  await act(async () => {
+    changed = changeJiraCredential(scoped.siteHost, "active", () => saving);
+    phase = "B";
+  });
+  expect(result.current.issue.data).toBeUndefined();
+  expect(result.current.list.data).toBeUndefined();
+  await act(async () => {
+    completeB();
+    await changed;
+    releaseA({ summary: "Restricted A parent arrived late" });
+  });
+  await waitFor(() => {
+    expect(result.current.parent.isError).toBe(true);
+    expect(result.current.issue.isError).toBe(true);
+    expect(result.current.list.isError).toBe(true);
+  });
+  expect(result.current.issue.data).toBeUndefined();
+  expect(result.current.parent.data).toBeUndefined();
+  expect(result.current.list.data).toBeUndefined();
+});
+
+it("drops cached Jira detail and rejects a late list after disconnect", async () => {
+  const scoped = { ...link, siteHost: "https://disconnect.example.test/jira" };
+  api.read.mockResolvedValue({ summary: "Restricted before disconnect" });
+  let releaseList: (value: unknown) => void = () => undefined;
+  api.list.mockReturnValue(
+    new Promise((resolve) => {
+      releaseList = resolve;
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const wrapper = ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result } = renderHook(
+    () => ({
+      issue: useJiraIssue("/repo", scoped, "WEB-43"),
+      list: useJiraIssues("/repo", scoped, "all"),
+    }),
+    { wrapper },
+  );
+  await waitFor(() => {
+    expect(result.current.issue.data?.summary).toBe(
+      "Restricted before disconnect",
+    );
+    expect(api.list).toHaveBeenCalledTimes(1);
+  });
+  await act(async () => {
+    await changeJiraCredential(
+      scoped.siteHost,
+      "disconnected",
+      async () => undefined,
+    );
+    releaseList([{ key: "WEB-43", summary: "Late disconnected list" }]);
+  });
+  expect(result.current.issue.data).toBeUndefined();
+  expect(result.current.list.data).toBeUndefined();
+  expect(api.list).toHaveBeenCalledTimes(1);
+  expect(api.read).toHaveBeenCalledTimes(1);
+});
+
+it("closes the parent preview when the account changes on the same site", async () => {
+  const user = userEvent.setup();
+  api.catalog.mockResolvedValue({
+    connections: [connection],
+    defaultSite: null,
+  });
+  api.read.mockImplementation(async (_host, key) => ({
+    key,
+    summary: key === "OPS-20" ? "Subtask" : "Original parent",
+    descriptionMd: "",
+    parent: key === "OPS-20" ? { key: "WEB-42" } : undefined,
+  }));
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ReviewJiraProvider repoPath="/repo" requestIdentity="mr:1">
+        <ReviewJiraText text="OPS-20" />
+      </ReviewJiraProvider>
+    </QueryClientProvider>,
+  );
+  const anchor = await screen.findByRole("link", { name: "OPS-20" });
+  await user.hover(anchor);
+  await user.click(
+    await screen.findByRole("button", { name: "Parent ticket: WEB-42" }),
+  );
+  await screen.findByText("Original parent");
+  api.read.mockClear();
+  api.read.mockResolvedValue({
+    key: "OPS-20",
+    summary: "New account subtask",
+    descriptionMd: "",
+  });
+  await act(async () => {
+    await changeJiraCredential(site, "active", async () => undefined);
+  });
+  expect(screen.queryByText("Original parent")).not.toBeInTheDocument();
+  expect(api.read).not.toHaveBeenCalled();
+  await user.hover(await screen.findByRole("link", { name: "OPS-20" }));
+  await screen.findByText("New account subtask");
+  expect(api.read).toHaveBeenCalledExactlyOnceWith(site, "OPS-20");
+});

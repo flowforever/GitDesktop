@@ -1,0 +1,1 @@
+- Show Main Worktree and MR Worktree separately in the Review menu, with visible local paths and the same two app shortcuts.

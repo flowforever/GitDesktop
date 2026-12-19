@@ -411,7 +411,9 @@ From a row menu, choose **Use as default Review clone** to pick which checkout n
 use for that remote. **Review default** marks that row; without a choice, the
 first matching checkout in recent-open order is used.
 
-The GitLab MR list in **My Works** shows **Pipeline** and **Approval**. In a
+**Reviewed by me** marks your approval or recent comment with an LGTM line
+in My Works and GitLab MR Detail. **Approval requirements** shows the MR's
+formal status separately. The GitLab MR list also shows **Pipeline**. In a
 narrow window the icon-and-text statuses move under the title. A dash means the status
 is unavailable, not failed or unapproved.
 
@@ -1777,7 +1779,7 @@ If the changes list is incomplete, the marker says **Not in loaded changes**.
 Images have a preview, binary files have a notice, and large text uses a plain source view.
 Changes remembers each file’s **Diff / Full file** choice as you scroll in the same MR revision.
 
-If a changed GitLab file’s diff was not loaded with the merge request, choose **Expand file** to compare its verified base and head versions without switching branches. For files the app cannot compare safely, use **MR Link**.
+If a changed GitLab file’s diff was not loaded with the merge request, open it to automatically compare its verified base and head versions without switching branches. The file list fills in verified line counts as the patch becomes available. If the complete comparison is too large, use **Diff** for the recovered changes or **Full file** to read either source version. For files the app cannot compare safely, use **MR Link**.
 
 An open Review tab keeps its current view during a background refresh. A small
 spinner beside the section tabs shows activity. In GitLab, if the source
@@ -1926,8 +1928,12 @@ draft before following an import.
 For TS, JS, TSX and JSX in Review, Cmd-click on macOS or Ctrl-click on
 Windows/Linux on a code symbol, or use **Go to definition** from its context
 menu. It reads the selected revision, not your checkout. Old-side lookup
-requires a verified GitLab comparison. Use **Back to review** to close the
-definition and return to the original diff.
+requires a verified GitLab comparison. Follow another definition from Peek on
+the same revision, or step back and forward through the Peek history. Use
+**Back to review** to return to the original diff without discarding it.
+Use **Quick Open** ({{kbd:review-quick-open}}) for changed files or any file in
+the MR head snapshot. Add \`:line\` to a path, or use \`@\` in the preview’s symbol
+field to find declarations in the current JS/TS file.
 
 What you can *do* here follows your access on the repository: when you lack the access an
 action needs — push access to **merge** or to flip a pull request between **draft** and
@@ -2962,7 +2968,9 @@ local repository straight to GitLab (it creates the project, adds it as
 Add a reusable connection under **Settings → Jira connections**. Jira Cloud uses your
 site, email, and API token. Jira Data Center uses an HTTPS base URL (including its
 context path) and a personal access token. **Test and save** verifies the connection;
-credentials stay in the system keychain. Data Center project and issue views are
+Jira credentials are encrypted locally and survive app restarts. When upgrading from
+Keychain storage, re-enter the same token once under **Settings → Jira connections**.
+Data Center project and issue views are
 read-only, and require direct network or VPN access and trusted TLS.
 
 GitEverything fetches accessible projects and refreshes the local catalog every six
@@ -3028,9 +3036,8 @@ available); its comments carry over to the new Jira issue, and the local issue c
 back-link to it.
 
 To connect, add an **Atlassian API token** (your Atlassian account email plus the
-token, validated against the site before it's saved and stored in your OS keychain); if
-you've already connected Bitbucket (see *Bitbucket repositories*), you can **reuse that
-credential** with one button instead of re-entering it.
+token, validated against the site and then encrypted locally). Jira does not read
+your Bitbucket credentials from Keychain.
 
 ## Local issues
 
@@ -4695,11 +4702,11 @@ rows; Reduce Motion switches it immediately.
   with AI (the open dialog's Generate when one is up){{/ai}} · {{kbd:stage-selected-lines}}
   stage/unstage the selected diff lines · {{kbd:undo-commit}} undo last commit ·
   {{kbd:next-conflict}} / {{kbd:previous-conflict}} next / previous conflict.
+- **Refresh:** {{kbd:refresh-current-page}} refresh data in MR Detail, My Works, or the open repository without reloading.
 - **Pull requests:** {{kbd:create-pr}} create pull request.
 - **Zoom:** {{kbd:app-zoom-in}} zoom in · {{kbd:app-zoom-out}} zoom out ·
-  {{kbd:app-zoom-reset}} reset · {{key:mod}}+scroll zooms too, except over the
-  changed-files, project and (outside a search) history lists, where it scrolls.
-  Trackpad pinch does not zoom the page; ordinary two-finger scrolling still works.
+  {{kbd:app-zoom-reset}} reset. {{key:mod}}+scroll and trackpad pinch do not zoom the page.
+  Ordinary two-finger scrolling still works.
 {{ai}}- **Agent:** {{kbd:agent-toggle-terminal}} toggle the session terminal.
 {{/ai}}
 Every shortcut is **rebindable** in **Settings → Keyboard**: click a binding, press a new
@@ -4772,10 +4779,10 @@ Sections:
   scales the whole app, diffs included, from 80% up to 200% (capped to what your
   display fits): step it with the − and + buttons, and **Reset** returns to 100%.
   {{kbd:app-zoom-in}} zooms in, {{kbd:app-zoom-out}} zooms out, {{kbd:app-zoom-reset}}
-  resets, and {{key:mod}}+scroll zooms as well. Over a list where
+  resets. Over a list where
   {{key:mod}}+click picks several items (changed files, history outside a search,
-  project boards, tables and roadmaps), {{key:mod}}+scroll scrolls the list
-  instead, so you can keep adding to a selection. While *Zoom in* keeps its default
+  project boards, tables and roadmaps), {{key:mod}}+scroll still scrolls the list,
+  so you can keep adding to a selection. While *Zoom in* keeps its default
   shortcut, the plus key ({{key:mod++}}, numpad included) zooms in too, unless you
   bind that key to another action.
 {{ai}}- **AI** — providers, models, keys, instructions, and agent-session defaults: the
