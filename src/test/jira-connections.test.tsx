@@ -348,6 +348,86 @@ it("retains an expired catalog when refresh fails and never reuses it for anothe
   expect(api.stored.get(site)).toMatchObject({ accountId: "old-account" });
 });
 
+it.each([false, true])(
+  "navigates to the parent inside the preview and returns (parent failure: %s)",
+  async (parentFails) => {
+    const user = userEvent.setup();
+    api.catalog.mockResolvedValue({
+      connections: [connection],
+      defaultSite: null,
+    });
+    let completeParent: () => void = () => undefined;
+    const pendingParent = new Promise<void>((resolve) => {
+      completeParent = resolve;
+    });
+    api.read.mockImplementation(async (_site: string, key: string) => {
+      if (key === "OPS-20") {
+        return {
+          key,
+          summary: "Empty subtask",
+          parent: { key: "OTHER-10", summary: "Parent title" },
+          descriptionMd: "",
+        };
+      }
+      await pendingParent;
+      if (parentFails) throw new Error("Parent unavailable");
+      return {
+        key,
+        summary: "Parent title",
+        descriptionMd: "**Parent details**",
+        parent: { key: "OPS-20", summary: "Cycle back to the original" },
+      };
+    });
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <ReviewJiraProvider repoPath="/repo" requestIdentity="mr:1">
+          <ReviewJiraText text="Fix OPS-20" />
+        </ReviewJiraProvider>
+      </QueryClientProvider>,
+    );
+
+    await user.hover(await screen.findByRole("link", { name: "OPS-20" }));
+    const parent = await screen.findByRole("button", {
+      name: "Parent ticket: OTHER-10",
+    });
+    expect(screen.getByText("No description provided.")).toBeVisible();
+    expect(api.read).not.toHaveBeenCalledWith(site, "OTHER-10");
+    await user.click(parent);
+    expect(api.read).toHaveBeenCalledWith(site, "OTHER-10");
+    expect(screen.queryByRole("heading", { name: "Empty subtask" })).toBeNull();
+    expect(screen.getByText("Loading Jira issue…")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Open in Jira" })).toHaveAttribute(
+      "href",
+      `${site}/browse/OTHER-10`,
+    );
+    completeParent();
+    if (parentFails) {
+      expect(await screen.findByRole("alert")).toBeVisible();
+    } else {
+      expect(await screen.findByText("Parent details")).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: /Parent ticket:/ }),
+      ).toBeNull();
+    }
+    expect(api.browser).not.toHaveBeenCalled();
+
+    await user.click(
+      screen.getByRole("button", { name: "Back to previous Jira ticket" }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Empty subtask" }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Open in Jira" })).toHaveAttribute(
+      "href",
+      `${site}/browse/OPS-20`,
+    );
+  },
+);
+
 it("never shows account A's cached or late Jira issue or parent after replacing A with denied B", async () => {
   const scoped = { ...link, siteHost: "https://isolated.example.test/jira" };
   let phase: "A" | "B" = "A";
@@ -449,4 +529,45 @@ it("drops cached Jira detail and rejects a late list after disconnect", async ()
   expect(result.current.list.data).toBeUndefined();
   expect(api.list).toHaveBeenCalledTimes(1);
   expect(api.read).toHaveBeenCalledTimes(1);
+});
+
+it("closes the parent preview when the account changes on the same site", async () => {
+  const user = userEvent.setup();
+  api.catalog.mockResolvedValue({
+    connections: [connection],
+    defaultSite: null,
+  });
+  api.read.mockImplementation(async (_host, key) => ({
+    key,
+    summary: key === "OPS-20" ? "Subtask" : "Original parent",
+    descriptionMd: "",
+    parent: key === "OPS-20" ? { key: "WEB-42" } : undefined,
+  }));
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ReviewJiraProvider repoPath="/repo" requestIdentity="mr:1">
+        <ReviewJiraText text="OPS-20" />
+      </ReviewJiraProvider>
+    </QueryClientProvider>,
+  );
+  const anchor = await screen.findByRole("link", { name: "OPS-20" });
+  await user.hover(anchor);
+  await user.click(
+    await screen.findByRole("button", { name: "Parent ticket: WEB-42" }),
+  );
+  await screen.findByText("Original parent");
+  api.read.mockClear();
+  api.read.mockResolvedValue({
+    key: "OPS-20",
+    summary: "New account subtask",
+    descriptionMd: "",
+  });
+  await act(async () => {
+    await changeJiraCredential(site, "active", async () => undefined);
+  });
+  expect(screen.queryByText("Original parent")).not.toBeInTheDocument();
+  expect(api.read).not.toHaveBeenCalled();
+  await user.hover(await screen.findByRole("link", { name: "OPS-20" }));
+  await screen.findByText("New account subtask");
+  expect(api.read).toHaveBeenCalledExactlyOnceWith(site, "OPS-20");
 });

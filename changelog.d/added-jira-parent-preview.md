@@ -1,0 +1,1 @@
+- Open a Jira subtask’s parent in the same review preview, then go back without leaving the merge request.

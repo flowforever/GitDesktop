@@ -17,6 +17,10 @@ import { presentError } from "@/lib/error-summary";
 import { hasChordModifier } from "@/lib/hotkeys/binding";
 import { useT } from "@/lib/i18n/runtime";
 import { jiraBrowserUrl } from "@/lib/jira/connection";
+import {
+  jiraCredentialScope,
+  useJiraCredentialScope,
+} from "@/lib/jira/credential-scope";
 import { useJiraProjectCatalogs } from "@/lib/jira/project-catalog";
 import { useJiraIssue } from "@/lib/jira/queries";
 import {
@@ -78,6 +82,8 @@ export function ReviewJiraText({ text }: { text: string }) {
 type Selection = {
   site: string;
   key: string;
+  parentTrail: string[];
+  credentialRevision: string;
   requestIdentity: string;
   anchor: HTMLAnchorElement;
 };
@@ -104,6 +110,7 @@ export function ReviewJiraProvider({
     null,
   );
   const popup = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
   const drag = useRef<{
     x: number;
     y: number;
@@ -147,18 +154,36 @@ export function ReviewJiraProvider({
   }, [clearTimer, close]);
 
   const link = selected ? resolve(selected.key) : null;
+  const scope = useJiraCredentialScope(link?.siteHost ?? "");
   const key =
     selected &&
+    scope.phase === "active" &&
+    selected.credentialRevision === scope.revision &&
     selected.anchor.isConnected &&
     selected.site === link?.siteHost &&
     selected.requestIdentity === requestIdentity
-      ? selected.key
+      ? (selected.parentTrail.at(-1) ?? selected.key)
       : null;
   const issue = useJiraIssue(repoPath, link, key);
   // Repo Issues intentionally keeps previous data during navigation. Never
   // show it under a different hover anchor, even on the same Jira instance.
   const data = issue.isPlaceholderData ? undefined : issue.data;
   const pending = issue.isPending || issue.isPlaceholderData;
+  const parentKey = data?.parent?.key;
+  const canOpenParent =
+    selected &&
+    parentKey &&
+    parentKey !== selected.key &&
+    !selected.parentTrail.includes(parentKey);
+
+  function navigateParent(parentTrail: string[]) {
+    if (!selected) return;
+    clearTimer();
+    title.current?.focus({ preventScroll: true });
+    setSelected((current) =>
+      current === selected ? { ...current, parentTrail } : current,
+    );
+  }
 
   function scheduleClose(anchor: HTMLAnchorElement) {
     if (
@@ -186,13 +211,29 @@ export function ReviewJiraProvider({
             if (mode === "pointer") pointer.current = anchor;
             else focus.current = anchor;
             clearTimer();
-            if (active.current === anchor && selected?.anchor === anchor)
+            const credential = jiraCredentialScope(site);
+            if (credential.phase !== "active") return;
+            if (
+              active.current === anchor &&
+              selected?.anchor === anchor &&
+              selected.credentialRevision === credential.revision
+            )
               return;
             active.current = anchor;
             const show = () => {
               timer.current = null;
-              if (anchor.isConnected)
-                setSelected({ site, key, requestIdentity, anchor });
+              if (
+                anchor.isConnected &&
+                jiraCredentialScope(site).revision === credential.revision
+              )
+                setSelected({
+                  site,
+                  key,
+                  parentTrail: [],
+                  credentialRevision: credential.revision,
+                  requestIdentity,
+                  anchor,
+                });
             };
             if (mode === "focus") show();
             else {
@@ -253,6 +294,17 @@ export function ReviewJiraProvider({
               >
                 <PreviewCard.Arrow className="size-2.5 rotate-45 border-l border-b bg-popover data-[side=top]:-bottom-1.5 data-[side=top]:rotate-[315deg] data-[side=bottom]:-top-1.5 data-[side=bottom]:rotate-[135deg] data-[side=left]:-right-1.5 data-[side=left]:rotate-[225deg] data-[side=right]:-left-1.5" />
                 <header className="shrink-0 px-4 pt-4 pb-3">
+                  {selected.parentTrail.length > 0 && (
+                    <button
+                      type="button"
+                      className="mb-2 rounded px-1 text-xs font-medium text-primary hover:underline"
+                      onClick={() =>
+                        navigateParent(selected.parentTrail.slice(0, -1))
+                      }
+                    >
+                      {t("Back to previous Jira ticket")}
+                    </button>
+                  )}
                   <div className="flex min-w-0 items-start justify-between gap-2 text-xs">
                     <span className="font-semibold text-muted-foreground">
                       {key}
@@ -278,6 +330,8 @@ export function ReviewJiraProvider({
                   </div>
                   <h3
                     id={titleId}
+                    ref={title}
+                    tabIndex={-1}
                     className="mt-2 line-clamp-3 break-words text-base leading-snug font-semibold"
                   >
                     {data?.summary || t("Jira issue")}
@@ -314,8 +368,22 @@ export function ReviewJiraProvider({
                       )}
                     </dl>
                   )}
+                  {canOpenParent && (
+                    <button
+                      type="button"
+                      className="mt-2 rounded px-1 text-left text-xs font-medium text-primary hover:underline"
+                      onClick={() =>
+                        navigateParent([...selected.parentTrail, parentKey])
+                      }
+                    >
+                      {t("Parent ticket")}: {parentKey}
+                    </button>
+                  )}
                 </header>
-                <div className="mx-4 min-h-0 flex-1 overflow-auto overscroll-contain border-t py-3 text-xs">
+                <div
+                  key={key}
+                  className="mx-4 min-h-0 flex-1 overflow-auto overscroll-contain border-t py-3 text-xs"
+                >
                   {pending && (
                     <p role="status" className="text-muted-foreground">
                       {t("Loading Jira issue…")}
