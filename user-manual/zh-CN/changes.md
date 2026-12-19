@@ -25,6 +25,8 @@ Markdown 的 **Preview** 支持常见 Mermaid `flowchart` 和 `graph` 代码块�
 
 从 **全部文件** 打开未改动的文本文件后，可点击预览中的**在当前文件查找**，或按 **⌘/Ctrl+F**。Enter 跳到下一处，Shift+Enter 跳到上一处。Markdown 只搜索当前选中的**原文**或**预览**。
 
+右键点击 Diff 中的 TS/JS 符号，选择 **Find References**。右侧会标明当前查的是 **HEAD**、**Index** 还是 **Working copy**。点一条引用可在 Peek 查看，不离开 Changes，也不会暂存或修改任何文件。
+
 ## 隐藏列表中的文件
 
 在 **Working changes** 里右键文件或目录，选择 **在改动列表中隐藏文件／目录**。工具栏用图标切换 **平铺／树形**、**全部文件** 和 **显示已隐藏项**。打开 **显示已隐藏项** 后，带划线眼睛图标的项可以右键取消隐藏。隐藏目录会包含其子项；同一个 Repo 的主目录和关联 worktree 共用规则，其他独立 clone 不受影响。

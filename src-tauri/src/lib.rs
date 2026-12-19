@@ -385,6 +385,8 @@ pub fn run() {
             git::compare::git_branch_file_diff,
             git::compare::git_merge_base,
             git::compare::git_objects_present,
+            git::pr_snapshot::git_code_snapshot_listing,
+            git::pr_snapshot::git_code_snapshot_file,
             git::pr_snapshot::git_pr_snapshot_files,
             git::pr_snapshot::git_pr_snapshot_file,
             git::pr_snapshot::git_pr_snapshot_comparison,

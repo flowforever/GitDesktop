@@ -1,0 +1,1 @@
+- Find TypeScript and JavaScript references in MR, commit, and working changes without leaving the diff. Peek can also use verified Git-pinned npm package sources from repositories already added to the app.

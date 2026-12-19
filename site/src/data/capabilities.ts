@@ -344,6 +344,11 @@ export const capabilities: Capability[] = [
   },
   {
     group: "Pull requests & review",
+    label:
+      "Find TypeScript and JavaScript references in review, commit, and working diffs",
+  },
+  {
+    group: "Pull requests & review",
     label: "Inline review comments — reply, resolve, apply suggestions locally",
     highlight: true,
   },

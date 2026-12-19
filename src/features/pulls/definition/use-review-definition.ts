@@ -3,6 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { lineComposerOpen } from "@/features/diff/whitespace-mode";
 import type { FileBytes } from "@/lib/git/api";
+import {
+  gitCodeSnapshotFile,
+  gitCodeSnapshotListing,
+} from "@/lib/git/api/pr-snapshot";
 import { FULL_OID_RE } from "@/lib/git/oid";
 import {
   prSnapshotComparisonOptions,
@@ -10,6 +14,7 @@ import {
   prSnapshotFilesOptions,
 } from "@/lib/git/queries/pr-snapshot";
 import type { RemoteLens } from "@/lib/git/types";
+import { loadSettings } from "@/lib/settings/api";
 import { useUiStore } from "@/lib/stores/ui";
 import type { ReviewDefinitionPosition } from "./review-definition-position";
 import {
@@ -19,6 +24,8 @@ import {
   type ReviewDefinitionTarget,
 } from "./review-definition-types";
 
+import { readRegisteredGitPackageSources } from "./review-external-sources";
+
 export type DefinitionScope = {
   repoPath: string;
   number: number;
@@ -27,10 +34,13 @@ export type DefinitionScope = {
   path: string | null;
   enabled: boolean;
   comparisonSupported: boolean;
+  local?: { old?: string; new?: string };
 };
 
 export type ReviewDefinitionPreview = {
   visitId: number;
+  references?: { partial: boolean };
+  sourceLabel?: string;
   side: "old" | "new";
   sha: string;
   targets: (ReviewDefinitionTarget & { text: string })[];
@@ -39,6 +49,8 @@ export type ReviewDefinitionPreview = {
 const FILE_BYTES = 192_000;
 const TOTAL_CHARS = 1_500_000;
 const MAX_FILES = 48;
+const REFERENCE_MAX_FILES = 160;
+const REFERENCE_CONTEXT = /(?:^|\/)(?:[jt]sconfig[^/]*|package)\.json$/i;
 const MAX_ROUNDS = 10;
 
 function decode(data: FileBytes | null) {
@@ -110,6 +122,7 @@ export function useReviewDefinition(scope: DefinitionScope) {
     scope.lens,
     scope.headSha,
     scope.path,
+    scope.local,
   ]);
   const history = result?.key === key && scope.enabled ? result : null;
   const preview = history?.entries[history.index] ?? null;
@@ -154,6 +167,7 @@ export function useReviewDefinition(scope: DefinitionScope) {
   async function open(
     position: ReviewDefinitionPosition,
     from: ReviewDefinitionPreview | null = null,
+    mode?: "references",
   ) {
     if (from && (from !== preview || from.side !== position.side)) return;
     if (
@@ -170,7 +184,10 @@ export function useReviewDefinition(scope: DefinitionScope) {
     active.current?.abort();
     const task = new AbortController();
     active.current = task;
-    const timeout = setTimeout(() => task.abort("timeout"), 9000);
+    const timeout = setTimeout(
+      () => task.abort("timeout"),
+      mode ? 20000 : 9000,
+    );
     const epoch = useUiStore.getState().interactionEpoch;
     const current = () =>
       !task.signal.aborted &&
@@ -181,7 +198,7 @@ export function useReviewDefinition(scope: DefinitionScope) {
     try {
       let sha = from?.sha ?? scope.headSha;
       let path = position.path;
-      if (!from && position.side === "old") {
+      if (!scope.local && !from && position.side === "old") {
         if (!scope.comparisonSupported) {
           toast.info("The old-side snapshot is unavailable for this review.");
           return;
@@ -208,17 +225,33 @@ export function useReviewDefinition(scope: DefinitionScope) {
         sha = pair.baseSha;
         path = pair.oldPath;
       }
-      const listing = await client.fetchQuery(
-        prSnapshotFilesOptions(scope.repoPath, scope.number, sha, scope.lens),
-      );
+      const localRevision =
+        scope.local && (from?.sha ?? scope.local[position.side]);
+      if (scope.local && !localRevision) return;
+      const localSnapshot = localRevision
+        ? await gitCodeSnapshotListing(scope.repoPath, localRevision)
+        : null;
+      if (localSnapshot) sha = localSnapshot.revision;
+      const listing =
+        localSnapshot?.paths ??
+        (await client.fetchQuery(
+          prSnapshotFilesOptions(scope.repoPath, scope.number, sha, scope.lens),
+        ));
+      const sourceLabel =
+        localRevision === "worktree"
+          ? "Working copy"
+          : localRevision === "index"
+            ? "Index"
+            : localRevision === "HEAD"
+              ? "HEAD"
+              : scope.local
+                ? (from?.sourceLabel ??
+                  (position.side === "old" ? "Parent" : "Commit"))
+                : undefined;
       if (!current()) return;
       const paths = listing
         .filter((entry) => !entry.undecodable)
         .map((entry) => entry.path);
-      if (!paths.includes(path)) {
-        toast.info("This file was not found in the selected MR revision.");
-        return;
-      }
       const known = new Set(paths);
       const files: Record<string, string | null> = Object.create(null);
       let chars = 0;
@@ -227,17 +260,32 @@ export function useReviewDefinition(scope: DefinitionScope) {
         const take = names.filter(
           (name) => known.has(name) && !Object.hasOwn(files, name),
         );
-        if (take.length === 0 || readCount + take.length > MAX_FILES)
+        if (
+          take.length === 0 ||
+          readCount + take.length > (mode ? REFERENCE_MAX_FILES : MAX_FILES)
+        )
           return false;
         readCount += take.length;
         for (let i = 0; i < take.length; i += 6) {
           if (!current()) return false;
           const loaded = await Promise.all(
             take.slice(i, i + 6).map(async (name) => {
-              const data = await client.fetchQuery(
-                prSnapshotFileOptions(scope.repoPath, sha, name, scope.lens),
-              );
-              return [name, decode(data)] as const;
+              try {
+                const data = scope.local
+                  ? await gitCodeSnapshotFile(scope.repoPath, sha, name)
+                  : await client.fetchQuery(
+                      prSnapshotFileOptions(
+                        scope.repoPath,
+                        sha,
+                        name,
+                        scope.lens,
+                      ),
+                    );
+                return [name, decode(data)] as const;
+              } catch (error) {
+                if (!mode) throw error;
+                return [name, null] as const;
+              }
             }),
           );
           for (const [name, value] of loaded) {
@@ -248,7 +296,55 @@ export function useReviewDefinition(scope: DefinitionScope) {
         }
         return true;
       }
-      if (!(await read([path])) || !current()) return;
+      if (known.has(path) && (!(await read([path])) || !current())) return;
+      const lock = paths
+        .filter((candidate) => /(?:^|\/)package-lock\.json$/.test(candidate))
+        .filter((candidate) =>
+          position.shownPath.startsWith(
+            candidate.slice(0, -"package-lock.json".length),
+          ),
+        )
+        .sort((a, b) => b.length - a.length)[0];
+      if (lock) {
+        try {
+          await read([lock]);
+          const text = files[lock];
+          if (text && current()) {
+            const { recentRepos } = await loadSettings();
+            const external = await readRegisteredGitPackageSources({
+              lockfile: text,
+              repoPaths: recentRepos.map((repo) => repo.path),
+              decode,
+              current,
+            });
+            for (const [name, body] of Object.entries(external)) {
+              if (known.has(name)) continue;
+              known.add(name);
+              paths.push(name);
+              files[name] = body;
+            }
+          }
+        } catch {
+          // Local matches remain useful without an available dependency source.
+        }
+      }
+      if (mode === "references") {
+        const configs = paths.filter((name) => REFERENCE_CONTEXT.test(name));
+        const sources = paths.filter(
+          (name) => DEFINITION_FILE_RE.test(name) && name !== path,
+        );
+        await read(
+          [...configs, ...sources]
+            .filter((name) => !Object.hasOwn(files, name))
+            .slice(0, REFERENCE_MAX_FILES - readCount),
+        );
+        if (!current()) return;
+      }
+      if (!current()) return;
+      if (!known.has(path)) {
+        toast.info("This file was not found in the selected revision.");
+        return;
+      }
       worker = new Worker(
         new URL("./review-definition-worker.ts", import.meta.url),
         { type: "module" },
@@ -257,6 +353,7 @@ export function useReviewDefinition(scope: DefinitionScope) {
         const output = await resolveInWorker(
           worker,
           {
+            mode,
             path,
             paths,
             files,
@@ -280,10 +377,33 @@ export function useReviewDefinition(scope: DefinitionScope) {
           ).values(),
         ]
           .filter((target) => typeof files[target.path] === "string")
-          .slice(0, 12)
+          .slice(0, mode ? 100 : 12)
           .map((target) => ({ ...target, text: files[target.path] as string }));
         if (targets.length)
-          remember({ side: position.side, sha, targets }, from);
+          remember(
+            {
+              side: position.side,
+              sha,
+              sourceLabel,
+              targets,
+              ...(mode
+                ? {
+                    references: {
+                      partial: !!output.partial || output.targets.length > 100,
+                    },
+                  }
+                : {}),
+            },
+            from,
+          );
+        else if (mode)
+          toast.info(
+            !output.resolved
+              ? "Could not resolve this symbol in the selected MR revision."
+              : output.partial
+                ? "No references found in the files analyzed. Coverage is partial."
+                : "No references found in this MR revision.",
+          );
         else toast.info("No definition found in this MR revision.");
         return;
       }
@@ -293,7 +413,11 @@ export function useReviewDefinition(scope: DefinitionScope) {
         );
     } catch {
       if (current() || task.signal.reason === "timeout")
-        toast.info("Could not load the definition from this MR revision.");
+        toast.info(
+          mode
+            ? "Could not analyze references in this MR revision."
+            : "Could not load the definition from this MR revision.",
+        );
     } finally {
       clearTimeout(timeout);
       worker?.terminate();
@@ -364,6 +488,8 @@ export function useReviewDefinition(scope: DefinitionScope) {
 
   return {
     open,
+    findReferences: (position: ReviewDefinitionPosition) =>
+      open(position, null, "references"),
     openFile,
     working,
     preview,

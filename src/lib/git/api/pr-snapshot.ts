@@ -56,3 +56,24 @@ export const gitPrSnapshotFile = (
     filePath: path,
     lens,
   });
+
+/** Read a local diff side without hydrate/fetch or switching the checkout. */
+export const gitCodeSnapshotListing = (repoPath: string, revision: string) =>
+  invoke<{ revision: string; paths: PathListingEntry[] }>(
+    "git_code_snapshot_listing",
+    {
+      repoPath,
+      revision,
+    },
+  );
+
+export const gitCodeSnapshotFile = (
+  repoPath: string,
+  revision: string,
+  filePath: string,
+) =>
+  invoke<FileBytes | null>("git_code_snapshot_file", {
+    repoPath,
+    revision,
+    filePath,
+  });

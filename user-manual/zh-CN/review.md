@@ -51,6 +51,8 @@ Review Page 顶部的分组标签可直接切换。**Changes（更改）**原名
 
 在 TypeScript、JavaScript、TSX 或 JSX 文件中，按住 **⌘**（macOS）或 **Ctrl**（Windows / Linux）点击符号，也可以右键选择 **Go to definition**。定义会在 Review 内按对应版本打开并定位到行，不切换本地分支；点 **Back to review** 返回原来的 diff。旧侧只在 GitLab 对比版本已验证时支持，缺少的依赖不会用当前工作区猜测。
 
+在 TS/JS 符号上右键选择 **Find References**，可在 Peek 中查看按改动和未改动文件分组的语义引用。分析按需启动，只读取选定的 MR 快照；旧侧需要已验证的 GitLab 对比。同一 Repo 内的 workspace package 在源码和配置可解析时支持跨项目引用。部分结果表示有文件或依赖未纳入分析，如果 npm 锁文件明确记录依赖的完整 Git commit，GitEverything 会从本机已添加的 Repositories 寻找匹配的远端和 commit。版本不明、匹配不唯一或本地缺少 commit 时，不用其他 clone 的工作目录代替。无需额外设置。
+
 点击 Changes 文件列表工具栏的 **Quick Open**，或按 **⌘+Option+O**（macOS）／**Ctrl+Alt+O**（Windows 或 Linux）。可在改动文件和整个 MR head 快照之间切换，输入文件名、路径，或在末尾加 `:行号`。在 TS、JS、TSX 或 JSX 预览中，可用 `@` 搜索当前文件符号，也可按住 ⌘／Ctrl 点击继续查看同版本的定义。用 Peek 的前进、后退按钮回看，点 **Back to review** 回到原处，保留 Diff 状态和草稿。
 
 行内讨论会显示在 **Diff** 或 **Full file** 中原本对应的代码行下方。收起后不插入空行，点击行号旁的作者头像可展开；悬停或聚焦可识别参与者。展开后，每条评论和回复优先显示平台头像。切换 Diff / Full file 会保留展开状态和未发出的回复草稿。在同一个 MR 版本中连续滚动时，每个文件会记住自己的 Diff / Full file 状态。只有当前活动文件的标题行显示完整的审查控件。文件名、增删行数、上一处／下一处改动和 **Diff / Full file** 开关都在同一行，语法语言和 **Diff options** 在最右侧。过期的评论仍可在 **Conversation** 查看，不会被挪到其他行。

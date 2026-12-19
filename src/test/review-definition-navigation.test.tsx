@@ -15,6 +15,7 @@ import {
   resolveReviewDefinition,
 } from "@/features/pulls/definition/review-definition-engine";
 import type { ReviewDefinitionInput } from "@/features/pulls/definition/review-definition-types";
+import { resolveReviewReferences } from "@/features/pulls/definition/review-reference-engine";
 import { isMac } from "@/lib/hotkeys/binding";
 import { installTransport } from "@/lib/transport";
 
@@ -52,7 +53,12 @@ class TestWorker {
         data:
           "kind" in input
             ? { symbols: readReviewSymbols(input.path, input.text) }
-            : { result: resolveReviewDefinition(input) },
+            : {
+                result:
+                  input.mode === "references"
+                    ? { read: [], ...resolveReviewReferences(input) }
+                    : resolveReviewDefinition(input),
+              },
       }),
     );
   }
@@ -61,7 +67,7 @@ class TestWorker {
   }
 }
 
-function Fixture() {
+function Fixture({ local }: { local?: { old?: string; new?: string } } = {}) {
   const contentRef = useRef<HTMLDivElement>(null);
   const [quickOpen, setQuickOpen] = useState(false);
   return (
@@ -82,6 +88,7 @@ function Fixture() {
           path,
           enabled: true,
           comparisonSupported: true,
+          local,
         }}
       />
       <div ref={contentRef} data-testid="review-scroll">
@@ -131,6 +138,130 @@ afterEach(() => {
 });
 
 describe("go to definition in a Review tab", () => {
+  it.each([
+    ["old", "HEAD", HEAD, "HEAD"],
+    ["new", "index", "index", "Index"],
+    ["new", "worktree", "worktree", "Working copy"],
+    ["old", `${HEAD}~1`, BASE, "Parent"],
+    ["new", HEAD, HEAD, "Commit"],
+  ])(
+    "uses the %s local side from %s, reading %s",
+    async (side, revision, expected, label) => {
+      vi.stubGlobal("Worker", TestWorker);
+      const run = vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
+        if (cmd === "git_code_snapshot_listing") {
+          expect(args?.revision).toBe(revision);
+          return {
+            revision: expected,
+            paths: track.map((path) => ({ path, undecodable: false })),
+          };
+        }
+        if (cmd === "git_code_snapshot_file") {
+          expect(args?.revision).toBe(expected);
+          const text =
+            headFiles[String(args?.filePath) as keyof typeof headFiles];
+          return { base64: btoa(text), size: text.length, tooLarge: false };
+        }
+        throw new Error(`Not a local snapshot command: ${cmd}`);
+      });
+      installTransport({
+        invoke: <T,>(cmd: string, args?: Record<string, unknown>) =>
+          run(cmd, args) as Promise<T>,
+      });
+      const scope = side === "old" ? { old: revision } : { new: revision };
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <Fixture local={scope} />
+        </QueryClientProvider>,
+      );
+      const code = screen.getByTestId(`${side}-code`);
+      Object.defineProperty(document, "caretPositionFromPoint", {
+        configurable: true,
+        value: () => ({
+          offsetNode: code.firstChild,
+          offset: displayed.indexOf("total"),
+        }),
+      });
+      fireEvent.contextMenu(code);
+      fireEvent.click(screen.getByRole("button", { name: "Find References" }));
+      const panel = await screen.findByRole("region", {
+        name: "Find References",
+      });
+      expect(panel).toHaveTextContent(label);
+      expect(run.mock.calls.some(([cmd]) => cmd.startsWith("git_pr_"))).toBe(
+        false,
+      );
+    },
+  );
+
+  it.each(["old", "new"] as const)(
+    "finds %s-side references in unchanged files and restores the review",
+    async (side) => {
+      vi.stubGlobal("Worker", TestWorker);
+      const sha = side === "old" ? BASE : HEAD;
+      const caller = "src/retry.ts";
+      const run = vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
+        if (cmd === "git_pr_snapshot_comparison")
+          return { baseSha: BASE, headSha: HEAD, oldPath: path };
+        if (cmd === "git_pr_snapshot_files")
+          return [...track, caller].map((entry) => ({
+            path: entry,
+            undecodable: false,
+          }));
+        if (cmd === "git_pr_snapshot_file") {
+          if (args?.headSha !== sha) throw new Error("Wrong snapshot");
+          const files = {
+            ...(side === "old" ? baseFiles : headFiles),
+            [caller]:
+              'import { total } from "./math";\nexport const retry = total();',
+          };
+          const text = files[String(args?.filePath) as keyof typeof files];
+          return { base64: btoa(text), size: text.length, tooLarge: false };
+        }
+        throw new Error(`Unexpected command: ${cmd}`);
+      });
+      installTransport({
+        invoke: <T,>(cmd: string, args?: Record<string, unknown>) =>
+          run(cmd, args) as Promise<T>,
+      });
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <Fixture />
+        </QueryClientProvider>,
+      );
+      const code = screen.getByTestId(`${side}-code`);
+      const scroller = screen.getByTestId("review-scroll");
+      scroller.scrollTop = 120;
+      Object.defineProperty(document, "caretPositionFromPoint", {
+        configurable: true,
+        value: () => ({
+          offsetNode: code.firstChild,
+          offset: displayed.indexOf("total"),
+        }),
+      });
+      fireEvent.contextMenu(code);
+      fireEvent.click(screen.getByRole("button", { name: "Find References" }));
+      const view = await screen.findByRole("region", {
+        name: "Find References",
+      });
+      expect(view).toHaveTextContent(sha.slice(0, 8));
+      const group = within(view).getByRole("group", {
+        name: "Unchanged files",
+      });
+      fireEvent.click(
+        within(group).getByRole("button", { name: /retry.ts:2/ }),
+      );
+      expect(view).toHaveTextContent("export const retry = total();");
+      fireEvent.click(
+        within(view).getByRole("button", { name: "Back to review" }),
+      );
+      expect(
+        screen.getByRole("textbox", { name: "Unsent review draft" }),
+      ).toHaveValue("Keep this draft");
+      expect(scroller.scrollTop).toBe(120);
+    },
+  );
+
   it.each(["old", "new"] as const)(
     "uses the %s snapshot for a target outside the changed-file list and returns to review",
     async (side) => {
