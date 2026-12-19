@@ -4,6 +4,8 @@ import {
 } from "./review-definition-engine";
 import type { ReviewDefinitionInput } from "./review-definition-types";
 
+import { resolveReviewReferences } from "./review-reference-engine";
+
 type SymbolRequest = { kind: "symbols"; path: string; text: string };
 
 self.onmessage = ({
@@ -13,7 +15,12 @@ self.onmessage = ({
     self.postMessage(
       "kind" in data
         ? { symbols: readReviewSymbols(data.path, data.text) }
-        : { result: resolveReviewDefinition(data) },
+        : {
+            result:
+              data.mode === "references"
+                ? { read: [], ...resolveReviewReferences(data) }
+                : resolveReviewDefinition(data),
+          },
     );
   } catch {
     self.postMessage({ error: true });

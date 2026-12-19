@@ -15,8 +15,19 @@ import {
   resolveReviewDefinition,
 } from "@/features/pulls/definition/review-definition-engine";
 import type { ReviewDefinitionInput } from "@/features/pulls/definition/review-definition-types";
+import { resolveReviewReferences } from "@/features/pulls/definition/review-reference-engine";
 import { isMac } from "@/lib/hotkeys/binding";
+import { useUiStore } from "@/lib/stores/ui";
+import { focusedRepositorySource } from "@/lib/stores/work-documents";
 import { installTransport } from "@/lib/transport";
+
+const settingsMock = vi.hoisted(() => ({
+  repos: [] as { path: string; name: string }[],
+}));
+vi.mock("@/lib/settings/api", async (original) => ({
+  ...(await original<typeof import("@/lib/settings/api")>()),
+  loadSettings: async () => ({ recentRepos: settingsMock.repos }),
+}));
 
 const HEAD = "a".repeat(40);
 const BASE = "b".repeat(40);
@@ -52,7 +63,12 @@ class TestWorker {
         data:
           "kind" in input
             ? { symbols: readReviewSymbols(input.path, input.text) }
-            : { result: resolveReviewDefinition(input) },
+            : {
+                result:
+                  input.mode === "references"
+                    ? { read: [], ...resolveReviewReferences(input) }
+                    : resolveReviewDefinition(input),
+              },
       }),
     );
   }
@@ -61,7 +77,7 @@ class TestWorker {
   }
 }
 
-function Fixture() {
+function Fixture({ local }: { local?: { old?: string; new?: string } } = {}) {
   const contentRef = useRef<HTMLDivElement>(null);
   const [quickOpen, setQuickOpen] = useState(false);
   return (
@@ -82,6 +98,7 @@ function Fixture() {
           path,
           enabled: true,
           comparisonSupported: true,
+          local,
         }}
       />
       <div ref={contentRef} data-testid="review-scroll">
@@ -125,12 +142,138 @@ const originalCaret = Object.getOwnPropertyDescriptor(
 );
 afterEach(() => {
   vi.unstubAllGlobals();
+  settingsMock.repos = [];
+  useUiStore.setState(useUiStore.getInitialState(), true);
   if (originalCaret)
     Object.defineProperty(document, "caretPositionFromPoint", originalCaret);
   else Reflect.deleteProperty(document, "caretPositionFromPoint");
 });
 
 describe("go to definition in a Review tab", () => {
+  it.each([
+    ["old", "HEAD", HEAD, "HEAD"],
+    ["new", "index", "index", "Index"],
+    ["new", "worktree", "worktree", "Working copy"],
+    ["old", `${HEAD}~1`, BASE, "Parent"],
+    ["new", HEAD, HEAD, "Commit"],
+  ])(
+    "uses the %s local side from %s, reading %s",
+    async (side, revision, expected, label) => {
+      vi.stubGlobal("Worker", TestWorker);
+      const run = vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
+        if (cmd === "git_code_snapshot_listing") {
+          expect(args?.revision).toBe(revision);
+          return {
+            revision: expected,
+            paths: track.map((path) => ({ path, undecodable: false })),
+          };
+        }
+        if (cmd === "git_code_snapshot_file") {
+          expect(args?.revision).toBe(expected);
+          const text =
+            headFiles[String(args?.filePath) as keyof typeof headFiles];
+          return { base64: btoa(text), size: text.length, tooLarge: false };
+        }
+        throw new Error(`Not a local snapshot command: ${cmd}`);
+      });
+      installTransport({
+        invoke: <T,>(cmd: string, args?: Record<string, unknown>) =>
+          run(cmd, args) as Promise<T>,
+      });
+      const scope = side === "old" ? { old: revision } : { new: revision };
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <Fixture local={scope} />
+        </QueryClientProvider>,
+      );
+      const code = screen.getByTestId(`${side}-code`);
+      Object.defineProperty(document, "caretPositionFromPoint", {
+        configurable: true,
+        value: () => ({
+          offsetNode: code.firstChild,
+          offset: displayed.indexOf("total"),
+        }),
+      });
+      fireEvent.contextMenu(code);
+      fireEvent.click(screen.getByRole("button", { name: "Find References" }));
+      const panel = await screen.findByRole("region", {
+        name: "Find References",
+      });
+      expect(panel).toHaveTextContent(label);
+      expect(run.mock.calls.some(([cmd]) => cmd.startsWith("git_pr_"))).toBe(
+        false,
+      );
+    },
+  );
+
+  it.each(["old", "new"] as const)(
+    "finds %s-side references in unchanged files and restores the review",
+    async (side) => {
+      vi.stubGlobal("Worker", TestWorker);
+      const sha = side === "old" ? BASE : HEAD;
+      const caller = "src/retry.ts";
+      const run = vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
+        if (cmd === "git_pr_snapshot_comparison")
+          return { baseSha: BASE, headSha: HEAD, oldPath: path };
+        if (cmd === "git_pr_snapshot_files")
+          return [...track, caller].map((entry) => ({
+            path: entry,
+            undecodable: false,
+          }));
+        if (cmd === "git_pr_snapshot_file") {
+          if (args?.headSha !== sha) throw new Error("Wrong snapshot");
+          const files = {
+            ...(side === "old" ? baseFiles : headFiles),
+            [caller]:
+              'import { total } from "./math";\nexport const retry = total();',
+          };
+          const text = files[String(args?.filePath) as keyof typeof files];
+          return { base64: btoa(text), size: text.length, tooLarge: false };
+        }
+        throw new Error(`Unexpected command: ${cmd}`);
+      });
+      installTransport({
+        invoke: <T,>(cmd: string, args?: Record<string, unknown>) =>
+          run(cmd, args) as Promise<T>,
+      });
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <Fixture />
+        </QueryClientProvider>,
+      );
+      const code = screen.getByTestId(`${side}-code`);
+      const scroller = screen.getByTestId("review-scroll");
+      scroller.scrollTop = 120;
+      Object.defineProperty(document, "caretPositionFromPoint", {
+        configurable: true,
+        value: () => ({
+          offsetNode: code.firstChild,
+          offset: displayed.indexOf("total"),
+        }),
+      });
+      fireEvent.contextMenu(code);
+      fireEvent.click(screen.getByRole("button", { name: "Find References" }));
+      const view = await screen.findByRole("region", {
+        name: "Find References",
+      });
+      expect(view).toHaveTextContent(sha.slice(0, 8));
+      const group = within(view).getByRole("group", {
+        name: "Unchanged files",
+      });
+      fireEvent.click(
+        within(group).getByRole("button", { name: /retry.ts:2/ }),
+      );
+      expect(view).toHaveTextContent("export const retry = total();");
+      fireEvent.click(
+        within(view).getByRole("button", { name: "Back to review" }),
+      );
+      expect(
+        screen.getByRole("textbox", { name: "Unsent review draft" }),
+      ).toHaveValue("Keep this draft");
+      expect(scroller.scrollTop).toBe(120);
+    },
+  );
+
   it.each(["old", "new"] as const)(
     "uses the %s snapshot for a target outside the changed-file list and returns to review",
     async (side) => {
@@ -282,3 +425,97 @@ describe("go to definition in a Review tab", () => {
     },
   );
 });
+
+it.each(["commit", "version-tag"] as const)(
+  "uses %s to open the exact external definition without replacing the diff",
+  async (kind) => {
+    const commit = "c".repeat(40);
+    const target = "packages/sdk/src/index.ts";
+    const manifest = "packages/sdk/package.json";
+    settingsMock.repos = [{ path: "/package", name: "sdk" }];
+    vi.stubGlobal("Worker", TestWorker);
+    const invoke = vi.fn(
+      async (command: string, args?: Record<string, unknown>) => {
+        if (command === "git_code_source_commit") {
+          if (
+            kind === "version-tag" &&
+            args?.name !== "v2.4.1" &&
+            args?.ref !== "v2.4.1"
+          )
+            throw new Error("Tag does not exist");
+          return commit;
+        }
+        if (command === "git_code_source_refs") return ["v2.4.1"];
+        if (command === "git_code_snapshot_listing") {
+          const external = args?.repoPath === "/package";
+          return {
+            revision: external ? commit : HEAD,
+            paths: (external
+              ? [target, manifest]
+              : [path, "package-lock.json"]
+            ).map((path) => ({
+              path,
+              undecodable: false,
+            })),
+          };
+        }
+        if (command === "git_code_snapshot_file") {
+          const text =
+            args?.repoPath === "/repo"
+              ? args?.filePath === "package-lock.json"
+                ? '{"packages":{"node_modules/@team/sdk":{"version":"2.4.1","resolved":"https://registry.npmjs.org/@team/sdk/-/sdk-2.4.1.tgz"}}}'
+                : 'import { total } from "@team/sdk";\n' + displayed
+              : args?.filePath === manifest
+                ? '{"name":"@team/sdk","version":"2.4.1","exports":"./src/index.ts"}'
+                : "\nexport function total() { return 91; }";
+          return { size: text.length, base64: btoa(text), tooLarge: false };
+        }
+        throw new Error(command);
+      },
+    );
+    installTransport({
+      invoke: <T,>(cmd: string, args?: Record<string, unknown>) =>
+        invoke(cmd, args) as Promise<T>,
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Fixture local={{ new: HEAD }} />
+      </QueryClientProvider>,
+    );
+    const code = screen.getByTestId("new-code");
+    Object.defineProperty(document, "caretPositionFromPoint", {
+      configurable: true,
+      value: () => ({
+        offsetNode: code.firstChild,
+        offset: displayed.indexOf("total"),
+      }),
+    });
+    fireEvent.contextMenu(code);
+    fireEvent.click(screen.getByRole("button", { name: "Go to definition" }));
+    await screen.findByText("Choose source revision");
+    if (kind === "commit")
+      fireEvent.click(screen.getByRole("button", { name: "Commit" }));
+    fireEvent.change(screen.getByLabelText("Repository"), {
+      target: { value: "/package" },
+    });
+    if (kind === "commit") {
+      fireEvent.change(screen.getByLabelText("Full commit ID"), {
+        target: { value: commit },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Open source" }));
+    } else {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Use matching version tag" }),
+      );
+    }
+    await waitFor(() =>
+      expect(focusedRepositorySource(useUiStore.getState())).toMatchObject({
+        repoPath: "/package",
+        sourceSnapshot: { commit, path: target, line: 2 },
+      }),
+    );
+    expect(screen.getByLabelText("Unsent review draft")).toHaveValue(
+      "Keep this draft",
+    );
+  },
+);

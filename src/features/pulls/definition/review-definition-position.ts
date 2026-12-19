@@ -31,6 +31,7 @@ export function readReviewDefinitionPosition(
   host: HTMLElement,
   node: Node,
   offset: number,
+  localIdentity?: string,
 ): ReviewDefinitionPosition | null {
   const element = node instanceof Element ? node : node.parentElement;
   const island = element?.closest<HTMLElement>(code);
@@ -38,8 +39,13 @@ export function readReviewDefinitionPosition(
   if (!island || !marker || !host.contains(island) || element?.closest(blocked))
     return null;
   const shownPath = marker.dataset.diffFilePath;
-  const paintedHead = marker.dataset.diffHeadSha;
-  if (!shownPath || !paintedHead || !FULL_OID_RE.test(paintedHead)) return null;
+  const paintedHead = localIdentity ?? marker.dataset.diffHeadSha;
+  if (
+    !shownPath ||
+    !paintedHead ||
+    (!localIdentity && !FULL_OID_RE.test(paintedHead))
+  )
+    return null;
   const row = island.closest("tr.diff-line");
   const cell = island.closest(
     '[data-side="old"],[data-side="new"],.diff-line-old-content,.diff-line-new-content',

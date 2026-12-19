@@ -54,6 +54,7 @@ import {
   useCommitCommentsGate,
   useCommitLineAnchors,
 } from "@/features/pulls/CommitComments";
+import { LocalReferenceHost } from "@/features/pulls/definition/LocalReferenceHost";
 import { usePrCapabilities } from "@/features/pulls/usePrCapabilities";
 import { isConflictedEntry } from "@/features/repository/bulk-row-targets";
 import { PROMOTION_BLOCKS_CHECKOUT } from "@/features/repository/checkout-copy";
@@ -976,6 +977,7 @@ export function CommitDetailView({
                       providerKey={providerKey}
                       remoteSections={remoteSections}
                       remoteDiffReady={remoteDiff.isSuccess}
+                      changedPaths={files.data?.map((file) => file.path) ?? []}
                       reportRead={diffSlots.reportRead}
                     />
                   ) : (
@@ -1065,6 +1067,7 @@ function CommitFileDiffSlot({
   providerKey,
   remoteSections,
   remoteDiffReady,
+  changedPaths,
   reportRead,
 }: {
   repoPath: string;
@@ -1085,6 +1088,7 @@ function CommitFileDiffSlot({
   providerKey: ForgeProvider;
   remoteSections: DiffSections;
   remoteDiffReady: boolean;
+  changedPaths: readonly string[];
   reportRead: (read: SlotRead) => void;
 }) {
   const diff = useCommitFileDiff(repoPath, hash, path, enabled);
@@ -1165,15 +1169,26 @@ function CommitFileDiffSlot({
   ]);
   const lineWidget = useSlotWidget(widget);
   return (
-    <DiffSurface
-      filePath={path}
-      diff={diff}
+    <LocalReferenceHost
       repoPath={repoPath}
-      imageRevs={{ old: `${hash}~1`, new: hash }}
-      contentRevs={{ oldRev: `${hash}~1`, newRev: hash }}
-      lineAnchors={lineAnchors}
-      lineWidget={lineWidget}
-    />
+      path={path}
+      oldPath={diff.data?.oldPath}
+      identity={hash}
+      enabled={enabled && !diffStale && !!diff.data && !diff.data.isTruncated}
+      changedPaths={changedPaths}
+      oldRevision={`${hash}~1`}
+      newRevision={hash}
+    >
+      <DiffSurface
+        filePath={path}
+        diff={diff}
+        repoPath={repoPath}
+        imageRevs={{ old: `${hash}~1`, new: hash }}
+        contentRevs={{ oldRev: `${hash}~1`, newRev: hash }}
+        lineAnchors={lineAnchors}
+        lineWidget={lineWidget}
+      />
+    </LocalReferenceHost>
   );
 }
 

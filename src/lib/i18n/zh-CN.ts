@@ -1,5 +1,19 @@
 // App-owned strings only. Keep the English key stable when editing a translation.
 export const zhCN = {
+  "Choose source revision": "选择源码版本",
+  "Select an added repository": "选择已添加的 Repo",
+  "Use matching version tag": "使用匹配版本的 Tag",
+  "No unique source was found for this version. Choose a local revision below.":
+    "没有找到唯一匹配的源码版本，请在下方选择本地版本。",
+  "Full commit ID": "完整 Commit ID",
+  "Local tag": "本地 Tag",
+  "Local branch": "本地分支",
+  "Select a revision": "选择版本",
+  "Open source": "打开源码",
+  "Source file unavailable at this commit.": "此 Commit 中的源码不可用。",
+  "Previous page": "上一页",
+  "Next page": "下一页",
+  "File content": "文件内容",
   "Jira connections": "Jira 连接",
   "Jira credentials are encrypted locally and stay connected across restarts. If upgrading from Keychain storage, enter the existing token once.":
     "Jira 凭据在本地加密保存，重启后仍保持连接。若从钥匙串存储升级，只需重新输入一次原 Token。",

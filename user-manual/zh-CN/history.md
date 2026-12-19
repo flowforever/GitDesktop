@@ -11,6 +11,10 @@
 
 提交和 Stash 的 Diff 共用行号旁的焦点标记：默认标在第一处改动，点击代码可标记该行，也可用改动导航箭头或在代码区按 Space／Shift+Space 查看同文件的其他改动。
 
+在提交的代码 Diff 中右键点击 TS/JS 符号，选择 **Find References**。右侧按选定的 commit 或 parent 查找，不用当前工作目录替代。点结果可在 Peek 查看。
+
+同一菜单的 **Go to definition** 支持在 Peek 中看仓库内定义，跨 Repo 则打开固定 Commit 的只读 Tab。选择源码和版本的方式见 [Review 指南](review.md)。
+
 ## 从提交采取操作
 
 - **Revert** 创建一条撤销提交，常用于已分享的分支。

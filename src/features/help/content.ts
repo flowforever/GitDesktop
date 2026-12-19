@@ -1935,6 +1935,22 @@ Use **Quick Open** ({{kbd:review-quick-open}}) for changed files or any file in
 the MR head snapshot. Add \`:line\` to a path, or use \`@\` in the preview’s symbol
 field to find declarations in the current JS/TS file.
 
+Right-click a TS/JS symbol and select **Find References** to open semantic matches
+from the selected MR side in Peek. Results are grouped by changed and unchanged
+files. GitEverything analyzes on demand; it can follow imports between workspace
+packages when the snapshot includes their source and configuration. A partial
+results notice means some files or dependencies could not be analyzed. When npm locks a dependency to a Git commit, the app can use the pinned
+source from already-added repositories without scanning other folders or
+reading an external clone’s working copy. The same reference pane is available
+in Commit Changes and Repo Changes; its header identifies the selected side.
+
+**Go to definition** opens another repository’s source at the exact file and
+line in its own read-only Repo tab. If GitEverything cannot verify the source,
+choose an added repository and try **Use matching version tag**, or select
+**Branch**, **Tag**, or **Commit**. The tab is pinned to the resulting commit.
+Tag matches and manual choices help you read source; they are not evidence for
+verified references.
+
 What you can *do* here follows your access on the repository: when you lack the access an
 action needs — push access to **merge** or to flip a pull request between **draft** and
 **ready for review**, a lighter tier (GitHub's triage, GitLab's Reporter) for **labels**,

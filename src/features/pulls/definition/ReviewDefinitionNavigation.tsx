@@ -12,28 +12,40 @@ import { Input } from "@/components/ui/input";
 import { diffLang } from "@/features/diff/diff-lang";
 import { HighlightedLine } from "@/features/diff/HighlightedLine";
 import { isModClick } from "@/lib/hotkeys/binding";
+import { cn } from "@/lib/utils";
 import { ReviewQuickOpen } from "./ReviewQuickOpen";
 import {
   type ReviewDefinitionPosition,
   readReviewDefinitionPosition,
 } from "./review-definition-position";
 import { DEFINITION_FILE_RE } from "./review-definition-types";
+import { SourceRevisionPicker } from "./SourceRevisionPicker";
 import {
   type DefinitionScope,
   type ReviewDefinitionPreview,
   useReviewDefinition,
 } from "./use-review-definition";
 
-function positionAtPoint(event: MouseEvent, host: HTMLElement) {
+function positionAtPoint(
+  event: MouseEvent,
+  host: HTMLElement,
+  localIdentity?: string,
+) {
   const point = document.caretPositionFromPoint?.(event.clientX, event.clientY);
   if (point)
-    return readReviewDefinitionPosition(host, point.offsetNode, point.offset);
+    return readReviewDefinitionPosition(
+      host,
+      point.offsetNode,
+      point.offset,
+      localIdentity,
+    );
   const range = document.caretRangeFromPoint?.(event.clientX, event.clientY);
   return range
     ? readReviewDefinitionPosition(
         host,
         range.startContainer,
         range.startOffset,
+        localIdentity,
       )
     : null;
 }
@@ -52,6 +64,7 @@ function DefinitionPreview({
   backInHistory,
   forwardInHistory,
   viewStates,
+  changedPaths,
 }: {
   result: ReviewDefinitionPreview;
   close: () => void;
@@ -63,11 +76,21 @@ function DefinitionPreview({
   ) => void;
   backInHistory: (() => void) | null;
   forwardInHistory: (() => void) | null;
+  changedPaths: readonly string[];
   viewStates: WeakMap<ReviewDefinitionPreview, ViewState>;
 }) {
   const initial = useRef(viewStates.get(result));
   const [index, setIndex] = useState(initial.current?.index ?? 0);
   const target = result.targets[index] ?? result.targets[0];
+  const changed = new Set(changedPaths);
+  const option = (
+    item: ReviewDefinitionPreview["targets"][number],
+    i: number,
+  ) => (
+    <option key={`${item.path}:${item.line}:${item.column}`} value={i}>
+      {item.name} · {item.path}:{item.line}
+    </option>
+  );
   const lines = target.text.split(/\r?\n/);
   const [page, setPage] = useState(
     () => initial.current?.page ?? Math.floor((target.line - 1) / 350),
@@ -162,8 +185,11 @@ function DefinitionPreview({
   }, []);
   return (
     <section
-      aria-label="Definition"
-      className="ph-no-capture absolute inset-0 z-20 flex min-h-0 flex-col bg-background"
+      aria-label={result.references ? "Find References" : "Definition"}
+      className={cn(
+        "ph-no-capture absolute inset-y-0 right-0 z-20 flex min-h-0 flex-col bg-background",
+        result.references ? "w-[min(100%,23rem)] border-l shadow-lg" : "left-0",
+      )}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.preventDefault();
@@ -201,11 +227,46 @@ function DefinitionPreview({
           {target.path}:{location}
         </span>
         <span className="text-xs text-muted-foreground">
-          {result.side === "old" ? "Old side" : "New side"} ·{" "}
-          {result.sha.slice(0, 8)}
+          {result.sourceLabel ??
+            (result.side === "old" ? "Old side" : "New side")}{" "}
+          ·{" "}
+          {result.sha === "worktree" || result.sha === "index"
+            ? "local"
+            : result.sha.slice(0, 8)}
         </span>
       </div>
-      {result.targets.length > 1 && (
+      {result.references ? (
+        <div className="max-h-[38%] shrink-0 overflow-auto border-b px-2 py-1.5">
+          {[true, false].map((isChanged) => {
+            const entries = result.targets
+              .map((item, i) => ({ item, i }))
+              .filter(({ item }) => changed.has(item.path) === isChanged);
+            return entries.length ? (
+              <div
+                key={String(isChanged)}
+                role="group"
+                aria-label={isChanged ? "Changed files" : "Unchanged files"}
+              >
+                <div className="px-2 pt-1 pb-0.5 text-[10px] font-medium uppercase text-muted-foreground">
+                  {isChanged ? "Changed files" : "Unchanged files"}
+                </div>
+                {entries.map(({ item, i }) => (
+                  <button
+                    type="button"
+                    key={`${item.path}:${item.line}:${item.column}`}
+                    aria-pressed={i === index}
+                    title={item.path}
+                    className="block w-full truncate rounded px-2 py-1.5 text-left font-mono text-xs hover:bg-muted aria-pressed:bg-accent"
+                    onClick={() => changeTarget(i)}
+                  >
+                    {item.path}:{item.line}
+                  </button>
+                ))}
+              </div>
+            ) : null;
+          })}
+        </div>
+      ) : result.targets.length > 1 ? (
         <label className="flex shrink-0 items-center gap-2 border-b px-3 py-2 text-xs">
           Definitions
           <select
@@ -213,16 +274,19 @@ function DefinitionPreview({
             value={index}
             onChange={(event) => changeTarget(Number(event.target.value))}
           >
-            {result.targets.map((item, i) => (
-              <option
-                key={`${item.path}:${item.line}:${item.column}`}
-                value={i}
-              >
-                {item.name} · {item.path}:{item.line}
-              </option>
-            ))}
+            {result.targets.map(option)}
           </select>
         </label>
+      ) : null}
+      {result.references && (
+        <div className="shrink-0 border-b px-3 py-1 font-mono text-xs text-muted-foreground">
+          Peek · {target.path}:{location}
+        </div>
+      )}
+      {result.references?.partial && (
+        <p className="shrink-0 border-b px-3 py-1 text-xs text-muted-foreground">
+          Partial results · Some files or dependencies were not analyzed.
+        </p>
       )}
       {DEFINITION_FILE_RE.test(target.path) && (
         <div className="shrink-0 border-b px-3 py-1.5">
@@ -378,6 +442,8 @@ export function ReviewDefinitionNavigation({
   const viewStates = useRef(new WeakMap<ReviewDefinitionPreview, ViewState>());
   const [menu, setMenu] = useState<Menu | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const menuPanel = useRef<HTMLDivElement>(null);
+  const [referenceSearch, setReferenceSearch] = useState(false);
   const origin = useRef<HTMLElement | null>(null);
   const capture = useEffectEvent((event: MouseEvent, contextMenu: boolean) => {
     const host = contentRef.current;
@@ -389,7 +455,11 @@ export function ReviewDefinitionNavigation({
       event.target.closest("a,button,[inert]")
     )
       return;
-    const position = positionAtPoint(event, host);
+    const position = positionAtPoint(
+      event,
+      host,
+      scope.local ? scope.headSha : undefined,
+    );
     if (!position || !DEFINITION_FILE_RE.test(position.path)) return;
     event.preventDefault();
     event.stopPropagation();
@@ -397,10 +467,13 @@ export function ReviewDefinitionNavigation({
     if (contextMenu)
       setMenu({
         x: Math.max(0, Math.min(event.clientX, window.innerWidth - 176)),
-        y: Math.max(0, Math.min(event.clientY, window.innerHeight - 38)),
+        y: Math.max(0, Math.min(event.clientY, window.innerHeight - 86)),
         position,
       });
-    else void navigation.open(position);
+    else {
+      setReferenceSearch(false);
+      void navigation.open(position);
+    }
   });
   useEffect(() => {
     const host = contentRef.current;
@@ -420,7 +493,7 @@ export function ReviewDefinitionNavigation({
     function clickOutside(event: PointerEvent) {
       if (
         event.target instanceof Node &&
-        !menuButton.current?.contains(event.target)
+        !menuPanel.current?.contains(event.target)
       )
         setMenu(null);
     }
@@ -428,7 +501,8 @@ export function ReviewDefinitionNavigation({
     return () =>
       document.removeEventListener("pointerdown", clickOutside, true);
   }, [menu]);
-  const previewOpen = navigation.preview !== null;
+  const previewOpen =
+    navigation.preview !== null && !navigation.preview.references;
   useLayoutEffect(() => {
     const host = contentRef.current;
     if (!host || !previewOpen) return;
@@ -478,7 +552,8 @@ export function ReviewDefinitionNavigation({
       {activeMenu &&
         createPortal(
           <div
-            className="fixed z-50 rounded-md border bg-popover p-1 shadow-md"
+            ref={menuPanel}
+            className="fixed z-50 flex flex-col rounded-md border bg-popover p-1 shadow-md"
             style={{ left: activeMenu.x, top: activeMenu.y }}
           >
             <Button
@@ -493,10 +568,28 @@ export function ReviewDefinitionNavigation({
               }}
               onClick={() => {
                 setMenu(null);
+                setReferenceSearch(false);
                 void navigation.open(activeMenu.position);
               }}
             >
               Go to definition
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  setMenu(null);
+                  restoreFocus();
+                }
+              }}
+              onClick={() => {
+                setMenu(null);
+                setReferenceSearch(true);
+                void navigation.findReferences(activeMenu.position);
+              }}
+            >
+              Find References
             </Button>
           </div>,
           document.body,
@@ -506,13 +599,28 @@ export function ReviewDefinitionNavigation({
           role="status"
           className="pointer-events-none absolute right-3 bottom-3 z-30 rounded-md border bg-background px-2 py-1 text-xs shadow-sm"
         >
-          Loading MR source…
+          {referenceSearch ? "Analyzing MR references…" : "Loading MR source…"}
         </div>
+      )}
+      {navigation.chooser && (
+        <aside className="absolute top-0 right-0 bottom-0 z-40 flex w-[min(24rem,100%)] flex-col overflow-auto border-l border-border bg-background shadow-lg">
+          <SourceRevisionPicker
+            packageName={navigation.chooser.packageName}
+            version={navigation.chooser.version}
+            repos={navigation.chooser.repos}
+            onChoose={navigation.chooseSource}
+            onCancel={() => {
+              navigation.cancelSource();
+              restoreFocus();
+            }}
+          />
+        </aside>
       )}
       {navigation.preview && (
         <DefinitionPreview
           key={navigation.preview.visitId}
           result={navigation.preview}
+          changedPaths={changedPaths}
           viewStates={viewStates.current}
           backInHistory={navigation.canBack ? () => navigation.move(-1) : null}
           forwardInHistory={

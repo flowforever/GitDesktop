@@ -17,6 +17,7 @@ activity from Codex and Claude Code.
   notification, or an MR link. See pipeline and approval status in My Works. Scroll through Changes with sticky file headers,
   search across the MR, preview changed images, and share direct links to inline discussions.
   Open Review tabs refresh in place; load a changed GitLab comparison when you're ready.
+  Find TS/JS references in the selected diff and open dependencies in a read-only Repo tab pinned to the source commit.
   Open Jira tickets in your browser from review text, or hover for a resizable preview. Configure Cloud or self-hosted Data Center once, without repo setup.
 - **Watch an AI coding session from the worktree.** See files Codex or Claude
   Code is editing. Follow latest opens each Git-confirmed file in turn and

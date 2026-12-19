@@ -44,10 +44,19 @@ export type RepositoryDocumentView = Pick<
   (typeof REPOSITORY_VIEW_FIELDS)[number]
 >;
 
+export interface RepositorySourceSnapshot {
+  commit: string;
+  path: string;
+  line: number;
+  column: number;
+  label: string;
+}
+
 export interface RepositoryDocument {
   repoPath: string;
   repoName: string;
   viewState?: RepositoryDocumentView;
+  sourceSnapshot?: RepositorySourceSnapshot;
 }
 
 export type WorkDocumentTab =
@@ -59,7 +68,7 @@ export const documentId = (
 ) => JSON.stringify([doc.host.toLowerCase(), doc.repoFullName, doc.number]);
 
 export const repositoryDocumentId = (
-  document: Pick<RepositoryDocument, "repoPath">,
+  document: Pick<RepositoryDocument, "repoPath" | "sourceSnapshot">,
 ) => {
   // POSIX checkout paths keep their case. Windows drive and UNC roots accept
   // both separators and compare case-insensitively.
@@ -67,7 +76,15 @@ export const repositoryDocumentId = (
   const path = windows
     ? document.repoPath.replace(/\\/g, "/").toLowerCase()
     : document.repoPath;
-  return JSON.stringify(["repository", path.replace(/\/+$/, "")]);
+  const normalized = path.replace(/\/+$/, "");
+  return document.sourceSnapshot
+    ? JSON.stringify([
+        "repository-source",
+        normalized,
+        document.sourceSnapshot.commit,
+        document.sourceSnapshot.path,
+      ])
+    : JSON.stringify(["repository", normalized]);
 };
 
 export function workDocumentTabs(state: WorkDocuments): WorkDocumentTab[] {
@@ -89,6 +106,21 @@ export function workDocumentTabs(state: WorkDocuments): WorkDocumentTab[] {
     }
   }
   return [...ordered, ...byId.values()];
+}
+
+export function focusedRepositorySource(
+  state: Pick<
+    UiState,
+    "workDocuments" | "repositorySourceFocus" | "interactionEpoch"
+  >,
+) {
+  const focus = state.repositorySourceFocus;
+  if (!focus || focus.epoch !== state.interactionEpoch) return null;
+  return (
+    state.workDocuments.repositories?.find(
+      (doc) => doc.sourceSnapshot && repositoryDocumentId(doc) === focus.id,
+    ) ?? null
+  );
 }
 
 export function focusedRepositoryDocument(

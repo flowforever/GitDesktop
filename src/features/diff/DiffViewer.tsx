@@ -1,3 +1,4 @@
+import { LocalReferenceHost } from "@/features/pulls/definition/LocalReferenceHost";
 import "./agent-follow-lines.css";
 import { DiffPathControlsHost } from "./DiffPathRow";
 import "@/features/pulls/review-workbench.css";
@@ -1630,42 +1631,63 @@ function WorkingTreeDiff({
     else requestAnimationFrame(land);
   });
 
+  const referenceProps = {
+    repoPath,
+    path: file.path,
+    oldPath: shownView?.oldPath ?? diff.data?.oldPath,
+    identity: JSON.stringify([file.staged, diff.dataUpdatedAt, file.path]),
+    enabled:
+      interactive &&
+      !diff.isPlaceholderData &&
+      !!diff.data &&
+      !diff.data.isTruncated &&
+      !kept &&
+      selection === null,
+    changedPaths: [
+      ...(status.data?.entries.map((entry) => entry.path) ?? [file.path]),
+      ...(diff.data?.oldPath ? [diff.data.oldPath] : []),
+    ],
+    oldRevision: untracked ? undefined : file.staged ? "HEAD" : "index",
+    newRevision: file.staged ? "index" : "worktree",
+  };
   if (shownView === null) {
     return (
-      <DiffSurface
-        externalChangeNavigation={embedded}
-        filePath={file.path}
-        diff={diff}
-        repoPath={repoPath}
-        // Staged compares HEAD → index; unstaged compares index → worktree.
-        imageRevs={
-          file.staged ? { old: "HEAD", new: ":0" } : { old: ":0", new: null }
-        }
-        contentRevs={workingRevs}
-        stagingSide={stagingSide}
-      />
+      <LocalReferenceHost {...referenceProps}>
+        <DiffSurface
+          externalChangeNavigation={embedded}
+          filePath={file.path}
+          diff={diff}
+          repoPath={repoPath}
+          // Staged compares HEAD → index; unstaged compares index → worktree.
+          imageRevs={
+            file.staged ? { old: "HEAD", new: ":0" } : { old: ":0", new: null }
+          }
+          contentRevs={workingRevs}
+          stagingSide={stagingSide}
+        />
+      </LocalReferenceHost>
     );
   }
 
-  return (
+  const pane = (
     <div
       ref={paneRef}
       className="@container/staging-pane flex h-full flex-col"
       data-local-diff-shell={embedded || undefined}
     >
       {/* The selection actions take over this row rather than opening one of
-          their own: a row that mounts below the toolbar pushes the whole diff
-          down on mouseup, moving the lines the user just dragged across. */}
+        their own: a row that mounts below the toolbar pushes the whole diff
+        down on mouseup, moving the lines the user just dragged across. */}
       <LocalDiffToolbar path={file.path} selection={selection !== null}>
         {/* min-h-7 pins the cluster to the language picker's h-7 trigger: the
-            xs (h-6) selection buttons — and an extensionless file, where the
-            picker renders nothing — would otherwise shrink the row by 4px.
-            The selection arm drops shrink-0 so a narrow pane takes width from
-            the count (which truncates) instead of overflowing the row; every
-            Button is shrink-0 by default, so the actions are the floor and
-            can never be squeezed or clipped. tabIndex/outline-none make this a
-            silent landing spot for focus when the picker closes with its
-            trigger already hidden. */}
+          xs (h-6) selection buttons — and an extensionless file, where the
+          picker renders nothing — would otherwise shrink the row by 4px.
+          The selection arm drops shrink-0 so a narrow pane takes width from
+          the count (which truncates) instead of overflowing the row; every
+          Button is shrink-0 by default, so the actions are the floor and
+          can never be squeezed or clipped. tabIndex/outline-none make this a
+          silent landing spot for focus when the picker closes with its
+          trigger already hidden. */}
         <span
           ref={controlsRef}
           tabIndex={-1}
@@ -1779,18 +1801,18 @@ function WorkingTreeDiff({
                 <SvgViewToggle image={svgImage} onChange={setSvgImage} />
               )}
               {/* The picker and the Diff options sheet configure the raw diff,
-                  so they leave the cluster while Preview is up — the same swap
-                  this row already does for the selection actions. */}
+                so they leave the cluster while Preview is up — the same swap
+                this row already does for the selection actions. */}
               {!previewOn && (
                 <>
                   {/* Same treatment as the read-only surface's toolbar: the
-                      picker is this row's only variable-width control (its
-                      label follows the language name), so it goes under @md to
-                      give the row a fixed floor — but stays laid out while its
-                      popup is open, since Base UI anchors to the trigger and a
-                      display:none trigger positions the popup at 0,0.
-                      `empty:hidden` keeps the row's gap off an extensionless
-                      file. */}
+                    picker is this row's only variable-width control (its
+                    label follows the language name), so it goes under @md to
+                    give the row a fixed floor — but stays laid out while its
+                    popup is open, since Base UI anchors to the trigger and a
+                    display:none trigger positions the popup at 0,0.
+                    `empty:hidden` keeps the row's gap off an extensionless
+                    file. */}
                   <span
                     ref={langWrapRef}
                     className="hidden @md/staging-pane:flex empty:hidden has-[[data-popup-open]]:flex"
@@ -1832,8 +1854,8 @@ function WorkingTreeDiff({
         </span>
       </LocalDiffToolbar>
       {/* Mounted unconditionally so the count announces as a live update; the
-          visible count above is deliberately not the live region, which would
-          announce the same text twice. */}
+        visible count above is deliberately not the live region, which would
+        announce the same text twice. */}
       <span role="status" aria-live="polite" className="sr-only">
         {selectionCountText || modeAnnouncement}
       </span>
@@ -1884,7 +1906,7 @@ function WorkingTreeDiff({
         ) : (
           <>
             {/* The drag-the-line-numbers hint is about the staging gutter, so
-                it stays out of Preview, which has no line numbers at all. */}
+              it stays out of Preview, which has no line numbers at all. */}
             {!whitespaceOff && (settings.data?.showLineStageHint ?? true) && (
               <InfoNote
                 action={
@@ -1974,7 +1996,7 @@ function WorkingTreeDiff({
           </DialogHeader>
           <DialogFooter>
             {/* A held Enter that opened the confirm repeats into whichever of
-                these has focus (Cancel, on open): it must not act on it. */}
+              these has focus (Cancel, on open): it must not act on it. */}
             <Button
               variant="outline"
               onKeyDown={swallowRepeatedActivation}
@@ -2007,6 +2029,7 @@ function WorkingTreeDiff({
       </Dialog>
     </div>
   );
+  return <LocalReferenceHost {...referenceProps}>{pane}</LocalReferenceHost>;
 }
 
 const SELECT_CLASS = "gd-line-selected";

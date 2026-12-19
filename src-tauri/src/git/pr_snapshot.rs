@@ -427,6 +427,174 @@ where
     snapshot_paths(&listing.stdout)
 }
 
+const SOURCE_REF_DISPLAY_LIMIT: usize = 200;
+
+fn source_ref_prefix(kind: &str) -> AppResult<&'static str> {
+    match kind {
+        "branch" => Ok("refs/heads/"),
+        "tag" => Ok("refs/tags/"),
+        _ => Err(AppError::InvalidArgument("Choose a local branch or tag.".into())),
+    }
+}
+
+#[tauri::command]
+pub async fn git_code_source_refs(repo_path: String, kind: String) -> AppResult<Vec<String>> {
+    if repo_path.is_empty() {
+        return Err(AppError::InvalidArgument("A repository is required.".into()));
+    }
+    let prefix = source_ref_prefix(&kind)?;
+    let out = local_snapshot_read(
+        &repo_path,
+        &["for-each-ref", "--format=%(refname)", "--sort=refname", prefix],
+    )
+    .await?;
+    Ok(std::str::from_utf8(&out.stdout)
+        .map_err(|_| AppError::InvalidArgument("Local refs contain unreadable names.".into()))?
+        .lines()
+        .filter_map(|line| line.strip_prefix(prefix))
+        .filter(|name| !name.is_empty() && !crate::git::branches::is_session_branch_name(name))
+        .take(SOURCE_REF_DISPLAY_LIMIT)
+        .map(str::to_owned)
+        .collect())
+}
+
+#[tauri::command]
+pub async fn git_code_source_commit(
+    repo_path: String,
+    kind: String,
+    name: String,
+) -> AppResult<String> {
+    if repo_path.is_empty() {
+        return Err(AppError::InvalidArgument("A repository is required.".into()));
+    }
+    let sha = if kind == "commit" {
+        snapshot_head_sha(&name)?
+    } else {
+        let prefix = source_ref_prefix(&kind)?;
+        if name.len() > 1024 || crate::git::branches::is_session_branch_name(&name) {
+            return Err(AppError::InvalidArgument("This ref is unavailable.".into()));
+        }
+        let full_ref = format!("{prefix}{name}");
+        local_snapshot_read(&repo_path, &["check-ref-format", &full_ref]).await?;
+        let out = local_snapshot_read(
+            &repo_path,
+            &[
+                "for-each-ref",
+                "--format=%(refname)%09%(objectname)%09%(*objectname)",
+                &full_ref,
+            ],
+        )
+        .await?;
+        let rows = std::str::from_utf8(&out.stdout)
+            .map_err(|_| AppError::InvalidArgument("Local ref is unreadable.".into()))?;
+        let oid = rows
+            .lines()
+            .filter_map(|row| {
+                let mut fields = row.splitn(3, '\t');
+                let reference = fields.next()?;
+                let direct = fields.next()?;
+                let peeled = fields.next()?;
+                (reference == full_ref).then_some(if peeled.is_empty() { direct } else { peeled })
+            })
+            .next()
+            .ok_or_else(|| AppError::InvalidArgument("That exact local ref is unavailable.".into()))?;
+        snapshot_head_sha(oid)?
+    };
+    if !requested_commit_present(&repo_path, &sha).await? {
+        return Err(AppError::InvalidArgument(
+            "The selected commit is not available in this local repository.".into(),
+        ));
+    }
+    Ok(sha)
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CodeSnapshotListing {
+    revision: String,
+    paths: Vec<PathListingEntry>,
+}
+
+/// Resolve a local diff side without changing refs or fetching objects.
+#[tauri::command]
+pub async fn git_code_snapshot_listing(
+    repo_path: String,
+    revision: String,
+) -> AppResult<CodeSnapshotListing> {
+    if repo_path.is_empty() {
+        return Err(AppError::InvalidArgument("A repository is required.".into()));
+    }
+    let (revision, mut paths) = if revision == "worktree" || revision == "index" {
+        let result = local_snapshot_read(&repo_path, &["ls-files", "--cached", "-z"]).await?;
+        (revision, snapshot_paths(&result.stdout)?)
+    } else {
+        let oid = if revision == "HEAD" {
+            None
+        } else {
+            Some(snapshot_head_sha(revision.strip_suffix("~1").unwrap_or(&revision))?)
+        };
+        if let Some(sha) = &oid {
+            if !requested_commit_present(&repo_path, sha).await? {
+                return Err(AppError::InvalidArgument("The selected commit is not available locally.".into()));
+            }
+        }
+        let spec = format!("{revision}^{{commit}}");
+        let resolved = local_snapshot_read(&repo_path, &["rev-parse", "--verify", "--end-of-options", &spec]).await?;
+        let sha = snapshot_head_sha(resolved.stdout_lossy().trim())?;
+        if !requested_commit_present(&repo_path, &sha).await? {
+            return Err(AppError::InvalidArgument("The selected commit is not available locally.".into()));
+        }
+        let result = local_snapshot_read(
+            &repo_path,
+            &["ls-tree", "--full-tree", "-r", "--name-only", "-z", &sha, "--"],
+        ).await?;
+        (sha, snapshot_paths(&result.stdout)?)
+    };
+    if revision == "worktree" {
+        let untracked = local_snapshot_read(
+            &repo_path, &["ls-files", "--others", "--exclude-standard", "-z"],
+        ).await?;
+        paths.extend(snapshot_paths(&untracked.stdout)?);
+    }
+    paths.sort_by(|a, b| a.path.cmp(&b.path));
+    paths.dedup_by(|a, b| a.path == b.path && a.undecodable == b.undecodable);
+    Ok(CodeSnapshotListing { revision, paths })
+}
+
+/// The caller obtains paths from the immutable tree, index or working listing.
+/// Index and worktree are read live, never represented as a commit.
+#[tauri::command]
+pub async fn git_code_snapshot_file(
+    repo_path: String,
+    revision: String,
+    file_path: String,
+) -> AppResult<Option<FileBytes>> {
+    validate_snapshot_file_path(&file_path)?;
+    if revision == "worktree" {
+        return crate::git::diff::git_file_base64(repo_path, None, file_path, Some(true)).await;
+    }
+    let spec = if revision == "index" {
+        format!(":0:{file_path}")
+    } else {
+        let sha = snapshot_head_sha(&revision)?;
+        if !requested_commit_present(&repo_path, &sha).await? {
+            return Ok(None);
+        }
+        format!("{sha}:{file_path}")
+    };
+    let size = local_snapshot_read(&repo_path, &["cat-file", "-s", &spec])
+        .await?
+        .stdout_lossy()
+        .trim()
+        .parse::<u64>()
+        .map_err(|_| AppError::Command("Git returned an unreadable source file size.".into()))?;
+    if size > 192_000 {
+        return finish_preview(PreviewRead::TooLarge(size));
+    }
+    let bytes = local_snapshot_read(&repo_path, &["cat-file", "blob", &spec]).await?;
+    finish_preview(PreviewRead::Bytes(bytes.stdout, Some(size)))
+}
+
 /// Exact snapshot bytes, hydrating only missing tree/blob objects without a checkout.
 #[tauri::command]
 pub async fn git_pr_snapshot_file(
@@ -793,6 +961,73 @@ mod tests {
         run(repo, &["add", "-A"]).await;
         run(repo, &["commit", "-qm", name]).await;
         run(repo, &["rev-parse", "HEAD"]).await
+    }
+
+    #[tokio::test]
+    async fn source_revision_distinguishes_branches_from_tags_and_pins_commit() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = repository(tmp.path()).await;
+        let old = commit(&repo, "old.ts").await;
+        run(&repo, &["tag", "-a", "v2.4.1", "-m", "release"]).await;
+        let head = commit(&repo, "new.ts").await;
+        run(&repo, &["branch", "v2.4.1", &head]).await;
+        run(&repo, &["branch", "gd/session/hidden"]).await;
+        run(&repo, &["tag", "refs/heads/shadow", &old]).await;
+        let tags = git_code_source_refs(repo.clone(), "tag".into()).await.unwrap();
+        let branches = git_code_source_refs(repo.clone(), "branch".into()).await.unwrap();
+        assert_eq!(tags, ["refs/heads/shadow", "v2.4.1"]);
+        assert_eq!(branches, ["main", "v2.4.1"]);
+
+        let resolve = |kind: &str, name: &str| {
+            git_code_source_commit(repo.clone(), kind.into(), name.into())
+        };
+        assert_eq!(resolve("tag", "v2.4.1").await.unwrap(), old);
+        let pinned = resolve("branch", "v2.4.1").await.unwrap();
+        assert_eq!(pinned, head);
+        run(&repo, &["branch", "-f", "v2.4.1", &old]).await;
+        assert_eq!(resolve("commit", &pinned).await.unwrap(), head);
+        assert_eq!(resolve("branch", "v2.4.1").await.unwrap(), old);
+        for (kind, name) in [
+            ("branch", "main~1"),
+            ("branch", "shadow"),
+            ("tag", "missing"),
+            ("branch", "gd/session/hidden"),
+            ("commit", "HEAD"),
+        ] {
+            assert!(resolve(kind, name).await.is_err(), "{kind} {name}");
+        }
+    }
+
+    #[tokio::test]
+    async fn code_snapshot_keeps_parent_commit_index_and_worktree_distinct() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = repository(tmp.path()).await;
+        let parent = commit(&repo, "source.ts").await;
+        let path = Path::new(&repo).join("source.ts");
+        std::fs::write(&path, "committed\n").unwrap();
+        run(&repo, &["commit", "-qam", "next"]).await;
+        let head = run(&repo, &["rev-parse", "HEAD"]).await;
+        std::fs::write(&path, "staged\n").unwrap();
+        run(&repo, &["add", "source.ts"]).await;
+        std::fs::write(&path, "working\n").unwrap();
+        std::fs::write(Path::new(&repo).join("new.ts"), "untracked\n").unwrap();
+        let rev = git_code_snapshot_listing(repo.clone(), format!("{head}~1")).await.unwrap();
+        assert_eq!(rev.revision, parent);
+        assert_eq!(paths(rev.paths), ["source.ts"]);
+        for (revision, expected) in [
+            (parent.as_str(), "source.ts\n"),
+            (head.as_str(), "committed\n"),
+            ("index", "staged\n"),
+            ("worktree", "working\n"),
+        ] {
+            let data = git_code_snapshot_file(repo.clone(), revision.into(), "source.ts".into())
+                .await.unwrap().unwrap();
+            assert_eq!(base64::engine::general_purpose::STANDARD.decode(data.base64.unwrap()).unwrap(), expected.as_bytes());
+        }
+        let files = git_code_snapshot_listing(repo.clone(), "worktree".into()).await.unwrap();
+        assert_eq!(paths(files.paths), ["new.ts", "source.ts"]);
+        assert!(git_code_snapshot_listing(repo.clone(), "main".into()).await.is_err());
+        assert!(git_code_snapshot_file(repo, head, "../outside.ts".into()).await.is_err());
     }
 
     async fn unavailable_source() -> AppResult<PrCheckoutSource> {

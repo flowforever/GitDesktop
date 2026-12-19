@@ -82,3 +82,84 @@ describe("MR snapshot definition resolver", () => {
     expect(resolve("src/index.ts", text, "foo", {})).toEqual([]);
   });
 });
+
+describe("same-snapshot workspace packages", () => {
+  const path = "apps/web/src/index.ts";
+  const consumer = 'import { total } from "@demo/utils/math";\ntotal();';
+  const manifest =
+    '{"name":"@demo/utils","exports":{"./math":"./src/math.ts"}}';
+  const repository = {
+    "packages/utils/package.json": manifest,
+    "packages/utils/src/math.ts": "export function total() { return 1; }",
+  };
+
+  it("opens unchanged subpath exports at the selected revision", () => {
+    expect(resolve(path, consumer, "total", repository)).toEqual([
+      {
+        path: "packages/utils/src/math.ts",
+        line: 1,
+        column: 16,
+        name: "total",
+      },
+    ]);
+    expect(
+      resolve(path, consumer, "total", {
+        ...repository,
+        "packages/utils/src/math.ts": "\nexport function total() { return 2; }",
+      })[0]?.line,
+    ).toBe(2);
+  });
+
+  it("does not pick an arbitrary duplicate package", () => {
+    expect(
+      resolve(path, consumer, "total", {
+        ...repository,
+        "packages/other/package.json": manifest,
+        "packages/other/src/math.ts": "export function total() { return 3; }",
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("static package import provenance", () => {
+  const path = "src/main.ts";
+  function unresolved(text: string, symbol: string) {
+    const lines = text.split("\n");
+    const lineText = lines[lines.length - 1];
+    return resolveReviewDefinition({
+      path,
+      line: lines.length,
+      column: lineText.lastIndexOf(symbol),
+      lineText,
+      paths: [path],
+      files: { [path]: text },
+    }).unresolvedPackageImport;
+  }
+
+  it("binds aliased and namespace calls to the exact import specifier", () => {
+    expect(
+      unresolved(
+        'import { calculate as run } from "@demo/sdk/math";\nrun();',
+        "run",
+      ),
+    ).toEqual({ packageName: "@demo/sdk", specifier: "@demo/sdk/math" });
+    expect(
+      unresolved(
+        'import * as math from "@demo/sdk/math";\nmath.calculate();',
+        "calculate",
+      ),
+    ).toEqual({ packageName: "@demo/sdk", specifier: "@demo/sdk/math" });
+  });
+
+  it("does not infer a package from an unrelated property, string or relative import", () => {
+    expect(
+      unresolved('import { run } from "sdk";\nother.run();', "run"),
+    ).toBeUndefined();
+    expect(
+      unresolved('import { run } from "sdk";\n"run";', "run"),
+    ).toBeUndefined();
+    expect(
+      unresolved('import { run } from "./local";\nrun();', "run"),
+    ).toBeUndefined();
+  });
+});

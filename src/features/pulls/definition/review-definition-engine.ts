@@ -5,6 +5,12 @@ import {
   type ReviewDefinitionResult,
 } from "./review-definition-types";
 
+import {
+  bareWorkspacePackage,
+  isWorkspaceManifest,
+  resolveWorkspaceModule,
+} from "./review-workspace-resolution";
+
 const root = "/snapshot/";
 const absolute = (path: string) => root + path;
 const relative = (path: string) =>
@@ -22,6 +28,50 @@ function isImportAlias(file: ts.SourceFile, offset: number) {
     return node.forEachChild((child) => visit(child) || undefined) === true;
   }
   return visit(file);
+}
+
+/**
+ * Offer a package source only when the selected identifier actually binds to
+ * a static import. A same-named local or a string is not evidence of provenance.
+ */
+function packageImportAt(
+  program: ts.Program | undefined,
+  filePath: string,
+  offset: number,
+): ReviewDefinitionResult["unresolvedPackageImport"] {
+  const file = program?.getSourceFile(filePath);
+  if (!program || !file) return undefined;
+  const checker = program.getTypeChecker();
+  function identifierAt(node: ts.Node): ts.Identifier | undefined {
+    if (offset < node.getStart(file) || offset >= node.getEnd())
+      return undefined;
+    return ts.isIdentifier(node) ? node : node.forEachChild(identifierAt);
+  }
+  const identifier = identifierAt(file);
+  if (!identifier) return undefined;
+  const property =
+    ts.isPropertyAccessExpression(identifier.parent) &&
+    identifier.parent.name === identifier &&
+    ts.isIdentifier(identifier.parent.expression);
+  const binding = property
+    ? (identifier.parent as ts.PropertyAccessExpression).expression
+    : identifier;
+  const declarations = checker.getSymbolAtLocation(binding)?.declarations ?? [];
+  if (declarations.length !== 1) return undefined;
+  let cursor: ts.Node | undefined = declarations[0];
+  if (property && !ts.isNamespaceImport(cursor)) return undefined;
+  if (
+    !ts.isImportSpecifier(cursor) &&
+    !ts.isImportClause(cursor) &&
+    !ts.isNamespaceImport(cursor)
+  )
+    return undefined;
+  while (cursor && !ts.isImportDeclaration(cursor)) cursor = cursor.parent;
+  if (!cursor || !ts.isStringLiteral(cursor.moduleSpecifier)) return undefined;
+  const specifier = cursor.moduleSpecifier.text;
+  const packageName = bareWorkspacePackage(specifier);
+  if (!packageName || specifier.startsWith("node:")) return undefined;
+  return { packageName, specifier };
 }
 
 export function resolveReviewDefinition(
@@ -113,7 +163,40 @@ export function resolveReviewDefinition(
     plugins: [],
     noEmit: true,
   };
+  const host = {
+    directoryExists: (path: string) =>
+      directories.has(path.replace(/\/$/, "") || "/"),
+    fileExists,
+    readFile: load,
+    useCaseSensitiveFileNames: () => true,
+  };
+  let workspacePackages: Map<string, string[]> | undefined;
+  function packageRoots() {
+    if (workspacePackages) return workspacePackages;
+    workspacePackages = new Map();
+    const manifests = input.paths.filter(isWorkspaceManifest);
+    // Do not choose a supposedly unique package from a truncated catalog.
+    if (manifests.length > 32) return workspacePackages;
+    const loaded = manifests.map(
+      (path) => [path, load(absolute(path))] as const,
+    );
+    if (loaded.some(([, body]) => body === undefined)) return workspacePackages;
+    for (const [path, body] of loaded) {
+      if (body === undefined) continue;
+      try {
+        const name = JSON.parse(body)?.name;
+        if (typeof name !== "string") continue;
+        const roots = workspacePackages.get(name) ?? [];
+        roots.push(absolute(path.slice(0, path.lastIndexOf("/") + 1)));
+        workspacePackages.set(name, roots);
+      } catch {
+        // A malformed package.json cannot resolve exports in this snapshot.
+      }
+    }
+    return workspacePackages;
+  }
   const service = ts.createLanguageService({
+    ...host,
     getCompilationSettings: () => compilerOptions,
     getScriptFileNames: () => [absolute(input.path)],
     getScriptVersion: () => "0",
@@ -125,11 +208,38 @@ export function resolveReviewDefinition(
     },
     getCurrentDirectory: () => root,
     getDefaultLibFileName: () => "/lib.d.ts",
-    useCaseSensitiveFileNames: () => true,
-    directoryExists: (path) => directories.has(path.replace(/\/$/, "") || "/"),
-    fileExists,
-    readFile: load,
+    resolveModuleNameLiterals: (literals, containing, _redirect, opts, file) =>
+      literals.map((literal) => {
+        const name = literal.text;
+        const mode = ts.getModeForUsageLocation(file, literal, opts);
+        const direct = ts.resolveModuleName(
+          name,
+          containing,
+          opts,
+          host,
+          undefined,
+          undefined,
+          mode,
+        );
+        const pkg = bareWorkspacePackage(name);
+        if (
+          !pkg ||
+          (direct.resolvedModule &&
+            !direct.resolvedModule.resolvedFileName.includes("/node_modules/"))
+        )
+          return direct;
+        const workspace = resolveWorkspaceModule(
+          name,
+          root,
+          packageRoots().get(pkg) ?? [],
+          opts,
+          host,
+          mode,
+        );
+        return workspace?.resolvedModule ? workspace : direct;
+      }),
   });
+  let unresolvedPackageImport: ReviewDefinitionResult["unresolvedPackageImport"];
   try {
     const definitions =
       service.getDefinitionAtPosition(
@@ -153,11 +263,21 @@ export function resolveReviewDefinition(
         name: def.name,
       });
     }
+    if (!targets.length && !read.size)
+      unresolvedPackageImport = packageImportAt(
+        service.getProgram(),
+        absolute(input.path),
+        start + input.column,
+      );
   } finally {
     service.dispose();
   }
   // Retry with missing immutable blobs before using any provisional answer.
-  return { read: [...read], targets: read.size ? [] : targets };
+  return {
+    read: [...read],
+    targets: read.size ? [] : targets,
+    ...(unresolvedPackageImport ? { unresolvedPackageImport } : {}),
+  };
 }
 
 export function readReviewSymbols(path: string, text: string) {
