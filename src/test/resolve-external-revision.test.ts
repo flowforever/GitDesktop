@@ -24,7 +24,7 @@ const scope = {
   ],
   packageName: "@team/sdk",
   current: () => true,
-  decode: (data: { base64?: string } | null) =>
+  decode: (data: { base64?: string | null } | null) =>
     data?.base64 ? atob(data.base64) : null,
 };
 
