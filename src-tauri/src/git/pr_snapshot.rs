@@ -427,6 +427,87 @@ where
     snapshot_paths(&listing.stdout)
 }
 
+const SOURCE_REF_DISPLAY_LIMIT: usize = 200;
+
+fn source_ref_prefix(kind: &str) -> AppResult<&'static str> {
+    match kind {
+        "branch" => Ok("refs/heads/"),
+        "tag" => Ok("refs/tags/"),
+        _ => Err(AppError::InvalidArgument("Choose a local branch or tag.".into())),
+    }
+}
+
+#[tauri::command]
+pub async fn git_code_source_refs(repo_path: String, kind: String) -> AppResult<Vec<String>> {
+    if repo_path.is_empty() {
+        return Err(AppError::InvalidArgument("A repository is required.".into()));
+    }
+    let prefix = source_ref_prefix(&kind)?;
+    let out = local_snapshot_read(
+        &repo_path,
+        &["for-each-ref", "--format=%(refname)", "--sort=refname", prefix],
+    )
+    .await?;
+    Ok(std::str::from_utf8(&out.stdout)
+        .map_err(|_| AppError::InvalidArgument("Local refs contain unreadable names.".into()))?
+        .lines()
+        .filter_map(|line| line.strip_prefix(prefix))
+        .filter(|name| !name.is_empty() && !crate::git::branches::is_session_branch_name(name))
+        .take(SOURCE_REF_DISPLAY_LIMIT)
+        .map(str::to_owned)
+        .collect())
+}
+
+#[tauri::command]
+pub async fn git_code_source_commit(
+    repo_path: String,
+    kind: String,
+    name: String,
+) -> AppResult<String> {
+    if repo_path.is_empty() {
+        return Err(AppError::InvalidArgument("A repository is required.".into()));
+    }
+    let sha = if kind == "commit" {
+        snapshot_head_sha(&name)?
+    } else {
+        let prefix = source_ref_prefix(&kind)?;
+        if name.len() > 1024 || crate::git::branches::is_session_branch_name(&name) {
+            return Err(AppError::InvalidArgument("This ref is unavailable.".into()));
+        }
+        let full_ref = format!("{prefix}{name}");
+        local_snapshot_read(&repo_path, &["check-ref-format", &full_ref]).await?;
+        let out = local_snapshot_read(
+            &repo_path,
+            &[
+                "for-each-ref",
+                "--format=%(refname)%09%(objectname)%09%(*objectname)",
+                &full_ref,
+            ],
+        )
+        .await?;
+        let rows = std::str::from_utf8(&out.stdout)
+            .map_err(|_| AppError::InvalidArgument("Local ref is unreadable.".into()))?;
+        let oid = rows
+            .lines()
+            .filter_map(|row| {
+                let mut fields = row.splitn(3, '\t');
+                let reference = fields.next()?;
+                let direct = fields.next()?;
+                let peeled = fields.next()?;
+                (reference == full_ref).then_some(if peeled.is_empty() { direct } else { peeled })
+            })
+            .next()
+            .ok_or_else(|| AppError::InvalidArgument("That exact local ref is unavailable.".into()))?;
+        snapshot_head_sha(oid)?
+    };
+    if !requested_commit_present(&repo_path, &sha).await? {
+        return Err(AppError::InvalidArgument(
+            "The selected commit is not available in this local repository.".into(),
+        ));
+    }
+    Ok(sha)
+}
+
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CodeSnapshotListing {
@@ -880,6 +961,41 @@ mod tests {
         run(repo, &["add", "-A"]).await;
         run(repo, &["commit", "-qm", name]).await;
         run(repo, &["rev-parse", "HEAD"]).await
+    }
+
+    #[tokio::test]
+    async fn source_revision_distinguishes_branches_from_tags_and_pins_commit() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = repository(tmp.path()).await;
+        let old = commit(&repo, "old.ts").await;
+        run(&repo, &["tag", "-a", "v2.4.1", "-m", "release"]).await;
+        let head = commit(&repo, "new.ts").await;
+        run(&repo, &["branch", "v2.4.1", &head]).await;
+        run(&repo, &["branch", "gd/session/hidden"]).await;
+        run(&repo, &["tag", "refs/heads/shadow", &old]).await;
+        let tags = git_code_source_refs(repo.clone(), "tag".into()).await.unwrap();
+        let branches = git_code_source_refs(repo.clone(), "branch".into()).await.unwrap();
+        assert_eq!(tags, ["refs/heads/shadow", "v2.4.1"]);
+        assert_eq!(branches, ["main", "v2.4.1"]);
+
+        let resolve = |kind: &str, name: &str| {
+            git_code_source_commit(repo.clone(), kind.into(), name.into())
+        };
+        assert_eq!(resolve("tag", "v2.4.1").await.unwrap(), old);
+        let pinned = resolve("branch", "v2.4.1").await.unwrap();
+        assert_eq!(pinned, head);
+        run(&repo, &["branch", "-f", "v2.4.1", &old]).await;
+        assert_eq!(resolve("commit", &pinned).await.unwrap(), head);
+        assert_eq!(resolve("branch", "v2.4.1").await.unwrap(), old);
+        for (kind, name) in [
+            ("branch", "main~1"),
+            ("branch", "shadow"),
+            ("tag", "missing"),
+            ("branch", "gd/session/hidden"),
+            ("commit", "HEAD"),
+        ] {
+            assert!(resolve(kind, name).await.is_err(), "{kind} {name}");
+        }
     }
 
     #[tokio::test]

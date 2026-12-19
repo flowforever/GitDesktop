@@ -19,6 +19,7 @@ import {
   readReviewDefinitionPosition,
 } from "./review-definition-position";
 import { DEFINITION_FILE_RE } from "./review-definition-types";
+import { SourceRevisionPicker } from "./SourceRevisionPicker";
 import {
   type DefinitionScope,
   type ReviewDefinitionPreview,
@@ -600,6 +601,20 @@ export function ReviewDefinitionNavigation({
         >
           {referenceSearch ? "Analyzing MR references…" : "Loading MR source…"}
         </div>
+      )}
+      {navigation.chooser && (
+        <aside className="absolute top-0 right-0 bottom-0 z-40 flex w-[min(24rem,100%)] flex-col overflow-auto border-l border-border bg-background shadow-lg">
+          <SourceRevisionPicker
+            packageName={navigation.chooser.packageName}
+            version={navigation.chooser.version}
+            repos={navigation.chooser.repos}
+            onChoose={navigation.chooseSource}
+            onCancel={() => {
+              navigation.cancelSource();
+              restoreFocus();
+            }}
+          />
+        </aside>
       )}
       {navigation.preview && (
         <DefinitionPreview

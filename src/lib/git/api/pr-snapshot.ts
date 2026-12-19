@@ -77,3 +77,14 @@ export const gitCodeSnapshotFile = (
     revision,
     filePath,
   });
+
+export type CodeSourceRefKind = "branch" | "tag";
+
+export const gitCodeSourceRefs = (repoPath: string, kind: CodeSourceRefKind) =>
+  invoke<string[]>("git_code_source_refs", { repoPath, kind });
+
+export const gitCodeSourceCommit = (
+  repoPath: string,
+  kind: CodeSourceRefKind | "commit",
+  name: string,
+) => invoke<string>("git_code_source_commit", { repoPath, kind, name });

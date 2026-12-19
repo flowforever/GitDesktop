@@ -63,7 +63,9 @@ import { type UiState, useUiStore } from "@/lib/stores/ui";
 import {
   documentId,
   focusedRepositoryDocument,
+  focusedRepositorySource,
   focusedWorkDocument,
+  repositoryDocumentId,
   type WorkDocuments,
   workDocumentTabs,
 } from "@/lib/stores/work-documents";
@@ -180,6 +182,8 @@ const workTabIds = (
 ];
 
 function selectedWorkTab(state: UiState): string {
+  const source = focusedRepositorySource(state);
+  if (source) return repositoryDocumentId(source);
   if (state.view === "settings") return SETTINGS_WORK_TAB_ID;
   return state.view === "mywork"
     ? "home"
@@ -994,10 +998,16 @@ export function WorkDocumentBar({
         >
           {tabs.map((tab, index) => {
             const { id } = tab;
-            const title =
+            const source =
               tab.kind === "repository"
-                ? tab.document.repoName
-                : tab.document.title;
+                ? tab.document.sourceSnapshot
+                : undefined;
+            const title =
+              source && tab.kind === "repository"
+                ? `${tab.document.repoName} @ ${source.commit.slice(0, 7)}`
+                : tab.kind === "repository"
+                  ? tab.document.repoName
+                  : tab.document.title;
             const tabEdits =
               tab.kind === "repository"
                 ? activeEdits.filter((event) =>
@@ -1028,7 +1038,11 @@ export function WorkDocumentBar({
                 ? `Close repository ${tab.document.repoName}`
                 : `Close ${tab.document.repoFullName} !${tab.document.number}`;
             const compact = vertical && collapsed;
-            const detach = tab.kind === "mr" ? onDetachMr : onDetachRepo;
+            const detach = source
+              ? undefined
+              : tab.kind === "mr"
+                ? onDetachMr
+                : onDetachRepo;
             const dragReview = tab.kind === "mr" && onDetachMr;
             const pill = (
               <div
@@ -1058,9 +1072,11 @@ export function WorkDocumentBar({
                       aria-selected={selected === id}
                       aria-controls={
                         selected === id
-                          ? tab.kind === "repository"
-                            ? "work-repository-panel"
-                            : "work-mr-panel"
+                          ? source
+                            ? "work-source-panel"
+                            : tab.kind === "repository"
+                              ? "work-repository-panel"
+                              : "work-mr-panel"
                           : undefined
                       }
                       tabIndex={

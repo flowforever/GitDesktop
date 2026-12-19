@@ -13,6 +13,8 @@ Commit and stash diffs use the same gutter marker: the first change is marked by
 
 Right-click a TS/JS symbol in a commit’s code diff and choose **Find References**. The right pane reads the selected commit or its parent, not the current checkout. Select a result to open it in Peek.
 
+Use **Go to definition** in the same menu for Peek or a pinned, read-only Repo tab when crossing repositories. The [Review guide](review.md) explains how to choose the source and version.
+
 ## Acting on commits
 
 - **Revert** creates a new inverse commit. It is usually the better fit for shared history.

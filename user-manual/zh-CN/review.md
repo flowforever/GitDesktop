@@ -49,9 +49,11 @@ Review Page 顶部的分组标签可直接切换。**Changes（更改）**原名
 
 要配置评审 prompt、粘贴附件或从原 checkout 继续会话，见 [MR AI Chat](ai-chat.md)。
 
-在 TypeScript、JavaScript、TSX 或 JSX 文件中，按住 **⌘**（macOS）或 **Ctrl**（Windows / Linux）点击符号，也可以右键选择 **Go to definition**。定义会在 Review 内按对应版本打开并定位到行，不切换本地分支；点 **Back to review** 返回原来的 diff。旧侧只在 GitLab 对比版本已验证时支持，缺少的依赖不会用当前工作区猜测。
+在 TypeScript、JavaScript、TSX 或 JSX 文件中，按住 **⌘**（macOS）或 **Ctrl**（Windows / Linux）点击符号，也可以右键选择 **Go to definition**。同一 Repo 的定义在 Peek 中按对应版本打开并定位到行；跨 Repo 的定义在单独的只读 Repo Tab 中打开。两者都不切换本地分支。点 **Back to review** 返回原来的 diff。旧侧只在 GitLab 对比版本已验证时支持，缺少的依赖不会用当前工作区猜测。
 
 在 TS/JS 符号上右键选择 **Find References**，可在 Peek 中查看按改动和未改动文件分组的语义引用。分析按需启动，只读取选定的 MR 快照；旧侧需要已验证的 GitLab 对比。同一 Repo 内的 workspace package 在源码和配置可解析时支持跨项目引用。部分结果表示有文件或依赖未纳入分析，如果 npm 锁文件明确记录依赖的完整 Git commit，GitEverything 会从本机已添加的 Repositories 寻找匹配的远端和 commit。版本不明、匹配不唯一或本地缺少 commit 时，不用其他 clone 的工作目录代替。无需额外设置。
+
+普通 npm 依赖没有可验证的 Git 来源时，用 **选择源码版本** 选择已添加的 Repo。点 **使用匹配版本的 Tag** 会按所选快照的准确 npm 版本比对本地 Tag 和 package.json。不能唯一匹配时，可自己选择 Branch、Tag 或完整 Commit ID。只读 Tab 锁定解析出的 Commit。Tag 匹配和手选版本可用于查看定义，不会混入已验证的引用结果。
 
 点击 Changes 文件列表工具栏的 **Quick Open**，或按 **⌘+Option+O**（macOS）／**Ctrl+Alt+O**（Windows 或 Linux）。可在改动文件和整个 MR head 快照之间切换，输入文件名、路径，或在末尾加 `:行号`。在 TS、JS、TSX 或 JSX 预览中，可用 `@` 搜索当前文件符号，也可按住 ⌘／Ctrl 点击继续查看同版本的定义。用 Peek 的前进、后退按钮回看，点 **Back to review** 回到原处，保留 Diff 状态和草稿。
 

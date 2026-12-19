@@ -59,6 +59,7 @@ import { useSideButtonNavigation } from "@/lib/hotkeys/side-buttons";
 import { useT } from "@/lib/i18n/runtime";
 import "@/lib/last-checkout/subscribe";
 import { ConnectWorkRepoDialog } from "@/features/mywork/ConnectWorkRepoDialog";
+import { RepositorySourcePanel } from "@/features/pulls/definition/RepositorySourcePanel";
 import type { MrListStatus, WorkQueueId } from "@/lib/git/types/gitlab-work";
 import { MCP_WRITABLE_STORES } from "@/lib/mcp-writable-stores";
 import {
@@ -76,7 +77,9 @@ import { type RepoTab, useUiStore } from "@/lib/stores/ui";
 import {
   documentId,
   focusedRepositoryDocument,
+  focusedRepositorySource,
   focusedWorkDocument,
+  repositoryDocumentId,
   workItemFromDocument,
 } from "@/lib/stores/work-documents";
 import { COLD_INSTANCE_ID, COLD_START } from "@/lib/test-mode";
@@ -94,7 +97,12 @@ function App() {
   const focusedDocument = useUiStore(focusedWorkDocument);
   const focusedRepository = useUiStore(focusedRepositoryDocument);
   const focusedTab = focusedDocument ?? focusedRepository;
-  const closeableTab = view === "settings" ? SETTINGS_WORK_TAB_ID : focusedTab;
+  const sourceDocument = useUiStore(focusedRepositorySource);
+  const sourceTabId = sourceDocument
+    ? repositoryDocumentId(sourceDocument)
+    : null;
+  const closeableTab =
+    sourceTabId ?? (view === "settings" ? SETTINGS_WORK_TAB_ID : focusedTab);
   const layout = useWorkTabLayout();
   const [queueHost, setQueueHost] = useState<HTMLDivElement | null>(null);
   const [queueFlyoutHost, setQueueFlyoutHost] =
@@ -494,72 +502,82 @@ function App() {
           <div
             className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-clip${layout.vertical ? " isolate" : ""}`}
           >
-            {view === "welcome" && (
-              <div
-                id="work-repositories-panel"
-                role="tabpanel"
-                aria-labelledby="work-tab-repositories"
-                className="flex min-h-0 flex-1 flex-col"
-              >
-                <WelcomeScreen />
-              </div>
+            {sourceDocument?.sourceSnapshot && sourceTabId && (
+              <RepositorySourcePanel
+                key={`${sourceTabId}:${sourceDocument.sourceSnapshot.line}`}
+                repoPath={sourceDocument.repoPath}
+                snapshot={sourceDocument.sourceSnapshot}
+                tabId={sourceTabId}
+              />
             )}
-            {/* Repository-scoped commands are still available in a Review tab.
+            <TabPanel active={!sourceTabId}>
+              {view === "welcome" && (
+                <div
+                  id="work-repositories-panel"
+                  role="tabpanel"
+                  aria-labelledby="work-tab-repositories"
+                  className="flex min-h-0 flex-1 flex-col"
+                >
+                  <WelcomeScreen />
+                </div>
+              )}
+              {/* Repository-scoped commands are still available in a Review tab.
                 The independent Review panels own the visible UI. */}
-            {view === "repo" && focusedDocument !== null && (
-              <RepositoryView detailOnly actionsOnly />
-            )}
-            <ReviewDocumentPanels focused={focusedDocument} moving={moving} />
-            {view === "repo" && focusedDocument === null && (
-              <div
-                id={
-                  focusedRepository
-                    ? "work-repository-panel"
-                    : "work-repositories-panel"
-                }
-                role="tabpanel"
-                aria-labelledby={
-                  focusedTab
-                    ? `work-tab-${encodeURIComponent(focusedTab)}`
-                    : "work-tab-repositories"
-                }
-                className="flex min-h-0 flex-1 flex-col"
-                inert={
-                  repoWindows.moving !== null &&
-                  repoWindows.moving === focusedTab
-                }
-              >
-                <RepositoryView key={focusedTab ?? "repository"} />
-              </div>
-            )}
-            {view === "settings" && (
-              <div
-                id="work-settings-panel"
-                role="tabpanel"
-                aria-labelledby="work-tab-settings"
-                className="flex min-h-0 flex-1 flex-col"
-              >
-                <SettingsScreen />
-              </div>
-            )}
-            {view === "help" && <HelpScreen />}
-            {view === "explore" && <ExploreScreen />}
-            <TabPanel active={view === "mywork"}>
-              <div
-                id="work-home-panel"
-                role="tabpanel"
-                aria-labelledby="work-tab-home"
-                className="flex min-h-0 flex-1 flex-col"
-              >
-                <MyWorkScreen
-                  active={view === "mywork"}
-                  verticalTabs={layout.vertical}
-                  queueHost={queueHost}
-                  mrStatus={queueStatus}
-                  onMrStatusChange={setQueueStatus}
-                  queuePicker={layout.railCollapsed || layout.queuesCollapsed}
-                />
-              </div>
+              {view === "repo" && focusedDocument !== null && (
+                <RepositoryView detailOnly actionsOnly />
+              )}
+              <ReviewDocumentPanels focused={focusedDocument} moving={moving} />
+              {view === "repo" && focusedDocument === null && (
+                <div
+                  id={
+                    focusedRepository
+                      ? "work-repository-panel"
+                      : "work-repositories-panel"
+                  }
+                  role="tabpanel"
+                  aria-labelledby={
+                    focusedTab
+                      ? `work-tab-${encodeURIComponent(focusedTab)}`
+                      : "work-tab-repositories"
+                  }
+                  className="flex min-h-0 flex-1 flex-col"
+                  inert={
+                    repoWindows.moving !== null &&
+                    repoWindows.moving === focusedTab
+                  }
+                >
+                  <RepositoryView key={focusedTab ?? "repository"} />
+                </div>
+              )}
+              {view === "settings" && (
+                <div
+                  id="work-settings-panel"
+                  role="tabpanel"
+                  aria-labelledby="work-tab-settings"
+                  className="flex min-h-0 flex-1 flex-col"
+                >
+                  <SettingsScreen />
+                </div>
+              )}
+              {view === "help" && <HelpScreen />}
+              {view === "explore" && <ExploreScreen />}
+              <TabPanel active={view === "mywork"}>
+                <div
+                  id="work-home-panel"
+                  role="tabpanel"
+                  aria-labelledby="work-tab-home"
+                  className="flex min-h-0 flex-1 flex-col"
+                >
+                  <MyWorkScreen
+                    active={view === "mywork"}
+                    verticalTabs={layout.vertical}
+                    queueHost={queueHost}
+                    mrStatus={queueStatus}
+                    onMrStatusChange={setQueueStatus}
+                    queuePicker={layout.railCollapsed || layout.queuesCollapsed}
+                  />
+                </div>
+              </TabPanel>
             </TabPanel>
           </div>
         </div>

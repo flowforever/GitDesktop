@@ -6,6 +6,12 @@ import { gitRemoteUrl } from "@/lib/git/api/remotes";
 import { FULL_OID_RE } from "@/lib/git/oid";
 import { DEFINITION_FILE_RE } from "./review-definition-types";
 
+export type PackageSourceOrigin = {
+  repoPath: string;
+  commit: string;
+  path: string;
+};
+
 type SourcePin = { name: string; remote: string; commit: string };
 const PACKAGE_NAME = /^(?:@[a-z0-9_.-]+\/)?[a-z0-9][a-z0-9_.-]*$/;
 const MAX_DEPENDENCIES = 4;
@@ -91,6 +97,7 @@ export async function readRegisteredGitPackageSources({
   repoPaths,
   decode,
   current,
+  origins,
 }: {
   lockfile: string;
   repoPaths: readonly string[];
@@ -98,6 +105,7 @@ export async function readRegisteredGitPackageSources({
     data: Awaited<ReturnType<typeof gitCodeSnapshotFile>>,
   ) => string | null;
   current: () => boolean;
+  origins?: Map<string, PackageSourceOrigin>;
 }) {
   const pins = pinnedGitDependencies(lockfile).slice(0, MAX_DEPENDENCIES);
   const paths = [...new Set(repoPaths)].slice(0, 256);
@@ -162,8 +170,11 @@ export async function readRegisteredGitPackageSources({
           for (const answer of batch) {
             if (answer.status !== "fulfilled") continue;
             const [path, value] = answer.value;
-            if (value && (chars += value.length) <= 350_000)
-              out[prefix + path] = value;
+            if (value && (chars += value.length) <= 350_000) {
+              const virtual = prefix + path;
+              out[virtual] = value;
+              origins?.set(virtual, { repoPath, commit: tree.revision, path });
+            }
           }
         }
         break;

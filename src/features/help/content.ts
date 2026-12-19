@@ -1944,6 +1944,13 @@ source from already-added repositories without scanning other folders or
 reading an external clone’s working copy. The same reference pane is available
 in Commit Changes and Repo Changes; its header identifies the selected side.
 
+**Go to definition** opens another repository’s source at the exact file and
+line in its own read-only Repo tab. If GitEverything cannot verify the source,
+choose an added repository and try **Use matching version tag**, or select
+**Branch**, **Tag**, or **Commit**. The tab is pinned to the resulting commit.
+Tag matches and manual choices help you read source; they are not evidence for
+verified references.
+
 What you can *do* here follows your access on the repository: when you lack the access an
 action needs — push access to **merge** or to flip a pull request between **draft** and
 **ready for review**, a lighter tier (GitHub's triage, GitLab's Reporter) for **labels**,

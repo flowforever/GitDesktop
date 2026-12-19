@@ -1137,3 +1137,42 @@ describe("vertical work tabs", () => {
     expect(tab("Repositories")).toBeVisible();
   });
 });
+
+it("keeps a read-only source tab distinct from the origin MR and checkout tab", async () => {
+  openDocuments();
+  const original = focusedWorkDocument(store());
+  expect(original).toBe(documentId(SECOND));
+  const document = {
+    repoPath: FIRST.repoPath,
+    repoName: FIRST.repoName,
+    sourceSnapshot: {
+      commit: "a".repeat(40),
+      path: "packages/sdk/src/index.ts",
+      line: 27,
+      column: 10,
+      label: "Pinned by lockfile",
+    },
+  };
+  const sourceId = repositoryDocumentId(document);
+  expect(sourceId).not.toBe(
+    repositoryDocumentId({ repoPath: document.repoPath }),
+  );
+  store().openRepositorySource(document);
+  expect(focusedWorkDocument(store())).toBe(original);
+  expect(store().workDocuments.activeId).toBe(original);
+  expect(store().repositorySourceFocus?.id).toBe(sourceId);
+  await store().activateWorkDocument(documentId(SECOND));
+  expect(focusedWorkDocument(store())).toBe(original);
+  expect(store().repositorySourceFocus?.epoch).not.toBe(
+    store().interactionEpoch,
+  );
+  await store().activateWorkDocument(sourceId);
+  expect(store().repositorySourceFocus?.epoch).toBe(store().interactionEpoch);
+  store().closeWorkDocument(sourceId);
+  expect(
+    store().workDocuments.repositories?.some(
+      (entry) => repositoryDocumentId(entry) === sourceId,
+    ),
+  ).toBe(false);
+  expect(focusedWorkDocument(store())).toBe(original);
+});

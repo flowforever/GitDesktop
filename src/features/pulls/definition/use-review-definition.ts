@@ -16,6 +16,13 @@ import {
 import type { RemoteLens } from "@/lib/git/types";
 import { loadSettings } from "@/lib/settings/api";
 import { useUiStore } from "@/lib/stores/ui";
+import { loadPackageSource } from "./load-package-source";
+import { lockedRegistryVersion } from "./registry-source-tags";
+import {
+  type ExternalRevision,
+  pickExternalRevision,
+  suggestVersionTag,
+} from "./resolve-external-revision";
 import type { ReviewDefinitionPosition } from "./review-definition-position";
 import {
   DEFINITION_FILE_RE,
@@ -23,8 +30,11 @@ import {
   type ReviewDefinitionResult,
   type ReviewDefinitionTarget,
 } from "./review-definition-types";
-
-import { readRegisteredGitPackageSources } from "./review-external-sources";
+import {
+  type PackageSourceOrigin,
+  readRegisteredGitPackageSources,
+} from "./review-external-sources";
+import type { SourceRevisionChoice } from "./SourceRevisionPicker";
 
 export type DefinitionScope = {
   repoPath: string;
@@ -116,6 +126,16 @@ export function useReviewDefinition(scope: DefinitionScope) {
     index: number;
   } | null>(null);
   const [working, setWorking] = useState(false);
+  const [sourcePicker, setSourcePicker] = useState<{
+    key: string;
+    epoch: number;
+    position: ReviewDefinitionPosition;
+    preview: ReviewDefinitionPreview | null;
+    packageName: string;
+    version: string | null;
+    repos: { path: string; name: string }[];
+  } | null>(null);
+  const pendingPicker = useRef<AbortController | null>(null);
   const key = JSON.stringify([
     scope.repoPath,
     scope.number,
@@ -142,7 +162,13 @@ export function useReviewDefinition(scope: DefinitionScope) {
     });
   }
 
+  function clearSourcePicker() {
+    pendingPicker.current?.abort();
+    setSourcePicker(null);
+  }
+
   function move(step: -1 | 1) {
+    clearSourcePicker();
     active.current?.abort();
     setResult((previous) => {
       if (previous?.key !== key) return previous;
@@ -154,7 +180,11 @@ export function useReviewDefinition(scope: DefinitionScope) {
   }
   // biome-ignore lint/correctness/useExhaustiveDependencies: abort pending lookups on a review snapshot or availability change.
   useEffect(() => {
-    const clear = () => active.current?.abort();
+    const clear = () => {
+      active.current?.abort();
+      pendingPicker.current?.abort();
+      setSourcePicker(null);
+    };
     const unsubscribe = useUiStore.subscribe((state, previous) => {
       if (state.interactionEpoch !== previous.interactionEpoch) clear();
     });
@@ -168,7 +198,8 @@ export function useReviewDefinition(scope: DefinitionScope) {
     position: ReviewDefinitionPosition,
     from: ReviewDefinitionPreview | null = null,
     mode?: "references",
-  ) {
+    selectedSource?: { revision: ExternalRevision; packageName: string },
+  ): Promise<boolean | undefined> {
     if (from && (from !== preview || from.side !== position.side)) return;
     if (
       !scope.enabled ||
@@ -181,6 +212,7 @@ export function useReviewDefinition(scope: DefinitionScope) {
       position.paintedHead !== scope.headSha
     )
       return;
+    if (!selectedSource) clearSourcePicker();
     active.current?.abort();
     const task = new AbortController();
     active.current = task;
@@ -254,6 +286,25 @@ export function useReviewDefinition(scope: DefinitionScope) {
         .map((entry) => entry.path);
       const known = new Set(paths);
       const files: Record<string, string | null> = Object.create(null);
+      const origins = new Map<string, PackageSourceOrigin>();
+      const picked =
+        selectedSource &&
+        (await loadPackageSource(
+          selectedSource.revision,
+          selectedSource.packageName,
+          current,
+          decode,
+        ));
+      if (selectedSource && (!picked || !current())) return;
+      if (picked) {
+        for (const [name, origin] of picked.origins) {
+          if (known.has(name)) continue;
+          known.add(name);
+          paths.push(name);
+          origins.set(name, origin);
+        }
+      }
+      let lockfile: string | null = null;
       let chars = 0;
       let readCount = 0;
       async function read(names: readonly string[]) {
@@ -271,6 +322,8 @@ export function useReviewDefinition(scope: DefinitionScope) {
           const loaded = await Promise.all(
             take.slice(i, i + 6).map(async (name) => {
               try {
+                if (picked && origins.has(name))
+                  return [name, await picked.read(name)] as const;
                 const data = scope.local
                   ? await gitCodeSnapshotFile(scope.repoPath, sha, name)
                   : await client.fetchQuery(
@@ -309,16 +362,21 @@ export function useReviewDefinition(scope: DefinitionScope) {
         try {
           await read([lock]);
           const text = files[lock];
-          if (text && current()) {
+          lockfile = text ?? null;
+          if (text && current() && !picked) {
             const { recentRepos } = await loadSettings();
             const external = await readRegisteredGitPackageSources({
               lockfile: text,
               repoPaths: recentRepos.map((repo) => repo.path),
               decode,
               current,
+              origins,
             });
             for (const [name, body] of Object.entries(external)) {
-              if (known.has(name)) continue;
+              if (known.has(name)) {
+                origins.delete(name);
+                continue;
+              }
               known.add(name);
               paths.push(name);
               files[name] = body;
@@ -379,13 +437,43 @@ export function useReviewDefinition(scope: DefinitionScope) {
           .filter((target) => typeof files[target.path] === "string")
           .slice(0, mode ? 100 : 12)
           .map((target) => ({ ...target, text: files[target.path] as string }));
-        if (targets.length)
+        const localTargets = targets.filter(
+          (target) => !origins.has(target.path),
+        );
+        if (!mode && !localTargets.length && targets.length === 1) {
+          const target = targets[0];
+          const origin = origins.get(target.path);
+          if (origin) {
+            const { recentRepos } = await loadSettings();
+            const repo = recentRepos.find(
+              (entry) => entry.path === origin.repoPath,
+            );
+            if (!repo || !current()) return;
+            useUiStore.getState().openRepositorySource({
+              repoName: repo.name,
+              repoPath: repo.path,
+              sourceSnapshot: {
+                commit: origin.commit,
+                path: origin.path,
+                line: target.line,
+                column: target.column,
+                label: selectedSource
+                  ? selectedSource.revision.basis === "tag"
+                    ? `Matched by version tag · ${selectedSource.revision.ref}`
+                    : `Manually specified · ${selectedSource.revision.ref}`
+                  : "Pinned by lockfile",
+              },
+            });
+            return true;
+          }
+        }
+        if (localTargets.length)
           remember(
             {
               side: position.side,
               sha,
               sourceLabel,
-              targets,
+              targets: localTargets,
               ...(mode
                 ? {
                     references: {
@@ -404,7 +492,26 @@ export function useReviewDefinition(scope: DefinitionScope) {
                 ? "No references found in the files analyzed. Coverage is partial."
                 : "No references found in this MR revision.",
           );
-        else toast.info("No definition found in this MR revision.");
+        else if (!selectedSource && output.unresolvedPackageImport) {
+          const { recentRepos } = await loadSettings();
+          if (!current()) return;
+          const { packageName } = output.unresolvedPackageImport;
+          if (recentRepos.length) {
+            setSourcePicker({
+              key,
+              epoch,
+              position,
+              preview: from,
+              packageName,
+              version: lockfile
+                ? lockedRegistryVersion(lockfile, packageName)
+                : null,
+              repos: recentRepos,
+            });
+          } else
+            toast.info("No added repository is available as a package source.");
+        } else if (!selectedSource)
+          toast.info("No definition found in this MR revision.");
         return;
       }
       if (current())
@@ -435,6 +542,7 @@ export function useReviewDefinition(scope: DefinitionScope) {
       !FULL_OID_RE.test(sha)
     )
       return;
+    clearSourcePicker();
     active.current?.abort();
     const task = new AbortController();
     active.current = task;
@@ -486,8 +594,52 @@ export function useReviewDefinition(scope: DefinitionScope) {
     }
   }
 
+  const chooser =
+    sourcePicker?.key === key &&
+    sourcePicker.epoch === useUiStore.getState().interactionEpoch
+      ? sourcePicker
+      : null;
+
+  async function chooseSource(choice: SourceRevisionChoice) {
+    if (!chooser) return false;
+    pendingPicker.current?.abort();
+    const controller = new AbortController();
+    pendingPicker.current = controller;
+    const current = () =>
+      !controller.signal.aborted &&
+      useUiStore.getState().interactionEpoch === chooser.epoch &&
+      !lineComposerOpen();
+    const revisionScope = {
+      repos: chooser.repos,
+      packageName: chooser.packageName,
+      current,
+      decode,
+    };
+    const revision =
+      choice.kind === "version-tag"
+        ? chooser.version &&
+          (await suggestVersionTag(revisionScope, choice.path, chooser.version))
+        : await pickExternalRevision(revisionScope, {
+            ...choice,
+            kind: choice.kind,
+          });
+    if (!revision || !current()) return false;
+    const opened = await open(chooser.position, chooser.preview, undefined, {
+      revision,
+      packageName: chooser.packageName,
+    });
+    if (!opened && current()) setSourcePicker(chooser);
+    return opened === true;
+  }
+
   return {
     open,
+    chooser,
+    chooseSource,
+    cancelSource: () => {
+      clearSourcePicker();
+      active.current?.abort();
+    },
     findReferences: (position: ReviewDefinitionPosition) =>
       open(position, null, "references"),
     openFile,
@@ -498,6 +650,7 @@ export function useReviewDefinition(scope: DefinitionScope) {
     historyIndex: history?.index ?? 0,
     move,
     close: () => {
+      clearSourcePicker();
       active.current?.abort();
       setResult(null);
     },

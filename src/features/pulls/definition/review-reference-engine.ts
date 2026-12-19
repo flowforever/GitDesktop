@@ -5,6 +5,12 @@ import {
   type ReviewDefinitionTarget,
 } from "./review-definition-types";
 
+import {
+  bareWorkspacePackage,
+  isWorkspaceManifest,
+  resolveWorkspaceModule,
+} from "./review-workspace-resolution";
+
 const ROOT = "/snapshot/";
 const CONFIG = /(?:^|\/)(?:ts|js)config\.json$/;
 const PACKAGE = /(?:^|\/)package\.json$/;
@@ -58,7 +64,7 @@ export function resolveReviewReferences(
   for (const [path, value] of snapshot) {
     for (let dir = parent(path); dir !== "/"; dir = parent(dir.slice(0, -1)))
       dirs.add(dir.slice(0, -1));
-    if (!PACKAGE.test(path)) continue;
+    if (!isWorkspaceManifest(path)) continue;
     try {
       const manifest = JSON.parse(value);
       if (typeof manifest?.name === "string") {
@@ -145,46 +151,51 @@ export function resolveReviewReferences(
           ? undefined
           : ts.ScriptSnapshot.fromString(code);
       },
-      resolveModuleNameLiterals: (names, containing) =>
-        names.map(({ text: name }) => {
-          const resolution = ts.resolveModuleName(
+      resolveModuleNameLiterals: (
+        literals,
+        containing,
+        _redirect,
+        opts,
+        file,
+      ) =>
+        literals.map((literal) => {
+          const name = literal.text;
+          const mode = ts.getModeForUsageLocation(file, literal, opts);
+          const direct = ts.resolveModuleName(
             name,
             containing,
-            options,
+            opts,
             host,
+            undefined,
+            undefined,
+            mode,
           );
-          if (resolution.resolvedModule) return resolution;
-          // Resolve unique same-snapshot workspace packages via their own
-          // package.json, including exports. Never consult the local checkout.
-          const match = /^(@[^/]+\/[^/]+|[^@./][^/]*)(\/.*)?$/.exec(name);
-          const locations = match ? packages.get(match[1]) : undefined;
-          if (locations?.length === 1 && match) {
-            const fake = ROOT + "node_modules/" + match[1] + "/";
-            const actual = locations[0];
-            const translate = (path: string) =>
-              path.startsWith(fake) ? actual + path.slice(fake.length) : path;
-            const workspace = ts.resolveModuleName(
-              name,
-              ROOT + "__review__.ts",
-              options,
-              {
-                ...host,
-                fileExists: (path) => host.fileExists(translate(path)),
-                readFile: (path) => host.readFile(translate(path)),
-                directoryExists: (path) =>
-                  host.directoryExists(translate(path)) ||
-                  fake.startsWith(path.replace(/\/$/, "") + "/"),
-                realpath: translate,
-              },
-            );
-            if (
-              workspace.resolvedModule &&
-              snapshot.has(workspace.resolvedModule.resolvedFileName)
-            )
-              return workspace;
+          const pkg = bareWorkspacePackage(name);
+          if (
+            !pkg ||
+            (direct.resolvedModule &&
+              !direct.resolvedModule.resolvedFileName.includes(
+                "/node_modules/",
+              ))
+          ) {
+            if (!direct.resolvedModule) partial = true;
+            return direct;
           }
-          partial = true;
-          return resolution;
+          const workspace = resolveWorkspaceModule(
+            name,
+            ROOT,
+            packages.get(pkg) ?? [],
+            opts,
+            host,
+            mode,
+          );
+          if (
+            workspace?.resolvedModule &&
+            snapshot.has(workspace.resolvedModule.resolvedFileName)
+          )
+            return workspace;
+          if (!direct.resolvedModule) partial = true;
+          return direct;
         }),
     });
   }

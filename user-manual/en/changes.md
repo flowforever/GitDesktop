@@ -17,6 +17,8 @@ For supported text diffs, click **Full file** to reveal all unchanged lines arou
 
 Right-click a TS/JS code symbol in the diff and choose **Find References**. The right pane labels the source as **HEAD**, **Index**, or **Working copy**, depending on which side you clicked. Choose a reference to read it in Peek without leaving Changes. The analysis is read-only and can report partial results.
 
+Use **Go to definition** in the same menu for Peek or a pinned, read-only Repo tab when crossing repositories. The [Review guide](review.md) explains how to choose the source and version.
+
 In Split mode, text selection and copying stay in the column where you start, in both Diff and Full file.
 
 A file can have both staged and unstaged changes. Select the right side. With **All files** on, select an unchanged file to open a read-only worktree preview. Use **Source / Preview** to switch between highlighted Markdown source and the rendered document. Code has syntax highlighting; PNG, JPEG, GIF, WebP, and SVG display as images. Unknown text formats are still readable; unsupported binary files and oversized files show a message. Changed files still open their diff. To inspect a past commit without switching branches, use [History](history.md).

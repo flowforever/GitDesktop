@@ -17,7 +17,17 @@ import {
 import type { ReviewDefinitionInput } from "@/features/pulls/definition/review-definition-types";
 import { resolveReviewReferences } from "@/features/pulls/definition/review-reference-engine";
 import { isMac } from "@/lib/hotkeys/binding";
+import { useUiStore } from "@/lib/stores/ui";
+import { focusedRepositorySource } from "@/lib/stores/work-documents";
 import { installTransport } from "@/lib/transport";
+
+const settingsMock = vi.hoisted(() => ({
+  repos: [] as { path: string; name: string }[],
+}));
+vi.mock("@/lib/settings/api", async (original) => ({
+  ...(await original<typeof import("@/lib/settings/api")>()),
+  loadSettings: async () => ({ recentRepos: settingsMock.repos }),
+}));
 
 const HEAD = "a".repeat(40);
 const BASE = "b".repeat(40);
@@ -132,6 +142,8 @@ const originalCaret = Object.getOwnPropertyDescriptor(
 );
 afterEach(() => {
   vi.unstubAllGlobals();
+  settingsMock.repos = [];
+  useUiStore.setState(useUiStore.getInitialState(), true);
   if (originalCaret)
     Object.defineProperty(document, "caretPositionFromPoint", originalCaret);
   else Reflect.deleteProperty(document, "caretPositionFromPoint");
@@ -413,3 +425,97 @@ describe("go to definition in a Review tab", () => {
     },
   );
 });
+
+it.each(["commit", "version-tag"] as const)(
+  "uses %s to open the exact external definition without replacing the diff",
+  async (kind) => {
+    const commit = "c".repeat(40);
+    const target = "packages/sdk/src/index.ts";
+    const manifest = "packages/sdk/package.json";
+    settingsMock.repos = [{ path: "/package", name: "sdk" }];
+    vi.stubGlobal("Worker", TestWorker);
+    const invoke = vi.fn(
+      async (command: string, args?: Record<string, unknown>) => {
+        if (command === "git_code_source_commit") {
+          if (
+            kind === "version-tag" &&
+            args?.name !== "v2.4.1" &&
+            args?.ref !== "v2.4.1"
+          )
+            throw new Error("Tag does not exist");
+          return commit;
+        }
+        if (command === "git_code_source_refs") return ["v2.4.1"];
+        if (command === "git_code_snapshot_listing") {
+          const external = args?.repoPath === "/package";
+          return {
+            revision: external ? commit : HEAD,
+            paths: (external
+              ? [target, manifest]
+              : [path, "package-lock.json"]
+            ).map((path) => ({
+              path,
+              undecodable: false,
+            })),
+          };
+        }
+        if (command === "git_code_snapshot_file") {
+          const text =
+            args?.repoPath === "/repo"
+              ? args?.filePath === "package-lock.json"
+                ? '{"packages":{"node_modules/@team/sdk":{"version":"2.4.1","resolved":"https://registry.npmjs.org/@team/sdk/-/sdk-2.4.1.tgz"}}}'
+                : 'import { total } from "@team/sdk";\n' + displayed
+              : args?.filePath === manifest
+                ? '{"name":"@team/sdk","version":"2.4.1","exports":"./src/index.ts"}'
+                : "\nexport function total() { return 91; }";
+          return { size: text.length, base64: btoa(text), tooLarge: false };
+        }
+        throw new Error(command);
+      },
+    );
+    installTransport({
+      invoke: <T,>(cmd: string, args?: Record<string, unknown>) =>
+        invoke(cmd, args) as Promise<T>,
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Fixture local={{ new: HEAD }} />
+      </QueryClientProvider>,
+    );
+    const code = screen.getByTestId("new-code");
+    Object.defineProperty(document, "caretPositionFromPoint", {
+      configurable: true,
+      value: () => ({
+        offsetNode: code.firstChild,
+        offset: displayed.indexOf("total"),
+      }),
+    });
+    fireEvent.contextMenu(code);
+    fireEvent.click(screen.getByRole("button", { name: "Go to definition" }));
+    await screen.findByText("Choose source revision");
+    if (kind === "commit")
+      fireEvent.click(screen.getByRole("button", { name: "Commit" }));
+    fireEvent.change(screen.getByLabelText("Repository"), {
+      target: { value: "/package" },
+    });
+    if (kind === "commit") {
+      fireEvent.change(screen.getByLabelText("Full commit ID"), {
+        target: { value: commit },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Open source" }));
+    } else {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Use matching version tag" }),
+      );
+    }
+    await waitFor(() =>
+      expect(focusedRepositorySource(useUiStore.getState())).toMatchObject({
+        repoPath: "/package",
+        sourceSnapshot: { commit, path: target, line: 2 },
+      }),
+    );
+    expect(screen.getByLabelText("Unsent review draft")).toHaveValue(
+      "Keep this draft",
+    );
+  },
+);

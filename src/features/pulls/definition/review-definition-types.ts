@@ -19,6 +19,7 @@ export interface ReviewDefinitionResult {
   read: string[];
   partial?: boolean;
   resolved?: boolean;
+  unresolvedPackageImport?: { packageName: string; specifier: string };
   targets: ReviewDefinitionTarget[];
 }
 

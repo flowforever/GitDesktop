@@ -27,6 +27,8 @@ Markdown 的 **Preview** 支持常见 Mermaid `flowchart` 和 `graph` 代码块�
 
 右键点击 Diff 中的 TS/JS 符号，选择 **Find References**。右侧会标明当前查的是 **HEAD**、**Index** 还是 **Working copy**。点一条引用可在 Peek 查看，不离开 Changes，也不会暂存或修改任何文件。
 
+同一菜单的 **Go to definition** 支持在 Peek 中看仓库内定义，跨 Repo 则打开固定 Commit 的只读 Tab。选择源码和版本的方式见 [Review 指南](review.md)。
+
 ## 隐藏列表中的文件
 
 在 **Working changes** 里右键文件或目录，选择 **在改动列表中隐藏文件／目录**。工具栏用图标切换 **平铺／树形**、**全部文件** 和 **显示已隐藏项**。打开 **显示已隐藏项** 后，带划线眼睛图标的项可以右键取消隐藏。隐藏目录会包含其子项；同一个 Repo 的主目录和关联 worktree 共用规则，其他独立 clone 不受影响。

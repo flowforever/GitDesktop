@@ -29,6 +29,7 @@ import {
   closeDocument,
   documentId,
   focusedRepositoryDocument,
+  focusedRepositorySource,
   focusedWorkDocument,
   type MrDocument,
   openDocument,
@@ -328,6 +329,8 @@ function isEmptyDraft(d: CommitDraft): boolean {
 export interface UiState {
   view: AppView;
   workDocuments: WorkDocuments;
+  repositorySourceFocus: { id: string; epoch: number } | null;
+  openRepositorySource: (document: RepositoryDocument) => void;
   workDocumentConnection: {
     document: MrDocument;
     closeDocumentId?: string;
@@ -1000,6 +1003,29 @@ export const useUiStore = create<UiState>()((set, get) => {
         }),
       );
     },
+    repositorySourceFocus: null,
+    openRepositorySource: (document) => {
+      const snapshot = document.sourceSnapshot;
+      if (
+        !snapshot ||
+        !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(snapshot.commit) ||
+        !Number.isSafeInteger(snapshot.line) ||
+        snapshot.line < 1
+      )
+        return;
+      if (interceptSettingsLeave(() => get().openRepositorySource(document)))
+        return;
+      const id = repositoryDocumentId(document);
+      set((state) => {
+        const next = openRepositoryDocument(state.workDocuments, document);
+        const epoch = state.interactionEpoch + 1;
+        return {
+          interactionEpoch: epoch,
+          repositorySourceFocus: { id, epoch },
+          workDocuments: { ...next, activeId: state.workDocuments.activeId },
+        };
+      });
+    },
     activateWorkDocument: async (target, closeDocumentId) => {
       if (
         interceptSettingsLeave(() =>
@@ -1011,6 +1037,21 @@ export const useUiStore = create<UiState>()((set, get) => {
       const repository = get().workDocuments.repositories?.find(
         (entry) => repositoryDocumentId(entry) === id,
       );
+      if (repository?.sourceSnapshot) {
+        get().openRepositorySource(repository);
+        if (closeDocumentId && closeDocumentId !== id)
+          set((state) => ({
+            workDocuments: closeDocument(state.workDocuments, closeDocumentId),
+          }));
+        return;
+      }
+      if (
+        focusedRepositorySource(get()) &&
+        (focusedWorkDocument(get()) ?? focusedRepositoryDocument(get())) === id
+      ) {
+        bumpEpochNow();
+        return;
+      }
       if (repository) {
         bumpEpochNow();
         const claimed = claimRepoOpen();
@@ -1080,6 +1121,14 @@ export const useUiStore = create<UiState>()((set, get) => {
       if (interceptSettingsLeave(() => get().closeWorkDocument(id))) return;
       const state = get();
       const next = closeDocument(state.workDocuments, id);
+      if (
+        state.workDocuments.repositories?.some(
+          (doc) => doc.sourceSnapshot && repositoryDocumentId(doc) === id,
+        )
+      ) {
+        set({ workDocuments: next });
+        return;
+      }
       const focusedDocument =
         focusedWorkDocument(state) ?? focusedRepositoryDocument(state);
       if (focusedDocument !== id) {
